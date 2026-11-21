@@ -201,8 +201,8 @@ public static class ChannelLogoCache
         return image;
     }
 
-    // The overlay renders logos at 120px; decoding at 48px made them visibly soft.
-    private const int Size = 128;
+    // The overlay renders logos up to 120px tall; decoding at 256px keeps them sharp.
+    private const int Size = 256;
 }
 
 /// <summary>Attached behavior that lazily loads a logo for any visible WPF Image.</summary>
