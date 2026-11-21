@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\OwnTV.Core\OwnTV.Core.csproj" />
+    <ProjectReference Include="..\OwnTV.Application\OwnTV.Application.csproj" />
+  </ItemGroup>
+</Project>

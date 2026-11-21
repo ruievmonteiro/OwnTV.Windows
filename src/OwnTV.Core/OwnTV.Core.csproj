@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Domain models and ports. No I/O, no UI, no platform dependencies.</Description>
+  </PropertyGroup>
+</Project>

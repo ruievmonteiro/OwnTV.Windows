@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+*.user
+*.suo
+.vs/
+*.aps
+
+# libmpv binaries are downloaded, not committed (see native/mpv/README.md)
+native/mpv/x64/*.dll

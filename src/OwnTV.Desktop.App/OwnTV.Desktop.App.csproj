@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="..\..\native\mpv\x64\mpv-2.dll" Link="mpv-2.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OwnTV.Core\OwnTV.Core.csproj" />
+    <ProjectReference Include="..\OwnTV.Application\OwnTV.Application.csproj" />
+    <ProjectReference Include="..\OwnTV.Infrastructure.Storage\OwnTV.Infrastructure.Storage.csproj" />
+    <ProjectReference Include="..\OwnTV.Infrastructure.Catalog\OwnTV.Infrastructure.Catalog.csproj" />
+    <ProjectReference Include="..\OwnTV.Backup.Own\OwnTV.Backup.Own.csproj" />
+    <ProjectReference Include="..\OwnTV.Sync.Local\OwnTV.Sync.Local.csproj" />
+    <ProjectReference Include="..\OwnTV.Player.Mpv\OwnTV.Player.Mpv.csproj" />
+  </ItemGroup>
+</Project>
