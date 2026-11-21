@@ -105,6 +105,25 @@ public sealed class StalkerPortalSourceTests
         Assert.Equal("http://cdn/live.m3u8", url);
     }
 
+    [Fact]
+    public async Task Requests_IncludeMacCookie()
+    {
+        string? cookie = null;
+        using var http = new HttpClient(new PortalHandler(request =>
+        {
+            cookie = request.Headers.TryGetValues("Cookie", out var values)
+                ? values.FirstOrDefault()
+                : null;
+            return "[]";
+        }));
+        var options = new StalkerEpgOptions("http://portal", "token", "", "", "00:1A:2B:3C:4D:5E");
+        using var source = new StalkerPortalSource(options, http);
+
+        await source.ListChannelsAsync(CancellationToken.None);
+
+        Assert.Equal("mac=00:1A:2B:3C:4D:5E; stb_lang=en;", cookie);
+    }
+
     private sealed class PortalHandler(Func<HttpRequestMessage, string> responder) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(

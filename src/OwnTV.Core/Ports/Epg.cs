@@ -31,7 +31,8 @@ public sealed record EpgSettings(
     string? PortalUrl,
     string? Token,
     string ChannelMap = "",
-    string StreamTemplate = "");
+    string StreamTemplate = "",
+    string Mac = "");
 
 public interface IEpgSettingsStore
 {

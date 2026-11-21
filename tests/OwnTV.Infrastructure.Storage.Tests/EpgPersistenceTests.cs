@@ -48,7 +48,8 @@ public sealed class EpgPersistenceTests
         var settings = new SqliteEpgSettings(temp.Database);
 
         var saved = new EpgSettings(
-            "http://portal/stalker", "token", "news=chan1", "{portal}/stream/{id}?t={token}");
+            "http://portal/stalker", "token", "news=chan1", "{portal}/stream/{id}?t={token}",
+            "00:1A:2B:3C:4D:5E");
         await settings.SaveAsync(saved, CancellationToken.None);
 
         var loaded = await settings.LoadAsync(CancellationToken.None);

@@ -177,6 +177,12 @@ public partial class MainWindow : Window
 
     private async void OnImportStalkerChannels(object sender, RoutedEventArgs e)
     {
+        var credentials = new StalkerCredentialsWindow(_services) { Owner = this };
+        if (credentials.ShowDialog() != true)
+        {
+            return;
+        }
+
         IsEnabled = false;
         StatusText.Text = "A importar canais do Stalker…";
         try

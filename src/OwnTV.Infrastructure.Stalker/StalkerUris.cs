@@ -3,6 +3,21 @@ namespace OwnTV.Infrastructure.Stalker;
 /// <summary>Builds Stalker API URLs. Vendor-specific stream endpoints use a template.</summary>
 public static class StalkerUris
 {
+    /// <summary>
+    /// Creates a GET request carrying the MAC address in the cookie, as expected by
+    /// Stalker middleware (the token alone is not enough on most portals).
+    /// </summary>
+    public static HttpRequestMessage CreateGetRequest(string uri, string? mac)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        if (!string.IsNullOrWhiteSpace(mac))
+        {
+            request.Headers.TryAddWithoutValidation("Cookie", $"mac={mac.Trim()}; stb_lang=en;");
+        }
+
+        return request;
+    }
+
     public static string BuildApiBase(string portalUrl)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(portalUrl);

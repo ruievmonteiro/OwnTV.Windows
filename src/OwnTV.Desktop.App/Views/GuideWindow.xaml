@@ -29,6 +29,8 @@
                         <TextBox x:Name="PortalBox" Height="26" Margin="0,4,0,0" />
                         <TextBlock Margin="0,8,0,0" Text="Token (opcional)" />
                         <TextBox x:Name="TokenBox" Height="26" Margin="0,4,0,0" />
+                        <TextBlock Margin="0,8,0,0" Text="MAC (ex.: 00:1A:2B:3C:4D:5E)" />
+                        <TextBox x:Name="MacBox" Height="26" Margin="0,4,0,0" />
                         <TextBlock Margin="0,8,0,0" Text="Mapa de canais (tvg-id=idDoStalker;...)" />
                         <TextBox x:Name="ChannelMapBox" Height="26" Margin="0,4,0,0" />
                         <TextBlock Margin="0,8,0,0" Text="Template do stream (opcional: {portal}, {id}, {token})" />

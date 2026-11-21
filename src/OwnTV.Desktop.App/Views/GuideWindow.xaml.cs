@@ -33,6 +33,7 @@ public partial class GuideWindow : Window
         var settings = await _services.EpgSettingsStore.LoadAsync();
         PortalBox.Text = settings.PortalUrl ?? string.Empty;
         TokenBox.Text = settings.Token ?? string.Empty;
+        MacBox.Text = settings.Mac ?? string.Empty;
         ChannelMapBox.Text = settings.ChannelMap ?? string.Empty;
         StreamTemplateBox.Text = settings.StreamTemplate ?? string.Empty;
 
@@ -111,7 +112,8 @@ public partial class GuideWindow : Window
         PortalBox.Text.Trim(),
         TokenBox.Text.Trim(),
         ChannelMapBox.Text.Trim(),
-        StreamTemplateBox.Text.Trim());
+        StreamTemplateBox.Text.Trim(),
+        MacBox.Text.Trim());
 
     private async void OnSaveSettings(object sender, RoutedEventArgs e)
     {

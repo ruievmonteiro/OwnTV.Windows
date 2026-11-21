@@ -68,7 +68,10 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
             {
                 ct.ThrowIfCancellationRequested();
                 var uri = BuildUri(_options.PortalUrl!, channelId, period, _options.Token);
-                var xml = await _http.GetStringAsync(uri, ct).ConfigureAwait(false);
+                using var httpRequest = StalkerUris.CreateGetRequest(uri, _options.Mac);
+                using var response = await _http.SendAsync(httpRequest, ct).ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+                var xml = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
 
                 foreach (var programme in StalkerEpgParser.Parse(xml))
                 {

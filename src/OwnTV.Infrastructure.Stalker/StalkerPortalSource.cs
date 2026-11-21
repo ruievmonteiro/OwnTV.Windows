@@ -24,7 +24,10 @@ public sealed class StalkerPortalSource : IStalkerPortalSource
         EnsureConfigured();
 
         var uri = StalkerUris.BuildChannelsUri(_options.PortalUrl!, _options.Token);
-        var payload = await _http.GetStringAsync(uri, ct).ConfigureAwait(false);
+        using var request = StalkerUris.CreateGetRequest(uri, _options.Mac);
+        using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         var reverseMap = _options.ChannelIds
             .GroupBy(pair => pair.Value, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First().Key, StringComparer.Ordinal);
@@ -44,7 +47,8 @@ public sealed class StalkerPortalSource : IStalkerPortalSource
 
         var uri = StalkerUris.BuildStreamUri(
             _options.PortalUrl!, channelId, _options.Token, _options.StreamTemplate);
-        using var response = await _http.GetAsync(uri, ct).ConfigureAwait(false);
+        using var request = StalkerUris.CreateGetRequest(uri, _options.Mac);
+        using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
         var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);

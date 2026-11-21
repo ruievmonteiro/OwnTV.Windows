@@ -83,7 +83,8 @@ The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
 
 ## Stalker live channels (M4.1)
 
-- **Ficheiro → Importar canais do Stalker…** (or **Importar canais** in the guide settings) fetches `get_all_channels`, creates a `stalker` source and writes categories/channels through the same `CatalogWriter` used by M3U.
+- **Ficheiro → Importar canais do Stalker…** opens a credentials dialog (portal URL, MAC, optional token/map/template) before importing. **Importar canais** in the guide settings uses the inline fields and requires the same MAC. Both save the settings and then fetch `get_all_channels`, creating a `stalker` source through the same `CatalogWriter` used by M3U.
+- The MAC is sent as a `Cookie: mac=<MAC>; stb_lang=en;` header on every portal request (EPG, channel list and stream resolution), because Stalker middleware identifies subscribers by MAC — the token alone is not enough.
 - Channel identity is `{epgKey}#{SHA256(portal + '\n' + channelId)[0..8]}`. The `epgKey` comes from the existing `tvg-id=stalkerChannelId` map, so live channels and M4 programmes share the same guide.
 - `channels.stream_url` stores the stable reference `stalker:{channelId}` — not an expiring portal URL. `IPlaybackUrlResolver` resolves it on double-click (30-second in-memory cache) and passes the portal origin as `Referer`.
 - **Template do stream** in the guide settings is optional. Default is `{portal}/server/api/?action=get_stream&channel_id={id}&token={token}`; vendor variants can use `{portal}`, `{id}` and `{token}` placeholders.

@@ -90,7 +90,7 @@ public sealed class StalkerEpgTests
         var handler = new FakePortalHandler(today);
         using var http = new HttpClient(handler);
         var options = new StalkerEpgOptions(
-            "http://portal", "token", "news=chan1");
+            "http://portal", "token", "news=chan1", "", "00:1A:2B:3C:4D:5E");
         using var source = new StalkerEpgSource(options, http);
 
         var batch = await source.FetchAsync(
@@ -98,6 +98,8 @@ public sealed class StalkerEpgTests
             CancellationToken.None);
 
         Assert.Equal(6, handler.Requests.Count); // 2 channels x 3 periods
+        Assert.All(handler.Cookies, value =>
+            Assert.Equal("mac=00:1A:2B:3C:4D:5E; stb_lang=en;", value));
         Assert.Equal(2, batch.Programmes.Count);
 
         var news = Assert.Single(batch.Programmes, p => p.ChannelKey == "news");
@@ -112,12 +114,16 @@ public sealed class StalkerEpgTests
     private sealed class FakePortalHandler(DateTimeOffset today) : HttpMessageHandler
     {
         internal List<Uri> Requests { get; } = [];
+        internal List<string?> Cookies { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
             Requests.Add(request.RequestUri!);
+            Cookies.Add(request.Headers.TryGetValues("Cookie", out var values)
+                ? values.FirstOrDefault()
+                : null);
             var channel = QueryValue(request.RequestUri!, "channel_id");
             var xml = channel switch
             {

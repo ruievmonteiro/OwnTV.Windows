@@ -10,6 +10,7 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
     private const string TokenKey = "epg.token";
     private const string ChannelMapKey = "epg.channelMap";
     private const string StreamTemplateKey = "epg.streamTemplate";
+    private const string MacKey = "epg.mac";
 
     private readonly StorageDatabase _database = database;
 
@@ -30,7 +31,8 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
             values.GetValueOrDefault(PortalUrlKey),
             values.GetValueOrDefault(TokenKey),
             values.GetValueOrDefault(ChannelMapKey, string.Empty),
-            values.GetValueOrDefault(StreamTemplateKey, string.Empty));
+            values.GetValueOrDefault(StreamTemplateKey, string.Empty),
+            values.GetValueOrDefault(MacKey, string.Empty));
     }
 
     public async Task SaveAsync(EpgSettings settings, CancellationToken ct = default)
@@ -73,7 +75,8 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
                      (PortalUrlKey, portal ?? string.Empty),
                      (TokenKey, settings.Token?.Trim() ?? string.Empty),
                      (ChannelMapKey, settings.ChannelMap?.Trim() ?? string.Empty),
-                     (StreamTemplateKey, streamTemplate)
+                     (StreamTemplateKey, streamTemplate),
+                     (MacKey, settings.Mac?.Trim() ?? string.Empty)
                  })
         {
             key.Value = name;
