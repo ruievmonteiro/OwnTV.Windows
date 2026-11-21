@@ -12,6 +12,7 @@ public partial class PlayerWindow : Window
     private readonly ResolvedPlayback _playback;
     private readonly IDisposable _subscription;
     private bool _opened;
+    private string? _reportedError;
 
     public PlayerWindow(Channel channel, string displayName, ResolvedPlayback? playback = null)
         : this(playback ?? new ResolvedPlayback(channel.StreamUrl, null, null), displayName)
@@ -58,8 +59,56 @@ public partial class PlayerWindow : Window
         }
         catch (Exception ex)
         {
+            AppLogger.Log("Falha ao iniciar reprodução", ex);
+            PlaybackStatus.Text = $"Erro: {ex.Message}";
             MessageBox.Show(this, ex.Message, "Falha de reprodução", MessageBoxButton.OK, MessageBoxImage.Error);
-            Close();
+        }
+    }
+
+    private async void OnPause(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var pause = PauseButton.Content is "Pausa";
+            await _player.SetPausedAsync(pause, CancellationToken.None);
+            PauseButton.Content = pause ? "Continuar" : "Pausa";
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Falha ao pausar", ex);
+            PlaybackStatus.Text = $"Erro: {ex.Message}";
+        }
+    }
+
+    private async void OnStop(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            await _player.StopAsync(CancellationToken.None);
+            PlaybackStatus.Text = "Parado.";
+            PauseButton.Content = "Pausa";
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Falha ao parar", ex);
+            PlaybackStatus.Text = $"Erro: {ex.Message}";
+        }
+    }
+
+    private async void OnVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        try
+        {
+            await _player.SetVolumeAsync(e.NewValue, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Falha ao definir volume", ex);
         }
     }
 
@@ -67,9 +116,26 @@ public partial class PlayerWindow : Window
     {
         Dispatcher.Invoke(() =>
         {
-            PlaybackStatus.Text = state.Error is not null
-                ? $"Erro: {state.Error}"
-                : $"{state.Position:hh\\:mm\\:ss} / {state.Duration:hh\\:mm\\:ss}";
+            if (state.Error is not null)
+            {
+                if (!string.Equals(state.Error, _reportedError, StringComparison.Ordinal))
+                {
+                    AppLogger.Log(state.Error);
+                    _reportedError = state.Error;
+                }
+
+                PlaybackStatus.Text = $"Erro: {state.Error}";
+            }
+            else if (state.Duration <= TimeSpan.Zero)
+            {
+                PlaybackStatus.Text = state.IsPlaying ? "Em direto" : "Em direto · parado";
+            }
+            else
+            {
+                PlaybackStatus.Text = $"{state.Position:hh\\:mm\\:ss} / {state.Duration:hh\\:mm\\:ss}";
+            }
+
+            PauseButton.Content = state.IsPaused ? "Continuar" : "Pausa";
         });
     }
 

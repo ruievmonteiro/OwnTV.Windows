@@ -8,6 +8,7 @@ namespace OwnTV.Desktop.App.Views;
 public partial class GuideWindow : Window
 {
     private readonly AppServices _services;
+    private DateTimeOffset? _lastUpdated;
 
     public GuideWindow(AppServices services)
     {
@@ -39,14 +40,14 @@ public partial class GuideWindow : Window
 
         var keys = await _services.Channels.ListEpgKeysAsync();
         ChannelCombo.ItemsSource = keys;
-        if (keys.Count > 0)
-        {
-            ChannelCombo.SelectedIndex = 0;
-        }
-        else
+        if (keys.Count == 0)
         {
             StatusText.Text = "Importa uma playlist com tvg-id para ver a programação.";
+            return;
         }
+
+        _lastUpdated = await _services.EpgStore.LastUpdatedAsync();
+        ChannelCombo.SelectedIndex = 0;
     }
 
     private async void OnLoad(object sender, RoutedEventArgs e) => await LoadProgrammesAsync();
@@ -79,27 +80,48 @@ public partial class GuideWindow : Window
             }
 
             ProgrammeList.ItemsSource = items;
-            StatusText.Text = $"{items.Count} programa(s) · {key ?? "todos os canais"} · {from:dd/MM/yyyy}";
+            var updated = _lastUpdated is null
+                ? "guia ainda não atualizado"
+                : $"guia atualizado a {_lastUpdated.Value.ToLocalTime():dd/MM HH:mm}";
+            StatusText.Text = items.Count == 0
+                ? $"Sem programas para {key ?? "todos os canais"} a {from:dd/MM/yyyy} · {updated}."
+                : $"{items.Count} programa(s) · {key ?? "todos os canais"} · {from:dd/MM/yyyy} · {updated}.";
         }
         catch (Exception ex)
         {
+            AppLogger.Log("Falha ao carregar guia", ex);
             StatusText.Text = $"Falha ao carregar guia: {ex.Message}";
         }
     }
 
     private async void OnRefresh(object sender, RoutedEventArgs e)
     {
+        var settings = CurrentSettings();
+        if (string.IsNullOrWhiteSpace(settings.PortalUrl))
+        {
+            StatusText.Text = "Indica o endereço do portal Stalker na configuração antes de atualizar.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(settings.Mac))
+        {
+            StatusText.Text = "Indica o MAC do portal Stalker na configuração antes de atualizar.";
+            return;
+        }
+
         StatusText.Text = "A atualizar do Stalker…";
         IsEnabled = false;
         try
         {
             var result = await Task.Run(
                 () => _services.RefreshEpgAsync(Day, Day.AddDays(1), CancellationToken.None));
+            _lastUpdated = await _services.EpgStore.LastUpdatedAsync();
             await LoadProgrammesAsync();
             StatusText.Text = $"Atualizado: {result.Programmes} programa(s) de {result.Channels} canal(is).";
         }
         catch (Exception ex)
         {
+            AppLogger.Log("Falha ao atualizar EPG", ex);
             StatusText.Text = $"Falha na atualização: {ex.Message}";
         }
         finally
@@ -124,12 +146,26 @@ public partial class GuideWindow : Window
         }
         catch (Exception ex)
         {
+            AppLogger.Log("Falha ao guardar configuração do portal", ex);
             StatusText.Text = $"Falha ao guardar configuração: {ex.Message}";
         }
     }
 
     private async void OnImportChannels(object sender, RoutedEventArgs e)
     {
+        var settings = CurrentSettings();
+        if (string.IsNullOrWhiteSpace(settings.PortalUrl))
+        {
+            StatusText.Text = "Indica o endereço do portal Stalker na configuração antes de importar.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(settings.Mac))
+        {
+            StatusText.Text = "Indica o MAC do portal Stalker na configuração antes de importar.";
+            return;
+        }
+
         StatusText.Text = "A importar canais do Stalker…";
         IsEnabled = false;
         try
@@ -142,6 +178,7 @@ public partial class GuideWindow : Window
         }
         catch (Exception ex)
         {
+            AppLogger.Log("Falha ao importar canais do Stalker a partir do guia", ex);
             StatusText.Text = $"Falha ao importar canais: {ex.Message}";
         }
         finally

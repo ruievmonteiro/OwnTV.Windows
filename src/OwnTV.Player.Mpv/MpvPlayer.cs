@@ -70,15 +70,38 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
 
             _hasFile = true;
             _error = null;
+            SetProperty("pause", "no");
         }
 
-        return Task.Run(() => Check(Command("loadfile", request.Url, "replace"), "loadfile"), ct);
+        return Task.Run(() =>
+        {
+            var result = request.StartPositionSeconds is > 0
+                ? Command(
+                    "loadfile", request.Url, "replace", "-1",
+                    "start=" + request.StartPositionSeconds.Value.ToString(CultureInfo.InvariantCulture))
+                : Command("loadfile", request.Url, "replace");
+            Check(result, "loadfile");
+        }, ct);
     }
 
     public Task StopAsync(CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         return Task.Run(() => Command("stop"), ct);
+    }
+
+    public Task SetPausedAsync(bool paused, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return Task.Run(() => SetProperty("pause", paused ? "yes" : "no"), ct);
+    }
+
+    public Task SeekAsync(long seconds, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return Task.Run(
+            () => Check(Command("seek", seconds.ToString(CultureInfo.InvariantCulture), "relative"), "seek"),
+            ct);
     }
 
     public Task SetVolumeAsync(double volume, CancellationToken ct)
@@ -182,6 +205,9 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     lock (_gate)
                     {
                         _hasFile = false;
+                        var reason = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 0);
+                        var error = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 4);
+                        _error = MpvPlaybackError.FromEndFile(reason, error);
                     }
 
                     PublishState();

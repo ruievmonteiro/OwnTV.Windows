@@ -185,11 +185,14 @@ public partial class MainWindow : Window
 
         IsEnabled = false;
         StatusText.Text = "A importar canais do Stalker…";
+        LoadingOverlay.Visibility = Visibility.Visible;
+        LoadingText.Text = "A contactar o portal Stalker…";
         try
         {
             if (credentials.ClearChannels)
             {
                 StatusText.Text = "A limpar canais existentes…";
+                LoadingText.Text = "A limpar canais existentes…";
                 await Task.Run(() => _services.ClearChannelsAsync(CancellationToken.None));
             }
 
@@ -205,12 +208,14 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            AppLogger.Log("Falha ao importar canais Stalker", ex);
             StatusText.Text = $"Falha ao importar canais Stalker: {ex.Message}";
             MessageBox.Show(this, ex.Message, "Falha no portal Stalker", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
             IsEnabled = true;
+            LoadingOverlay.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -229,6 +234,8 @@ public partial class MainWindow : Window
 
         IsEnabled = false;
         StatusText.Text = "A limpar canais…";
+        LoadingOverlay.Visibility = Visibility.Visible;
+        LoadingText.Text = "A limpar canais…";
         try
         {
             var removed = await Task.Run(() => _services.ClearChannelsAsync(CancellationToken.None));
@@ -240,12 +247,14 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            AppLogger.Log("Falha ao limpar canais", ex);
             StatusText.Text = $"Falha ao limpar canais: {ex.Message}";
             MessageBox.Show(this, ex.Message, "Falha ao limpar canais", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
             IsEnabled = true;
+            LoadingOverlay.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -295,6 +304,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            AppLogger.Log("Falha ao importar backup", ex);
             StatusText.Text = $"Falha ao importar backup: {ex.Message}";
             MessageBox.Show(this, ex.Message, "Falha no backup", MessageBoxButton.OK, MessageBoxImage.Error);
         }
@@ -335,6 +345,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            AppLogger.Log("Falha ao exportar backup", ex);
             StatusText.Text = $"Falha ao exportar backup: {ex.Message}";
             MessageBox.Show(this, ex.Message, "Falha no backup", MessageBoxButton.OK, MessageBoxImage.Error);
         }
@@ -377,6 +388,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            AppLogger.Log("Falha na importação de playlist", ex);
             StatusText.Text = $"Falha na importação: {ex.Message}";
             MessageBox.Show(this, ex.Message, "Falha na importação", MessageBoxButton.OK, MessageBoxImage.Error);
         }
@@ -414,6 +426,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            AppLogger.Log("Falha ao resolver stream Stalker", ex);
             StatusText.Text = $"Falha ao resolver stream: {ex.Message}";
             MessageBox.Show(this, ex.Message, "Falha de reprodução", MessageBoxButton.OK, MessageBoxImage.Error);
         }

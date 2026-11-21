@@ -18,6 +18,10 @@ public partial class App : WpfApplication
     {
         base.OnStartup(e);
 
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+
         var database = new StorageDatabase(Path.Combine(GetDataDirectory(), "owntv.db"));
 
         try
@@ -27,6 +31,7 @@ public partial class App : WpfApplication
         }
         catch (Exception ex)
         {
+            AppLogger.Log("Falha ao migrar a base de dados", ex);
             MessageBox.Show(
                 $"Não foi possível preparar a base de dados:\n\n{ex.Message}",
                 "OwnTV",
@@ -69,6 +74,28 @@ public partial class App : WpfApplication
                 services.IsExiting = true;
                 Shutdown();
             });
+    }
+
+    private void OnDispatcherUnhandledException(
+        object sender,
+        System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
+    {
+        AppLogger.Log("Exceção não tratada na interface", e.Exception);
+        MessageBox.Show(
+            $"Ocorreu um erro inesperado:\n\n{e.Exception.Message}",
+            "OwnTV",
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
+        e.Handled = true;
+    }
+
+    private static void OnUnhandledException(object sender, UnhandledExceptionEventArgs e) =>
+        AppLogger.Log("Exceção não tratada no processo", e.ExceptionObject as Exception);
+
+    private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        AppLogger.Log("Tarefa sem observação de exceção", e.Exception);
+        e.SetObserved();
     }
 
     protected override void OnExit(ExitEventArgs e)

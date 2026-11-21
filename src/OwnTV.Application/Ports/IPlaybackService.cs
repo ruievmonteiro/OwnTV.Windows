@@ -25,5 +25,7 @@ public interface IPlaybackService
     IObservable<PlaybackState> State { get; }
     Task OpenAsync(PlaybackRequest request, CancellationToken ct);
     Task StopAsync(CancellationToken ct);
+    Task SetPausedAsync(bool paused, CancellationToken ct);
+    Task SeekAsync(long seconds, CancellationToken ct);
     Task SetVolumeAsync(double volume, CancellationToken ct);
 }

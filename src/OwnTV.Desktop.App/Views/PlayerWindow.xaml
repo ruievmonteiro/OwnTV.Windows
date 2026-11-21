@@ -18,6 +18,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <TextBlock x:Name="ChannelTitle"
@@ -26,8 +27,17 @@
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" />
 
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="PauseButton" Content="Pausa" Width="52" Height="26"
+                            Margin="0,0,6,0" Click="OnPause" />
+                    <Button Content="Parar" Width="52" Height="26"
+                            Margin="0,0,10,0" Click="OnStop" />
+                    <Slider x:Name="VolumeSlider" Width="90" Minimum="0" Maximum="150"
+                            Value="100" VerticalAlignment="Center" ValueChanged="OnVolumeChanged" />
+                </StackPanel>
+
                 <TextBlock x:Name="PlaybackStatus"
-                           Grid.Column="1"
+                           Grid.Column="2"
                            Foreground="#BBBBBB"
                            Margin="12,0"
                            VerticalAlignment="Center" />

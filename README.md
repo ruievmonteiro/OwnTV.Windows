@@ -12,7 +12,7 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 | M3 | `.own` backup codec (encryption, assets, file I/O) | done |
 | M4 | EPG / catch-up (Stalker XMLTV) | done |
 | M4.1 | Stalker live channels + stream resolution | done |
-| M5 | Polish, installer, updates | |
+| M5 | Polish, installer, updates | polish done; installer/updates pending |
 
 ## Layout
 
@@ -40,6 +40,7 @@ dotnet test --project tests\OwnTV.Infrastructure.Storage.Tests\OwnTV.Infrastruct
 dotnet test --project tests\OwnTV.Sync.Local.Tests\OwnTV.Sync.Local.Tests.csproj
 dotnet test --project tests\OwnTV.Backup.Own.Tests\OwnTV.Backup.Own.Tests.csproj
 dotnet test --project tests\OwnTV.Infrastructure.Stalker.Tests\OwnTV.Infrastructure.Stalker.Tests.csproj
+dotnet test --project tests\OwnTV.Player.Mpv.Tests\OwnTV.Player.Mpv.Tests.csproj
 ```
 
 The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
@@ -89,6 +90,12 @@ The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
 - `channels.stream_url` stores `stalker:{channelId}\nffmpeg {portalCmd}` — the stable reference plus the portal command needed by `create_link`. The command is hidden in the channel list; `IPlaybackUrlResolver` calls `create_link` on every double-click because the resulting `play_token` is single-use. The player must send the returned `UserAgent`/`Referer` to mpv (`user-agent`/`referrer` options) or the CDN replies with HTTP 401. The old **Template do stream** field is kept for compatibility but is no longer used.
 - **Ficheiro → Limpar canais existentes…** (or the dialog checkbox) removes all local channels, categories and sources in one transaction after confirmation; settings and cached EPG rows are kept. Sync may restore channels from a peer, so disable auto-sync first when clearing permanently.
 - Stalker channels are local catalog rows (not synced facts); re-importing replaces that source. No schema migration was needed.
+
+## Player and UX polish (M5)
+
+- The player window has **Pausa/Continuar**, **Parar** and a volume slider (0–150). Live streams show **Em direto** instead of `00:00:00 / 00:00:00`; VOD/catch-up keeps the position/duration display.
+- libmpv `end_file` errors are mapped to Portuguese messages and shown in the player; `IPlaybackService` now exposes `SetPausedAsync` and `SeekAsync`. Errors and unhandled exceptions are appended to `%LOCALAPPDATA%\OwnTV\erros.log` (rotated at 512 KB).
+- Stalker/playlist/backup imports, channel clearing and EPG refresh show progress overlays and actionable validation messages (missing portal URL/MAC, empty guide, last guide update time).
 
 Headless switches (useful for seeds and perf checks):
 
