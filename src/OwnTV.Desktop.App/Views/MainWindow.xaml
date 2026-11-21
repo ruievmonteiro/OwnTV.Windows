@@ -28,7 +28,8 @@
             <Border Padding="4,2" AutomationProperties.Name="{Binding Name}">
                 <StackPanel Orientation="Horizontal">
                     <Image Width="20" Height="20" Margin="0,0,8,0" Stretch="Uniform"
-                           local:ChannelLogo.Request="{Binding}" />
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           local:ChannelLogo.Request="{Binding Logo}" />
                     <TextBlock Text="{Binding Name}" Width="352" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding Kind}" Width="56" VerticalAlignment="Center"
                                Foreground="{StaticResource MutedTextBrush}" />

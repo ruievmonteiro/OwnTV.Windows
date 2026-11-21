@@ -43,7 +43,7 @@ public sealed record LogoRequest(string? Url, string Name);
 /// <summary>Monogram shown while a logo loads, or when the URL is missing/invalid.</summary>
 public static class ChannelLogoFallback
 {
-    private const int Size = 48;
+    private const int Size = 128;
 
     private static readonly Brush[] Palette =
     [
@@ -68,7 +68,7 @@ public static class ChannelLogoFallback
         {
             Text = label,
             Foreground = Brushes.White,
-            FontSize = 20,
+            FontSize = 52,
             FontWeight = FontWeights.SemiBold,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
@@ -201,7 +201,8 @@ public static class ChannelLogoCache
         return image;
     }
 
-    private const int Size = 48;
+    // The overlay renders logos at 120px; decoding at 48px made them visibly soft.
+    private const int Size = 128;
 }
 
 /// <summary>Attached behavior that lazily loads a logo for any visible WPF Image.</summary>

@@ -9,8 +9,8 @@
         KeyDown="OnKeyDown">
     <Window.Resources>
         <Style x:Key="OverlayIconButton" TargetType="{x:Type Button}" BasedOn="{StaticResource OverlayButton}">
-            <Setter Property="Width" Value="68" />
-            <Setter Property="Height" Value="68" />
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0,0,8,0" />
         </Style>
@@ -87,7 +87,8 @@
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0">
                             <Image x:Name="ChannelLogoImage"
-                                   Width="120" Height="120" Margin="0,0,10,0" Stretch="Uniform" />
+                                   Width="120" Height="120" Margin="0,0,10,0" Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="HighQuality" />
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock x:Name="ChannelTitle"
                                            Foreground="White"

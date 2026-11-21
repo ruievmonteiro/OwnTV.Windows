@@ -37,5 +37,7 @@ public sealed class ChannelNode(Channel channel, string categoryName)
 
     public string? LogoUrl => Channel.LogoUrl;
 
+    public LogoRequest Logo { get; } = new(channel.LogoUrl, channel.Name);
+
     public string StreamUrl => Channel.StreamUrl.Split('\n')[0];
 }
