@@ -34,6 +34,68 @@ public sealed class StalkerPortalSourceTests
     }
 
     [Fact]
+    public async Task ListChannelsAsync_UsesPortalGenresAsCategories()
+    {
+        var handler = new RecordingHandler(request =>
+            request.RequestUri!.Query.Contains("action=get_genres")
+                ? """
+                  {"js":{"data":[{"id":"2","title":"Notícias"},{"id":"5","title":"Desporto"}]}}
+                  """
+                : """
+                  {"js":{"data":[
+                    {"id":"1","name":"Canal A","tv_genre_id":"2","cmd":"ffmpeg http://localhost/ch/1_"},
+                    {"id":"2","name":"Canal B","tv_genre_id":"5","cmd":"ffmpeg http://localhost/ch/2_"}
+                  ]}}
+                  """);
+        using var http = new HttpClient(handler);
+        using var source = new StalkerPortalSource(
+            new StalkerEpgOptions("http://portal", "token"), http);
+
+        var channels = await source.ListChannelsAsync(CancellationToken.None);
+
+        Assert.Equal(new[] { "Notícias", "Desporto" }, channels.Select(c => c.CategoryName).ToArray());
+        Assert.Contains("action=get_genres", handler.Requests[0].RequestUri!.ToString());
+    }
+
+    [Fact]
+    public async Task ListChannelsAsync_FallsBackToGenresStringWhenGenresAreUnavailable()
+    {
+        var handler = new RecordingHandler(request =>
+            request.RequestUri!.Query.Contains("action=get_genres")
+                ? """{"js":{"data":[]}}"""
+                : """
+                  {"js":{"data":[{"id":"1","name":"Canal A","genres_str":"General","cmd":"http://ch/1_"}]}}
+                  """);
+        using var http = new HttpClient(handler);
+        using var source = new StalkerPortalSource(
+            new StalkerEpgOptions("http://portal", "token"), http);
+
+        var channels = await source.ListChannelsAsync(CancellationToken.None);
+
+        Assert.Equal("General", Assert.Single(channels).CategoryName);
+    }
+
+    [Fact]
+    public void Parser_ResolvesCategoriesFromGenreMap()
+    {
+        const string json = """
+            {"js":{"data":[
+              {"id":"1","name":"A","tv_genre_id":"2","cmd":"x"},
+              {"id":"2","name":"B","cat_id":[5,9],"cmd":"x"},
+              {"id":"3","name":"C","genres_str":"General, Extra","cmd":"x"}
+            ]}}
+            """;
+        var genres = StalkerChannelParser.ParseGenres(
+            """{"js":{"data":[{"id":2,"title":"Notícias"},{"id":"5","title":"Desporto"}]}}""");
+
+        var channels = StalkerChannelParser.Parse(json, null, genres);
+
+        Assert.Equal("Notícias", channels[0].CategoryName);
+        Assert.Equal("Desporto", channels[1].CategoryName);
+        Assert.Equal("General", channels[2].CategoryName);
+    }
+
+    [Fact]
     public void BuildStreamUri_UsesLoadPhpAndEscapesCmd()
     {
         var uri = StalkerUris.BuildStreamUri("http://portal/c/", "ffmpeg http://localhost/ch/1_");
@@ -64,7 +126,8 @@ public sealed class StalkerPortalSourceTests
         Assert.Equal("news", channel.EpgKey);
         Assert.Equal("chan1", channel.Id);
         Assert.Equal("http://portal/c", source.PortalUrl);
-        var request = Assert.Single(handler.Requests);
+        Assert.Equal(2, handler.Requests.Count);
+        var request = handler.Requests.Single(r => r.RequestUri!.Query.Contains("action=get_all_channels"));
         Assert.Contains("action=get_all_channels", request.RequestUri!.ToString());
         Assert.Contains("mac=00:1A:2B:3C:4D:5E", Cookie(request));
         Assert.Contains("token=token", Cookie(request));
@@ -100,7 +163,7 @@ public sealed class StalkerPortalSourceTests
 
         await source.ListChannelsAsync(CancellationToken.None);
 
-        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal(3, handler.Requests.Count);
         Assert.Contains("action=handshake", handler.Requests[0].RequestUri!.ToString());
         Assert.Contains("token=fresh", Cookie(handler.Requests[1]));
         Assert.Contains("mac=00:1A:2B:3C:4D:5E", Cookie(handler.Requests[1]));

@@ -20,9 +20,29 @@ public sealed class StalkerPortalSource : IStalkerPortalSource, IDisposable
 
     public async Task<IReadOnlyList<StalkerChannel>> ListChannelsAsync(CancellationToken ct = default)
     {
+        var genres = await LoadGenresAsync(ct).ConfigureAwait(false);
         var body = await _client.GetStringAsync(StalkerUris.BuildChannelsUri(_client.PortalUrl), ct)
             .ConfigureAwait(false);
-        return StalkerChannelParser.Parse(body, _client.ChannelIds);
+        return StalkerChannelParser.Parse(body, _client.ChannelIds, genres);
+    }
+
+    /// <summary>
+    /// Genre titles are the portal's category names. Some portals omit or reject
+    /// <c>get_genres</c>, so channel import must still succeed with its inline fallback.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, string>> LoadGenresAsync(CancellationToken ct)
+    {
+        try
+        {
+            var body = await _client
+                .GetStringAsync(StalkerUris.BuildGenresUri(_client.PortalUrl), ct)
+                .ConfigureAwait(false);
+            return StalkerChannelParser.ParseGenres(body);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+        }
     }
 
     public async Task<string> ResolveStreamUrlAsync(
