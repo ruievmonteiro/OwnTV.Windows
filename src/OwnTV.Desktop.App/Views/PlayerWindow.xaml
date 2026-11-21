@@ -38,17 +38,14 @@
 
         <Popup x:Name="ControlOverlay"
                PlacementTarget="{Binding ElementName=VideoHost}"
-               Placement="Relative"
+               Placement="Bottom"
                HorizontalOffset="0"
-               VerticalOffset="0"
+               VerticalOffset="-84"
                StaysOpen="True"
                AllowsTransparency="True"
-               Width="{Binding ActualWidth, ElementName=VideoHost}"
-               Height="{Binding ActualHeight, ElementName=VideoHost}">
+               Width="{Binding ActualWidth, ElementName=VideoHost}">
             <Grid x:Name="OverlaySurface"
                   Background="Transparent"
-                  MouseMove="OnOverlayMouseMove"
-                  MouseLeftButtonDown="OnOverlayMouseLeftButtonDown"
                   KeyDown="OnOverlayKeyDown">
                 <Border x:Name="ControlBar" Height="84" Padding="18,0" VerticalAlignment="Bottom">
                     <Border.Background>

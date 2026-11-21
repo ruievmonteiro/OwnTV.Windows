@@ -1,11 +1,11 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Threading;
-using MouseButtonEventArgs = System.Windows.Input.MouseButtonEventArgs;
-using MouseEventArgs = System.Windows.Input.MouseEventArgs;
+using Point = System.Windows.Point;
 using OwnTV.Application;
 using OwnTV.Application.Ports;
 using OwnTV.Core.Domain;
+using OwnTV.Desktop.App.Interop;
 using OwnTV.Player.Mpv;
 
 namespace OwnTV.Desktop.App.Views;
@@ -18,6 +18,8 @@ public partial class PlayerWindow : Window
     private readonly ResolvedPlayback _playback;
     private readonly IDisposable _subscription;
     private readonly DispatcherTimer _overlayIdleTimer = new();
+    private readonly DispatcherTimer _mousePollTimer = new();
+    private Point _lastCursor;
     private bool _opened;
     private bool _paused;
     private bool _stopped;
@@ -51,11 +53,15 @@ public partial class PlayerWindow : Window
         ChannelTitle.Text = title;
         ChannelLogo.SetRequest(ChannelLogoImage, new LogoRequest(logoUrl, title));
 
-        VideoHost.Child = new MpvHost(_player);
+        var host = new MpvHost(_player);
+        host.VideoDoubleClicked += (_, _) => ToggleFullscreen();
+        VideoHost.Child = host;
         _subscription = _player.State.Subscribe(OnPlaybackState);
 
         _overlayIdleTimer.Interval = OverlayIdleDelay;
         _overlayIdleTimer.Tick += (_, _) => HideOverlayIfIdle();
+        _mousePollTimer.Interval = TimeSpan.FromMilliseconds(120);
+        _mousePollTimer.Tick += OnMousePoll;
 
         Loaded += OnLoaded;
         LocationChanged += RepositionOverlay;
@@ -89,32 +95,30 @@ public partial class PlayerWindow : Window
         }
     }
 
-    private void OnOverlayMouseMove(object sender, MouseEventArgs e) => ShowOverlay();
-
-    private void OnOverlayMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    private void OnMousePoll(object? sender, EventArgs e)
     {
-        if (e.ClickCount != 2)
+        if (!NativeMethods.GetCursorPos(out var pos))
         {
             return;
         }
 
-        // Double-clicking a control must not toggle fullscreen.
-        if (e.OriginalSource is DependencyObject source && ControlBar.IsAncestorOf(source))
+        var cursor = new Point(pos.X, pos.Y);
+        if (cursor == _lastCursor)
         {
             return;
         }
 
-        e.Handled = true;
-        if (_fullscreen)
+        _lastCursor = cursor;
+        if (WindowState == WindowState.Minimized)
         {
-            ExitFullscreen();
-        }
-        else
-        {
-            EnterFullscreen();
+            return;
         }
 
-        ShowOverlay();
+        var local = PointFromScreen(cursor);
+        if (local.X >= 0 && local.Y >= 0 && local.X <= ActualWidth && local.Y <= ActualHeight)
+        {
+            ShowOverlay();
+        }
     }
 
     private void ShowOverlay()
@@ -134,6 +138,20 @@ public partial class PlayerWindow : Window
 
         ControlBar.Visibility = Visibility.Collapsed;
         _overlayIdleTimer.Stop();
+    }
+
+    private void ToggleFullscreen()
+    {
+        if (_fullscreen)
+        {
+            ExitFullscreen();
+        }
+        else
+        {
+            EnterFullscreen();
+        }
+
+        ShowOverlay();
     }
 
     private void EnterFullscreen()
@@ -171,6 +189,12 @@ public partial class PlayerWindow : Window
         _opened = true;
         ControlOverlay.IsOpen = true;
         RepositionOverlay(this, EventArgs.Empty);
+        if (NativeMethods.GetCursorPos(out var pos))
+        {
+            _lastCursor = new Point(pos.X, pos.Y);
+        }
+
+        _mousePollTimer.Start();
         ShowOverlay();
 
         try
@@ -332,6 +356,7 @@ public partial class PlayerWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _overlayIdleTimer.Stop();
+        _mousePollTimer.Stop();
         _subscription.Dispose();
         _player.Dispose();
         base.OnClosed(e);
