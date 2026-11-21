@@ -228,7 +228,10 @@ public partial class GuideWindow : Window
             return;
         }
 
-        var player = new PlayerWindow(item.Programme.CatchupUrl, $"{item.Title} · {item.TimeRange}")
+        var player = new PlayerWindow(
+            item.Programme.CatchupUrl,
+            $"{item.Title} · {item.TimeRange}",
+            _services.OverlaySettings)
         {
             Owner = this
         };

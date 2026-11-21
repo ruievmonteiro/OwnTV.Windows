@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Threading;
@@ -5,6 +6,7 @@ using Point = System.Windows.Point;
 using OwnTV.Application;
 using OwnTV.Application.Ports;
 using OwnTV.Core.Domain;
+using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Interop;
 using OwnTV.Player.Mpv;
 
@@ -23,6 +25,8 @@ public partial class PlayerWindow : Window
     private readonly IDisposable _subscription;
     private readonly DispatcherTimer _overlayIdleTimer = new();
     private readonly DispatcherTimer _mousePollTimer = new();
+    private readonly DispatcherTimer _clockTimer = new();
+    private readonly OverlayPreferences _overlayPreferences;
     private nint _mouseHook;
     private NativeMethods.LowLevelMouseProc? _mouseHookProc;
     private Point _lastCursor;
@@ -39,21 +43,34 @@ public partial class PlayerWindow : Window
     private double _restoreHeight;
     private string? _reportedError;
 
-    public PlayerWindow(Channel channel, string displayName, ResolvedPlayback? playback = null)
-        : this(playback ?? new ResolvedPlayback(channel.StreamUrl, null, null), displayName, channel.LogoUrl)
+    public PlayerWindow(
+        Channel channel,
+        string displayName,
+        ResolvedPlayback? playback = null,
+        OverlayPreferences? overlayPreferences = null)
+        : this(
+            playback ?? new ResolvedPlayback(channel.StreamUrl, null, null),
+            displayName,
+            channel.LogoUrl,
+            overlayPreferences)
     {
     }
 
     /// <summary>Used by the EPG guide to play a catch-up stream.</summary>
-    public PlayerWindow(string streamUrl, string title)
-        : this(new ResolvedPlayback(streamUrl, null, null), title, null)
+    public PlayerWindow(string streamUrl, string title, OverlayPreferences? overlayPreferences = null)
+        : this(new ResolvedPlayback(streamUrl, null, null), title, null, overlayPreferences)
     {
     }
 
-    public PlayerWindow(ResolvedPlayback playback, string title, string? logoUrl = null)
+    public PlayerWindow(
+        ResolvedPlayback playback,
+        string title,
+        string? logoUrl = null,
+        OverlayPreferences? overlayPreferences = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(playback.Url);
         _playback = playback;
+        _overlayPreferences = overlayPreferences ?? OverlayPreferences.Default;
         InitializeComponent();
 
         Title = title;
@@ -67,6 +84,9 @@ public partial class PlayerWindow : Window
         _overlayIdleTimer.Tick += (_, _) => HideOverlayIfIdle();
         _mousePollTimer.Interval = TimeSpan.FromMilliseconds(120);
         _mousePollTimer.Tick += OnMousePoll;
+        _clockTimer.Interval = TimeSpan.FromSeconds(1);
+        _clockTimer.Tick += (_, _) => UpdateClock();
+        ApplyClockPreferences();
 
         Loaded += OnLoaded;
         LocationChanged += RepositionOverlay;
@@ -189,6 +209,23 @@ public partial class PlayerWindow : Window
         ControlBar.Visibility = Visibility.Collapsed;
         _overlayIdleTimer.Stop();
     }
+
+    private void ApplyClockPreferences()
+    {
+        ClockBadge.Visibility = _overlayPreferences.ClockEnabled
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        ClockText.FontSize = _overlayPreferences.ClockFontSize;
+        UpdateClock();
+
+        if (_overlayPreferences.ClockEnabled)
+        {
+            _clockTimer.Start();
+        }
+    }
+
+    private void UpdateClock() =>
+        ClockText.Text = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
 
     private void OnToggleFullscreen(object sender, RoutedEventArgs e) => ToggleFullscreen();
 
@@ -421,6 +458,7 @@ public partial class PlayerWindow : Window
     {
         _overlayIdleTimer.Stop();
         _mousePollTimer.Stop();
+        _clockTimer.Stop();
         if (_mouseHook != 0)
         {
             NativeMethods.UnhookWindowsHookEx(_mouseHook);

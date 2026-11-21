@@ -10,6 +10,7 @@ public partial class SettingsWindow : Window
 {
     private readonly AppServices _services;
     private EpgSettings _settings = new(null, null);
+    private OverlayPreferences _overlay = OverlayPreferences.Default;
     private CancellationTokenSource? _refreshCts;
 
     public SettingsWindow(AppServices services)
@@ -28,6 +29,11 @@ public partial class SettingsWindow : Window
         ChannelMapBox.Text = _settings.ChannelMap;
         StreamTemplateBox.Text = _settings.StreamTemplate;
         RefreshHoursBox.Text = _settings.RefreshHours.ToString(CultureInfo.InvariantCulture);
+
+        _overlay = await _services.OverlaySettingsStore.LoadAsync();
+        ClockEnabledCheck.IsChecked = _overlay.ClockEnabled;
+        ClockFontSizeBox.Text = _overlay.ClockFontSize.ToString(CultureInfo.InvariantCulture);
+
         await LoadInfoAsync();
     }
 
@@ -82,9 +88,35 @@ public partial class SettingsWindow : Window
         return true;
     }
 
+    private bool TryGetOverlayPreferences(out OverlayPreferences preferences)
+    {
+        if (!int.TryParse(ClockFontSizeBox.Text.Trim(), NumberStyles.Integer,
+                CultureInfo.InvariantCulture, out var size) ||
+            size is < OverlayPreferences.MinClockFontSize or > OverlayPreferences.MaxClockFontSize)
+        {
+            OverlayStatusText.Text =
+                $"Indica o tamanho da fonte com um número inteiro entre {OverlayPreferences.MinClockFontSize} e {OverlayPreferences.MaxClockFontSize}.";
+            preferences = _overlay;
+            return false;
+        }
+
+        preferences = _overlay with
+        {
+            ClockEnabled = ClockEnabledCheck.IsChecked == true,
+            ClockFontSize = size
+        };
+        return true;
+    }
+
+    private void SetStatus(string text)
+    {
+        EpgStatusText.Text = text;
+        OverlayStatusText.Text = text;
+    }
+
     private async void OnSave(object sender, RoutedEventArgs e)
     {
-        if (!TryGetSettings(out var settings))
+        if (!TryGetSettings(out var settings) || !TryGetOverlayPreferences(out var overlay))
         {
             return;
         }
@@ -92,14 +124,16 @@ public partial class SettingsWindow : Window
         try
         {
             await _services.SaveEpgSettingsAsync(settings);
+            await _services.SaveOverlaySettingsAsync(overlay);
             _settings = settings;
-            EpgStatusText.Text = "Configuração guardada.";
+            _overlay = overlay;
+            SetStatus("Configuração guardada.");
             await LoadInfoAsync();
         }
         catch (Exception ex)
         {
             AppLogger.Log("Falha ao guardar configurações", ex);
-            EpgStatusText.Text = ex.Message;
+            SetStatus(ex.Message);
         }
     }
 

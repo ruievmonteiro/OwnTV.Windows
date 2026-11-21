@@ -56,6 +56,8 @@ public sealed class AppServices : IAsyncDisposable
         Stats = new SqliteCatalogStats(database);
         Importer = new M3uPlaylistImporter(database);
         EpgSettingsStore = new SqliteEpgSettings(database);
+        OverlaySettingsStore = new SqliteOverlaySettings(database);
+        OverlaySettings = OverlaySettingsStore.LoadAsync().GetAwaiter().GetResult();
         EpgStore = new SqliteEpgStore(database);
         Programmes = new SqliteProgrammeQuery(database);
         UpdateSettingsStore = new SqliteUpdateSettings(database);
@@ -106,6 +108,8 @@ public sealed class AppServices : IAsyncDisposable
     public ICatalogStats Stats { get; }
     public IPlaylistImporter Importer { get; }
     public IEpgSettingsStore EpgSettingsStore { get; }
+    public IOverlaySettingsStore OverlaySettingsStore { get; }
+    public OverlayPreferences OverlaySettings { get; private set; }
     public IEpgStore EpgStore { get; }
     public IProgrammeQuery Programmes { get; }
     public IStalkerPortalSource StalkerPortal { get; private set; }
@@ -337,6 +341,12 @@ public sealed class AppServices : IAsyncDisposable
         StalkerImporter = new StalkerCatalogImporter(Database, next);
         PlaybackResolver = new StalkerPlaybackUrlResolver(next);
         previous?.Dispose();
+    }
+
+    public async Task SaveOverlaySettingsAsync(OverlayPreferences preferences, CancellationToken ct = default)
+    {
+        await OverlaySettingsStore.SaveAsync(preferences, ct).ConfigureAwait(false);
+        OverlaySettings = preferences;
     }
 
     /// <summary>Clears every local channel, category and source while keeping settings and EPG data.</summary>

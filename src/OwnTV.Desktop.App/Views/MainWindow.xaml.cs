@@ -406,7 +406,8 @@ public partial class MainWindow : Window
             var player = new PlayerWindow(
                 playback,
                 $"{item.Name} · {item.Category}",
-                item.Channel.LogoUrl)
+                item.Channel.LogoUrl,
+                _services.OverlaySettings)
             {
                 Owner = this
             };

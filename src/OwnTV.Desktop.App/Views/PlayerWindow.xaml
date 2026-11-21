@@ -48,6 +48,7 @@
                AllowsTransparency="True"
                Width="{Binding ActualWidth, ElementName=VideoHost}">
             <Grid x:Name="OverlaySurface"
+                  Height="168"
                   Background="Transparent"
                   KeyDown="OnOverlayKeyDown">
                 <Border x:Name="ControlBar" Height="168" Padding="18,0" VerticalAlignment="Bottom">
@@ -119,6 +120,23 @@
                                     Click="OnClose" />
                         </StackPanel>
                     </Grid>
+                </Border>
+
+                <Border x:Name="ClockBadge"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Margin="0,4,18,0"
+                        Padding="10,2"
+                        CornerRadius="6"
+                        Background="#B3000000"
+                        Visibility="Collapsed"
+                        IsHitTestVisible="False">
+                    <TextBlock x:Name="ClockText"
+                               Foreground="White"
+                               FontFamily="Consolas"
+                               FontWeight="SemiBold"
+                               FontSize="36"
+                               Text="00:00" />
                 </Border>
             </Grid>
         </Popup>
