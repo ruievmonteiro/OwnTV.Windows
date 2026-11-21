@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OwnTV.Core\OwnTV.Core.csproj" />
+    <ProjectReference Include="..\..\src\OwnTV.Infrastructure.Stalker\OwnTV.Infrastructure.Stalker.csproj" />
+  </ItemGroup>
+</Project>

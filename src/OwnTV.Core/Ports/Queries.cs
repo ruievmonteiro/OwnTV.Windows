@@ -20,6 +20,9 @@ public sealed record CatalogCounts(int Sources, int Categories, int Channels);
 public interface IChannelQuery
 {
     IAsyncEnumerable<Channel> StreamAsync(ChannelFilter filter, CancellationToken ct);
+
+    /// <summary>Distinct EPG keys (tvg-id) present in the catalog, without loading channels.</summary>
+    Task<IReadOnlyList<string>> ListEpgKeysAsync(CancellationToken ct = default);
 }
 
 public interface IProgrammeQuery

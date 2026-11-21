@@ -1,0 +1,158 @@
+using System.Net;
+using OwnTV.Core.Domain;
+using OwnTV.Core.Ports;
+
+namespace OwnTV.Infrastructure.Stalker.Tests;
+
+public sealed class StalkerEpgTests
+{
+    [Fact]
+    public void ParseStamp_ACceptsStalkerIsoAndDateOnlyOffsets()
+    {
+        Assert.Equal(
+            new DateTimeOffset(2026, 1, 1, 10, 0, 0, TimeSpan.Zero),
+            StalkerEpgParser.ParseStamp("20260101120000 +0200"));
+
+        Assert.Equal(
+            new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero),
+            StalkerEpgParser.ParseStamp("2026-01-01T12:00:00Z"));
+
+        Assert.Equal(
+            new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            StalkerEpgParser.ParseStamp("20260101"));
+
+        Assert.Null(StalkerEpgParser.ParseStamp("not a date"));
+    }
+
+    [Fact]
+    public void Parser_ReadsProgrammesAndCatchupVariants()
+    {
+        const string xml = """
+            <tv>
+              <programme start="20260101120000 +0000" stop="20260101130000 +0000" channel="news">
+                <title>Jornal</title>
+                <desc>Notícias da tarde</desc>
+                <catchup>http://portal/ts/news.ts</catchup>
+              </programme>
+              <programme start="20260101130000 +0000" stop="20260101140000 +0000" channel="sports">
+                <title>Desporto</title>
+                <properties><url>http://portal/ts/sports.ts</url></properties>
+              </programme>
+              <programme start="20260102120000 +0000" stop="20260101120000 +0000" channel="bad">
+                <title>Intervalo inválido</title>
+              </programme>
+            </tv>
+            """;
+
+        var parsed = StalkerEpgParser.Parse(xml);
+
+        Assert.Equal(2, parsed.Count);
+        Assert.Equal("news", parsed[0].ChannelKey);
+        Assert.Equal("Jornal", parsed[0].Title);
+        Assert.Equal("Notícias da tarde", parsed[0].Description);
+        Assert.Equal("http://portal/ts/news.ts", parsed[0].CatchupUrl);
+        Assert.Equal("sports", parsed[1].ChannelKey);
+        Assert.Equal("http://portal/ts/sports.ts", parsed[1].CatchupUrl);
+        Assert.Equal(new DateTimeOffset(2026, 1, 1, 13, 0, 0, TimeSpan.Zero), parsed[1].StartUtc);
+    }
+
+    [Fact]
+    public void BuildUri_AppendsApiEscapesParametersAndToken()
+    {
+        var uri = StalkerEpgSource.BuildUri(
+            "http://portal/stalker_portal/", "canal 1&2", "today", "tok&en");
+
+        Assert.Equal("http://portal/stalker_portal/server/api/", uri[..uri.IndexOf('?')]);
+        Assert.Contains("action=get_epg_info", uri);
+        Assert.Contains("period=today", uri);
+        Assert.Contains("channel_id=canal%201%262", uri);
+        Assert.Contains("token=tok%26en", uri);
+    }
+
+    [Fact]
+    public void PeriodsFor_IncludesOnlyAdjacentDays()
+    {
+        var today = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
+        var periods = StalkerEpgSource.PeriodsFor(today, today.AddDays(1));
+        Assert.Equal(new[] { "today" }, periods);
+
+        periods = StalkerEpgSource.PeriodsFor(today.AddDays(-1), today.AddDays(2));
+        Assert.Equal(new[] { "yesterday", "today", "tomorrow" }, periods);
+    }
+
+    [Fact]
+    public async Task FetchAsync_MapsFiltersAndDeduplicatesProgrammes()
+    {
+        var today = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
+        var from = today.AddDays(-1);
+        var to = today.AddDays(2);
+
+        var handler = new FakePortalHandler(today);
+        using var http = new HttpClient(handler);
+        var options = new StalkerEpgOptions(
+            "http://portal", "token", "news=chan1");
+        using var source = new StalkerEpgSource(options, http);
+
+        var batch = await source.FetchAsync(
+            new EpgRequest(["news", "sports"], from, to),
+            CancellationToken.None);
+
+        Assert.Equal(6, handler.Requests.Count); // 2 channels x 3 periods
+        Assert.Equal(2, batch.Programmes.Count);
+
+        var news = Assert.Single(batch.Programmes, p => p.ChannelKey == "news");
+        Assert.Equal("Notícias mapeadas", news.Title);
+        Assert.Equal("http://portal/ts/news.ts", news.CatchupUrl);
+
+        var sports = Assert.Single(batch.Programmes, p => p.ChannelKey == "sports");
+        Assert.Equal("Desporto", sports.Title);
+        Assert.DoesNotContain(batch.Programmes, p => p.ChannelKey is "chan1" or "zzz" or "old");
+    }
+
+    private sealed class FakePortalHandler(DateTimeOffset today) : HttpMessageHandler
+    {
+        internal List<Uri> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Requests.Add(request.RequestUri!);
+            var channel = QueryValue(request.RequestUri!, "channel_id");
+            var xml = channel switch
+            {
+                "chan1" => Xml(
+                    ("news", today.AddHours(12), today.AddHours(13), "Notícias mapeadas", "http://portal/ts/news.ts"),
+                    ("old", today.AddDays(-10), today.AddDays(-9), "Antigo", null),
+                    ("zzz", today.AddHours(15), today.AddHours(16), "Desconhecido", null)),
+                "sports" => Xml(
+                    ("sports", today.AddHours(18), today.AddHours(19), "Desporto", "http://portal/ts/sports.ts")),
+                _ => "<tv />"
+            };
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(xml)
+            });
+        }
+
+        private static string Xml(params (string Channel, DateTimeOffset Start, DateTimeOffset End, string Title, string? Catchup)[] rows)
+        {
+            var items = rows.Select(row =>
+                $"""
+                <programme start="{row.Start.UtcDateTime:yyyyMMddHHmmss} +0000" stop="{row.End.UtcDateTime:yyyyMMddHHmmss} +0000" channel="{row.Channel}">
+                  <title>{row.Title}</title>
+                  {(row.Catchup is null ? string.Empty : $"<catchup>{row.Catchup}</catchup>")}
+                </programme>
+                """);
+            return "<tv>" + string.Concat(items) + "</tv>";
+        }
+
+        private static string? QueryValue(Uri uri, string name) =>
+            uri.Query.TrimStart('?').Split('&')
+                .Select(part => part.Split('=', 2))
+                .Where(part => part.Length == 2 && part[0] == name)
+                .Select(part => Uri.UnescapeDataString(part[1]))
+                .FirstOrDefault();
+    }
+}

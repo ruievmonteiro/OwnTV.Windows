@@ -3,7 +3,9 @@ using System.Net.Sockets;
 using OwnTV.Application.Ports;
 using OwnTV.Backup.Own;
 using OwnTV.Core.Ports;
+using OwnTV.Core.Domain;
 using OwnTV.Infrastructure.Catalog;
+using OwnTV.Infrastructure.Stalker;
 using OwnTV.Infrastructure.Storage;
 using OwnTV.Sync.Local;
 using OwnTV.Sync.Local.Abstractions;
@@ -11,6 +13,8 @@ using OwnTV.Sync.Local.Abstractions;
 namespace OwnTV.Desktop.App;
 
 public sealed record BackupImportResult(int Facts, int Assets, BackupFormat Format);
+
+public sealed record EpgRefreshResult(int Channels, int Programmes);
 
 /// <summary>
 /// Composition root for the desktop app. Handlers are wired here and nowhere else,
@@ -33,6 +37,9 @@ public sealed class AppServices : IAsyncDisposable
         Sources = new SqliteSourceRepository(database);
         Stats = new SqliteCatalogStats(database);
         Importer = new M3uPlaylistImporter(database);
+        EpgSettingsStore = new SqliteEpgSettings(database);
+        EpgStore = new SqliteEpgStore(database);
+        Programmes = new SqliteProgrammeQuery(database);
 
         DeviceIdentity = new SqliteDeviceIdentity(database);
         SyncSettingsStore = new SqliteSyncSettings(database);
@@ -72,6 +79,9 @@ public sealed class AppServices : IAsyncDisposable
     public ISourceRepository Sources { get; }
     public ICatalogStats Stats { get; }
     public IPlaylistImporter Importer { get; }
+    public IEpgSettingsStore EpgSettingsStore { get; }
+    public IEpgStore EpgStore { get; }
+    public IProgrammeQuery Programmes { get; }
 
     public IDeviceIdentity DeviceIdentity { get; }
     public ISyncSettingsStore SyncSettingsStore { get; }
@@ -198,6 +208,32 @@ public sealed class AppServices : IAsyncDisposable
 
     public async Task<SyncReport> RunSyncAsync(CancellationToken ct = default) =>
         await Sync.RunOnceAsync(ct).ConfigureAwait(false);
+
+    public async Task<EpgRefreshResult> RefreshEpgAsync(
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        CancellationToken ct = default)
+    {
+        var settings = await EpgSettingsStore.LoadAsync(ct).ConfigureAwait(false);
+        var options = StalkerEpgOptions.From(settings);
+        if (!options.IsConfigured)
+        {
+            throw new InvalidOperationException("Configura o endereço do portal Stalker no guia de programação.");
+        }
+
+        var keys = await Channels.ListEpgKeysAsync(ct).ConfigureAwait(false);
+        if (keys.Count == 0)
+        {
+            return new EpgRefreshResult(0, 0);
+        }
+
+        using var source = new StalkerEpgSource(options);
+        var batch = await source
+            .FetchAsync(new EpgRequest(keys, fromUtc, toUtc), ct)
+            .ConfigureAwait(false);
+        var written = await EpgStore.ApplyAsync(batch, ct).ConfigureAwait(false);
+        return new EpgRefreshResult(keys.Count, written);
+    }
 
     public async Task<BackupFormat> ProbeBackupAsync(string path, CancellationToken ct = default)
     {

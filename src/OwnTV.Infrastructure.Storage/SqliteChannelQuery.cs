@@ -43,6 +43,31 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
         }
     }
 
+    public async Task<IReadOnlyList<string>> ListEpgKeysAsync(CancellationToken ct = default)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT DISTINCT CASE
+                WHEN instr(native_id, '#') > 0 THEN substr(native_id, 1, instr(native_id, '#') - 1)
+                ELSE native_id
+            END AS epg_key
+            FROM channels
+            WHERE deleted = 0
+              AND instr(native_id, '#') > 0
+            ORDER BY epg_key;
+            """;
+
+        var keys = new List<string>();
+        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            keys.Add(reader.GetString(0));
+        }
+
+        return keys;
+    }
+
     private async Task<(List<ChannelRow> Rows, Cursor? Next)> ReadPageAsync(
         ChannelFilter filter,
         string? search,

@@ -24,6 +24,9 @@
                           IsCheckable="True"
                           Click="OnToggleAutoSync" />
             </MenuItem>
+            <MenuItem Header="_Guia">
+                <MenuItem Header="Programação (_EPG)…" Click="OnOpenGuide" />
+            </MenuItem>
             <MenuItem Header="_Ferramentas">
                 <MenuItem Header="Importar playlist sintética (50 _mil canais)" Click="OnImportSynthetic" />
                 <Separator />

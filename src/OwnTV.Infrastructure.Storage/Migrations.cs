@@ -115,6 +115,23 @@ internal static class Migrations
             ) WITHOUT ROWID;
 
             CREATE INDEX ix_sync_facts_stamp ON sync_facts(section, updated_at_ms);
+            """),
+
+        new(
+            4,
+            "epg: cached programmes with catch-up URLs",
+            """
+            CREATE TABLE epg_programmes (
+                channel_key TEXT NOT NULL,
+                start_ms INTEGER NOT NULL,
+                end_ms INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                description TEXT,
+                catchup_url TEXT,
+                PRIMARY KEY (channel_key, start_ms)
+            ) WITHOUT ROWID;
+
+            CREATE INDEX ix_epg_programmes_window ON epg_programmes(channel_key, start_ms, end_ms);
             """)
     ];
 }

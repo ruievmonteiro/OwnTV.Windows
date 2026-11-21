@@ -340,6 +340,9 @@ public partial class MainWindow : Window
         new MpvSpikeWindow { Owner = this }.Show();
     }
 
+    private void OnOpenGuide(object sender, RoutedEventArgs e) =>
+        new GuideWindow(_services) { Owner = this }.Show();
+
     private void OnPairDevice(object sender, RoutedEventArgs e) =>
         new PairDeviceWindow(_services) { Owner = this }.Show();
 
