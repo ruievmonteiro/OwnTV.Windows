@@ -319,10 +319,12 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Home.DetailsTitle" xml:space="preserve"><value>Programme details</value></data>
   <data name="Home.FavoriteOn" xml:space="preserve"><value>Added to favourites</value></data>
   <data name="Home.FavoriteOff" xml:space="preserve"><value>Removed from favourites</value></data>
-  <data name="Home.WatchedNow" xml:space="preserve"><value>Watched just now</value></data>
-  <data name="Home.WatchedMinutes" xml:space="preserve"><value>Watched {0} min ago</value></data>
-  <data name="Home.WatchedHours" xml:space="preserve"><value>Watched {0} h ago</value></data>
-  <data name="Home.WatchedDays" xml:space="preserve"><value>Watched {0} days ago</value></data>
+  <data name="Home.WatchedNow" xml:space="preserve"><value>Just now</value></data>
+  <data name="Home.WatchedMinutes" xml:space="preserve"><value>{0} min ago</value></data>
+  <data name="Home.WatchedHour" xml:space="preserve"><value>1 hour ago</value></data>
+  <data name="Home.WatchedHours" xml:space="preserve"><value>{0} hours ago</value></data>
+  <data name="Home.WatchedDay" xml:space="preserve"><value>1 day ago</value></data>
+  <data name="Home.WatchedDays" xml:space="preserve"><value>{0} days ago</value></data>
   <data name="Settings.App.UiScale" xml:space="preserve"><value>UI scale</value></data>
   <data name="Settings.App.UiScaleHint" xml:space="preserve"><value>Adjust the size of the whole interface. Saved when you click Save.</value></data>
   <data name="Settings.App.UiScaleValue" xml:space="preserve"><value>{0}%</value></data>

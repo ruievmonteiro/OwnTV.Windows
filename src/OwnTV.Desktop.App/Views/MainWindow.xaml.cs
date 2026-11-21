@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -18,6 +19,7 @@ namespace OwnTV.Desktop.App.Views;
 public partial class MainWindow : Window
 {
     private readonly AppServices _services;
+    private readonly DispatcherTimer _clockTimer;
     private readonly DispatcherTimer _searchTimer;
     private readonly GuideView _guideView;
     private readonly SettingsView _settingsView;
@@ -47,6 +49,10 @@ public partial class MainWindow : Window
         _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         _searchTimer.Tick += OnSearchTimerTick;
 
+        _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _clockTimer.Tick += OnClockTick;
+        UpdateClock();
+
         Loaded += OnLoaded;
         SizeChanged += OnShellSized;
         Closing += OnClosing;
@@ -65,6 +71,7 @@ public partial class MainWindow : Window
         }
 
         _loadedOnce = true;
+        _clockTimer.Start();
         AutoSyncMenu.IsChecked = _services.Preferences.AutoSyncEnabled;
         Navigate(ShellView.Home);
         await ReloadAsync();
@@ -131,6 +138,11 @@ public partial class MainWindow : Window
     {
         StatusText.Text = T.Get("Nav.ProfileHint");
     }
+
+    private void UpdateClock() =>
+        ClockText.Text = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    private void OnClockTick(object? sender, EventArgs e) => UpdateClock();
 
     private void ApplyScale(UiPreferences preferences)
     {
@@ -879,6 +891,7 @@ public partial class MainWindow : Window
         _services.CatalogChanged -= OnCatalogChanged;
         _services.ProgressChanged -= OnProgressChanged;
         _services.UiPreferencesChanged -= OnUiPreferencesChanged;
+        _clockTimer.Stop();
         _searchTimer.Stop();
         _reload?.Cancel();
         _reload?.Dispose();

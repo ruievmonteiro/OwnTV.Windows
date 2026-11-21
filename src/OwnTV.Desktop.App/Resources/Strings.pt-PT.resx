@@ -319,10 +319,12 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Home.DetailsTitle" xml:space="preserve"><value>Detalhes do programa</value></data>
   <data name="Home.FavoriteOn" xml:space="preserve"><value>Adicionado aos favoritos</value></data>
   <data name="Home.FavoriteOff" xml:space="preserve"><value>Removido dos favoritos</value></data>
-  <data name="Home.WatchedNow" xml:space="preserve"><value>Visto agora mesmo</value></data>
-  <data name="Home.WatchedMinutes" xml:space="preserve"><value>Visto há {0} min</value></data>
-  <data name="Home.WatchedHours" xml:space="preserve"><value>Visto há {0} h</value></data>
-  <data name="Home.WatchedDays" xml:space="preserve"><value>Visto há {0} dias</value></data>
+  <data name="Home.WatchedNow" xml:space="preserve"><value>Agora mesmo</value></data>
+  <data name="Home.WatchedMinutes" xml:space="preserve"><value>Há {0} min</value></data>
+  <data name="Home.WatchedHour" xml:space="preserve"><value>Há 1 hora</value></data>
+  <data name="Home.WatchedHours" xml:space="preserve"><value>Há {0} horas</value></data>
+  <data name="Home.WatchedDay" xml:space="preserve"><value>Há 1 dia</value></data>
+  <data name="Home.WatchedDays" xml:space="preserve"><value>Há {0} dias</value></data>
   <data name="Settings.App.UiScale" xml:space="preserve"><value>Escala da interface</value></data>
   <data name="Settings.App.UiScaleHint" xml:space="preserve"><value>Ajusta o tamanho de toda a interface. Guardada ao guardar as configurações.</value></data>
   <data name="Settings.App.UiScaleValue" xml:space="preserve"><value>{0}%</value></data>

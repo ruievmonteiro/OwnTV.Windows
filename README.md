@@ -55,8 +55,8 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 .\src\OwnTV.Desktop.App\bin\Debug\net10.0-windows\OwnTV.Desktop.App.exe
 ```
 
-- The left rail switches between **Search**, **Home**, **Live TV**, **TV Guide** and **Settings**. Sports, Movies, Series and Downloads stay visible but disabled with an **Em breve** marker. Keyboard: `Ctrl+1` Home, `Ctrl+2` Live TV, `Ctrl+3` Guide, `Ctrl+4` Settings, `Ctrl+F` Search, `F5` reload.
-- **Home** builds its hero from real catalog/EPG data and tracks opened channels in a local **Keep watching** carousel. The hero dots, mouse wheel and `Home`/`End` keys navigate it.
+- The compact left rail switches between **Search**, **Home**, **Live TV**, **TV Guide** and **Settings**. Sports, Movies, Series and Downloads stay visible but disabled with an **Em breve** marker. The top-left clock shows the system time in `HH:mm`. Keyboard: `Ctrl+1` Home, `Ctrl+2` Live TV, `Ctrl+3` Guide, `Ctrl+4` Settings, `Ctrl+F` Search, `F5` reload.
+- **Home** builds its full-width hero from real catalog/EPG data and tracks opened channels in a local **Keep watching** carousel. Recent cards use short relative times (`Há 10 min`, `Há 2 horas`, `Há 5 dias`). The hero dots, mouse wheel and `Home`/`End` keys navigate it.
 - **TV Guide** shows the cached EPG; double-click a programme with a catch-up URL to play it.
 - **Configurações → Fontes** lists every catalog source. **Re-sincronizar** re-imports one source in place from its saved M3U file/URL or Stalker portal; hidden categories are never deleted.
 - **Configurações → Geral** selects **Português (PT-PT)** or **English (EN-US)** and the persisted **Escala da interface** (80–150%). Both apply immediately without reopening the app.

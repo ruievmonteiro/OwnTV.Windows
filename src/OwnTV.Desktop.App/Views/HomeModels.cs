@@ -40,9 +40,15 @@ public static class WatchedLabel
 
         if (elapsed < TimeSpan.FromDays(1))
         {
-            return t.Get("Home.WatchedHours", Math.Max(1, (int)elapsed.TotalHours));
+            var hours = Math.Max(1, (int)elapsed.TotalHours);
+            return hours == 1
+                ? t.Get("Home.WatchedHour")
+                : t.Get("Home.WatchedHours", hours);
         }
 
-        return t.Get("Home.WatchedDays", Math.Max(1, (int)elapsed.TotalDays));
+        var days = Math.Max(1, (int)elapsed.TotalDays);
+        return days == 1
+            ? t.Get("Home.WatchedDay")
+            : t.Get("Home.WatchedDays", days);
     }
 }
