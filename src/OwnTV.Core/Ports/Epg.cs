@@ -13,6 +13,9 @@ public sealed record EpgBatch(
     IReadOnlyList<Programme> Programmes,
     DateTimeOffset FetchedAtUtc);
 
+/// <summary>Progress of a Stalker EPG fetch, reported per completed portal request.</summary>
+public sealed record EpgFetchProgress(int Completed, int Total);
+
 /// <summary>Reads programmes from an EPG provider. Implemented by OwnTV.Infrastructure.Stalker.</summary>
 public interface IEpgSource
 {

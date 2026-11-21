@@ -20,7 +20,7 @@
                     <ComboBox x:Name="ChannelCombo" Grid.Column="1" Height="28" />
                     <DatePicker x:Name="DayPicker" Grid.Column="2" Width="150" Margin="8,0,0,0" />
                     <Button Grid.Column="3" Content="Carregar" Width="100" Height="28" Margin="8,0,0,0" Click="OnLoad" />
-                    <Button Grid.Column="4" Content="Atualizar do Stalker" Width="170" Height="28" Margin="8,0,0,0" Click="OnRefresh" />
+                    <Button x:Name="RefreshButton" Grid.Column="4" Content="Atualizar do Stalker" Width="170" Height="28" Margin="8,0,0,0" Click="OnRefresh" />
                 </Grid>
 
                 <Expander Header="Configuração do portal Stalker" Margin="0,10,0,0">

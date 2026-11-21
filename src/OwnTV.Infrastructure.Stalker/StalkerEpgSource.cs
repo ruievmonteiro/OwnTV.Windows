@@ -10,6 +10,9 @@ namespace OwnTV.Infrastructure.Stalker;
 /// </summary>
 public sealed class StalkerEpgSource : IEpgSource, IDisposable
 {
+    // A channel list can contain hundreds of entries; sequential requests take minutes.
+    private const int MaxConcurrency = 8;
+
     private readonly StalkerPortalClient _client;
 
     public StalkerEpgSource(StalkerEpgOptions options, HttpClient? httpClient = null)
@@ -43,7 +46,20 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
         return periods.ToArray();
     }
 
-    public async Task<EpgBatch> FetchAsync(EpgRequest request, CancellationToken ct = default)
+    public async Task<EpgBatch> FetchAsync(EpgRequest request, CancellationToken ct = default) =>
+        await FetchCoreAsync(request, null, ct).ConfigureAwait(false);
+
+    /// <summary>Fetches with progress reporting for interactive callers.</summary>
+    public Task<EpgBatch> FetchAsync(
+        EpgRequest request,
+        IProgress<EpgFetchProgress>? progress,
+        CancellationToken ct = default) =>
+        FetchCoreAsync(request, progress, ct);
+
+    private async Task<EpgBatch> FetchCoreAsync(
+        EpgRequest request,
+        IProgress<EpgFetchProgress>? progress,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -52,33 +68,80 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
             .GroupBy(pair => pair.Value, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First().Key, StringComparer.Ordinal);
         var periods = PeriodsFor(request.FromUtc, request.ToUtc);
+        var jobs = (
+            from key in request.ChannelKeys
+            from period in periods
+            select (Key: key, Period: period)
+        ).ToArray();
+
+        var bodies = new string?[jobs.Length];
+        var completed = 0;
+        Exception? firstFailure = null;
+        progress?.Report(new EpgFetchProgress(0, jobs.Length));
+
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, jobs.Length),
+            new ParallelOptions
+            {
+                MaxDegreeOfParallelism = MaxConcurrency,
+                CancellationToken = ct
+            },
+            async (index, token) =>
+            {
+                try
+                {
+                    var (key, period) = jobs[index];
+                    var channelId = _client.ChannelIds.TryGetValue(key, out var mapped) ? mapped : key;
+                    var uri = BuildUri(_client.PortalUrl, channelId, period);
+                    bodies[index] = await _client.GetStringAsync(uri, token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    // One dead channel must not discard the whole guide.
+                    Interlocked.CompareExchange(ref firstFailure, ex, null);
+                }
+                finally
+                {
+                    progress?.Report(new EpgFetchProgress(
+                        Interlocked.Increment(ref completed), jobs.Length));
+                }
+            }).ConfigureAwait(false);
+
+        if (jobs.Length > 0 && bodies.All(body => body is null))
+        {
+            throw new InvalidOperationException(
+                "O portal Stalker não devolveu dados de programação.",
+                firstFailure);
+        }
+
         var seen = new HashSet<(string, long)>();
         var programmes = new List<Programme>();
-
-        foreach (var key in request.ChannelKeys)
+        for (var index = 0; index < jobs.Length; index++)
         {
-            var channelId = _client.ChannelIds.TryGetValue(key, out var mapped) ? mapped : key;
-            foreach (var period in periods)
+            var body = bodies[index];
+            if (body is null)
             {
-                ct.ThrowIfCancellationRequested();
-                var uri = BuildUri(_client.PortalUrl, channelId, period);
-                var body = await _client.GetStringAsync(uri, ct).ConfigureAwait(false);
+                continue;
+            }
 
-                foreach (var programme in StalkerEpgParser.Parse(body))
+            foreach (var programme in StalkerEpgParser.Parse(body))
+            {
+                var canonical = reverseMap.GetValueOrDefault(programme.ChannelKey, programme.ChannelKey);
+                if (!wanted.Contains(canonical) ||
+                    programme.EndUtc <= request.FromUtc ||
+                    programme.StartUtc >= request.ToUtc)
                 {
-                    var canonical = reverseMap.GetValueOrDefault(programme.ChannelKey, programme.ChannelKey);
-                    if (!wanted.Contains(canonical) ||
-                        programme.EndUtc <= request.FromUtc ||
-                        programme.StartUtc >= request.ToUtc)
-                    {
-                        continue;
-                    }
+                    continue;
+                }
 
-                    var normalised = programme with { ChannelKey = canonical };
-                    if (seen.Add((canonical, normalised.StartUtc.UtcTicks)))
-                    {
-                        programmes.Add(normalised);
-                    }
+                var normalised = programme with { ChannelKey = canonical };
+                if (seen.Add((canonical, normalised.StartUtc.UtcTicks)))
+                {
+                    programmes.Add(normalised);
                 }
             }
         }

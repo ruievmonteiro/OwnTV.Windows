@@ -12,8 +12,8 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Content="Guardar" Width="110" Height="32"
                         Style="{StaticResource BrandButton}" Click="OnSave" />
-                <Button Content="Atualizar EPG agora" Width="160" Height="32" Margin="8,0,0,0"
-                        Click="OnRefreshEpg" />
+                <Button x:Name="RefreshEpgButton" Content="Atualizar EPG agora" Width="160" Height="32"
+                        Margin="8,0,0,0" Click="OnRefreshEpg" />
                 <Button Content="Fechar" Width="90" Height="32" Margin="8,0,0,0" Click="OnClose" />
             </StackPanel>
         </Border>

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows;
 using OwnTV.Core.Ports;
@@ -9,6 +10,7 @@ public partial class SettingsWindow : Window
 {
     private readonly AppServices _services;
     private EpgSettings _settings = new(null, null);
+    private CancellationTokenSource? _refreshCts;
 
     public SettingsWindow(AppServices services)
     {
@@ -103,6 +105,13 @@ public partial class SettingsWindow : Window
 
     private async void OnRefreshEpg(object sender, RoutedEventArgs e)
     {
+        if (_refreshCts is not null)
+        {
+            EpgStatusText.Text = "A cancelar…";
+            _refreshCts.Cancel();
+            return;
+        }
+
         if (!TryGetSettings(out var settings))
         {
             return;
@@ -114,17 +123,25 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        IsEnabled = false;
+        using var cts = new CancellationTokenSource();
+        _refreshCts = cts;
+        RefreshEpgButton.Content = "Cancelar";
+        var progress = new Progress<EpgFetchProgress>(value =>
+            EpgStatusText.Text = $"A atualizar do Stalker… {value.Completed:N0}/{value.Total:N0}");
         try
         {
-            await _services.SaveEpgSettingsAsync(settings);
+            await _services.SaveEpgSettingsAsync(settings, cts.Token);
             _settings = settings;
-            EpgStatusText.Text = "A atualizar do Stalker…";
             var now = DateTimeOffset.UtcNow;
             var result = await Task.Run(
-                () => _services.RefreshEpgAsync(now, now.AddDays(2), CancellationToken.None));
+                () => _services.RefreshEpgAsync(now, now.AddDays(2), progress, cts.Token),
+                cts.Token);
             await LoadInfoAsync();
             EpgStatusText.Text = $"Atualizado: {result.Programmes} programa(s) de {result.Channels} canal(is).";
+        }
+        catch (OperationCanceledException)
+        {
+            EpgStatusText.Text = "Atualização cancelada.";
         }
         catch (Exception ex)
         {
@@ -133,8 +150,15 @@ public partial class SettingsWindow : Window
         }
         finally
         {
-            IsEnabled = true;
+            _refreshCts = null;
+            RefreshEpgButton.Content = "Atualizar EPG agora";
         }
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        _refreshCts?.Cancel();
+        base.OnClosing(e);
     }
 
     private void OnOpenReleases(object sender, RoutedEventArgs e) =>

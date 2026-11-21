@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
@@ -137,20 +138,76 @@ public sealed class StalkerEpgTests
         Assert.DoesNotContain(batch.Programmes, p => p.ChannelKey is "chan1" or "zzz" or "old");
     }
 
-    private sealed class FakePortalHandler(DateTimeOffset today) : HttpMessageHandler
+    [Fact]
+    public async Task FetchAsync_ReportsProgressAndSkipsFailedChannels()
     {
-        internal List<Uri> Requests { get; } = [];
-        internal List<string?> Cookies { get; } = [];
+        var today = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
+        var handler = new FakePortalHandler(today, "sports");
+        using var http = new HttpClient(handler);
+        var options = new StalkerEpgOptions(
+            "http://portal", "token", "news=chan1", "", "00:1A:2B:3C:4D:5E");
+        using var source = new StalkerEpgSource(options, http);
+        var collector = new ProgressCollector();
+
+        var batch = await source.FetchAsync(
+            new EpgRequest(["news", "sports", "extra"], today, today.AddDays(1)),
+            collector,
+            CancellationToken.None);
+
+        Assert.Equal(3, handler.Requests.Count);
+        var last = Assert.IsType<EpgFetchProgress>(collector.Values.Last());
+        Assert.Equal(3, last.Total);
+        Assert.Equal(3, last.Completed);
+        Assert.Contains(batch.Programmes, p => p.ChannelKey == "news");
+        Assert.DoesNotContain(batch.Programmes, p => p.ChannelKey == "sports");
+    }
+
+    [Fact]
+    public async Task FetchAsync_ThrowsWhenEveryRequestFails()
+    {
+        var today = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
+        var handler = new FakePortalHandler(today, "chan1");
+        using var http = new HttpClient(handler);
+        var options = new StalkerEpgOptions(
+            "http://portal", "token", "news=chan1", "", "00:1A:2B:3C:4D:5E");
+        using var source = new StalkerEpgSource(options, http);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => source.FetchAsync(
+            new EpgRequest(["news"], today, today.AddDays(1)),
+            CancellationToken.None));
+    }
+
+    private sealed class ProgressCollector : IProgress<EpgFetchProgress>
+    {
+        internal List<EpgFetchProgress> Values { get; } = [];
+
+        public void Report(EpgFetchProgress value)
+        {
+            lock (Values)
+            {
+                Values.Add(value);
+            }
+        }
+    }
+
+    private sealed class FakePortalHandler(DateTimeOffset today, string? failingChannel = null) : HttpMessageHandler
+    {
+        internal ConcurrentQueue<Uri> Requests { get; } = new();
+        internal ConcurrentQueue<string?> Cookies { get; } = new();
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
-            Requests.Add(request.RequestUri!);
-            Cookies.Add(request.Headers.TryGetValues("Cookie", out var values)
+            Requests.Enqueue(request.RequestUri!);
+            Cookies.Enqueue(request.Headers.TryGetValues("Cookie", out var values)
                 ? values.FirstOrDefault()
                 : null);
             var channel = QueryValue(request.RequestUri!, "channel_id");
+            if (string.Equals(channel, failingChannel, StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
+            }
             var xml = channel switch
             {
                 "chan1" => Xml(

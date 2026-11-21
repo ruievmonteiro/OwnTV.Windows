@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
@@ -10,6 +11,7 @@ public partial class GuideWindow : Window
     private readonly AppServices _services;
     private DateTimeOffset? _lastUpdated;
     private EpgSettings _settings = new(null, null);
+    private CancellationTokenSource? _refreshCts;
 
     public GuideWindow(AppServices services)
     {
@@ -98,6 +100,13 @@ public partial class GuideWindow : Window
 
     private async void OnRefresh(object sender, RoutedEventArgs e)
     {
+        if (_refreshCts is not null)
+        {
+            StatusText.Text = "A cancelar…";
+            _refreshCts.Cancel();
+            return;
+        }
+
         var settings = CurrentSettings();
         if (string.IsNullOrWhiteSpace(settings.PortalUrl))
         {
@@ -111,15 +120,23 @@ public partial class GuideWindow : Window
             return;
         }
 
-        StatusText.Text = "A atualizar do Stalker…";
-        IsEnabled = false;
+        using var cts = new CancellationTokenSource();
+        _refreshCts = cts;
+        RefreshButton.Content = "Cancelar";
+        var progress = new Progress<EpgFetchProgress>(value =>
+            StatusText.Text = $"A atualizar do Stalker… {value.Completed:N0}/{value.Total:N0}");
         try
         {
             var result = await Task.Run(
-                () => _services.RefreshEpgAsync(Day, Day.AddDays(1), CancellationToken.None));
+                () => _services.RefreshEpgAsync(Day, Day.AddDays(1), progress, cts.Token),
+                cts.Token);
             _lastUpdated = await _services.EpgStore.LastUpdatedAsync();
             await LoadProgrammesAsync();
             StatusText.Text = $"Atualizado: {result.Programmes} programa(s) de {result.Channels} canal(is).";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Atualização cancelada.";
         }
         catch (Exception ex)
         {
@@ -128,8 +145,15 @@ public partial class GuideWindow : Window
         }
         finally
         {
-            IsEnabled = true;
+            _refreshCts = null;
+            RefreshButton.Content = "Atualizar do Stalker";
         }
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        _refreshCts?.Cancel();
+        base.OnClosing(e);
     }
 
     private EpgSettings CurrentSettings() => _settings with

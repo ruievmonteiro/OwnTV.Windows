@@ -245,6 +245,7 @@ public sealed class AppServices : IAsyncDisposable
     public async Task<EpgRefreshResult> RefreshEpgAsync(
         DateTimeOffset fromUtc,
         DateTimeOffset toUtc,
+        IProgress<EpgFetchProgress>? progress = null,
         CancellationToken ct = default)
     {
         var settings = await EpgSettingsStore.LoadAsync(ct).ConfigureAwait(false);
@@ -262,7 +263,7 @@ public sealed class AppServices : IAsyncDisposable
 
         using var source = new StalkerEpgSource(options);
         var batch = await source
-            .FetchAsync(new EpgRequest(keys, fromUtc, toUtc), ct)
+            .FetchAsync(new EpgRequest(keys, fromUtc, toUtc), progress, ct)
             .ConfigureAwait(false);
         var written = await EpgStore.ApplyAsync(batch, ct).ConfigureAwait(false);
         return new EpgRefreshResult(keys.Count, written);
@@ -322,7 +323,7 @@ public sealed class AppServices : IAsyncDisposable
         }
 
         var now = DateTimeOffset.UtcNow;
-        return await RefreshEpgAsync(now, now.AddDays(2), ct).ConfigureAwait(false);
+        return await RefreshEpgAsync(now, now.AddDays(2), ct: ct).ConfigureAwait(false);
     }
 
     public async Task SaveEpgSettingsAsync(EpgSettings settings, CancellationToken ct = default)
