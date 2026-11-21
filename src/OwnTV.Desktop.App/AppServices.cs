@@ -30,7 +30,7 @@ public sealed class AppServices : IAsyncDisposable
     private readonly HmacRequestSigner _signer = new();
     private readonly OwnBackupPayloadCodec _codec = new();
     private readonly MergeEngine _merge = new();
-    private readonly AssetFileStore _assets = new();
+    private readonly AssetFileStore _assets = new(AppPaths.AssetsRoot);
     private readonly GitHubReleaseSource _updateSource = new();
     private readonly UpdateDownloader _updateDownloader = new();
     private StalkerPortalSource? _stalkerPortal;
@@ -383,14 +383,10 @@ public sealed class AppServices : IAsyncDisposable
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(info);
-        var directory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "OwnTV",
-            "updates");
         var asset = info.Assets.Count > 0
             ? info.Assets[0]
             : throw new InvalidOperationException("Esta versão não tem ficheiro transferível.");
-        return _updateDownloader.DownloadAsync(asset, directory, progress, ct);
+        return _updateDownloader.DownloadAsync(asset, AppPaths.UpdatesRoot, progress, ct);
     }
 
     public static void OpenFile(string path) =>

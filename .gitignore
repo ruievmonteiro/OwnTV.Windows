@@ -7,3 +7,6 @@
 
 # libmpv binaries are downloaded, not committed (see native/mpv/README.md)
 native/mpv/x64/*.dll
+
+# Local build artifacts from scripts/publish-portable.ps1
+artifacts/

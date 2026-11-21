@@ -10,10 +10,7 @@ public static class AppLogger
     private static readonly object Gate = new();
     private static string? _path;
 
-    public static string LogPath => _path ??= Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "OwnTV",
-        "erros.log");
+    public static string LogPath => _path ??= AppPaths.LogPath;
 
     public static void Log(string message, Exception? exception = null)
     {

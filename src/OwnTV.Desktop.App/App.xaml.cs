@@ -22,7 +22,8 @@ public partial class App : WpfApplication
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
-        var database = new StorageDatabase(Path.Combine(GetDataDirectory(), "owntv.db"));
+        Directory.CreateDirectory(AppPaths.DataRoot);
+        var database = new StorageDatabase(AppPaths.DatabasePath);
 
         try
         {
@@ -137,15 +138,6 @@ public partial class App : WpfApplication
         _services?.DisposeAsync().GetAwaiter().GetResult();
         _services = null;
         base.OnExit(e);
-    }
-
-    private static string GetDataDirectory()
-    {
-        var directory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "OwnTV");
-        Directory.CreateDirectory(directory);
-        return directory;
     }
 
     /// <summary>

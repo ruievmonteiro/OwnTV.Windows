@@ -12,7 +12,7 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 | M3 | `.own` backup codec (encryption, assets, file I/O) | done |
 | M4 | EPG / catch-up (Stalker XMLTV) | done |
 | M4.1 | Stalker live channels + stream resolution | done |
-| M5 | Polish, installer, updates | polish + updates done; installer pending |
+| M5 | Polish, installer, updates | done (portable ZIP); MSIX/MSI optional |
 
 ## Layout
 
@@ -45,7 +45,7 @@ dotnet test --project tests\OwnTV.Player.Mpv.Tests\OwnTV.Player.Mpv.Tests.csproj
 dotnet test --project tests\OwnTV.Infrastructure.Updates.Tests\OwnTV.Infrastructure.Updates.Tests.csproj
 ```
 
-The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
+By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a portable package it uses `.\data\owntv.db` instead.
 
 ## Run
 
@@ -105,6 +105,18 @@ The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
 - The dialog shows the current/latest versions and release notes, and offers **Transferir** (downloads the first supported asset — `.zip`, `.msi` or `.exe` — into `%LOCALAPPDATA%\OwnTV\updates` and opens it), **Abrir página** and **Ignorar versão**. Release assets named `*source*` are skipped.
 - On startup the app checks at most every 6 hours and shows a tray balloon when a newer version exists. Last check time, auto-check and ignored version are stored in the shared `settings` table under `update.*`; a GitHub 404 simply means "no releases yet".
 - Downloads only accept HTTPS URLs on GitHub hosts. The installer/packaging step is still pending, so the downloaded asset is opened with the shell instead of being applied silently.
+
+## Portable build (M5)
+
+```powershell
+.\scripts\publish-portable.ps1
+# PORTABLE_ZIP=...\artifacts\OwnTV-0.2.0-portable.zip
+```
+
+- The script publishes `OwnTV.Desktop.App` self-contained for `win-x64`, verifies the pinned `mpv-2.dll` SHA256, adds `portable.txt` and `THIRD_PARTY_NOTICES.md` (GPL), and zips the result (~117 MB). Output is ignored by Git.
+- Extract the ZIP anywhere and run `OwnTV.Desktop.App.exe`: no installer, admin rights or .NET runtime needed. Because `portable.txt` is present, the database, assets, error log and downloaded updates live in `.\data\` next to the executable — the whole folder can be copied to another PC.
+- Removing `portable.txt` switches back to `%LOCALAPPDATA%\OwnTV`. Data does **not** migrate automatically between the two modes; use **Exportar/Importar backup .own** to move a catalog.
+- The generated ZIP is the asset to attach to a GitHub release, so **Verificar atualizações** downloads exactly this package.
 
 Headless switches (useful for seeds and perf checks):
 
