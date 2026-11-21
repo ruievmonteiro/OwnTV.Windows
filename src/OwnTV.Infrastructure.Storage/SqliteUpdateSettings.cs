@@ -26,7 +26,7 @@ public sealed class SqliteUpdateSettings(StorageDatabase database) : IUpdateSett
         }
 
         var autoCheck = !values.TryGetValue(AutoCheckKey, out var storedAuto) ||
-                        !bool.TryParse(storedAuto, out var parsedAuto) || parsedAuto;
+                        !bool.TryParse(NormalizeBool(storedAuto), out var parsedAuto) || parsedAuto;
         var lastCheck = values.TryGetValue(LastCheckKey, out var storedLast) &&
                         long.TryParse(storedLast, out var parsedLast)
             ? parsedLast
@@ -65,4 +65,11 @@ public sealed class SqliteUpdateSettings(StorageDatabase database) : IUpdateSett
 
         await transaction.CommitAsync(ct).ConfigureAwait(false);
     }
+
+    private static string NormalizeBool(string value) => value switch
+    {
+        "1" => bool.TrueString,
+        "0" => bool.FalseString,
+        _ => value
+    };
 }

@@ -96,15 +96,15 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 ## Player and UX polish (M5)
 
 - The player window has **Pausa/Continuar**, **Parar** and a volume slider (0–150). Live streams show **Em direto** instead of `00:00:00 / 00:00:00`; VOD/catch-up keeps the position/duration display.
-- libmpv `end_file` errors are mapped to Portuguese messages and shown in the player; `IPlaybackService` now exposes `SetPausedAsync` and `SeekAsync`. Errors and unhandled exceptions are appended to `%LOCALAPPDATA%\OwnTV\erros.log` (rotated at 512 KB).
+- libmpv `end_file` errors are mapped to Portuguese messages and shown in the player; `IPlaybackService` now exposes `SetPausedAsync` and `SeekAsync`. Errors and unhandled exceptions are appended to the app data log (`%LOCALAPPDATA%\OwnTV\erros.log`, or `.\data\erros.log` in portable mode) and rotated at 512 KB.
 - Stalker/playlist/backup imports, channel clearing and EPG refresh show progress overlays and actionable validation messages (missing portal URL/MAC, empty guide, last guide update time).
 
 ## Updates (M5)
 
 - **Ajuda → Verificar atualizações…** (also in the tray) queries `https://api.github.com/repos/ruievmonteiro/OwnTV.Windows/releases/latest`. Tags such as `v0.3.0` or `1.2.3-beta` are compared with the running version from the assembly (currently `0.2.0`).
-- The dialog shows the current/latest versions and release notes, and offers **Transferir** (downloads the first supported asset — `.zip`, `.msi` or `.exe` — into `%LOCALAPPDATA%\OwnTV\updates` and opens it), **Abrir página** and **Ignorar versão**. Release assets named `*source*` are skipped.
-- On startup the app checks at most every 6 hours and shows a tray balloon when a newer version exists. Last check time, auto-check and ignored version are stored in the shared `settings` table under `update.*`; a GitHub 404 simply means "no releases yet".
-- Downloads only accept HTTPS URLs on GitHub hosts. The installer/packaging step is still pending, so the downloaded asset is opened with the shell instead of being applied silently.
+- The dialog shows the current/latest versions and release notes, and offers **Transferir** (downloads the first supported asset — `.zip`, `.msi` or `.exe` — into the app data folder (`%LOCALAPPDATA%\OwnTV\updates`, or `.\data\updates` in portable mode) and opens it), **Abrir página** and **Ignorar versão**. Release assets named `*source*` are skipped.
+- The **Verificar no arranque** checkbox toggles the 6-hour background check. Last check time, auto-check and ignored version are stored in the shared `settings` table under `update.*`; a GitHub 404 simply means "no releases yet". A newer version raises a tray balloon.
+- Downloads only accept HTTPS URLs on GitHub hosts. The portable ZIP is the supported package (see below); the downloaded asset is opened with the shell so Windows extracts it and the user runs the extracted exe — there is no silent self-update.
 
 ## Portable build (M5)
 

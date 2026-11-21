@@ -3,7 +3,7 @@
 | Project | Milestone | Covers |
 | --- | --- | --- |
 | `OwnTV.Core.Tests` | M1 | M3U parsing: attributes, quotes, groups, radio detection, BOM/CRLF |
-| `OwnTV.Infrastructure.Storage.Tests` | M1/M2/M3/M4/M4.1 | migrations, importer, keyset pagination, accent-insensitive search, 50k gate, sync state/facts/settings, asset file store, EPG cache/query/settings, Stalker catalog import |
+| `OwnTV.Infrastructure.Storage.Tests` | M1/M2/M3/M4/M4.1/M5 | migrations, importer, keyset pagination, accent-insensitive search, 50k gate, sync state/facts/settings, asset file store, EPG cache/query/settings, Stalker catalog import, update settings, portable path detection |
 | `OwnTV.Sync.Local.Tests` | M2 | merge rules, HMAC signing, HTTP pairing, signed transport, replay rejection, coordinator convergence |
 | `OwnTV.Backup.Own.Tests` | M3 | `.own` probe, plain/encrypted round-trip, wrong password, tampering, legacy JSON, asset path validation |
 | `OwnTV.Infrastructure.Stalker.Tests` | M4/M4.1 | XMLTV timestamp/parse variants, URI building, period selection, channel mapping, de-duplication, JSON/XML channel list, stream URL resolution |

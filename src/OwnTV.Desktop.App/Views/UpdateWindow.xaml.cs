@@ -9,12 +9,15 @@ public partial class UpdateWindow : Window
 {
     private readonly AppServices _services;
     private UpdateInfo? _info;
+    private bool _ready;
 
     public UpdateWindow(AppServices services)
     {
         _services = services;
         InitializeComponent();
         CurrentVersionText.Text = _services.CurrentVersion;
+        AutoCheckBox.IsChecked = _services.UpdateSettings.AutoCheckEnabled;
+        _ready = true;
         Loaded += async (_, _) => await RefreshAsync();
     }
 
@@ -122,6 +125,24 @@ public partial class UpdateWindow : Window
         {
             AppLogger.Log("Falha ao ignorar versão", ex);
             StatusText.Text = $"Falha ao ignorar versão: {ex.Message}";
+        }
+    }
+
+    private async void OnAutoCheckChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_ready)
+        {
+            return;
+        }
+
+        try
+        {
+            await _services.SetAutoCheckAsync(AutoCheckBox.IsChecked == true);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Falha ao guardar preferência de atualizações", ex);
+            StatusText.Text = $"Falha ao guardar preferência: {ex.Message}";
         }
     }
 

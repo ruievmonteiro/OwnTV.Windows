@@ -24,6 +24,12 @@
             <TextBlock x:Name="CurrentVersionText" Margin="6,0,24,0" />
             <TextBlock Text="Última publicada:" FontWeight="SemiBold" />
             <TextBlock x:Name="LatestVersionText" Margin="6,0,0,0" />
+            <CheckBox x:Name="AutoCheckBox"
+                      Content="Verificar no arranque"
+                      Margin="24,0,0,0"
+                      VerticalAlignment="Center"
+                      Checked="OnAutoCheckChanged"
+                      Unchecked="OnAutoCheckChanged" />
         </StackPanel>
 
         <TextBox x:Name="NotesBox"
