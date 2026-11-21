@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using OwnTV.Application;
 using OwnTV.Application.Ports;
 using OwnTV.Core.Domain;
@@ -12,6 +13,7 @@ public partial class PlayerWindow : Window
     private readonly ResolvedPlayback _playback;
     private readonly IDisposable _subscription;
     private bool _opened;
+    private bool _paused;
     private string? _reportedError;
 
     public PlayerWindow(Channel channel, string displayName, ResolvedPlayback? playback = null)
@@ -71,9 +73,9 @@ public partial class PlayerWindow : Window
     {
         try
         {
-            var pause = PauseButton.Content is "Pausa";
+            var pause = !_paused;
             await _player.SetPausedAsync(pause, CancellationToken.None);
-            PauseButton.Content = pause ? "Continuar" : "Pausa";
+            SetPaused(pause);
         }
         catch (Exception ex)
         {
@@ -88,7 +90,7 @@ public partial class PlayerWindow : Window
         {
             await _player.StopAsync(CancellationToken.None);
             PlaybackStatus.Text = "Parado.";
-            PauseButton.Content = "Pausa";
+            SetPaused(false);
         }
         catch (Exception ex)
         {
@@ -137,8 +139,21 @@ public partial class PlayerWindow : Window
                 PlaybackStatus.Text = $"{state.Position:hh\\:mm\\:ss} / {state.Duration:hh\\:mm\\:ss}";
             }
 
-            PauseButton.Content = state.IsPaused ? "Continuar" : "Pausa";
+            if (_paused != state.IsPaused)
+            {
+                SetPaused(state.IsPaused);
+            }
         });
+    }
+
+    private void SetPaused(bool paused)
+    {
+        _paused = paused;
+        PauseButton.Content = FindResource(paused ? "PlayIcon" : "PauseIcon");
+
+        var label = paused ? "Continuar" : "Pausa";
+        PauseButton.ToolTip = label;
+        AutomationProperties.SetName(PauseButton, label);
     }
 
     /// <summary>Shows the player above its owner instead of leaving it in the background.</summary>
