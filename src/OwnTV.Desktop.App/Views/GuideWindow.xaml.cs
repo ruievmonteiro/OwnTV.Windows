@@ -34,6 +34,7 @@ public partial class GuideWindow : Window
         PortalBox.Text = settings.PortalUrl ?? string.Empty;
         TokenBox.Text = settings.Token ?? string.Empty;
         ChannelMapBox.Text = settings.ChannelMap ?? string.Empty;
+        StreamTemplateBox.Text = settings.StreamTemplate ?? string.Empty;
 
         var keys = await _services.Channels.ListEpgKeysAsync();
         ChannelCombo.ItemsSource = keys;
@@ -106,17 +107,44 @@ public partial class GuideWindow : Window
         }
     }
 
+    private EpgSettings CurrentSettings() => new(
+        PortalBox.Text.Trim(),
+        TokenBox.Text.Trim(),
+        ChannelMapBox.Text.Trim(),
+        StreamTemplateBox.Text.Trim());
+
     private async void OnSaveSettings(object sender, RoutedEventArgs e)
     {
         try
         {
-            await _services.EpgSettingsStore.SaveAsync(
-                new EpgSettings(PortalBox.Text.Trim(), TokenBox.Text.Trim(), ChannelMapBox.Text.Trim()));
+            await _services.SaveEpgSettingsAsync(CurrentSettings());
             StatusText.Text = "Configuração do portal guardada.";
         }
         catch (Exception ex)
         {
             StatusText.Text = $"Falha ao guardar configuração: {ex.Message}";
+        }
+    }
+
+    private async void OnImportChannels(object sender, RoutedEventArgs e)
+    {
+        StatusText.Text = "A importar canais do Stalker…";
+        IsEnabled = false;
+        try
+        {
+            await _services.SaveEpgSettingsAsync(CurrentSettings());
+            var result = await Task.Run(
+                () => _services.ImportStalkerChannelsAsync("Stalker", CancellationToken.None));
+            StatusText.Text =
+                $"Importados {result.Channels} canais e {result.Categories} categorias do Stalker.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Falha ao importar canais: {ex.Message}";
+        }
+        finally
+        {
+            IsEnabled = true;
         }
     }
 

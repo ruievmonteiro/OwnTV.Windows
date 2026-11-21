@@ -1,0 +1,68 @@
+using OwnTV.Core.Ports;
+using OwnTV.Infrastructure.Catalog;
+
+namespace OwnTV.Infrastructure.Storage.Tests;
+
+public sealed class StalkerCatalogImporterTests
+{
+    [Fact]
+    public async Task Importer_UsesEpgKeyAndStableStreamReference()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        using var portal = new FakePortal(
+            "http://portal",
+            [
+                new StalkerChannel("chan1", "news", "Notícias", "News", null, false),
+                new StalkerChannel("radio1", "radio1", "Rádio", "Radio", null, true)
+            ]);
+
+        var importer = new StalkerCatalogImporter(temp.Database, portal);
+        var result = await importer.ImportAsync(
+            new StalkerImportRequest("Stalker"),
+            CancellationToken.None);
+
+        Assert.Equal(2, result.Channels);
+
+        var query = new SqliteChannelQuery(temp.Database);
+        var seen = new List<(string Name, string NativeId, string StreamUrl)>();
+        await foreach (var channel in query.StreamAsync(
+                           new ChannelFilter(null, null, null, 100),
+                           CancellationToken.None))
+        {
+            seen.Add((channel.Name, channel.Id.NativeId, channel.StreamUrl));
+        }
+
+        var news = Assert.Single(seen, item => item.Name == "Notícias");
+        Assert.StartsWith("news#", news.NativeId);
+        Assert.Equal("stalker:chan1", news.StreamUrl);
+
+        var radio = Assert.Single(seen, item => item.Name == "Rádio");
+        Assert.StartsWith("radio1#", radio.NativeId);
+
+        var keys = await query.ListEpgKeysAsync(CancellationToken.None);
+        Assert.Contains("news", keys);
+        Assert.DoesNotContain("chan1", keys);
+
+        var sources = new SqliteSourceRepository(temp.Database);
+        var source = Assert.Single(
+            await sources.ListAsync(CancellationToken.None),
+            item => item.Kind == "stalker");
+        Assert.Equal("http://portal", source.Url);
+    }
+
+    private sealed class FakePortal(string portalUrl, IReadOnlyList<StalkerChannel> channels)
+        : IStalkerPortalSource
+    {
+        public string PortalUrl => portalUrl;
+
+        public Task<IReadOnlyList<StalkerChannel>> ListChannelsAsync(CancellationToken ct = default) =>
+            Task.FromResult(channels);
+
+        public Task<string> ResolveStreamUrlAsync(string channelId, CancellationToken ct = default) =>
+            Task.FromResult("http://cdn/" + channelId);
+
+        public void Dispose()
+        {
+        }
+    }
+}

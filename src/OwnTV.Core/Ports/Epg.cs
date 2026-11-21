@@ -30,10 +30,39 @@ public interface IEpgStore
 public sealed record EpgSettings(
     string? PortalUrl,
     string? Token,
-    string ChannelMap = "");
+    string ChannelMap = "",
+    string StreamTemplate = "");
 
 public interface IEpgSettingsStore
 {
     Task<EpgSettings> LoadAsync(CancellationToken ct = default);
     Task SaveAsync(EpgSettings settings, CancellationToken ct = default);
+}
+
+/// <summary>One live channel advertised by a Stalker portal.</summary>
+public sealed record StalkerChannel(
+    string Id,
+    string EpgKey,
+    string Name,
+    string? CategoryName,
+    string? LogoUrl,
+    bool IsRadio);
+
+/// <summary>Live channel list and stream resolution for a Stalker portal.</summary>
+public interface IStalkerPortalSource : IDisposable
+{
+    string PortalUrl { get; }
+
+    Task<IReadOnlyList<StalkerChannel>> ListChannelsAsync(CancellationToken ct = default);
+
+    /// <summary>Returns a playable URL for one channel, following the portal redirect.</summary>
+    Task<string> ResolveStreamUrlAsync(string channelId, CancellationToken ct = default);
+}
+
+/// <summary>Imports Stalker live channels into the local catalog.</summary>
+public sealed record StalkerImportRequest(string SourceName, bool ReplaceExisting = true);
+
+public interface IStalkerCatalogImporter
+{
+    Task<PlaylistImportResult> ImportAsync(StalkerImportRequest request, CancellationToken ct = default);
 }

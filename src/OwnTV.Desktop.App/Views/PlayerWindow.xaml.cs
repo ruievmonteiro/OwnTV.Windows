@@ -9,19 +9,25 @@ namespace OwnTV.Desktop.App.Views;
 public partial class PlayerWindow : Window
 {
     private readonly MpvPlayer _player = new();
-    private readonly string _streamUrl;
+    private readonly ResolvedPlayback _playback;
     private readonly IDisposable _subscription;
     private bool _opened;
 
-    public PlayerWindow(Channel channel, string displayName) : this(channel.StreamUrl, displayName)
+    public PlayerWindow(Channel channel, string displayName, ResolvedPlayback? playback = null)
+        : this(playback ?? new ResolvedPlayback(channel.StreamUrl, null, null), displayName)
     {
     }
 
     /// <summary>Used by the EPG guide to play a catch-up stream.</summary>
     public PlayerWindow(string streamUrl, string title)
+        : this(new ResolvedPlayback(streamUrl, null, null), title)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(streamUrl);
-        _streamUrl = streamUrl;
+    }
+
+    public PlayerWindow(ResolvedPlayback playback, string title)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(playback.Url);
+        _playback = playback;
         InitializeComponent();
 
         Title = title;
@@ -46,7 +52,8 @@ public partial class PlayerWindow : Window
         {
             PlaybackStatus.Text = "A ligar…";
             await _player.OpenAsync(
-                new PlaybackRequest(_streamUrl, null, null, null, Title),
+                new PlaybackRequest(
+                    _playback.Url, _playback.UserAgent, _playback.Referer, null, Title),
                 CancellationToken.None);
         }
         catch (Exception ex)

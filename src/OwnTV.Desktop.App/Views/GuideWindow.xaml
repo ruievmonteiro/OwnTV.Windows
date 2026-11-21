@@ -31,7 +31,12 @@
                         <TextBox x:Name="TokenBox" Height="26" Margin="0,4,0,0" />
                         <TextBlock Margin="0,8,0,0" Text="Mapa de canais (tvg-id=idDoStalker;...)" />
                         <TextBox x:Name="ChannelMapBox" Height="26" Margin="0,4,0,0" />
-                        <Button Content="Guardar" Width="100" Height="26" Margin="0,8,0,0" HorizontalAlignment="Left" Click="OnSaveSettings" />
+                        <TextBlock Margin="0,8,0,0" Text="Template do stream (opcional: {portal}, {id}, {token})" />
+                        <TextBox x:Name="StreamTemplateBox" Height="26" Margin="0,4,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Guardar" Width="100" Height="26" Click="OnSaveSettings" />
+                            <Button Content="Importar canais" Width="130" Height="26" Margin="8,0,0,0" Click="OnImportChannels" />
+                        </StackPanel>
                     </StackPanel>
                 </Expander>
             </StackPanel>

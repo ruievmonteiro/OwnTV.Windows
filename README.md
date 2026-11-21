@@ -11,6 +11,7 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 | M2 | Local Sync (pairing, discovery, merge, auto-sync tray) | done |
 | M3 | `.own` backup codec (encryption, assets, file I/O) | done |
 | M4 | EPG / catch-up (Stalker XMLTV) | done |
+| M4.1 | Stalker live channels + stream resolution | done |
 | M5 | Polish, installer, updates | |
 
 ## Layout
@@ -51,6 +52,7 @@ The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
 
 - **Ficheiro → Importar M3U…** imports a playlist. Re-importing the same file replaces its channels.
 - **Guia → Programação (EPG)…** opens the cached guide; double-click a programme with a catch-up URL to play it.
+- **Ficheiro → Importar canais do Stalker…** loads the portal channel list into the catalog; double-click a live channel to resolve its stream and play it.
 - **Ferramentas → playlist sintética (50 mil)** seeds a deterministic 50k catalog for the virtualization gate.
 - **Ferramentas → Spike M0** opens the raw libmpv embedding harness.
 - Double-click a channel to play it in a separate mpv window.
@@ -78,6 +80,14 @@ The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
 - **Atualizar do Stalker** calls `get_epg_info` for yesterday/today/tomorrow as needed, maps channel ids back to their `tvg-id`, discards out-of-window and unknown channels, de-duplicates programmes and stores catch-up URLs.
 - Stalker timestamps (`yyyyMMddHHmmss +ZZZZ`), ISO 8601 and date-only values are accepted. Catch-up URLs may come from `<catchup>`, `<catchup-url>`, `<url>` or `<properties><url>`.
 - The importer's native id is `{tvg-id}#{url-hash}`; only the `tvg-id` part is used as the EPG key, so HD/SD variants share the same guide.
+
+## Stalker live channels (M4.1)
+
+- **Ficheiro → Importar canais do Stalker…** (or **Importar canais** in the guide settings) fetches `get_all_channels`, creates a `stalker` source and writes categories/channels through the same `CatalogWriter` used by M3U.
+- Channel identity is `{epgKey}#{SHA256(portal + '\n' + channelId)[0..8]}`. The `epgKey` comes from the existing `tvg-id=stalkerChannelId` map, so live channels and M4 programmes share the same guide.
+- `channels.stream_url` stores the stable reference `stalker:{channelId}` — not an expiring portal URL. `IPlaybackUrlResolver` resolves it on double-click (30-second in-memory cache) and passes the portal origin as `Referer`.
+- **Template do stream** in the guide settings is optional. Default is `{portal}/server/api/?action=get_stream&channel_id={id}&token={token}`; vendor variants can use `{portal}`, `{id}` and `{token}` placeholders.
+- Stalker channels are local catalog rows (not synced facts); re-importing replaces that source. No schema migration was needed.
 
 Headless switches (useful for seeds and perf checks):
 

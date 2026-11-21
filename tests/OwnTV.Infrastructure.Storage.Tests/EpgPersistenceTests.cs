@@ -47,7 +47,8 @@ public sealed class EpgPersistenceTests
         using var temp = await TempDatabase.CreateAsync();
         var settings = new SqliteEpgSettings(temp.Database);
 
-        var saved = new EpgSettings("http://portal/stalker", "token", "news=chan1");
+        var saved = new EpgSettings(
+            "http://portal/stalker", "token", "news=chan1", "{portal}/stream/{id}?t={token}");
         await settings.SaveAsync(saved, CancellationToken.None);
 
         var loaded = await settings.LoadAsync(CancellationToken.None);
@@ -55,6 +56,9 @@ public sealed class EpgPersistenceTests
 
         await Assert.ThrowsAsync<ArgumentException>(() => settings.SaveAsync(
             new EpgSettings("ftp://portal", null, string.Empty), CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() => settings.SaveAsync(
+            new EpgSettings("http://portal", null, string.Empty, "{portal}/stream"),
+            CancellationToken.None));
     }
 
     private static async Task<List<Programme>> CollectAsync(

@@ -27,6 +27,7 @@ public sealed class AppServices : IAsyncDisposable
     private readonly OwnBackupPayloadCodec _codec = new();
     private readonly MergeEngine _merge = new();
     private readonly AssetFileStore _assets = new();
+    private StalkerPortalSource? _stalkerPortal;
     private bool _syncStarted;
 
     public AppServices(StorageDatabase database)
@@ -40,6 +41,12 @@ public sealed class AppServices : IAsyncDisposable
         EpgSettingsStore = new SqliteEpgSettings(database);
         EpgStore = new SqliteEpgStore(database);
         Programmes = new SqliteProgrammeQuery(database);
+
+        var epgSettings = EpgSettingsStore.LoadAsync().GetAwaiter().GetResult();
+        _stalkerPortal = new StalkerPortalSource(StalkerEpgOptions.From(epgSettings));
+        StalkerPortal = _stalkerPortal;
+        StalkerImporter = new StalkerCatalogImporter(database, StalkerPortal);
+        PlaybackResolver = new StalkerPlaybackUrlResolver(StalkerPortal);
 
         DeviceIdentity = new SqliteDeviceIdentity(database);
         SyncSettingsStore = new SqliteSyncSettings(database);
@@ -82,6 +89,9 @@ public sealed class AppServices : IAsyncDisposable
     public IEpgSettingsStore EpgSettingsStore { get; }
     public IEpgStore EpgStore { get; }
     public IProgrammeQuery Programmes { get; }
+    public IStalkerPortalSource StalkerPortal { get; private set; }
+    public IStalkerCatalogImporter StalkerImporter { get; private set; }
+    public IPlaybackUrlResolver PlaybackResolver { get; private set; }
 
     public IDeviceIdentity DeviceIdentity { get; }
     public ISyncSettingsStore SyncSettingsStore { get; }
@@ -235,6 +245,36 @@ public sealed class AppServices : IAsyncDisposable
         return new EpgRefreshResult(keys.Count, written);
     }
 
+    public async Task SaveEpgSettingsAsync(EpgSettings settings, CancellationToken ct = default)
+    {
+        await EpgSettingsStore.SaveAsync(settings, ct).ConfigureAwait(false);
+
+        var previous = _stalkerPortal;
+        var next = new StalkerPortalSource(StalkerEpgOptions.From(settings));
+        _stalkerPortal = next;
+        StalkerPortal = next;
+        StalkerImporter = new StalkerCatalogImporter(Database, next);
+        PlaybackResolver = new StalkerPlaybackUrlResolver(next);
+        previous?.Dispose();
+    }
+
+    public async Task<PlaylistImportResult> ImportStalkerChannelsAsync(
+        string sourceName,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
+
+        var settings = await EpgSettingsStore.LoadAsync(ct).ConfigureAwait(false);
+        if (!StalkerEpgOptions.From(settings).IsConfigured)
+        {
+            throw new InvalidOperationException("Configura o endereço do portal Stalker antes de importar canais.");
+        }
+
+        return await StalkerImporter
+            .ImportAsync(new StalkerImportRequest(sourceName), ct)
+            .ConfigureAwait(false);
+    }
+
     public async Task<BackupFormat> ProbeBackupAsync(string path, CancellationToken ct = default)
     {
         var (stream, format) = await OpenBackupAsync(path, ct).ConfigureAwait(false);
@@ -296,6 +336,7 @@ public sealed class AppServices : IAsyncDisposable
         await Sync.StopBackgroundAsync().ConfigureAwait(false);
         await Discovery.DisposeAsync().ConfigureAwait(false);
         await SyncServer.DisposeAsync().ConfigureAwait(false);
+        _stalkerPortal?.Dispose();
         _lifetime.Dispose();
     }
 }

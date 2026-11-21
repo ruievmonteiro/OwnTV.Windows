@@ -175,6 +175,33 @@ public partial class MainWindow : Window
             FilePath: dialog.FileName));
     }
 
+    private async void OnImportStalkerChannels(object sender, RoutedEventArgs e)
+    {
+        IsEnabled = false;
+        StatusText.Text = "A importar canais do Stalker…";
+        try
+        {
+            var result = await Task.Run(
+                () => _services.ImportStalkerChannelsAsync("Stalker", CancellationToken.None));
+            await LoadSourcesAsync();
+            await ReloadAsync();
+
+            var counts = await _services.Stats.GetCountsAsync(CancellationToken.None);
+            CountText.Text = $"{counts.Channels:N0} canais";
+            StatusText.Text =
+                $"Stalker: {result.Channels} canais, {result.Categories} categorias.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Falha ao importar canais Stalker: {ex.Message}";
+            MessageBox.Show(this, ex.Message, "Falha no portal Stalker", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+    }
+
     private async void OnImportBackup(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
@@ -313,7 +340,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnChannelActivated(object sender, MouseButtonEventArgs e)
+    private async void OnChannelActivated(object sender, MouseButtonEventArgs e)
     {
         if (ChannelList.SelectedItem is not ChannelListItem item)
         {
@@ -327,12 +354,22 @@ public partial class MainWindow : Window
             return;
         }
 
-        var player = new PlayerWindow(item.Channel, $"{item.Name} · {item.Category}")
+        try
         {
-            Owner = this
-        };
+            var playback = await Task.Run(
+                () => _services.PlaybackResolver.ResolveAsync(item.Channel, CancellationToken.None));
+            var player = new PlayerWindow(playback, $"{item.Name} · {item.Category}")
+            {
+                Owner = this
+            };
 
-        player.Show();
+            player.Show();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Falha ao resolver stream: {ex.Message}";
+            MessageBox.Show(this, ex.Message, "Falha de reprodução", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void OnOpenSpike(object sender, RoutedEventArgs e)

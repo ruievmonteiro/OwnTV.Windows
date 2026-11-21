@@ -1,0 +1,71 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using OwnTV.Core.Ports;
+using OwnTV.Infrastructure.Storage;
+
+namespace OwnTV.Infrastructure.Catalog;
+
+/// <summary>
+/// Imports the live channel list of a Stalker portal into the local catalog.
+/// The EPG key from the portal map becomes the native id prefix, so the M4
+/// programme cache keeps matching these channels.
+/// </summary>
+public sealed class StalkerCatalogImporter(
+    StorageDatabase database,
+    IStalkerPortalSource source) : IStalkerCatalogImporter
+{
+    private readonly StorageDatabase _database = database;
+    private readonly IStalkerPortalSource _source = source;
+
+    public async Task<PlaylistImportResult> ImportAsync(
+        StalkerImportRequest request,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.SourceName);
+
+        var stopwatch = Stopwatch.StartNew();
+        var channels = await _source.ListChannelsAsync(ct).ConfigureAwait(false);
+        var writer = new CatalogWriter(_database);
+        var catalogSource = await writer.EnsureSourceAsync(
+            new CatalogSourceDescriptor(request.SourceName, "stalker", _source.PortalUrl),
+            ct).ConfigureAwait(false);
+
+        using var session = await writer
+            .BeginImportAsync(catalogSource.Id, request.ReplaceExisting, ct)
+            .ConfigureAwait(false);
+
+        var skipped = 0;
+        foreach (var channel in channels)
+        {
+            if (!session.Add(new CatalogChannelDraft(
+                    BuildNativeId(channel),
+                    channel.Name,
+                    channel.CategoryName ?? string.Empty,
+                    "stalker:" + channel.Id,
+                    channel.LogoUrl,
+                    channel.IsRadio)))
+            {
+                skipped++;
+            }
+        }
+
+        session.Commit();
+        stopwatch.Stop();
+        return new PlaylistImportResult(
+            catalogSource.Id,
+            session.ChannelsWritten,
+            session.CategoriesWritten,
+            skipped,
+            stopwatch.Elapsed);
+    }
+
+    private string BuildNativeId(StalkerChannel channel)
+    {
+        var identity = string.Concat(_source.PortalUrl, "\n", channel.Id);
+        var hash = Convert.ToHexStringLower(
+            SHA256.HashData(Encoding.UTF8.GetBytes(identity)).AsSpan(0, 8));
+        return string.Concat(channel.EpgKey, "#", hash);
+    }
+}

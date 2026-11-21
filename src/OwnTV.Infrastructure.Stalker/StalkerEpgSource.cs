@@ -23,27 +23,7 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
 
     public static string BuildUri(string portalUrl, string channelId, string period, string? token)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(portalUrl);
-
-        var baseUrl = portalUrl.TrimEnd('/');
-        if (!baseUrl.EndsWith("/server/api", StringComparison.OrdinalIgnoreCase))
-        {
-            baseUrl = string.Concat(baseUrl, "/server/api");
-        }
-
-        var uri = string.Concat(
-            baseUrl,
-            "/?action=get_epg_info&period=",
-            Uri.EscapeDataString(period),
-            "&channel_id=",
-            Uri.EscapeDataString(channelId));
-
-        if (!string.IsNullOrWhiteSpace(token))
-        {
-            uri = string.Concat(uri, "&token=", Uri.EscapeDataString(token));
-        }
-
-        return uri;
+        return StalkerUris.BuildEpgUri(portalUrl, channelId, period, token);
     }
 
     public static string[] PeriodsFor(DateTimeOffset fromUtc, DateTimeOffset toUtc)

@@ -7,10 +7,14 @@ namespace OwnTV.Infrastructure.Stalker;
 /// list of <c>tvg-id=stalkerChannelId</c> pairs; channels absent from the map use the
 /// tvg-id directly as the Stalker channel id.
 /// </summary>
-public sealed record StalkerEpgOptions(string? PortalUrl, string? Token = null, string ChannelMap = "")
+public sealed record StalkerEpgOptions(
+    string? PortalUrl,
+    string? Token = null,
+    string ChannelMap = "",
+    string StreamTemplate = "")
 {
     public static StalkerEpgOptions From(EpgSettings settings) =>
-        new(settings.PortalUrl, settings.Token, settings.ChannelMap);
+        new(settings.PortalUrl, settings.Token, settings.ChannelMap, settings.StreamTemplate);
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(PortalUrl);
 

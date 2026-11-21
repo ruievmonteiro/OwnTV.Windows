@@ -9,6 +9,7 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
     private const string PortalUrlKey = "epg.portalUrl";
     private const string TokenKey = "epg.token";
     private const string ChannelMapKey = "epg.channelMap";
+    private const string StreamTemplateKey = "epg.streamTemplate";
 
     private readonly StorageDatabase _database = database;
 
@@ -28,7 +29,8 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
         return new EpgSettings(
             values.GetValueOrDefault(PortalUrlKey),
             values.GetValueOrDefault(TokenKey),
-            values.GetValueOrDefault(ChannelMapKey, string.Empty));
+            values.GetValueOrDefault(ChannelMapKey, string.Empty),
+            values.GetValueOrDefault(StreamTemplateKey, string.Empty));
     }
 
     public async Task SaveAsync(EpgSettings settings, CancellationToken ct = default)
@@ -48,6 +50,13 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
             throw new ArgumentException("Portal URL must use http or https.", nameof(settings));
         }
 
+        var streamTemplate = settings.StreamTemplate?.Trim() ?? string.Empty;
+        if (streamTemplate.Length > 0 &&
+            !streamTemplate.Contains("{id}", StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Stream template must contain the {id} placeholder.", nameof(settings));
+        }
+
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
@@ -63,7 +72,8 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
                  {
                      (PortalUrlKey, portal ?? string.Empty),
                      (TokenKey, settings.Token?.Trim() ?? string.Empty),
-                     (ChannelMapKey, settings.ChannelMap?.Trim() ?? string.Empty)
+                     (ChannelMapKey, settings.ChannelMap?.Trim() ?? string.Empty),
+                     (StreamTemplateKey, streamTemplate)
                  })
         {
             key.Value = name;

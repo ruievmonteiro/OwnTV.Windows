@@ -9,6 +9,7 @@
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="_Ficheiro">
                 <MenuItem Header="Importar _M3U…" Click="OnImportPlaylist" />
+                <MenuItem Header="Importar canais do _Stalker…" Click="OnImportStalkerChannels" />
                 <Separator />
                 <MenuItem Header="Importar _backup .own…" Click="OnImportBackup" />
                 <MenuItem Header="Exportar _backup .own…" Click="OnExportBackup" />
