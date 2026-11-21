@@ -66,6 +66,38 @@ internal static class Migrations
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             ) WITHOUT ROWID;
+            """),
+
+        new(
+            2,
+            "local sync: paired devices, auto-sync agreements, replay nonces",
+            """
+            CREATE TABLE paired_devices (
+                device_id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                secret TEXT NOT NULL,
+                address TEXT NOT NULL,
+                port INTEGER NOT NULL,
+                paired_at_ms INTEGER NOT NULL
+            ) WITHOUT ROWID;
+
+            CREATE TABLE auto_sync_agreements (
+                device_id TEXT PRIMARY KEY REFERENCES paired_devices(device_id) ON DELETE CASCADE,
+                sections TEXT NOT NULL,
+                local_profile_id INTEGER NOT NULL,
+                their_profile_name TEXT NOT NULL,
+                gap_ms INTEGER NOT NULL,
+                last_attempt_ms INTEGER NOT NULL,
+                last_success_ms INTEGER NOT NULL,
+                failures INTEGER NOT NULL
+            ) WITHOUT ROWID;
+
+            CREATE TABLE sync_nonces (
+                nonce TEXT PRIMARY KEY,
+                received_at_ms INTEGER NOT NULL
+            ) WITHOUT ROWID;
+
+            CREATE INDEX ix_sync_nonces_received ON sync_nonces(received_at_ms);
             """)
     ];
 }
