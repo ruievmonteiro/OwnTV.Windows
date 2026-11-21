@@ -19,6 +19,7 @@ namespace OwnTV.Desktop.App.Views;
 public partial class MainWindow : Window
 {
     private readonly AppServices _services;
+    private readonly ShellMetrics _shellMetrics;
     private readonly DispatcherTimer _clockTimer;
     private readonly DispatcherTimer _searchTimer;
     private readonly GuideView _guideView;
@@ -37,6 +38,7 @@ public partial class MainWindow : Window
     {
         _services = services;
         InitializeComponent();
+        _shellMetrics = (ShellMetrics)FindResource("ShellMetrics");
 
         _guideView = new GuideView(services);
         GuidePanel.Children.Add(_guideView);
@@ -168,6 +170,8 @@ public partial class MainWindow : Window
 
         ShellSurface.Width = width / scale;
         ShellSurface.Height = height / scale;
+        _shellMetrics.Width = ShellSurface.Width;
+        _shellMetrics.Height = ShellSurface.Height;
     }
 
     private void OnShellSized(object? sender, SizeChangedEventArgs e) => ApplyScale(_services.UiPreferences);

@@ -10,6 +10,9 @@
         MinHeight="600"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
+        <local:ShellMetrics x:Key="ShellMetrics" />
+        <local:FractionConverter x:Key="FractionConverter" />
+
         <Style x:Key="NavButton" TargetType="{x:Type Button}">
             <Setter Property="Width" Value="48" />
             <Setter Property="Height" Value="44" />
@@ -125,8 +128,8 @@
     <Viewbox x:Name="ShellViewbox" Stretch="Uniform" StretchDirection="Both">
         <Grid x:Name="ShellSurface" Width="1280" Height="800" Background="{StaticResource AppBackgroundBrush}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="72" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="0.05*" MinWidth="56" />
+                <ColumnDefinition Width="0.95*" />
             </Grid.ColumnDefinitions>
 
             <Border Grid.Column="0" Background="{StaticResource SidebarBrush}"
@@ -144,7 +147,7 @@
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
 
-                    <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel Grid.RowSpan="3" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Button x:Name="NavSearch" Style="{StaticResource NavButton}" Click="OnNavigateSearch"
                                 ToolTip="{Binding [Nav.Search], Source={x:Static loc:TranslationSource.Instance}}"
                                 AutomationProperties.Name="{Binding [Nav.Search], Source={x:Static loc:TranslationSource.Instance}}">
@@ -230,7 +233,7 @@
                         </Button>
                     </StackPanel>
 
-                    <Button Grid.Row="2" Width="40" Height="40" Margin="0,0,0,14"
+                    <Button Grid.Row="2" Width="40" Height="40" Margin="0,0,0,64"
                             HorizontalAlignment="Center" Click="OnProfileClick"
                             ToolTip="{Binding [Nav.Profile], Source={x:Static loc:TranslationSource.Instance}}"
                             AutomationProperties.Name="{Binding [Nav.Profile], Source={x:Static loc:TranslationSource.Instance}}">
@@ -255,8 +258,8 @@
 
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="56" />
-                    <RowDefinition Height="*" />
+                    <RowDefinition Height="0.05*" />
+                    <RowDefinition Height="0.95*" />
                 </Grid.RowDefinitions>
 
                 <Border Grid.Row="0" Background="{StaticResource SurfaceBrush}"
@@ -321,11 +324,11 @@
                 <Grid x:Name="ContentArea" Grid.Row="1">
                     <Grid x:Name="HomePanel">
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="1.15*" />
-                            <RowDefinition Height="*" />
+                            <RowDefinition Height="0.58*" />
+                            <RowDefinition Height="0.42*" />
                         </Grid.RowDefinitions>
 
-                        <Grid Margin="0,8,0,0" ClipToBounds="True">
+                        <Grid ClipToBounds="True">
                             <Grid.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                                     <GradientStop Color="#121C21" Offset="0" />
@@ -363,8 +366,8 @@
                                        RenderOptions.BitmapScalingMode="HighQuality" />
                             </Grid>
 
-                            <StackPanel MaxWidth="700" HorizontalAlignment="Left"
-                                        VerticalAlignment="Bottom" Margin="48,0,0,30">
+                            <StackPanel MaxWidth="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.44}"
+                                        HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="48,0,0,60">
                                 <StackPanel Orientation="Horizontal">
                                     <Ellipse Width="8" Height="8" Fill="{StaticResource AccentBrush}" Margin="0,0,8,0" />
                                     <TextBlock x:Name="HeroEyebrow" Foreground="{StaticResource AccentBrush}"
@@ -402,12 +405,12 @@
                             </StackPanel>
                         </Grid>
 
-                        <Grid Grid.Row="1" Margin="24,6,24,20">
+                        <Grid Grid.Row="1" Margin="48,0,0,80">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
-                            <StackPanel Orientation="Horizontal" Margin="4,0,0,10">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                                 <TextBlock Text="{Binding [Home.KeepWatching], Source={x:Static loc:TranslationSource.Instance}}"
                                            FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
                                 <TextBlock x:Name="RecentCount" Margin="8,2,0,0" FontSize="13"
@@ -428,8 +431,11 @@
                                 </ListBox.ItemsPanel>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel Width="196" Margin="0,0,12,0">
-                                            <Border Width="196" Height="110" CornerRadius="10"
+                                        <StackPanel Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.16}"
+                                                    Margin="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.015}">
+                                            <Border Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.16}"
+                                                    Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.15}"
+                                                    CornerRadius="10"
                                                     Background="{StaticResource SurfaceBrush}"
                                                     BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="1"
                                                     ClipToBounds="True">
@@ -503,7 +509,9 @@
                     <Grid x:Name="SettingsPanel" Visibility="Collapsed" />
 
                     <Border x:Name="ProgressToast" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                            Margin="0,0,0,18" Padding="14,10" CornerRadius="20"
+                            Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.24}"
+                            MinHeight="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.055}"
+                            Margin="0,0,0,24" Padding="14,10" CornerRadius="20"
                             Background="{StaticResource SurfaceHoverBrush}"
                             BorderBrush="{StaticResource AccentBrush}" BorderThickness="1"
                             Visibility="Collapsed" IsHitTestVisible="False">
