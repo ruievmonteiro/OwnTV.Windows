@@ -9,7 +9,7 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 | M0 | libmpv embedded in a WPF `HwndHost` | done (manual go/no-go) |
 | M1 | SQLite catalog, migrations, M3U import, 50k-channel UI gate | done |
 | M2 | Local Sync (pairing, discovery, merge, auto-sync tray) | done |
-| M3 | `.own` backup codec | next |
+| M3 | `.own` backup codec (encryption, assets, file I/O) | done |
 | M4 | EPG / catch-up | |
 | M5 | Polish, installer, updates | |
 
@@ -36,6 +36,7 @@ dotnet build OwnTV.Windows.sln -c Debug
 dotnet test --project tests\OwnTV.Core.Tests\OwnTV.Core.Tests.csproj
 dotnet test --project tests\OwnTV.Infrastructure.Storage.Tests\OwnTV.Infrastructure.Storage.Tests.csproj
 dotnet test --project tests\OwnTV.Sync.Local.Tests\OwnTV.Sync.Local.Tests.csproj
+dotnet test --project tests\OwnTV.Backup.Own.Tests\OwnTV.Backup.Own.Tests.csproj
 ```
 
 The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
@@ -59,7 +60,13 @@ The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
 - **Sincronização → Auto-sync** toggles the background loop; due agreements are synced every 10 s with a configurable gap (default 60 s).
 - The local endpoint listens on `http://<LAN-IP>:8710` (no admin URL ACL needed). All sync routes except `/hello` and `/pair` require HMAC-SHA256 signatures, a fresh nonce and a device known to `paired_devices`.
 - Merge rules: newest `updatedAt` wins, tombstones win ties, remaining ties go to the higher `deviceId`, tombstones older than 30 days are pruned.
-- Payloads use the `.own` container (magic + length + JSON). Encryption and full asset support arrive in M3.
+- Payloads use the `.own` container. The plain form (`OWNTVBK1` + length + JSON) is also the sync wire format; encrypted files use `OWNTVENC1` + AES-256-GCM with PBKDF2-HMAC-SHA256 (100k iterations) and legacy headless JSON is accepted on import.
+
+## Backups (M3)
+
+- **Ficheiro → Exportar backup .own…** writes the replicated facts plus stored assets to a `.own` file. Leave "Sem palavra-passe" checked for a plain container, or enter a password for AES-256-GCM encryption.
+- **Ficheiro → Importar backup .own…** reads plain, encrypted or legacy JSON backups, merges facts with the usual version rules and extracts assets to `%LOCALAPPDATA%\OwnTV\assets`. Encrypted files prompt for the password.
+- Asset names are validated (`wallpaper/`, `subtitles/`, `avatars/`, `backup.json`); traversal, absolute paths and drive prefixes are rejected before any file is written.
 
 Headless switches (useful for seeds and perf checks):
 

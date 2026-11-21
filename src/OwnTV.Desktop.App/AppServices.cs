@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net.Sockets;
 using OwnTV.Application.Ports;
 using OwnTV.Backup.Own;
@@ -9,6 +10,8 @@ using OwnTV.Sync.Local.Abstractions;
 
 namespace OwnTV.Desktop.App;
 
+public sealed record BackupImportResult(int Facts, int Assets, BackupFormat Format);
+
 /// <summary>
 /// Composition root for the desktop app. Handlers are wired here and nowhere else,
 /// so view models never construct infrastructure types.
@@ -19,6 +22,7 @@ public sealed class AppServices : IAsyncDisposable
     private readonly HmacRequestSigner _signer = new();
     private readonly OwnBackupPayloadCodec _codec = new();
     private readonly MergeEngine _merge = new();
+    private readonly AssetFileStore _assets = new();
     private bool _syncStarted;
 
     public AppServices(StorageDatabase database)
@@ -194,6 +198,61 @@ public sealed class AppServices : IAsyncDisposable
 
     public async Task<SyncReport> RunSyncAsync(CancellationToken ct = default) =>
         await Sync.RunOnceAsync(ct).ConfigureAwait(false);
+
+    public async Task<BackupFormat> ProbeBackupAsync(string path, CancellationToken ct = default)
+    {
+        var (stream, format) = await OpenBackupAsync(path, ct).ConfigureAwait(false);
+        await using (stream)
+        {
+            return format;
+        }
+    }
+
+    public async Task<BackupImportResult> ImportBackupAsync(
+        string path,
+        string? password,
+        CancellationToken ct = default)
+    {
+        var (stream, format) = await OpenBackupAsync(path, ct).ConfigureAwait(false);
+        await using (stream)
+        {
+            var payload = await _codec.ReadAsync(stream, password, ct).ConfigureAwait(false);
+            await SyncPayloads.ApplyAsync(payload, ct).ConfigureAwait(false);
+            var assets = await _assets.ApplyAsync(payload.Assets, ct).ConfigureAwait(false);
+            var facts = payload.Sections.Values.Sum(section => section.Facts.Count);
+            return new BackupImportResult(facts, assets, format);
+        }
+    }
+
+    public async Task ExportBackupAsync(string path, string? password, CancellationToken ct = default)
+    {
+        var facts = await SyncPayloads.ExportAsync(ct).ConfigureAwait(false);
+        var assets = await _assets.LoadAsync(ct).ConfigureAwait(false);
+        var payload = new BackupPayload(facts.SchemaVersion, facts.Sections, assets);
+
+        await using var stream = File.Create(path);
+        await _codec.WriteAsync(payload, stream, password, ct).ConfigureAwait(false);
+    }
+
+    private async Task<(FileStream Stream, BackupFormat Format)> OpenBackupAsync(
+        string path,
+        CancellationToken ct)
+    {
+        var stream = File.OpenRead(path);
+        try
+        {
+            var head = new byte[FormatConstants.EncryptedMagic.Length];
+            var read = await stream.ReadAsync(head, ct).ConfigureAwait(false);
+            var format = _codec.Probe(head.AsSpan(0, read));
+            stream.Position = 0;
+            return (stream, format);
+        }
+        catch
+        {
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
 
     public async ValueTask DisposeAsync()
     {

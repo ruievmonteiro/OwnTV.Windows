@@ -175,6 +175,101 @@ public partial class MainWindow : Window
             FilePath: dialog.FileName));
     }
 
+    private async void OnImportBackup(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Importar backup OwnTV",
+            Filter = "Backups OwnTV (*.own)|*.own|Todos os ficheiros (*.*)|*.*",
+            CheckFileExists = true
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        IsEnabled = false;
+        StatusText.Text = "A ler backup…";
+        try
+        {
+            var format = await _services.ProbeBackupAsync(dialog.FileName);
+            string? password = null;
+            if (format == BackupFormat.EncryptedContainer)
+            {
+                var prompt = new BackupPasswordWindow(
+                    requirePassword: true, allowNoPassword: false) { Owner = this };
+                if (prompt.ShowDialog() != true)
+                {
+                    return;
+                }
+
+                password = prompt.EffectivePassword;
+            }
+
+            var result = await Task.Run(
+                () => _services.ImportBackupAsync(dialog.FileName, password, CancellationToken.None));
+
+            StatusText.Text =
+                $"Backup importado: {result.Facts} factos, {result.Assets} assets ({result.Format}).";
+            MessageBox.Show(
+                this,
+                $"Importados {result.Facts} factos e {result.Assets} assets.",
+                "Backup .own",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Falha ao importar backup: {ex.Message}";
+            MessageBox.Show(this, ex.Message, "Falha no backup", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+    }
+
+    private async void OnExportBackup(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Exportar backup OwnTV",
+            Filter = "Backups OwnTV (*.own)|*.own",
+            FileName = $"owntv-{DateTime.UtcNow:yyyyMMdd-HHmm}.own"
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        var prompt = new BackupPasswordWindow(
+            requirePassword: false, allowNoPassword: true) { Owner = this };
+        if (prompt.ShowDialog() != true)
+        {
+            return;
+        }
+
+        IsEnabled = false;
+        StatusText.Text = "A exportar backup…";
+        try
+        {
+            await Task.Run(() => _services.ExportBackupAsync(
+                dialog.FileName, prompt.EffectivePassword, CancellationToken.None));
+            StatusText.Text = $"Backup exportado: {dialog.FileName}";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Falha ao exportar backup: {ex.Message}";
+            MessageBox.Show(this, ex.Message, "Falha no backup", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+    }
+
     private async void OnImportSynthetic(object sender, RoutedEventArgs e)
     {
         var playlist = SyntheticPlaylist.Build(50_000);

@@ -10,6 +10,9 @@
             <MenuItem Header="_Ficheiro">
                 <MenuItem Header="Importar _M3U…" Click="OnImportPlaylist" />
                 <Separator />
+                <MenuItem Header="Importar _backup .own…" Click="OnImportBackup" />
+                <MenuItem Header="Exportar _backup .own…" Click="OnExportBackup" />
+                <Separator />
                 <MenuItem Header="_Sair" Click="OnExit" />
             </MenuItem>
             <MenuItem Header="_Sincronização">

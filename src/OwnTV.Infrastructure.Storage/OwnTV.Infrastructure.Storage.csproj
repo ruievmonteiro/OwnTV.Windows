@@ -4,5 +4,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\OwnTV.Core\OwnTV.Core.csproj" />
+    <ProjectReference Include="..\OwnTV.Backup.Own\OwnTV.Backup.Own.csproj" />
   </ItemGroup>
 </Project>
