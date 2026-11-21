@@ -14,6 +14,7 @@ public partial class PlayerWindow : Window
     private readonly IDisposable _subscription;
     private bool _opened;
     private bool _paused;
+    private bool _stopped;
     private string? _reportedError;
 
     public PlayerWindow(Channel channel, string displayName, ResolvedPlayback? playback = null)
@@ -41,7 +42,34 @@ public partial class PlayerWindow : Window
         _subscription = _player.State.Subscribe(OnPlaybackState);
 
         Loaded += OnLoaded;
-        StateChanged += (_, _) => ControlOverlay.IsOpen = WindowState != WindowState.Minimized;
+        LocationChanged += RepositionOverlay;
+        SizeChanged += RepositionOverlay;
+        StateChanged += OnWindowStateChanged;
+    }
+
+    /// <summary>
+    /// A Popup is a separate top-level window and WPF does not move it with its owner.
+    /// Nudging the offset forces WPF to recompute placement after a move or resize.
+    /// </summary>
+    private void RepositionOverlay(object? sender, EventArgs e)
+    {
+        if (!ControlOverlay.IsOpen)
+        {
+            return;
+        }
+
+        var offset = ControlOverlay.HorizontalOffset;
+        ControlOverlay.HorizontalOffset = offset - 1;
+        ControlOverlay.HorizontalOffset = offset;
+    }
+
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        ControlOverlay.IsOpen = WindowState != WindowState.Minimized;
+        if (ControlOverlay.IsOpen)
+        {
+            RepositionOverlay(this, EventArgs.Empty);
+        }
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -53,35 +81,59 @@ public partial class PlayerWindow : Window
 
         _opened = true;
         ControlOverlay.IsOpen = true;
+        RepositionOverlay(this, EventArgs.Empty);
 
         try
         {
-            PlaybackStatus.Text = "A ligar…";
-            await _player.OpenAsync(
-                new PlaybackRequest(
-                    _playback.Url, _playback.UserAgent, _playback.Referer, null, Title),
-                CancellationToken.None);
+            await StartPlaybackAsync();
         }
         catch (Exception ex)
         {
             AppLogger.Log("Falha ao iniciar reprodução", ex);
             PlaybackStatus.Text = $"Erro: {ex.Message}";
             MessageBox.Show(this, ex.Message, "Falha de reprodução", MessageBoxButton.OK, MessageBoxImage.Error);
+            _stopped = true;
+            SetPlaybackButton();
         }
     }
 
-    private async void OnPause(object sender, RoutedEventArgs e)
+    private Task StartPlaybackAsync()
     {
+        _stopped = false;
+        _reportedError = null;
+        SetPlaybackButton();
+        PlaybackStatus.Text = "A ligar…";
+        return _player.OpenAsync(
+            new PlaybackRequest(
+                _playback.Url, _playback.UserAgent, _playback.Referer, null, Title),
+            CancellationToken.None);
+    }
+
+    private async void OnPlayPause(object sender, RoutedEventArgs e)
+    {
+        var wasStopped = _stopped;
         try
         {
+            if (wasStopped)
+            {
+                await StartPlaybackAsync();
+                return;
+            }
+
             var pause = !_paused;
             await _player.SetPausedAsync(pause, CancellationToken.None);
-            SetPaused(pause);
+            _paused = pause;
+            SetPlaybackButton();
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao pausar", ex);
+            AppLogger.Log("Falha ao controlar reprodução", ex);
             PlaybackStatus.Text = $"Erro: {ex.Message}";
+            if (wasStopped)
+            {
+                _stopped = true;
+                SetPlaybackButton();
+            }
         }
     }
 
@@ -90,8 +142,10 @@ public partial class PlayerWindow : Window
         try
         {
             await _player.StopAsync(CancellationToken.None);
+            _stopped = true;
+            _paused = false;
+            SetPlaybackButton();
             PlaybackStatus.Text = "Parado.";
-            SetPaused(false);
         }
         catch (Exception ex)
         {
@@ -142,17 +196,33 @@ public partial class PlayerWindow : Window
 
             if (_paused != state.IsPaused)
             {
-                SetPaused(state.IsPaused);
+                _paused = state.IsPaused;
+                SetPlaybackButton();
             }
         });
     }
 
-    private void SetPaused(bool paused)
+    private void SetPlaybackButton()
     {
-        _paused = paused;
-        PauseButton.Content = FindResource(paused ? "PlayIcon" : "PauseIcon");
+        object icon;
+        string label;
+        if (_stopped)
+        {
+            icon = FindResource("PlayIcon");
+            label = "Reproduzir";
+        }
+        else if (_paused)
+        {
+            icon = FindResource("PlayIcon");
+            label = "Continuar";
+        }
+        else
+        {
+            icon = FindResource("PauseIcon");
+            label = "Pausa";
+        }
 
-        var label = paused ? "Continuar" : "Pausa";
+        PauseButton.Content = icon;
         PauseButton.ToolTip = label;
         AutomationProperties.SetName(PauseButton, label);
     }
@@ -171,7 +241,6 @@ public partial class PlayerWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        ControlOverlay.IsOpen = false;
         _subscription.Dispose();
         _player.Dispose();
         base.OnClosed(e);

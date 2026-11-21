@@ -65,7 +65,7 @@
                                 Style="{StaticResource OverlayIconButton}"
                                 ToolTip="Pausa"
                                 AutomationProperties.Name="Pausa"
-                                Click="OnPause" />
+                                Click="OnPlayPause" />
                         <Button Content="{StaticResource StopIcon}"
                                 Style="{StaticResource OverlayIconButton}"
                                 ToolTip="Parar"
