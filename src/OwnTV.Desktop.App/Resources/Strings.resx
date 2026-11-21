@@ -286,4 +286,44 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Error.StreamUnsupported" xml:space="preserve"><value>stream não suportado</value></data>
   <data name="Error.StreamNetwork" xml:space="preserve"><value>erro de rede ou do portal</value></data>
   <data name="Error.StreamMpv" xml:space="preserve"><value>erro mpv {0}</value></data>
+  <data name="Nav.Search" xml:space="preserve"><value>Pesquisar</value></data>
+  <data name="Nav.Home" xml:space="preserve"><value>Início</value></data>
+  <data name="Nav.Live" xml:space="preserve"><value>TV em direto</value></data>
+  <data name="Nav.Sports" xml:space="preserve"><value>Desporto</value></data>
+  <data name="Nav.Guide" xml:space="preserve"><value>Guia TV</value></data>
+  <data name="Nav.Movies" xml:space="preserve"><value>Filmes</value></data>
+  <data name="Nav.Series" xml:space="preserve"><value>Séries</value></data>
+  <data name="Nav.Downloads" xml:space="preserve"><value>Transferências</value></data>
+  <data name="Nav.Settings" xml:space="preserve"><value>Configurações</value></data>
+  <data name="Nav.Profile" xml:space="preserve"><value>Perfil</value></data>
+  <data name="Nav.ProfileHint" xml:space="preserve"><value>O perfil está disponível no rodapé da barra lateral.</value></data>
+  <data name="Nav.Soon" xml:space="preserve"><value>Em breve</value></data>
+  <data name="Nav.SoonShort" xml:space="preserve"><value>EM BREVE</value></data>
+  <data name="Progress.Catalog" xml:space="preserve"><value>Catálogo</value></data>
+  <data name="Progress.Loading" xml:space="preserve"><value>A carregar canais…</value></data>
+  <data name="Progress.EpgRefresh" xml:space="preserve"><value>A atualizar a programação</value></data>
+  <data name="Progress.Starting" xml:space="preserve"><value>A preparar…</value></data>
+  <data name="Progress.SeasonsChecked" xml:space="preserve"><value>Temporadas verificadas: {0}/{1}</value></data>
+  <data name="Progress.Resync" xml:space="preserve"><value>A re-sincronizar fonte</value></data>
+  <data name="Home.KeepWatching" xml:space="preserve"><value>Continuar a ver</value></data>
+  <data name="Home.OpenNow" xml:space="preserve"><value>Ver agora</value></data>
+  <data name="Home.Trailer" xml:space="preserve"><value>Trailer</value></data>
+  <data name="Home.TrailerHint" xml:space="preserve"><value>Disponível em breve</value></data>
+  <data name="Home.Featured" xml:space="preserve"><value>Em destaque · {0}</value></data>
+  <data name="Home.HeroMetadata" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="Home.NoSynopsis" xml:space="preserve"><value>Sem sinopse disponível para este programa.</value></data>
+  <data name="Home.UnknownCategory" xml:space="preserve"><value>Categoria desconhecida</value></data>
+  <data name="Home.EmptyEyebrow" xml:space="preserve"><value>OWNTV</value></data>
+  <data name="Home.EmptyTitle" xml:space="preserve"><value>Sem canais para mostrar</value></data>
+  <data name="Home.EmptyHint" xml:space="preserve"><value>Importa uma playlist ou configura um portal Stalker para começares.</value></data>
+  <data name="Home.DetailsTitle" xml:space="preserve"><value>Detalhes do programa</value></data>
+  <data name="Home.FavoriteOn" xml:space="preserve"><value>Adicionado aos favoritos</value></data>
+  <data name="Home.FavoriteOff" xml:space="preserve"><value>Removido dos favoritos</value></data>
+  <data name="Home.WatchedNow" xml:space="preserve"><value>Visto agora mesmo</value></data>
+  <data name="Home.WatchedMinutes" xml:space="preserve"><value>Visto há {0} min</value></data>
+  <data name="Home.WatchedHours" xml:space="preserve"><value>Visto há {0} h</value></data>
+  <data name="Home.WatchedDays" xml:space="preserve"><value>Visto há {0} dias</value></data>
+  <data name="Settings.App.UiScale" xml:space="preserve"><value>Escala da interface</value></data>
+  <data name="Settings.App.UiScaleHint" xml:space="preserve"><value>Ajusta o tamanho de toda a interface. Guardada ao guardar as configurações.</value></data>
+  <data name="Settings.App.UiScaleValue" xml:space="preserve"><value>{0}%</value></data>
 </root>

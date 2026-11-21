@@ -286,4 +286,44 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Error.StreamUnsupported" xml:space="preserve"><value>unsupported stream</value></data>
   <data name="Error.StreamNetwork" xml:space="preserve"><value>network or portal error</value></data>
   <data name="Error.StreamMpv" xml:space="preserve"><value>mpv error {0}</value></data>
+  <data name="Nav.Search" xml:space="preserve"><value>Search</value></data>
+  <data name="Nav.Home" xml:space="preserve"><value>Home</value></data>
+  <data name="Nav.Live" xml:space="preserve"><value>Live TV</value></data>
+  <data name="Nav.Sports" xml:space="preserve"><value>Sports</value></data>
+  <data name="Nav.Guide" xml:space="preserve"><value>TV Guide</value></data>
+  <data name="Nav.Movies" xml:space="preserve"><value>Movies</value></data>
+  <data name="Nav.Series" xml:space="preserve"><value>Series</value></data>
+  <data name="Nav.Downloads" xml:space="preserve"><value>Downloads</value></data>
+  <data name="Nav.Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Nav.Profile" xml:space="preserve"><value>Profile</value></data>
+  <data name="Nav.ProfileHint" xml:space="preserve"><value>Profile is available at the bottom of the sidebar.</value></data>
+  <data name="Nav.Soon" xml:space="preserve"><value>Coming soon</value></data>
+  <data name="Nav.SoonShort" xml:space="preserve"><value>SOON</value></data>
+  <data name="Progress.Catalog" xml:space="preserve"><value>Catalog</value></data>
+  <data name="Progress.Loading" xml:space="preserve"><value>Loading channels…</value></data>
+  <data name="Progress.EpgRefresh" xml:space="preserve"><value>Refreshing programme guide</value></data>
+  <data name="Progress.Starting" xml:space="preserve"><value>Getting ready…</value></data>
+  <data name="Progress.SeasonsChecked" xml:space="preserve"><value>Seasons checked: {0}/{1}</value></data>
+  <data name="Progress.Resync" xml:space="preserve"><value>Re-syncing source</value></data>
+  <data name="Home.KeepWatching" xml:space="preserve"><value>Keep watching</value></data>
+  <data name="Home.OpenNow" xml:space="preserve"><value>Watch now</value></data>
+  <data name="Home.Trailer" xml:space="preserve"><value>Trailer</value></data>
+  <data name="Home.TrailerHint" xml:space="preserve"><value>Coming soon</value></data>
+  <data name="Home.Featured" xml:space="preserve"><value>Featured · {0}</value></data>
+  <data name="Home.HeroMetadata" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="Home.NoSynopsis" xml:space="preserve"><value>No synopsis is available for this programme.</value></data>
+  <data name="Home.UnknownCategory" xml:space="preserve"><value>Unknown category</value></data>
+  <data name="Home.EmptyEyebrow" xml:space="preserve"><value>OWNTV</value></data>
+  <data name="Home.EmptyTitle" xml:space="preserve"><value>No channels to show</value></data>
+  <data name="Home.EmptyHint" xml:space="preserve"><value>Import a playlist or configure a Stalker portal to get started.</value></data>
+  <data name="Home.DetailsTitle" xml:space="preserve"><value>Programme details</value></data>
+  <data name="Home.FavoriteOn" xml:space="preserve"><value>Added to favourites</value></data>
+  <data name="Home.FavoriteOff" xml:space="preserve"><value>Removed from favourites</value></data>
+  <data name="Home.WatchedNow" xml:space="preserve"><value>Watched just now</value></data>
+  <data name="Home.WatchedMinutes" xml:space="preserve"><value>Watched {0} min ago</value></data>
+  <data name="Home.WatchedHours" xml:space="preserve"><value>Watched {0} h ago</value></data>
+  <data name="Home.WatchedDays" xml:space="preserve"><value>Watched {0} days ago</value></data>
+  <data name="Settings.App.UiScale" xml:space="preserve"><value>UI scale</value></data>
+  <data name="Settings.App.UiScaleHint" xml:space="preserve"><value>Adjust the size of the whole interface. Saved when you click Save.</value></data>
+  <data name="Settings.App.UiScaleValue" xml:space="preserve"><value>{0}%</value></data>
 </root>

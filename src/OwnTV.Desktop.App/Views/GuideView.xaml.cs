@@ -1,29 +1,32 @@
-using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
 using GuideRequest = OwnTV.Core.Ports.GuideWindow;
+using UserControl = System.Windows.Controls.UserControl;
 
 namespace OwnTV.Desktop.App.Views;
 
-public partial class GuideWindow : Window
+/// <summary>EPG guide hosted inside the single main window.</summary>
+public partial class GuideView : UserControl
 {
     private readonly AppServices _services;
     private DateTimeOffset? _lastUpdated;
     private EpgSettings _settings = new(null, null);
     private CancellationTokenSource? _refreshCts;
+    private bool _loadedOnce;
 
     private static TranslationSource T => TranslationSource.Instance;
 
-    public GuideWindow(AppServices services)
+    public GuideView(AppServices services)
     {
         _services = services;
         InitializeComponent();
 
         StatusText.Text = T.Get("Common.Ready");
         Loaded += OnLoaded;
-        Closed += OnClosed;
+        Unloaded += OnUnloaded;
         ChannelCombo.SelectionChanged += async (_, _) => await LoadProgrammesAsync();
         T.LanguageChanged += OnLanguageChanged;
     }
@@ -40,6 +43,12 @@ public partial class GuideWindow : Window
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        if (_loadedOnce)
+        {
+            return;
+        }
+
+        _loadedOnce = true;
         DayPicker.SelectedDate = DateTime.Today;
         var settings = await _services.EpgSettingsStore.LoadAsync();
         _settings = settings;
@@ -59,6 +68,28 @@ public partial class GuideWindow : Window
 
         _lastUpdated = await _services.EpgStore.LastUpdatedAsync();
         ChannelCombo.SelectedIndex = 0;
+    }
+
+    public async Task RefreshAsync()
+    {
+        var keys = await _services.Channels.ListEpgKeysAsync();
+        ChannelCombo.ItemsSource = keys;
+        _lastUpdated = await _services.EpgStore.LastUpdatedAsync();
+        if (keys.Count == 0)
+        {
+            StatusText.Text = T.Get("Guide.NoPlaylist");
+            ProgrammeList.ItemsSource = null;
+            return;
+        }
+
+        if (ChannelCombo.SelectedIndex < 0)
+        {
+            ChannelCombo.SelectedIndex = 0;
+        }
+        else
+        {
+            await LoadProgrammesAsync();
+        }
     }
 
     private async void OnLoad(object sender, RoutedEventArgs e) => await LoadProgrammesAsync();
@@ -158,12 +189,6 @@ public partial class GuideWindow : Window
         }
     }
 
-    protected override void OnClosing(CancelEventArgs e)
-    {
-        _refreshCts?.Cancel();
-        base.OnClosing(e);
-    }
-
     private EpgSettings CurrentSettings() => _settings with
     {
         PortalUrl = PortalBox.Text.Trim(),
@@ -240,7 +265,7 @@ public partial class GuideWindow : Window
             $"{item.Title} · {item.TimeRange}",
             _services.OverlaySettings)
         {
-            Owner = this
+            Owner = Window.GetWindow(this)
         };
         player.ShowForeground();
     }
@@ -254,5 +279,5 @@ public partial class GuideWindow : Window
         }
     }
 
-    private void OnClosed(object? sender, EventArgs e) => T.LanguageChanged -= OnLanguageChanged;
+    private void OnUnloaded(object sender, RoutedEventArgs e) => _refreshCts?.Cancel();
 }

@@ -1,0 +1,92 @@
+<UserControl x:Class="OwnTV.Desktop.App.Views.GuideView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="24,18,24,12">
+            <TextBlock Text="{Binding [Guide.Title], Source={x:Static loc:TranslationSource.Instance}}"
+                       FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+            <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding [Guide.Channel], Source={x:Static loc:TranslationSource.Instance}}"
+                           VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ComboBox x:Name="ChannelCombo" Grid.Column="1" Height="32" Style="{StaticResource SoftCombo}" />
+                <DatePicker x:Name="DayPicker" Grid.Column="2" Width="150" Margin="8,0,0,0" />
+                <Button Grid.Column="3"
+                        Content="{Binding [Guide.Load], Source={x:Static loc:TranslationSource.Instance}}"
+                        Width="100" Height="32" Margin="8,0,0,0" Click="OnLoad" />
+                <Button x:Name="RefreshButton" Grid.Column="4"
+                        Content="{Binding [Guide.Refresh], Source={x:Static loc:TranslationSource.Instance}}"
+                        Width="170" Height="32" Margin="8,0,0,0" Click="OnRefresh" />
+            </Grid>
+
+            <Expander Header="{Binding [Guide.PortalConfig], Source={x:Static loc:TranslationSource.Instance}}"
+                      Margin="0,10,0,0">
+                <StackPanel Margin="0,8,0,0" MaxWidth="720">
+                    <TextBlock Text="{Binding [Settings.Stalker.Address], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <TextBox x:Name="PortalBox" Height="28" Margin="0,4,0,0" Style="{StaticResource SoftInput}" />
+                    <TextBlock Margin="0,8,0,0"
+                               Text="{Binding [Settings.Stalker.Token], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <TextBox x:Name="TokenBox" Height="28" Margin="0,4,0,0" Style="{StaticResource SoftInput}" />
+                    <TextBlock Margin="0,8,0,0"
+                               Text="{Binding [Settings.Stalker.Mac], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <TextBox x:Name="MacBox" Height="28" Margin="0,4,0,0" Style="{StaticResource SoftInput}" />
+                    <TextBlock Margin="0,8,0,0"
+                               Text="{Binding [Settings.Stalker.ChannelMap], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <TextBox x:Name="ChannelMapBox" Height="28" Margin="0,4,0,0" Style="{StaticResource SoftInput}" />
+                    <TextBlock Margin="0,8,0,0"
+                               Text="{Binding [Settings.Stalker.StreamTemplate], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <TextBox x:Name="StreamTemplateBox" Height="28" Margin="0,4,0,0" Style="{StaticResource SoftInput}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button Content="{Binding [Common.Save], Source={x:Static loc:TranslationSource.Instance}}"
+                                Width="100" Height="30" Style="{StaticResource BrandButton}" Click="OnSaveSettings" />
+                        <Button Content="{Binding [Guide.ImportChannels], Source={x:Static loc:TranslationSource.Instance}}"
+                                Width="130" Height="30" Margin="8,0,0,0" Click="OnImportChannels" />
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+
+        <ListBox x:Name="ProgrammeList" Grid.Row="1" Margin="24,0"
+                 BorderThickness="0" Background="Transparent"
+                 MouseDoubleClick="OnProgrammeActivated">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="6,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="130" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding TimeRange}" FontWeight="SemiBold" VerticalAlignment="Top"
+                                   Foreground="{StaticResource AccentBrush}" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Description}" Foreground="{StaticResource MutedTextBrush}"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Margin="12,0,0,0" Foreground="{StaticResource AccentBrush}"
+                                   Text="{Binding CatchupHint}" VerticalAlignment="Top" />
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Border Grid.Row="2" Padding="24,10" BorderBrush="{StaticResource SubtleBorderBrush}"
+                BorderThickness="0,1,0,0">
+            <TextBlock x:Name="StatusText" Foreground="{StaticResource MutedTextBrush}" />
+        </Border>
+    </Grid>
+</UserControl>

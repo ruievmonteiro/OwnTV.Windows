@@ -9,23 +9,26 @@ using OwnTV.Desktop.App.Localization;
 using Brush = System.Windows.Media.Brush;
 using Button = System.Windows.Controls.Button;
 using TextBlock = System.Windows.Controls.TextBlock;
+using UserControl = System.Windows.Controls.UserControl;
 
 namespace OwnTV.Desktop.App.Views;
 
-/// <summary>Application preferences: Stalker connection, sources, EPG cadence and diagnostics.</summary>
-public partial class SettingsWindow : Window
+/// <summary>Application preferences hosted inside the single main window.</summary>
+public partial class SettingsView : UserControl
 {
     private readonly AppServices _services;
     private readonly List<SourceRow> _sourceRows = [];
     private EpgSettings _settings = new(null, null);
     private OverlayPreferences _overlay = OverlayPreferences.Default;
+    private UiPreferences _ui = UiPreferences.Default;
     private CancellationTokenSource? _refreshCts;
+    private bool _loadedOnce;
 
     private static TranslationSource T => TranslationSource.Instance;
 
     private sealed record SourceRow(long Id, string Name);
 
-    public SettingsWindow(AppServices services)
+    public SettingsView(AppServices services)
     {
         _services = services;
         InitializeComponent();
@@ -35,7 +38,15 @@ public partial class SettingsWindow : Window
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        if (_loadedOnce)
+        {
+            return;
+        }
+
+        _loadedOnce = true;
         LanguageCombo.SelectedValue = _services.Language.Culture;
+        _ui = _services.UiPreferences;
+        UiScaleSlider.Value = _ui.ScalePercent;
 
         _settings = await _services.EpgSettingsStore.LoadAsync();
         PortalBox.Text = _settings.PortalUrl ?? string.Empty;
@@ -53,6 +64,12 @@ public partial class SettingsWindow : Window
         CategoryRegexBox.Text = filters.CategoryRegex;
         ShowHiddenCategoriesCheck.IsChecked = filters.ShowHiddenCategories;
 
+        await LoadSourcesAsync();
+        await LoadInfoAsync();
+    }
+
+    public async Task RefreshAsync()
+    {
         await LoadSourcesAsync();
         await LoadInfoAsync();
     }
@@ -87,6 +104,7 @@ public partial class SettingsWindow : Window
         UpdateLastText.Text = checkedAt > 0
             ? T.Get("Settings.Status.LastCheck", DateTimeOffset.FromUnixTimeMilliseconds(checkedAt).ToLocalTime())
             : T.Get("Settings.Status.NeverChecked");
+        UiScaleText.Text = T.Get("Settings.App.UiScaleValue", _ui.ScalePercent);
     }
 
     private bool TryGetSettings(out EpgSettings settings)
@@ -177,7 +195,7 @@ public partial class SettingsWindow : Window
             {
                 Content = T.Get("Settings.Sources.Resync"),
                 Width = 140,
-                Height = 28,
+                Height = 30,
                 Margin = new Thickness(8, 0, 0, 0),
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Right
             };
@@ -191,7 +209,7 @@ public partial class SettingsWindow : Window
             {
                 Text = $"{source.Name} ({source.Kind})",
                 FontWeight = FontWeights.SemiBold,
-                VerticalAlignment = System.Windows.VerticalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
 
@@ -228,7 +246,7 @@ public partial class SettingsWindow : Window
         }
 
         var answer = MessageBox.Show(
-            this,
+            Window.GetWindow(this),
             T.Get("Settings.Sources.ResyncConfirm", row.Name),
             T.Get("Settings.Sources.ResyncTitle"),
             MessageBoxButton.YesNo,
@@ -239,6 +257,7 @@ public partial class SettingsWindow : Window
         }
 
         SetStatus(T.Get("Settings.Sources.Resyncing", row.Name));
+        _services.ReportProgress(T.Get("Progress.Resync"), row.Name);
         try
         {
             var result = await Task.Run(() => _services.ResyncSourceAsync(row.Id, CancellationToken.None));
@@ -251,6 +270,10 @@ public partial class SettingsWindow : Window
             AppLogger.Log(T.Get("Settings.Sources.ResyncFailed"), ex);
             SetStatus(ex.Message);
         }
+        finally
+        {
+            _services.ClearProgress();
+        }
     }
 
     private async void OnSave(object sender, RoutedEventArgs e)
@@ -262,14 +285,17 @@ public partial class SettingsWindow : Window
             return;
         }
 
+        var ui = new UiPreferences((int)UiScaleSlider.Value);
         try
         {
             await _services.SaveLanguageAsync(LanguageCombo.SelectedValue as string ?? AppLanguages.Portuguese);
             await _services.SaveEpgSettingsAsync(settings);
             await _services.SaveOverlaySettingsAsync(overlay);
+            await _services.SaveUiPreferencesAsync(ui);
             await _services.SaveSourceFiltersAsync(regex, showHidden);
             _settings = settings;
             _overlay = overlay;
+            _ui = ui;
             SetStatus(T.Get("Settings.Status.Saved"));
             await LoadInfoAsync();
         }
@@ -277,6 +303,14 @@ public partial class SettingsWindow : Window
         {
             AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
             SetStatus(ex.Message);
+        }
+    }
+
+    private void OnUiScaleChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (UiScaleText is not null)
+        {
+            UiScaleText.Text = T.Get("Settings.App.UiScaleValue", (int)e.NewValue);
         }
     }
 
@@ -334,27 +368,15 @@ public partial class SettingsWindow : Window
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
+        RefreshEpgButton.Content = T.Get(_refreshCts is null ? "Settings.RefreshEpg" : "Common.Cancel");
         if (IsLoaded)
         {
-            _ = RefreshLocalizedAsync();
+            UiScaleText.Text = T.Get("Settings.App.UiScaleValue", (int)UiScaleSlider.Value);
+            _ = LoadInfoAsync();
+            _ = LoadSourcesAsync();
         }
-    }
-
-    private async Task RefreshLocalizedAsync()
-    {
-        await LoadInfoAsync();
-        await LoadSourcesAsync();
-    }
-
-    protected override void OnClosing(CancelEventArgs e)
-    {
-        T.LanguageChanged -= OnLanguageChanged;
-        _refreshCts?.Cancel();
-        base.OnClosing(e);
     }
 
     private void OnOpenReleases(object sender, RoutedEventArgs e) =>
         AppServices.OpenFile(UpdateDistribution.ReleasesPageUrl);
-
-    private void OnClose(object sender, RoutedEventArgs e) => Close();
 }

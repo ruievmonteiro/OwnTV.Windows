@@ -4,10 +4,77 @@
         xmlns:local="clr-namespace:OwnTV.Desktop.App.Views"
         xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization"
         Title="OwnTV"
-        Width="1200"
-        Height="760"
+        Width="1280"
+        Height="800"
+        MinWidth="900"
+        MinHeight="600"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
+        <Style x:Key="NavButton" TargetType="{x:Type Button}">
+            <Setter Property="Width" Value="64" />
+            <Setter Property="Height" Value="64" />
+            <Setter Property="Margin" Value="0,4" />
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="NavBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="14"
+                                Padding="8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NavBorder" Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.35" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="NavButtonActive" TargetType="{x:Type Button}" BasedOn="{StaticResource NavButton}">
+            <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+        </Style>
+
+        <Style x:Key="DotButton" TargetType="{x:Type Button}">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="Height" Value="8" />
+            <Setter Property="Margin" Value="3,0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="#4A5561" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="DotBorder"
+                                Width="{TemplateBinding Width}"
+                                Height="{TemplateBinding Height}"
+                                CornerRadius="4"
+                                Background="{TemplateBinding Background}" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="DotBorder" Property="Background" Value="{StaticResource AccentHoverBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DotButtonActive" TargetType="{x:Type Button}" BasedOn="{StaticResource DotButton}">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+        </Style>
+
         <HierarchicalDataTemplate DataType="{x:Type local:ProviderNode}" ItemsSource="{Binding Categories}">
             <Border Padding="4,3" AutomationProperties.Name="{Binding Name}">
                 <StackPanel Orientation="Horizontal">
@@ -21,7 +88,7 @@
 
         <HierarchicalDataTemplate DataType="{x:Type local:CategoryNode}" ItemsSource="{Binding Channels}">
             <Border Padding="4,2" AutomationProperties.Name="{Binding Name}">
-                <TextBlock Text="{Binding Name}" Foreground="{StaticResource TextBrush}" />
+                <TextBlock Text="{Binding Name}" />
             </Border>
         </HierarchicalDataTemplate>
 
@@ -41,119 +108,382 @@
         </DataTemplate>
     </Window.Resources>
 
-    <DockPanel>
-        <Border DockPanel.Dock="Top" Height="3" Background="{StaticResource AccentBrush}" />
+    <Viewbox x:Name="ShellViewbox" Stretch="Uniform" StretchDirection="Both">
+        <Grid x:Name="ShellSurface" Width="1280" Height="800" Background="{StaticResource AppBackgroundBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="88" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-        <Menu DockPanel.Dock="Top">
-            <MenuItem Style="{StaticResource TopMenuItem}"
-                      Header="{Binding [Menu.File], Source={x:Static loc:TranslationSource.Instance}}">
-                <MenuItem Header="{Binding [Menu.ImportStalker], Source={x:Static loc:TranslationSource.Instance}}"
-                          Click="OnImportStalkerChannels" />
-                <MenuItem Header="{Binding [Menu.ClearChannels], Source={x:Static loc:TranslationSource.Instance}}"
-                          Click="OnClearChannels" />
-                <Separator />
-                <MenuItem Header="{Binding [Menu.ImportBackup], Source={x:Static loc:TranslationSource.Instance}}"
-                          Click="OnImportBackup" />
-                <MenuItem Header="{Binding [Menu.ExportBackup], Source={x:Static loc:TranslationSource.Instance}}"
-                          Click="OnExportBackup" />
-                <Separator />
-                <MenuItem Header="{Binding [Menu.Exit], Source={x:Static loc:TranslationSource.Instance}}"
-                          Click="OnExit" />
-            </MenuItem>
-            <MenuItem Style="{StaticResource TopMenuItem}"
-                      Header="{Binding [Menu.Sync], Source={x:Static loc:TranslationSource.Instance}}">
-                <MenuItem Header="{Binding [Menu.Pair], Source={x:Static loc:TranslationSource.Instance}}"
-                          Click="OnPairDevice" />
-                <MenuItem Header="{Binding [Menu.Devices], Source={x:Static loc:TranslationSource.Instance}}"
-                          Click="OnManageDevices" />
-                <MenuItem Header="{Binding [Menu.SyncNow], Source={x:Static loc:TranslationSource.Instance}}"
-                          Click="OnSyncNow" />
-                <MenuItem x:Name="AutoSyncMenu"
-                          Header="{Binding [Menu.AutoSync], Source={x:Static loc:TranslationSource.Instance}}"
-                          IsCheckable="True"
-                          Click="OnToggleAutoSync" />
-            </MenuItem>
-            <MenuItem Style="{StaticResource TopMenuItem}"
-                      Header="{Binding [Menu.Guide], Source={x:Static loc:TranslationSource.Instance}}">
-                <MenuItem Header="{Binding [Menu.Epg], Source={x:Static loc:TranslationSource.Instance}}"
-                          Click="OnOpenGuide" />
-                <MenuItem Header="{Binding [Menu.Settings], Source={x:Static loc:TranslationSource.Instance}}"
-                          Click="OnOpenSettings" />
-            </MenuItem>
-            <MenuItem Style="{StaticResource TopMenuItem}"
-                      Header="{Binding [Menu.Help], Source={x:Static loc:TranslationSource.Instance}}">
-                <MenuItem Header="{Binding [Menu.Releases], Source={x:Static loc:TranslationSource.Instance}}"
-                          Click="OnCheckUpdates" />
-                <MenuItem Header="{Binding [Menu.About], Source={x:Static loc:TranslationSource.Instance}}"
-                          Click="OnAbout" />
-            </MenuItem>
-        </Menu>
+            <Border Grid.Column="0" Background="{StaticResource SidebarBrush}"
+                    BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="0,0,1,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-        <Border DockPanel.Dock="Top" Padding="12,10" Background="White" BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="0,0,0,1">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+                    <Border Height="64" HorizontalAlignment="Center">
+                        <TextBlock Text="OT" Foreground="{StaticResource AccentBrush}"
+                                   FontSize="20" FontWeight="Bold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
 
-                <TextBox x:Name="SearchBox"
-                         Style="{StaticResource SoftInput}"
-                         Grid.Column="0"
-                         Height="32"
-                         TextChanged="OnSearchChanged"
-                         ToolTip="{Binding [Main.SearchToolTip], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Top">
+                        <Button x:Name="NavSearch" Style="{StaticResource NavButton}" Click="OnNavigateSearch"
+                                ToolTip="{Binding [Nav.Search], Source={x:Static loc:TranslationSource.Instance}}"
+                                AutomationProperties.Name="{Binding [Nav.Search], Source={x:Static loc:TranslationSource.Instance}}">
+                            <Path Width="24" Height="24" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="2" Fill="Transparent"
+                                  Data="M10,2 A8,8 0 1 0 10,18 A8,8 0 1 0 10,2 M16,16 L22,22" />
+                        </Button>
 
-                <TextBlock x:Name="CountText"
-                           Grid.Column="1"
-                           Margin="16,0,0,0"
-                           VerticalAlignment="Center"
-                           FontWeight="SemiBold"
-                           Foreground="{StaticResource MutedTextBrush}"
-                           Text="{Binding [Main.ChannelsCountZero], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <Button x:Name="NavHome" Style="{StaticResource NavButtonActive}" Click="OnNavigateHome"
+                                ToolTip="{Binding [Nav.Home], Source={x:Static loc:TranslationSource.Instance}}"
+                                AutomationProperties.Name="{Binding [Nav.Home], Source={x:Static loc:TranslationSource.Instance}}">
+                            <Path Width="24" Height="24" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="2" Fill="Transparent"
+                                  Data="M2,11 L12,2 L22,11 M5,10 V22 H19 V10 M10,22 V14 H14 V22" />
+                        </Button>
+
+                        <Button x:Name="NavLive" Style="{StaticResource NavButton}" Click="OnNavigateLive"
+                                ToolTip="{Binding [Nav.Live], Source={x:Static loc:TranslationSource.Instance}}"
+                                AutomationProperties.Name="{Binding [Nav.Live], Source={x:Static loc:TranslationSource.Instance}}">
+                            <Path Width="24" Height="24" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="2" Fill="Transparent"
+                                  Data="M4,7 A2,2 0 0 1 6,5 H18 A2,2 0 0 1 20,7 V19 H4 Z M9,10 L16,13 L9,16 Z" />
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" IsEnabled="False"
+                                ToolTip="{Binding [Nav.Sports], Source={x:Static loc:TranslationSource.Instance}}">
+                            <StackPanel>
+                                <Path Width="24" Height="24" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="2" Fill="Transparent"
+                                      Data="M7,2 H17 A3,3 0 0 1 20,5 V19 A3,3 0 0 1 17,22 H7 A3,3 0 0 1 4,19 V5 A3,3 0 0 1 7,2 Z M9,7 H15 M9,11 H15 M9,15 H12" />
+                                <TextBlock Text="{Binding [Nav.SoonShort], Source={x:Static loc:TranslationSource.Instance}}"
+                                           FontSize="8" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="NavGuide" Style="{StaticResource NavButton}" Click="OnNavigateGuide"
+                                ToolTip="{Binding [Nav.Guide], Source={x:Static loc:TranslationSource.Instance}}"
+                                AutomationProperties.Name="{Binding [Nav.Guide], Source={x:Static loc:TranslationSource.Instance}}">
+                            <Path Width="24" Height="24" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="2" Fill="Transparent"
+                                  Data="M4,5 H20 V20 H4 Z M4,9 H20 M9,5 V20 M14,5 V20 M4,14 H20" />
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" IsEnabled="False"
+                                ToolTip="{Binding [Nav.Movies], Source={x:Static loc:TranslationSource.Instance}}">
+                            <StackPanel>
+                                <Path Width="24" Height="24" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="2" Fill="Transparent"
+                                      Data="M3,6 L12,2 L21,6 V18 L12,22 L3,18 Z M3,6 L12,10 L21,6 M12,10 V22" />
+                                <TextBlock Text="{Binding [Nav.SoonShort], Source={x:Static loc:TranslationSource.Instance}}"
+                                           FontSize="8" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" IsEnabled="False"
+                                ToolTip="{Binding [Nav.Series], Source={x:Static loc:TranslationSource.Instance}}">
+                            <StackPanel>
+                                <Path Width="24" Height="24" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="2" Fill="Transparent"
+                                      Data="M4,4 H20 V20 H4 Z M8,9 H16 M8,13 H16 M8,17 H13" />
+                                <TextBlock Text="{Binding [Nav.SoonShort], Source={x:Static loc:TranslationSource.Instance}}"
+                                           FontSize="8" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource NavButton}" IsEnabled="False"
+                                ToolTip="{Binding [Nav.Downloads], Source={x:Static loc:TranslationSource.Instance}}">
+                            <StackPanel>
+                                <Path Width="24" Height="24" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="2" Fill="Transparent"
+                                      Data="M12,3 V15 M7,11 L12,16 L17,11 M4,20 H20" />
+                                <TextBlock Text="{Binding [Nav.SoonShort], Source={x:Static loc:TranslationSource.Instance}}"
+                                           FontSize="8" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="NavSettings" Style="{StaticResource NavButton}" Click="OnNavigateSettings"
+                                ToolTip="{Binding [Nav.Settings], Source={x:Static loc:TranslationSource.Instance}}"
+                                AutomationProperties.Name="{Binding [Nav.Settings], Source={x:Static loc:TranslationSource.Instance}}">
+                            <Path Width="24" Height="24" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="2" Fill="Transparent"
+                                  Data="M12,8 A4,4 0 1 0 12,16 A4,4 0 1 0 12,8 M19,13 L22,15 L20,18 L17,17 L15,19 L15,22 H9 L9,19 L7,17 L4,18 L2,15 L5,13 L5,11 L2,9 L4,6 L7,7 L9,5 V2 H15 V5 L17,7 L20,6 L22,9 L19,11 Z" />
+                        </Button>
+                    </StackPanel>
+
+                    <Button Grid.Row="2" Width="48" Height="48" Margin="0,0,0,18"
+                            HorizontalAlignment="Center" Click="OnProfileClick"
+                            ToolTip="{Binding [Nav.Profile], Source={x:Static loc:TranslationSource.Instance}}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="{x:Type Button}">
+                                <Grid>
+                                    <Ellipse Fill="{StaticResource AccentSoftBrush}" Stroke="{StaticResource AccentBrush}" StrokeThickness="2" />
+                                    <TextBlock Text="O" Foreground="{StaticResource AccentBrush}" FontSize="20"
+                                               FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Grid>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="56" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Background="{StaticResource SurfaceBrush}"
+                        BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="0,0,0,1"
+                        Padding="24,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Text="OwnTV" FontSize="18" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="StatusText" Grid.Column="1" Margin="24,0,0,0"
+                                   Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"
+                                   Text="{Binding [Common.Ready], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <TextBlock x:Name="TimingText" Grid.Column="2" Margin="12,0"
+                                   Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" />
+
+                        <Button x:Name="MoreButton" Grid.Column="3" Width="34" Height="34"
+                                Content="⋯" Foreground="{StaticResource MutedTextBrush}"
+                                Background="Transparent" BorderThickness="0" Cursor="Hand"
+                                FontSize="20" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="{Binding [Menu.ImportStalker], Source={x:Static loc:TranslationSource.Instance}}"
+                                              Click="OnImportStalkerChannels" />
+                                    <MenuItem Header="{Binding [Menu.ClearChannels], Source={x:Static loc:TranslationSource.Instance}}"
+                                              Click="OnClearChannels" />
+                                    <Separator />
+                                    <MenuItem Header="{Binding [Menu.ImportBackup], Source={x:Static loc:TranslationSource.Instance}}"
+                                              Click="OnImportBackup" />
+                                    <MenuItem Header="{Binding [Menu.ExportBackup], Source={x:Static loc:TranslationSource.Instance}}"
+                                              Click="OnExportBackup" />
+                                    <Separator />
+                                    <MenuItem Header="{Binding [Menu.Pair], Source={x:Static loc:TranslationSource.Instance}}"
+                                              Click="OnPairDevice" />
+                                    <MenuItem Header="{Binding [Menu.Devices], Source={x:Static loc:TranslationSource.Instance}}"
+                                              Click="OnManageDevices" />
+                                    <MenuItem Header="{Binding [Menu.SyncNow], Source={x:Static loc:TranslationSource.Instance}}"
+                                              Click="OnSyncNow" />
+                                    <MenuItem x:Name="AutoSyncMenu"
+                                              Header="{Binding [Menu.AutoSync], Source={x:Static loc:TranslationSource.Instance}}"
+                                              IsCheckable="True" Click="OnToggleAutoSync" />
+                                    <Separator />
+                                    <MenuItem Header="{Binding [Menu.Releases], Source={x:Static loc:TranslationSource.Instance}}"
+                                              Click="OnCheckUpdates" />
+                                    <MenuItem Header="{Binding [Menu.About], Source={x:Static loc:TranslationSource.Instance}}"
+                                              Click="OnAbout" />
+                                    <Separator />
+                                    <MenuItem Header="{Binding [Menu.Exit], Source={x:Static loc:TranslationSource.Instance}}"
+                                              Click="OnExit" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <Grid x:Name="ContentArea" Grid.Row="1">
+                    <Grid x:Name="HomePanel">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="1.15*" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Border Margin="24,20,24,14" CornerRadius="18" ClipToBounds="True"
+                                Background="{StaticResource SurfaceBrush}"
+                                BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="1">
+                            <Grid>
+                                <Image x:Name="HeroLogo" Width="360" Height="360" Margin="0,-40,70,0"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" Stretch="Uniform"
+                                       Opacity="0.22" RenderOptions.BitmapScalingMode="HighQuality" />
+                                <Border>
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#F50B0E11" Offset="0" />
+                                            <GradientStop Color="#D00B0E11" Offset="0.46" />
+                                            <GradientStop Color="#200B0E11" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                                <Border>
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#000B0E11" Offset="0.35" />
+                                            <GradientStop Color="#FF0B0E11" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+
+                                <StackPanel VerticalAlignment="Bottom" Margin="40,0,40,28">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="8" Height="8" Fill="{StaticResource AccentBrush}" Margin="0,0,8,0" />
+                                        <TextBlock x:Name="HeroEyebrow" Foreground="{StaticResource AccentBrush}"
+                                                   FontSize="13" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="HeroTitle" Margin="0,10,0,0" FontSize="48" FontWeight="Bold"
+                                               TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
+                                    <TextBlock x:Name="HeroMetadata" Margin="0,8,0,0" FontSize="13"
+                                               Foreground="{StaticResource SoftTextBrush}" />
+                                    <TextBlock x:Name="HeroSynopsis" Margin="0,10,0,0" FontSize="14" MaxHeight="44"
+                                               TextWrapping="Wrap" TextTrimming="WordEllipsis"
+                                               Foreground="{StaticResource SoftTextBrush}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                                        <Button x:Name="HeroPlay" Style="{StaticResource BrandButton}"
+                                                Padding="20,9"
+                                                Content="{Binding [Home.OpenNow], Source={x:Static loc:TranslationSource.Instance}}"
+                                                Click="OnHeroPlay" />
+                                        <Button x:Name="HeroTrailer" Style="{StaticResource OverlayButton}"
+                                                Margin="10,0,0,0" Padding="20,9" IsEnabled="False"
+                                                Content="{Binding [Home.Trailer], Source={x:Static loc:TranslationSource.Instance}}"
+                                                ToolTip="{Binding [Home.TrailerHint], Source={x:Static loc:TranslationSource.Instance}}" />
+                                        <Button Width="38" Height="38" Margin="10,0,0,0" Content="i"
+                                                Style="{StaticResource OverlayButton}" Padding="0" Click="OnHeroInfo" />
+                                        <Button x:Name="HeroFavorite" Width="38" Height="38" Margin="8,0,0,0"
+                                                Content="♡" Style="{StaticResource OverlayButton}" Padding="0"
+                                                Click="OnHeroFavorite" />
+                                    </StackPanel>
+                                    <StackPanel x:Name="HeroDots" Orientation="Horizontal" Margin="0,16,0,0">
+                                        <Button Style="{StaticResource DotButtonActive}" Tag="0" Click="OnHeroDot" />
+                                        <Button Style="{StaticResource DotButton}" Tag="1" Click="OnHeroDot" />
+                                        <Button Style="{StaticResource DotButton}" Tag="2" Click="OnHeroDot" />
+                                        <Button Style="{StaticResource DotButton}" Tag="3" Click="OnHeroDot" />
+                                        <Button Style="{StaticResource DotButton}" Tag="4" Click="OnHeroDot" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Grid Grid.Row="1" Margin="24,6,24,20">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal" Margin="4,0,0,10">
+                                <TextBlock Text="{Binding [Home.KeepWatching], Source={x:Static loc:TranslationSource.Instance}}"
+                                           FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                                <TextBlock x:Name="RecentCount" Margin="8,2,0,0" FontSize="13"
+                                           Foreground="{StaticResource MutedTextBrush}" />
+                            </StackPanel>
+
+                            <ListBox x:Name="RecentList" Grid.Row="1" Background="Transparent" BorderThickness="0"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                     PreviewMouseWheel="OnRecentMouseWheel"
+                                     MouseDoubleClick="OnRecentActivated" KeyDown="OnRecentKeyDown">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <VirtualizingStackPanel Orientation="Horizontal"
+                                                                IsVirtualizing="True"
+                                                                VirtualizationMode="Recycling" />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Width="220" Margin="0,0,16,0">
+                                            <Border Width="220" Height="124" CornerRadius="10"
+                                                    Background="{StaticResource SurfaceBrush}"
+                                                    BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="1"
+                                                    ClipToBounds="True">
+                                                <Grid>
+                                                    <Image Width="96" Height="96" Stretch="Uniform"
+                                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                                           local:ChannelLogo.Request="{Binding Logo}" />
+                                                    <Border VerticalAlignment="Bottom" Height="2"
+                                                            Background="{StaticResource AccentSoftBrush}" />
+                                                </Grid>
+                                            </Border>
+                                            <TextBlock Margin="2,8,0,0" Text="{Binding Name}" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource TextBrush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Margin="2,3,0,0" Text="{Binding WatchedText}" FontSize="12"
+                                                       Foreground="{StaticResource MutedTextBrush}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Grid>
+
+                    <Grid x:Name="CatalogPanel" Visibility="Collapsed" Margin="24,18,24,20">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="SearchBox" Style="{StaticResource SoftInput}" Height="36"
+                                     TextChanged="OnSearchChanged"
+                                     ToolTip="{Binding [Main.SearchToolTip], Source={x:Static loc:TranslationSource.Instance}}" />
+                            <TextBlock x:Name="CountText" Grid.Column="1" Margin="16,0,0,0"
+                                       VerticalAlignment="Center" FontWeight="SemiBold"
+                                       Foreground="{StaticResource MutedTextBrush}"
+                                       Text="{Binding [Main.ChannelsCountZero], Source={x:Static loc:TranslationSource.Instance}}" />
+                        </Grid>
+
+                        <TreeView x:Name="CatalogTree" Grid.Row="1" Margin="0,12,0,0"
+                                  BorderThickness="0" Background="Transparent"
+                                  VirtualizingPanel.IsVirtualizing="True"
+                                  VirtualizingPanel.VirtualizationMode="Recycling"
+                                  ScrollViewer.IsDeferredScrollingEnabled="True"
+                                  MouseDoubleClick="OnChannelActivated">
+                            <TreeView.ItemContainerStyle>
+                                <Style TargetType="TreeViewItem">
+                                    <Setter Property="IsExpanded" Value="True" />
+                                </Style>
+                            </TreeView.ItemContainerStyle>
+                        </TreeView>
+
+                        <Border x:Name="EmptyState" Grid.Row="1" Background="{StaticResource AppBackgroundBrush}"
+                                Visibility="Collapsed">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding [Main.EmptyTitle], Source={x:Static loc:TranslationSource.Instance}}"
+                                           FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                <TextBlock Margin="0,8,0,0" FontSize="14" Foreground="{StaticResource MutedTextBrush}"
+                                           HorizontalAlignment="Center"
+                                           Text="{Binding [Main.EmptyHint], Source={x:Static loc:TranslationSource.Instance}}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Grid x:Name="GuidePanel" Visibility="Collapsed" />
+                    <Grid x:Name="SettingsPanel" Visibility="Collapsed" />
+
+                    <Border x:Name="ProgressToast" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                            Margin="0,0,0,18" Padding="14,10" CornerRadius="20"
+                            Background="{StaticResource SurfaceHoverBrush}"
+                            BorderBrush="{StaticResource AccentBrush}" BorderThickness="1"
+                            Visibility="Collapsed" IsHitTestVisible="False">
+                        <StackPanel Orientation="Horizontal">
+                            <ProgressBar IsIndeterminate="True" Width="18" Height="18" Margin="0,0,12,0"
+                                         Foreground="{StaticResource AccentBrush}" Background="{StaticResource SurfaceBrush}" />
+                            <StackPanel>
+                                <TextBlock x:Name="ProgressTitle" FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextBrush}" />
+                                <TextBlock x:Name="ProgressDetail" FontSize="11"
+                                           Foreground="{StaticResource MutedTextBrush}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
             </Grid>
-        </Border>
-
-        <StatusBar DockPanel.Dock="Bottom">
-            <StatusBarItem>
-                <TextBlock x:Name="StatusText"
-                           Text="{Binding [Common.Ready], Source={x:Static loc:TranslationSource.Instance}}" />
-            </StatusBarItem>
-            <StatusBarItem HorizontalAlignment="Right">
-                <TextBlock x:Name="TimingText" Foreground="#666666" />
-            </StatusBarItem>
-        </StatusBar>
-
-        <Grid>
-            <TreeView x:Name="CatalogTree"
-                      BorderThickness="0"
-                      VirtualizingPanel.IsVirtualizing="True"
-                      VirtualizingPanel.VirtualizationMode="Recycling"
-                      ScrollViewer.IsDeferredScrollingEnabled="True"
-                      MouseDoubleClick="OnChannelActivated">
-                <TreeView.ItemContainerStyle>
-                    <Style TargetType="TreeViewItem">
-                        <Setter Property="IsExpanded" Value="True" />
-                    </Style>
-                </TreeView.ItemContainerStyle>
-            </TreeView>
-
-            <Border x:Name="EmptyState" Background="White" Visibility="Collapsed">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding [Main.EmptyTitle], Source={x:Static loc:TranslationSource.Instance}}"
-                               FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                    <TextBlock Margin="0,8,0,0" FontSize="14" Foreground="#666666"
-                               HorizontalAlignment="Center"
-                               Text="{Binding [Main.EmptyHint], Source={x:Static loc:TranslationSource.Instance}}" />
-                </StackPanel>
-            </Border>
-
-            <Border x:Name="LoadingOverlay" Background="#CCFFFFFF" Visibility="Collapsed">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <ProgressBar IsIndeterminate="True" Width="260" Height="6" />
-                    <TextBlock x:Name="LoadingText" Margin="0,10,0,0" HorizontalAlignment="Center"
-                               Text="{Binding [Main.Loading], Source={x:Static loc:TranslationSource.Instance}}" />
-                </StackPanel>
-            </Border>
         </Grid>
-    </DockPanel>
+    </Viewbox>
 </Window>

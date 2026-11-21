@@ -1,15 +1,17 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
+using EpgGuideRequest = OwnTV.Core.Ports.GuideWindow;
+using Button = System.Windows.Controls.Button;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 
 namespace OwnTV.Desktop.App.Views;
 
@@ -17,8 +19,15 @@ public partial class MainWindow : Window
 {
     private readonly AppServices _services;
     private readonly DispatcherTimer _searchTimer;
+    private readonly GuideView _guideView;
+    private readonly SettingsView _settingsView;
+    private readonly List<HomeHero> _heroes = [];
+    private List<ChannelNode> _channels = [];
+    private Dictionary<string, ChannelNode> _channelsByKey = new(StringComparer.Ordinal);
     private CancellationTokenSource? _reload;
     private bool _loadedOnce;
+    private int _heroIndex;
+    private string? _favoriteKey;
 
     private static TranslationSource T => TranslationSource.Instance;
 
@@ -27,17 +36,25 @@ public partial class MainWindow : Window
         _services = services;
         InitializeComponent();
 
+        _guideView = new GuideView(services);
+        GuidePanel.Children.Add(_guideView);
+        _settingsView = new SettingsView(services);
+        SettingsPanel.Children.Add(_settingsView);
+
         CountText.Text = T.Get("Main.ChannelsCount", 0);
-        StatusText.Text = T.Get("Common.Ready");
+        ApplyScale(services.UiPreferences);
 
         _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         _searchTimer.Tick += OnSearchTimerTick;
 
         Loaded += OnLoaded;
+        SizeChanged += OnShellSized;
         Closing += OnClosing;
         Closed += OnClosed;
         T.LanguageChanged += OnLanguageChanged;
         _services.CatalogChanged += OnCatalogChanged;
+        _services.ProgressChanged += OnProgressChanged;
+        _services.UiPreferencesChanged += OnUiPreferencesChanged;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -49,7 +66,116 @@ public partial class MainWindow : Window
 
         _loadedOnce = true;
         AutoSyncMenu.IsChecked = _services.Preferences.AutoSyncEnabled;
+        Navigate(ShellView.Home);
         await ReloadAsync();
+    }
+
+    private enum ShellView
+    {
+        Home,
+        Live,
+        Search,
+        Guide,
+        Settings
+    }
+
+    private ShellView _view = ShellView.Home;
+
+    private void Navigate(ShellView view)
+    {
+        _view = view;
+        HomePanel.Visibility = view == ShellView.Home ? Visibility.Visible : Visibility.Collapsed;
+        CatalogPanel.Visibility = view is ShellView.Live or ShellView.Search
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        GuidePanel.Visibility = view == ShellView.Guide ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPanel.Visibility = view == ShellView.Settings ? Visibility.Visible : Visibility.Collapsed;
+
+        SetActive(NavHome, view == ShellView.Home);
+        SetActive(NavLive, view is ShellView.Live or ShellView.Search);
+        SetActive(NavGuide, view == ShellView.Guide);
+        SetActive(NavSettings, view == ShellView.Settings);
+
+        if (view is ShellView.Search or ShellView.Live)
+        {
+            Dispatcher.BeginInvoke(new Action(() => SearchBox.Focus()));
+        }
+
+        if (view == ShellView.Guide)
+        {
+            _ = _guideView.RefreshAsync();
+        }
+
+        if (view == ShellView.Settings)
+        {
+            _ = _settingsView.RefreshAsync();
+        }
+    }
+
+    private void SetActive(Button button, bool active)
+    {
+        button.Style = (Style)FindResource(active ? "NavButtonActive" : "NavButton");
+    }
+
+    private void OnNavigateHome(object sender, RoutedEventArgs e) => Navigate(ShellView.Home);
+
+    private void OnNavigateLive(object sender, RoutedEventArgs e) => Navigate(ShellView.Live);
+
+    private void OnNavigateSearch(object sender, RoutedEventArgs e) => Navigate(ShellView.Search);
+
+    private void OnNavigateGuide(object sender, RoutedEventArgs e) => Navigate(ShellView.Guide);
+
+    private void OnNavigateSettings(object sender, RoutedEventArgs e) => Navigate(ShellView.Settings);
+
+    private void OnProfileClick(object sender, RoutedEventArgs e)
+    {
+        StatusText.Text = T.Get("Nav.ProfileHint");
+    }
+
+    private void ApplyScale(UiPreferences preferences)
+    {
+        var scale = preferences.Scale <= 0 ? 1 : preferences.Scale;
+        const double baseWidth = 1280;
+        const double baseHeight = 800;
+        var aspect = ActualWidth > 0 && ActualHeight > 0
+            ? ActualWidth / ActualHeight
+            : baseWidth / baseHeight;
+
+        double width;
+        double height;
+        if (aspect >= baseWidth / baseHeight)
+        {
+            height = Math.Max(baseHeight, 600);
+            width = Math.Max(baseWidth, height * aspect);
+        }
+        else
+        {
+            width = Math.Max(baseWidth, 900);
+            height = Math.Max(baseHeight, width / aspect);
+        }
+
+        ShellSurface.Width = width / scale;
+        ShellSurface.Height = height / scale;
+    }
+
+    private void OnShellSized(object? sender, SizeChangedEventArgs e) => ApplyScale(_services.UiPreferences);
+
+    private void OnUiPreferencesChanged(object? sender, UiPreferences preferences) => ApplyScale(preferences);
+
+    private void OnProgressChanged(object? sender, UiProgress? progress)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            if (progress is null)
+            {
+                ProgressToast.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            ProgressTitle.Text = progress.Title;
+            ProgressDetail.Text = progress.Detail;
+            ProgressToast.Visibility = Visibility.Visible;
+        });
     }
 
     private async Task ReloadAsync()
@@ -61,16 +187,14 @@ public partial class MainWindow : Window
         var ct = cts.Token;
 
         var search = SearchBox.Text;
-
-        LoadingOverlay.Visibility = Visibility.Visible;
-        LoadingText.Text = T.Get("Main.Loading");
+        _services.ReportProgress(T.Get("Progress.Catalog"), T.Get("Progress.Loading"));
         StatusText.Text = T.Get("Main.QueryingDatabase");
 
         try
         {
             var stopwatch = Stopwatch.StartNew();
 
-            var (providers, count) = await Task.Run(
+            var (providers, count, channels) = await Task.Run(
                 async () =>
                 {
                     var sources = await _services.Sources.ListAsync(ct).ConfigureAwait(false);
@@ -100,6 +224,7 @@ public partial class MainWindow : Window
                         categoryIndex[category.Id] = node;
                     }
 
+                    var all = new List<ChannelNode>();
                     var filter = new ChannelFilter(null, null, search, PageSize: 2000);
                     var total = 0;
                     await foreach (var channel in _services.Channels.StreamAsync(filter, ct).ConfigureAwait(false))
@@ -122,12 +247,14 @@ public partial class MainWindow : Window
                             provider.Categories.Add(category);
                         }
 
-                        category.Channels.Add(new ChannelNode(channel, category.Name));
+                        var leaf = new ChannelNode(channel, category.Name);
+                        category.Channels.Add(leaf);
                         provider.ChannelCount++;
+                        all.Add(leaf);
                         total++;
                     }
 
-                    return (providers, total);
+                    return (providers, total, all);
                 },
                 ct).ConfigureAwait(true);
 
@@ -135,12 +262,25 @@ public partial class MainWindow : Window
             stopwatch.Stop();
 
             CatalogTree.ItemsSource = providers;
+            _channels = channels;
+            _channelsByKey = channels.ToDictionary(node => WatchKey(node.Channel), StringComparer.Ordinal);
             CountText.Text = T.Get("Main.ChannelsCount", count);
             TimingText.Text = $"{stopwatch.ElapsedMilliseconds:N0} ms";
             StatusText.Text = count == 0
                 ? T.Get("Main.NoChannelsFilter")
                 : T.Get("Main.ReadyChannels", count);
             EmptyState.Visibility = count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            await RefreshHomeAsync(ct);
+            if (_view == ShellView.Guide)
+            {
+                await _guideView.RefreshAsync();
+            }
+
+            if (_view == ShellView.Settings)
+            {
+                await _settingsView.RefreshAsync();
+            }
         }
         catch (OperationCanceledException)
         {
@@ -154,9 +294,166 @@ public partial class MainWindow : Window
         {
             if (ReferenceEquals(_reload, cts))
             {
-                LoadingOverlay.Visibility = Visibility.Collapsed;
+                _services.ClearProgress();
             }
         }
+    }
+
+    private static string WatchKey(Channel channel) => string.Concat(
+        channel.Id.SourceId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        ":",
+        channel.Id.NativeId);
+
+    private async Task RefreshHomeAsync(CancellationToken ct)
+    {
+        var history = await _services.WatchHistory.ListAsync(12, ct).ConfigureAwait(true);
+        var recent = new List<RecentChannel>();
+        foreach (var item in history)
+        {
+            if (_channelsByKey.TryGetValue(item.Key, out var node))
+            {
+                recent.Add(new RecentChannel(
+                    node.Channel,
+                    node.Name,
+                    node.Category,
+                    WatchedLabel.For(item.WatchedAtUtc),
+                    node.Logo));
+            }
+        }
+
+        RecentList.ItemsSource = recent;
+        RecentCount.Text = recent.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        var candidates = recent.Select(item => item.Channel).ToList();
+        candidates.AddRange(_channels.Where(node => !node.Channel.IsRadio).Select(node => node.Channel));
+        candidates = candidates.DistinctBy(WatchKey).Take(5).ToList();
+
+        _heroes.Clear();
+        for (var i = 0; i < candidates.Count; i++)
+        {
+            _heroes.Add(await BuildHeroAsync(candidates[i], i, ct).ConfigureAwait(true));
+        }
+
+        _heroIndex = 0;
+        ShowHero();
+    }
+
+    private async Task<HomeHero> BuildHeroAsync(Channel channel, int index, CancellationToken ct)
+    {
+        var node = _channelsByKey.GetValueOrDefault(WatchKey(channel));
+        var category = node?.Category ?? T.Get("Home.UnknownCategory");
+        var epgKey = channel.Id.NativeId.Split('#')[0];
+        var now = DateTimeOffset.UtcNow.AddMinutes(-10);
+        Programme? current = null;
+
+        try
+        {
+            await foreach (var programme in _services.Programmes.StreamAsync(
+                               new EpgGuideRequest([epgKey], now, now.AddHours(2)),
+                               ct))
+            {
+                current = programme;
+                break;
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to load Home EPG preview", ex);
+        }
+
+        var kind = channel.IsRadio ? T.Get("Main.Radio") : T.Get("Main.TV");
+        return new HomeHero(
+            T.Get("Home.Featured", category),
+            current?.Title ?? channel.Name,
+            T.Get("Home.HeroMetadata", category, kind),
+            string.IsNullOrWhiteSpace(current?.Description)
+                ? T.Get("Home.NoSynopsis")
+                : current.Description,
+            new LogoRequest(channel.LogoUrl, channel.Name),
+            channel,
+            category,
+            index);
+    }
+
+    private void ShowHero()
+    {
+        if (_heroes.Count == 0)
+        {
+            HeroEyebrow.Text = T.Get("Home.EmptyEyebrow");
+            HeroTitle.Text = T.Get("Home.EmptyTitle");
+            HeroMetadata.Text = string.Empty;
+            HeroSynopsis.Text = T.Get("Home.EmptyHint");
+            HeroLogo.Source = null;
+            HeroPlay.IsEnabled = false;
+            return;
+        }
+
+        var hero = _heroes[Math.Clamp(_heroIndex, 0, _heroes.Count - 1)];
+        HeroEyebrow.Text = hero.Eyebrow;
+        HeroTitle.Text = hero.Title;
+        HeroMetadata.Text = hero.Metadata;
+        HeroSynopsis.Text = hero.Synopsis;
+        HeroPlay.IsEnabled = hero.Channel is not null;
+        ChannelLogo.SetRequest(HeroLogo, hero.Logo);
+        HeroFavorite.Content = string.Equals(_favoriteKey, hero.Channel is null ? null : WatchKey(hero.Channel), StringComparison.Ordinal)
+            ? "♥"
+            : "♡";
+
+        for (var i = 0; i < HeroDots.Children.Count; i++)
+        {
+            if (HeroDots.Children[i] is Button dot)
+            {
+                dot.Style = (Style)FindResource(i == hero.Index ? "DotButtonActive" : "DotButton");
+            }
+        }
+    }
+
+    private void OnHeroDot(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string tag } && int.TryParse(tag, out var index) && index < _heroes.Count)
+        {
+            _heroIndex = index;
+            ShowHero();
+        }
+    }
+
+    private async void OnHeroPlay(object sender, RoutedEventArgs e)
+    {
+        var hero = _heroes.ElementAtOrDefault(_heroIndex);
+        if (hero?.Channel is not null)
+        {
+            await OpenChannelAsync(hero.Channel, hero.Category);
+        }
+    }
+
+    private void OnHeroInfo(object sender, RoutedEventArgs e)
+    {
+        var hero = _heroes.ElementAtOrDefault(_heroIndex);
+        if (hero is null)
+        {
+            return;
+        }
+
+        MessageBox.Show(
+            this,
+            $"{hero.Metadata}\n\n{hero.Synopsis}",
+            T.Get("Home.DetailsTitle"),
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+    }
+
+    private void OnHeroFavorite(object sender, RoutedEventArgs e)
+    {
+        var hero = _heroes.ElementAtOrDefault(_heroIndex);
+        if (hero?.Channel is null)
+        {
+            return;
+        }
+
+        var key = WatchKey(hero.Channel);
+        _favoriteKey = string.Equals(_favoriteKey, key, StringComparison.Ordinal) ? null : key;
+        StatusText.Text = T.Get(_favoriteKey is null ? "Home.FavoriteOff" : "Home.FavoriteOn");
+        ShowHero();
     }
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e)
@@ -181,14 +478,11 @@ public partial class MainWindow : Window
 
         IsEnabled = false;
         StatusText.Text = T.Get("Main.ImportingStalker");
-        LoadingOverlay.Visibility = Visibility.Visible;
-        LoadingText.Text = T.Get("Main.ContactingPortal");
         try
         {
             if (credentials.ClearChannels)
             {
                 StatusText.Text = T.Get("Main.ClearingExisting");
-                LoadingText.Text = T.Get("Main.ClearingExisting");
                 await Task.Run(() => _services.ClearChannelsAsync(CancellationToken.None));
             }
 
@@ -219,7 +513,6 @@ public partial class MainWindow : Window
         finally
         {
             IsEnabled = true;
-            LoadingOverlay.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -238,8 +531,6 @@ public partial class MainWindow : Window
 
         IsEnabled = false;
         StatusText.Text = T.Get("Main.Clearing");
-        LoadingOverlay.Visibility = Visibility.Visible;
-        LoadingText.Text = T.Get("Main.Clearing");
         try
         {
             var removed = await Task.Run(() => _services.ClearChannelsAsync(CancellationToken.None));
@@ -263,7 +554,6 @@ public partial class MainWindow : Window
         finally
         {
             IsEnabled = true;
-            LoadingOverlay.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -386,16 +676,34 @@ public partial class MainWindow : Window
             return;
         }
 
+        await OpenChannelAsync(item.Channel, item.Category);
+    }
+
+    private async void OnRecentActivated(object sender, MouseButtonEventArgs e)
+    {
+        if (RecentList.SelectedItem is not RecentChannel item)
+        {
+            return;
+        }
+
+        await OpenChannelAsync(item.Channel, item.Category);
+    }
+
+    private async Task OpenChannelAsync(Channel channel, string? category)
+    {
         try
         {
             var playback = await Task.Run(
-                () => _services.PlaybackResolver.ResolveAsync(item.Channel, CancellationToken.None));
+                () => _services.PlaybackResolver.ResolveAsync(channel, CancellationToken.None));
+            await _services.RecordWatchAsync(channel, category, CancellationToken.None);
+            await RefreshHomeAsync(CancellationToken.None);
+
             var player = new PlayerWindow(
                 playback,
-                $"{item.Name} · {item.Category}",
-                item.Channel.LogoUrl,
+                $"{channel.Name} · {category}",
+                channel.LogoUrl,
                 _services.OverlaySettings,
-                ct => _services.PlaybackResolver.ResolveAsync(item.Channel, ct))
+                ct => _services.PlaybackResolver.ResolveAsync(channel, ct))
             {
                 Owner = this
             };
@@ -416,11 +724,56 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnOpenGuide(object sender, RoutedEventArgs e) =>
-        new GuideWindow(_services) { Owner = this }.Show();
+    private void OnRecentMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        var scroll = FindVisualChild<ScrollViewer>(RecentList);
+        if (scroll is null)
+        {
+            return;
+        }
 
-    private void OnOpenSettings(object sender, RoutedEventArgs e) =>
-        new SettingsWindow(_services) { Owner = this }.Show();
+        scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset - e.Delta);
+        e.Handled = true;
+    }
+
+    private void OnRecentKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Home or Key.End))
+        {
+            return;
+        }
+
+        var count = RecentList.Items.Count;
+        if (count == 0)
+        {
+            return;
+        }
+
+        var index = e.Key == Key.Home ? 0 : count - 1;
+        RecentList.SelectedIndex = index;
+        RecentList.ScrollIntoView(RecentList.Items[index]);
+        e.Handled = true;
+    }
+
+    private static TChild? FindVisualChild<TChild>(DependencyObject parent) where TChild : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is TChild typed)
+            {
+                return typed;
+            }
+
+            var nested = FindVisualChild<TChild>(child);
+            if (nested is not null)
+            {
+                return nested;
+            }
+        }
+
+        return null;
+    }
 
     private void OnCheckUpdates(object sender, RoutedEventArgs e) =>
         new UpdateWindow(_services) { Owner = this }.Show();
@@ -476,6 +829,28 @@ public partial class MainWindow : Window
         System.Windows.Application.Current.Shutdown();
     }
 
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.F5)
+        {
+            _ = ReloadAsync();
+            e.Handled = true;
+        }
+        else if (e.KeyboardDevice.Modifiers == ModifierKeys.Control)
+        {
+            switch (e.Key)
+            {
+                case Key.D1: Navigate(ShellView.Home); e.Handled = true; break;
+                case Key.D2: Navigate(ShellView.Live); e.Handled = true; break;
+                case Key.D3: Navigate(ShellView.Guide); e.Handled = true; break;
+                case Key.D4: Navigate(ShellView.Settings); e.Handled = true; break;
+                case Key.F: Navigate(ShellView.Search); e.Handled = true; break;
+            }
+        }
+
+        base.OnKeyDown(e);
+    }
+
     private void OnClosing(object? sender, CancelEventArgs e)
     {
         if (_services.IsExiting)
@@ -502,6 +877,8 @@ public partial class MainWindow : Window
     {
         T.LanguageChanged -= OnLanguageChanged;
         _services.CatalogChanged -= OnCatalogChanged;
+        _services.ProgressChanged -= OnProgressChanged;
+        _services.UiPreferencesChanged -= OnUiPreferencesChanged;
         _searchTimer.Stop();
         _reload?.Cancel();
         _reload?.Dispose();

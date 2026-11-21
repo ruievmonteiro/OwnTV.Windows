@@ -14,6 +14,7 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 | M4.1 | Stalker live channels + stream resolution | done |
 | M5 | Polish, installer, updates | done (portable ZIP; updates disabled for private repo) |
 | M6 | Global category REGEX, source re-sync, PT-PT/EN-US UI | done |
+| M7 | Dark single-window shell, Home/Keep watching, UI scale | done |
 
 ## Layout
 
@@ -54,14 +55,14 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 .\src\OwnTV.Desktop.App\bin\Debug\net10.0-windows\OwnTV.Desktop.App.exe
 ```
 
-- **Guia → Programação (EPG)…** opens the cached guide; double-click a programme with a catch-up URL to play it.
+- The left rail switches between **Search**, **Home**, **Live TV**, **TV Guide** and **Settings**. Sports, Movies, Series and Downloads stay visible but disabled with an **Em breve** marker. Keyboard: `Ctrl+1` Home, `Ctrl+2` Live TV, `Ctrl+3` Guide, `Ctrl+4` Settings, `Ctrl+F` Search, `F5` reload.
+- **Home** builds its hero from real catalog/EPG data and tracks opened channels in a local **Keep watching** carousel. The hero dots, mouse wheel and `Home`/`End` keys navigate it.
+- **TV Guide** shows the cached EPG; double-click a programme with a catch-up URL to play it.
 - **Configurações → Fontes** lists every catalog source. **Re-sincronizar** re-imports one source in place from its saved M3U file/URL or Stalker portal; hidden categories are never deleted.
-- **Configurações → Geral** selects **Português (PT-PT)** or **English (EN-US)**. The choice is saved and applied immediately to open windows and the tray.
-- **Ficheiro → Importar canais do Stalker…** loads the portal channel list into the catalog. The dialog also accepts an optional provider name; when empty the portal URL is used. Double-click a live channel to resolve its stream and play it. The dialog can also clear every existing channel first. **Ficheiro → Limpar canais existentes…** does the same without importing.
-- **Ferramentas → playlist sintética (50 mil)** seeds a deterministic 50k catalog for the virtualization gate.
-- **Ferramentas → Spike M0** opens the raw libmpv embedding harness.
+- **Configurações → Geral** selects **Português (PT-PT)** or **English (EN-US)** and the persisted **Escala da interface** (80–150%). Both apply immediately without reopening the app.
+- The ⋯ menu in the top bar holds Stalker import, clear channels, `.own` backup import/export, pairing, paired devices, sync now, auto-sync, updates, about and exit. Stalker import accepts an optional provider name; when empty the portal URL is used and existing channels can be cleared first.
 - The catalog is a **Provider → Category → Channel** tree. Providers are the labels chosen at import; categories come from the playlist groups (`group-title`, or the portal category list). Search filters channel names and keeps the surrounding tree.
-- Double-click a channel leaf to play it in a separate mpv window.
+- Double-click a channel leaf, a Home tile or a Keep watching card to resolve its stream and play it in a separate mpv window.
 - Closing the window hides the app in the system tray; auto-sync keeps running there. Use **Sair** in the tray menu to exit.
 
 ## Source filters (M6)

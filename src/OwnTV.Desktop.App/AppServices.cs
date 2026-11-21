@@ -22,6 +22,9 @@ public sealed record BackupImportResult(int Facts, int Assets, BackupFormat Form
 
 public sealed record EpgRefreshResult(int Channels, int Programmes);
 
+/// <summary>Transient status for the non-blocking shell toast.</summary>
+public sealed record UiProgress(string Title, string Detail = "");
+
 /// <summary>
 /// The repository is private, so the anonymous GitHub Releases endpoint is not usable.
 /// Flip <see cref="UpdatesEnabled"/> to true if the repository becomes public.
@@ -58,6 +61,9 @@ public sealed class AppServices : IAsyncDisposable
         LanguageSettingsStore = new SqliteLanguageSettingsStore(database);
         Language = LanguageSettingsStore.LoadAsync().GetAwaiter().GetResult();
         T.SetCulture(Language.Culture);
+        UiSettingsStore = new SqliteUiSettings(database);
+        UiPreferences = UiSettingsStore.LoadAsync().GetAwaiter().GetResult();
+        WatchHistory = new SqliteWatchHistory(database);
         Channels = new SqliteChannelQuery(database);
         Categories = new SqliteCategoryQuery(database);
         Sources = new SqliteSourceRepository(database);
@@ -113,6 +119,12 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>Raised when catalog visibility or provider contents change outside MainWindow.</summary>
     public event EventHandler? CatalogChanged;
 
+    /// <summary>Raised when a background operation starts, ends or changes detail.</summary>
+    public event EventHandler<UiProgress?>? ProgressChanged;
+
+    /// <summary>Raised when the persisted shell scale changes.</summary>
+    public event EventHandler<UiPreferences>? UiPreferencesChanged;
+
     public StorageDatabase Database { get; }
     public IChannelQuery Channels { get; }
     public ICategoryQuery Categories { get; }
@@ -122,6 +134,9 @@ public sealed class AppServices : IAsyncDisposable
     public IEpgSettingsStore EpgSettingsStore { get; }
     public ILanguageSettingsStore LanguageSettingsStore { get; }
     public LanguageSettings Language { get; private set; }
+    public IUiSettingsStore UiSettingsStore { get; }
+    public UiPreferences UiPreferences { get; private set; }
+    public IWatchHistoryStore WatchHistory { get; }
     public IOverlaySettingsStore OverlaySettingsStore { get; }
     public OverlayPreferences OverlaySettings { get; private set; }
     public ISourceFilterStore SourceFilterStore { get; }
@@ -274,18 +289,35 @@ public sealed class AppServices : IAsyncDisposable
             throw new InvalidOperationException(T.Get("Error.EpgPortal"));
         }
 
-        var keys = await Channels.ListEpgKeysAsync(ct).ConfigureAwait(false);
-        if (keys.Count == 0)
+        ReportProgress(T.Get("Progress.EpgRefresh"), T.Get("Progress.Starting"));
+        try
         {
-            return new EpgRefreshResult(0, 0);
-        }
+            var keys = await Channels.ListEpgKeysAsync(ct).ConfigureAwait(false);
+            if (keys.Count == 0)
+            {
+                return new EpgRefreshResult(0, 0);
+            }
 
-        using var source = new StalkerEpgSource(options);
-        var batch = await source
-            .FetchAsync(new EpgRequest(keys, fromUtc, toUtc), progress, ct)
-            .ConfigureAwait(false);
-        var written = await EpgStore.ApplyAsync(batch, ct).ConfigureAwait(false);
-        return new EpgRefreshResult(keys.Count, written);
+            using var source = new StalkerEpgSource(options);
+            var reported = progress is null
+                ? null
+                : new Progress<EpgFetchProgress>(value =>
+                {
+                    progress.Report(value);
+                    ReportProgress(
+                        T.Get("Progress.EpgRefresh"),
+                        T.Get("Progress.SeasonsChecked", value.Completed, value.Total));
+                });
+            var batch = await source
+                .FetchAsync(new EpgRequest(keys, fromUtc, toUtc), reported, ct)
+                .ConfigureAwait(false);
+            var written = await EpgStore.ApplyAsync(batch, ct).ConfigureAwait(false);
+            return new EpgRefreshResult(keys.Count, written);
+        }
+        finally
+        {
+            ClearProgress();
+        }
     }
 
     /// <summary>Starts the polling loop that keeps Stalker guide data fresh while the app runs.</summary>
@@ -371,6 +403,21 @@ public sealed class AppServices : IAsyncDisposable
         Language = new LanguageSettings(normalized);
         T.SetCulture(normalized);
     }
+
+    public async Task SaveUiPreferencesAsync(UiPreferences preferences, CancellationToken ct = default)
+    {
+        await UiSettingsStore.SaveAsync(preferences, ct).ConfigureAwait(false);
+        UiPreferences = preferences;
+        UiPreferencesChanged?.Invoke(this, preferences);
+    }
+
+    public async Task RecordWatchAsync(Channel channel, string? category, CancellationToken ct = default) =>
+        await WatchHistory.RecordAsync(channel, category, DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
+
+    public void ReportProgress(string title, string detail = "") =>
+        ProgressChanged?.Invoke(this, new UiProgress(title, detail));
+
+    public void ClearProgress() => ProgressChanged?.Invoke(this, null);
 
     public async Task SaveSourceFiltersAsync(
         string categoryRegex,

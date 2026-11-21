@@ -147,6 +147,21 @@ internal static class Migrations
             "sources: category filter is global, not per provider",
             """
             ALTER TABLE sources DROP COLUMN category_regex;
+            """),
+
+        new(
+            7,
+            "shell: local watch history for the Home carousel",
+            """
+            CREATE TABLE watch_history (
+                channel_key TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                category TEXT,
+                logo_url TEXT,
+                watched_at_ms INTEGER NOT NULL
+            ) WITHOUT ROWID;
+
+            CREATE INDEX ix_watch_history_recent ON watch_history(watched_at_ms DESC);
             """)
     ];
 }
