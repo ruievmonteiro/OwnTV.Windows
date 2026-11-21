@@ -98,6 +98,23 @@ internal static class Migrations
             ) WITHOUT ROWID;
 
             CREATE INDEX ix_sync_nonces_received ON sync_nonces(received_at_ms);
+            """),
+
+        new(
+            3,
+            "local sync: replicated facts per backup section",
+            """
+            CREATE TABLE sync_facts (
+                section TEXT NOT NULL,
+                entity_key TEXT NOT NULL,
+                json TEXT NOT NULL,
+                updated_at_ms INTEGER NOT NULL,
+                device_id TEXT NOT NULL,
+                deleted INTEGER NOT NULL,
+                PRIMARY KEY (section, entity_key)
+            ) WITHOUT ROWID;
+
+            CREATE INDEX ix_sync_facts_stamp ON sync_facts(section, updated_at_ms);
             """)
     ];
 }

@@ -12,6 +12,15 @@
                 <Separator />
                 <MenuItem Header="_Sair" Click="OnExit" />
             </MenuItem>
+            <MenuItem Header="_Sincronização">
+                <MenuItem Header="_Emparelhar…" Click="OnPairDevice" />
+                <MenuItem Header="_Dispositivos emparelhados…" Click="OnManageDevices" />
+                <MenuItem Header="Sincronizar _agora" Click="OnSyncNow" />
+                <MenuItem x:Name="AutoSyncMenu"
+                          Header="Auto-sync"
+                          IsCheckable="True"
+                          Click="OnToggleAutoSync" />
+            </MenuItem>
             <MenuItem Header="_Ferramentas">
                 <MenuItem Header="Importar playlist sintética (50 _mil canais)" Click="OnImportSynthetic" />
                 <Separator />

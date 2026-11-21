@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\native\mpv\x64\mpv-2.dll" Link="mpv-2.dll" CopyToOutputDirectory="PreserveNewest" />

@@ -1,0 +1,429 @@
+using System.Collections.Concurrent;
+using OwnTV.Application.Ports;
+using OwnTV.Core.Ports;
+using OwnTV.Sync.Local.Abstractions;
+
+namespace OwnTV.Sync.Local;
+
+/// <summary>
+/// Orchestrates one Local Sync round: negotiate, exchange payloads, merge, apply locally
+/// and push the merged facts back. Every peer runs the same algorithm, so both converge.
+/// </summary>
+public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
+{
+    private readonly ISyncStateStore _state;
+    private readonly ISyncPayloadStore _payloads;
+    private readonly IMergeEngine _merge;
+    private readonly IBackupPayloadCodec _codec;
+    private readonly IAutoSyncTransport _transport;
+    private readonly IDeviceDiscovery? _discovery;
+    private readonly TimeProvider _time;
+    private readonly long _gapMs;
+    private readonly int _localPort;
+
+    private readonly StatusStream _status = new();
+    private readonly SemaphoreSlim _runGate = new(1, 1);
+    private readonly object _backgroundGate = new();
+
+    private Task? _background;
+    private CancellationTokenSource? _backgroundCts;
+
+    public SyncCoordinator(
+        IDeviceIdentity identity,
+        ISyncStateStore state,
+        ISyncPayloadStore payloads,
+        IMergeEngine merge,
+        IBackupPayloadCodec codec,
+        IRequestSigner signer,
+        int localPort,
+        long gapMs,
+        TimeProvider? time = null,
+        IDeviceDiscovery? discovery = null,
+        IAutoSyncTransport? transport = null)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(payloads);
+        ArgumentNullException.ThrowIfNull(merge);
+        ArgumentNullException.ThrowIfNull(codec);
+        ArgumentNullException.ThrowIfNull(signer);
+
+        _state = state;
+        _payloads = payloads;
+        _merge = merge;
+        _codec = codec;
+        _time = time ?? TimeProvider.System;
+        _localPort = localPort;
+        _gapMs = Math.Max(15_000, gapMs);
+        _discovery = discovery;
+        _transport = transport ?? new HttpAutoSyncTransport(identity.DeviceId, signer, _time);
+    }
+
+    public IObservable<SyncStatus> Status => _status;
+
+    public async Task<SyncReport> RunOnceAsync(CancellationToken ct) =>
+        await RunAsync(deviceIds: null, ct).ConfigureAwait(false);
+
+    public async Task<SyncReport> RunDeviceAsync(string deviceId, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(deviceId);
+        return await RunAsync(new HashSet<string>(StringComparer.Ordinal) { deviceId }, ct).ConfigureAwait(false);
+    }
+
+    public Task StartBackgroundAsync(CancellationToken ct)
+    {
+        lock (_backgroundGate)
+        {
+            if (_background is { IsCompleted: false })
+            {
+                return Task.CompletedTask;
+            }
+
+            _backgroundCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var cts = _backgroundCts;
+            _background = Task.Run(() => BackgroundLoopAsync(cts.Token));
+            return Task.CompletedTask;
+        }
+    }
+
+    public async Task StopBackgroundAsync()
+    {
+        Task? background;
+        CancellationTokenSource? cts;
+
+        lock (_backgroundGate)
+        {
+            background = _background;
+            cts = _backgroundCts;
+            _background = null;
+            _backgroundCts = null;
+        }
+
+        if (cts is not null)
+        {
+            await cts.CancelAsync().ConfigureAwait(false);
+        }
+
+        if (background is not null)
+        {
+            try
+            {
+                await background.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
+        cts?.Dispose();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopBackgroundAsync().ConfigureAwait(false);
+        _runGate.Dispose();
+    }
+
+    private async Task<SyncReport> RunAsync(IReadOnlySet<string>? deviceIds, CancellationToken ct)
+    {
+        await _runGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var all = await _state.ListPairedAsync(ct).ConfigureAwait(false);
+            var devices = deviceIds is null
+                ? all
+                : all.Where(device => deviceIds.Contains(device.DeviceId)).ToArray();
+
+            if (devices.Count == 0)
+            {
+                return new SyncReport(
+                    string.Empty,
+                    false,
+                    0,
+                    0,
+                    _time.GetUtcNow(),
+                    "Nenhum dispositivo emparelhado.");
+            }
+
+            var applied = 0;
+            var conflicts = 0;
+            var errors = new List<string>();
+            var seen = new List<string>();
+
+            foreach (var device in devices)
+            {
+                seen.Add(device.DeviceId);
+
+                try
+                {
+                    var (changes, conflictsForDevice) = await SyncDeviceAsync(device, ct).ConfigureAwait(false);
+                    applied += changes;
+                    conflicts += conflictsForDevice;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"{device.Name}: {ex.Message}");
+                    await RecordFailureAsync(device, ct).ConfigureAwait(false);
+                }
+            }
+
+            var success = errors.Count == 0;
+            var message = success ? null : string.Join("; ", errors);
+            Publish(success ? SyncStage.Done : SyncStage.Failed, string.Join(",", seen), message);
+
+            return new SyncReport(
+                string.Join(",", seen),
+                success,
+                applied,
+                conflicts,
+                _time.GetUtcNow(),
+                message);
+        }
+        finally
+        {
+            _runGate.Release();
+        }
+    }
+
+    private async Task<(int Changes, int Conflicts)> SyncDeviceAsync(PairedDevice device, CancellationToken ct)
+    {
+        var endpoint = await ResolveEndpointAsync(device, ct).ConfigureAwait(false);
+
+        Publish(SyncStage.Negotiating, device.DeviceId, device.Name);
+        var mine = new ProtocolCapabilities(
+            SyncProtocol.Version,
+            Enum.GetValues<BackupSection>().ToHashSet(),
+            _localPort,
+            _gapMs);
+
+        var their = await _transport.NegotiateAsync(endpoint, device.Secret, mine, ct).ConfigureAwait(false);
+        if (their.Version != SyncProtocol.Version)
+        {
+            throw new InvalidOperationException($"Versão de protocolo incompatível ({their.Version}).");
+        }
+
+        if (their.AutoSyncPort is > 0 and <= 65_535 && their.AutoSyncPort != device.Port)
+        {
+            device = device with { Port = their.AutoSyncPort };
+            endpoint = endpoint with { Port = device.Port };
+            await _state.UpsertPairedAsync(device, ct).ConfigureAwait(false);
+        }
+
+        Publish(SyncStage.Exporting, device.DeviceId, device.Name);
+        var local = await _payloads.ExportAsync(ct).ConfigureAwait(false);
+
+        BackupPayload remote;
+        var envelope = await _transport.ExportAsync(endpoint, device.Secret, ct).ConfigureAwait(false);
+        try
+        {
+            remote = await _codec.ReadAsync(envelope.Content, password: null, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            await envelope.Content.DisposeAsync().ConfigureAwait(false);
+        }
+
+        var agreement = await _state.GetAgreementAsync(device.DeviceId, ct).ConfigureAwait(false);
+        var allowed = AllowedSections(agreement, their);
+
+        Publish(SyncStage.Merging, device.DeviceId, device.Name);
+        var merge = _merge.Merge(new MergeInput(local, remote, allowed, _time.GetUtcNow().ToUnixTimeMilliseconds()));
+
+        if (merge.Changes.Count > 0)
+        {
+            var merged = BuildPayload(local.SchemaVersion, merge.Changes);
+            await _payloads.ApplyAsync(merged, ct).ConfigureAwait(false);
+
+            Publish(SyncStage.Importing, device.DeviceId, device.Name);
+            await using var outgoing = new MemoryStream();
+            await _codec.WriteAsync(merged, outgoing, password: null, ct).ConfigureAwait(false);
+            outgoing.Position = 0;
+            await _transport.ImportAsync(
+                endpoint,
+                device.Secret,
+                new BackupEnvelope(outgoing, device.Secret, merged.SchemaVersion),
+                ct).ConfigureAwait(false);
+        }
+
+        await RecordSuccessAsync(device, ct).ConfigureAwait(false);
+        return (merge.Changes.Count, merge.Conflicts.Count);
+    }
+
+    private async Task<DeviceEndpoint> ResolveEndpointAsync(PairedDevice device, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(device.Address))
+        {
+            return new DeviceEndpoint(device.Address, device.Port, device.DeviceId);
+        }
+
+        if (_discovery is null)
+        {
+            throw new InvalidOperationException("Endereço do dispositivo desconhecido.");
+        }
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(2));
+
+        try
+        {
+            await foreach (var discovered in _discovery.WithCancellation(deadline.Token).ConfigureAwait(false))
+            {
+                if (string.Equals(discovered.Endpoint.DeviceId, device.DeviceId, StringComparison.Ordinal))
+                {
+                    return discovered.Endpoint;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+        }
+
+        throw new InvalidOperationException("Dispositivo não encontrado na rede.");
+    }
+
+    private static HashSet<BackupSection> AllowedSections(
+        AutoSyncAgreement? agreement,
+        ProtocolCapabilities their)
+    {
+        var allowed = new HashSet<BackupSection>(their.Sections);
+        if (agreement is null)
+        {
+            return allowed;
+        }
+
+        allowed.IntersectWith(
+            agreement.Sections
+                .Select(section => Enum.TryParse<BackupSection>(section, ignoreCase: true, out var parsed) ? parsed : (BackupSection?)null)
+                .Where(section => section is not null)
+                .Select(section => section!.Value));
+
+        return allowed.Count > 0 ? allowed : new HashSet<BackupSection>(their.Sections);
+    }
+
+    private static BackupPayload BuildPayload(int schemaVersion, IReadOnlyList<MergeChange> changes) =>
+        new(
+            schemaVersion,
+            changes
+                .GroupBy(change => change.Section)
+                .ToDictionary(
+                    group => group.Key,
+                    group => new SectionData(
+                        group.Key,
+                        group.Select(change => new Fact(
+                            change.EntityKey,
+                            change.Json ?? "{}",
+                            change.Version.UpdatedAtUtcMs,
+                            change.Version.DeviceId,
+                            change.Version.Deleted))
+                            .ToArray())),
+            new Dictionary<string, byte[]>(StringComparer.Ordinal));
+
+    private async Task RecordSuccessAsync(PairedDevice device, CancellationToken ct)
+    {
+        var agreement = await _state.GetAgreementAsync(device.DeviceId, ct).ConfigureAwait(false);
+        if (agreement is null)
+        {
+            return;
+        }
+
+        var now = _time.GetUtcNow().ToUnixTimeMilliseconds();
+        await _state.UpsertAgreementAsync(
+            agreement with
+            {
+                LastAttemptAtUtcMs = now,
+                LastSuccessAtUtcMs = now,
+                Failures = 0
+            },
+            ct).ConfigureAwait(false);
+    }
+
+    private async Task RecordFailureAsync(PairedDevice device, CancellationToken ct)
+    {
+        try
+        {
+            var agreement = await _state.GetAgreementAsync(device.DeviceId, ct).ConfigureAwait(false);
+            if (agreement is null)
+            {
+                return;
+            }
+
+            await _state.UpsertAgreementAsync(
+                agreement with
+                {
+                    LastAttemptAtUtcMs = _time.GetUtcNow().ToUnixTimeMilliseconds(),
+                    Failures = agreement.Failures + 1
+                },
+                ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task BackgroundLoopAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
+            {
+                var now = _time.GetUtcNow().ToUnixTimeMilliseconds();
+                var due = await _state.ListDueAgreementsAsync(now, ct).ConfigureAwait(false);
+                if (due.Count == 0)
+                {
+                    continue;
+                }
+
+                var ids = due.Select(agreement => agreement.DeviceId).ToHashSet(StringComparer.Ordinal);
+                await RunAsync(ids, ct).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void Publish(SyncStage stage, string deviceId, string? message = null) =>
+        _status.Publish(new SyncStatus(stage, deviceId, message));
+
+    private sealed class StatusStream : IObservable<SyncStatus>
+    {
+        private readonly ConcurrentDictionary<long, IObserver<SyncStatus>> _observers = new();
+        private long _next;
+
+        public IDisposable Subscribe(IObserver<SyncStatus> observer)
+        {
+            ArgumentNullException.ThrowIfNull(observer);
+            var id = Interlocked.Increment(ref _next);
+            _observers[id] = observer;
+            return new Subscription(this, id);
+        }
+
+        public void Publish(SyncStatus status)
+        {
+            foreach (var observer in _observers.Values)
+            {
+                observer.OnNext(status);
+            }
+        }
+
+        private void Remove(long id) => _observers.TryRemove(id, out _);
+
+        private sealed class Subscription(StatusStream owner, long id) : IDisposable
+        {
+            private int _disposed;
+
+            public void Dispose()
+            {
+                if (Interlocked.Exchange(ref _disposed, 1) == 0)
+                {
+                    owner.Remove(id);
+                }
+            }
+        }
+    }
+}

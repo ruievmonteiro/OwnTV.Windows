@@ -9,6 +9,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\OwnTV.Core\OwnTV.Core.csproj" />
+    <ProjectReference Include="..\..\src\OwnTV.Backup.Own\OwnTV.Backup.Own.csproj" />
     <ProjectReference Include="..\..\src\OwnTV.Sync.Local\OwnTV.Sync.Local.csproj" />
   </ItemGroup>
 </Project>

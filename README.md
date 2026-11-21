@@ -8,8 +8,8 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 | --- | --- | --- |
 | M0 | libmpv embedded in a WPF `HwndHost` | done (manual go/no-go) |
 | M1 | SQLite catalog, migrations, M3U import, 50k-channel UI gate | done |
-| M2 | Local Sync (pairing, discovery, merge, auto-sync tray) | next |
-| M3 | `.own` backup codec | |
+| M2 | Local Sync (pairing, discovery, merge, auto-sync tray) | done |
+| M3 | `.own` backup codec | next |
 | M4 | EPG / catch-up | |
 | M5 | Polish, installer, updates | |
 
@@ -35,6 +35,7 @@ tests/                         see tests/README.md
 dotnet build OwnTV.Windows.sln -c Debug
 dotnet test --project tests\OwnTV.Core.Tests\OwnTV.Core.Tests.csproj
 dotnet test --project tests\OwnTV.Infrastructure.Storage.Tests\OwnTV.Infrastructure.Storage.Tests.csproj
+dotnet test --project tests\OwnTV.Sync.Local.Tests\OwnTV.Sync.Local.Tests.csproj
 ```
 
 The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
@@ -49,6 +50,16 @@ The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
 - **Ferramentas → playlist sintética (50 mil)** seeds a deterministic 50k catalog for the virtualization gate.
 - **Ferramentas → Spike M0** opens the raw libmpv embedding harness.
 - Double-click a channel to play it in a separate mpv window.
+- Closing the window hides the app in the system tray; auto-sync keeps running there. Use **Sair** in the tray menu to exit.
+
+## Local Sync (M2)
+
+- **Sincronização → Emparelhar…** opens the pairing dialog: enter the peer IP/port/PIN, or use **Procurar na rede** (UDP discovery). **Mostrar PIN deste PC** opens a five-minute window for the inverse direction.
+- **Sincronização → Dispositivos emparelhados…** lists peers, removes them or runs a sync on demand.
+- **Sincronização → Auto-sync** toggles the background loop; due agreements are synced every 10 s with a configurable gap (default 60 s).
+- The local endpoint listens on `http://<LAN-IP>:8710` (no admin URL ACL needed). All sync routes except `/hello` and `/pair` require HMAC-SHA256 signatures, a fresh nonce and a device known to `paired_devices`.
+- Merge rules: newest `updatedAt` wins, tombstones win ties, remaining ties go to the higher `deviceId`, tombstones older than 30 days are pruned.
+- Payloads use the `.own` container (magic + length + JSON). Encryption and full asset support arrive in M3.
 
 Headless switches (useful for seeds and perf checks):
 

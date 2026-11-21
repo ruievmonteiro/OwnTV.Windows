@@ -1,0 +1,36 @@
+<Window x:Class="OwnTV.Desktop.App.Views.SyncDevicesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Dispositivos emparelhados"
+        Width="620"
+        Height="440"
+        WindowStartupLocation="CenterScreen">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="12" HorizontalAlignment="Right">
+            <Button Content="Sincronizar agora" Width="150" Height="30" Margin="0,0,8,0" Click="OnSyncNow" />
+            <Button Content="Remover" Width="100" Height="30" Margin="0,0,8,0" Click="OnRemove" />
+            <Button Content="Fechar" Width="80" Height="30" Click="OnClose" />
+        </StackPanel>
+
+        <Grid Margin="12,12,12,0">
+            <ListBox x:Name="DeviceList">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="4">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" />
+                            <TextBlock FontSize="12" Foreground="#666666">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="{}{0}:{1} · {2}">
+                                        <Binding Path="Address" />
+                                        <Binding Path="Port" />
+                                        <Binding Path="DeviceId" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Grid>
+    </DockPanel>
+</Window>

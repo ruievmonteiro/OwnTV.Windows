@@ -29,4 +29,5 @@ public interface ISyncCoordinator
     IObservable<SyncStatus> Status { get; }
     Task<SyncReport> RunOnceAsync(CancellationToken ct);
     Task StartBackgroundAsync(CancellationToken ct);
+    Task StopBackgroundAsync();
 }

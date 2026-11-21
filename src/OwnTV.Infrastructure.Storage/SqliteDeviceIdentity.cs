@@ -1,12 +1,8 @@
+using OwnTV.Core.Ports;
+
 namespace OwnTV.Infrastructure.Storage;
 
 /// <summary>Stable desktop identity persisted in the settings table.</summary>
-public interface IDeviceIdentity
-{
-    string DeviceId { get; }
-    string Name { get; }
-}
-
 public sealed class SqliteDeviceIdentity : IDeviceIdentity
 {
     private const string DeviceIdKey = "device.id";

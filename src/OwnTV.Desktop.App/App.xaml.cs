@@ -11,6 +11,9 @@ namespace OwnTV.Desktop.App;
 
 public partial class App : WpfApplication
 {
+    private static AppServices? _services;
+    private static TrayController? _tray;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -33,15 +36,48 @@ public partial class App : WpfApplication
             return;
         }
 
+        var services = new AppServices(database);
+        _services = services;
+
         if (e.Args.Length > 0 && e.Args[0].StartsWith("--", StringComparison.Ordinal))
         {
-            Shutdown(RunCli(new AppServices(database), e.Args));
+            Shutdown(RunCli(services, e.Args));
             return;
         }
 
-        var window = new MainWindow(new AppServices(database));
+        var window = new MainWindow(services);
         MainWindow = window;
         window.Show();
+
+        // The endpoint never blocks the catalog window; a port conflict only disables pairing.
+        _ = services.StartSyncAsync();
+
+        _tray = new TrayController(
+            services,
+            () =>
+            {
+                window.Show();
+                if (window.WindowState == WindowState.Minimized)
+                {
+                    window.WindowState = WindowState.Normal;
+                }
+
+                window.Activate();
+            },
+            () =>
+            {
+                services.IsExiting = true;
+                Shutdown();
+            });
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _tray?.Dispose();
+        _tray = null;
+        _services?.DisposeAsync().GetAwaiter().GetResult();
+        _services = null;
+        base.OnExit(e);
     }
 
     private static string GetDataDirectory()

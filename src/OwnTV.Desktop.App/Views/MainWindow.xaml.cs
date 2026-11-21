@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -28,6 +29,7 @@ public partial class MainWindow : Window
         _searchTimer.Tick += OnSearchTimerTick;
 
         Loaded += OnLoaded;
+        Closing += OnClosing;
         Closed += OnClosed;
     }
 
@@ -41,6 +43,7 @@ public partial class MainWindow : Window
         }
 
         _loadedOnce = true;
+        AutoSyncMenu.IsChecked = _services.Preferences.AutoSyncEnabled;
         await LoadSourcesAsync();
         await ReloadAsync();
     }
@@ -242,7 +245,60 @@ public partial class MainWindow : Window
         new MpvSpikeWindow { Owner = this }.Show();
     }
 
-    private void OnExit(object sender, RoutedEventArgs e) => Close();
+    private void OnPairDevice(object sender, RoutedEventArgs e) =>
+        new PairDeviceWindow(_services) { Owner = this }.Show();
+
+    private void OnManageDevices(object sender, RoutedEventArgs e) =>
+        new SyncDevicesWindow(_services) { Owner = this }.Show();
+
+    private async void OnSyncNow(object sender, RoutedEventArgs e)
+    {
+        StatusText.Text = "A sincronizar…";
+        try
+        {
+            var report = await _services.RunSyncAsync();
+            StatusText.Text = report.Success
+                ? $"Sincronizado: {report.AppliedChanges} alterações, {report.Conflicts} conflitos."
+                : $"Falha na sincronização: {report.Error}";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Falha na sincronização: {ex.Message}";
+        }
+    }
+
+    private async void OnToggleAutoSync(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var enabled = await _services.SetAutoSyncAsync(AutoSyncMenu.IsChecked);
+            StatusText.Text = enabled
+                ? "Auto-sync ativado. O OwnTV continua em segundo plano."
+                : "Auto-sync desativado.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Falha ao alterar auto-sync: {ex.Message}";
+        }
+    }
+
+    private void OnExit(object sender, RoutedEventArgs e)
+    {
+        _services.IsExiting = true;
+        System.Windows.Application.Current.Shutdown();
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_services.IsExiting)
+        {
+            return;
+        }
+
+        // The tray keeps the process alive so auto-sync survives window close.
+        e.Cancel = true;
+        Hide();
+    }
 
     private void OnClosed(object? sender, EventArgs e)
     {

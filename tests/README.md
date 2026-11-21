@@ -3,8 +3,8 @@
 | Project | Milestone | Covers |
 | --- | --- | --- |
 | `OwnTV.Core.Tests` | M1 | M3U parsing: attributes, quotes, groups, radio detection, BOM/CRLF |
-| `OwnTV.Infrastructure.Storage.Tests` | M1 | migrations, importer, keyset pagination, accent-insensitive search, 50k gate |
-| `OwnTV.Sync.Local.Tests` | M2/M4 | merge rules, pairing, transport |
+| `OwnTV.Infrastructure.Storage.Tests` | M1/M2 | migrations, importer, keyset pagination, accent-insensitive search, 50k gate, sync state/facts/settings |
+| `OwnTV.Sync.Local.Tests` | M2 | merge rules, HMAC signing, HTTP pairing, signed transport, replay rejection, coordinator convergence |
 | `OwnTV.Backup.Own.Tests` | M3 | `.own` codec round-trip |
 | `OwnTV.Player.Mpv.SmokeTests` | M0 | manual harness, outside CI |
 
@@ -13,6 +13,7 @@ Tests run on the .NET 10 Microsoft.Testing.Platform runner (see `global.json`):
 ```powershell
 dotnet test --project tests\OwnTV.Core.Tests\OwnTV.Core.Tests.csproj
 dotnet test --project tests\OwnTV.Infrastructure.Storage.Tests\OwnTV.Infrastructure.Storage.Tests.csproj
+dotnet test --project tests\OwnTV.Sync.Local.Tests\OwnTV.Sync.Local.Tests.csproj
 ```
 
 VSTest options such as `--nologo` are not accepted in this mode.
