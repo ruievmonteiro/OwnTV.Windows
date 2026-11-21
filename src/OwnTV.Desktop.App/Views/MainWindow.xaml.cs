@@ -407,7 +407,8 @@ public partial class MainWindow : Window
                 playback,
                 $"{item.Name} · {item.Category}",
                 item.Channel.LogoUrl,
-                _services.OverlaySettings)
+                _services.OverlaySettings,
+                ct => _services.PlaybackResolver.ResolveAsync(item.Channel, ct))
             {
                 Owner = this
             };

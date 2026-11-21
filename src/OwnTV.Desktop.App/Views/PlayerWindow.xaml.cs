@@ -21,7 +21,8 @@ public partial class PlayerWindow : Window
     private static readonly TimeSpan OverlayIdleDelay = TimeSpan.FromSeconds(3);
 
     private readonly MpvPlayer _player = new();
-    private readonly ResolvedPlayback _playback;
+    private readonly Func<CancellationToken, Task<ResolvedPlayback>>? _refreshPlayback;
+    private ResolvedPlayback _playback;
     private readonly IDisposable _subscription;
     private readonly DispatcherTimer _overlayIdleTimer = new();
     private readonly DispatcherTimer _mousePollTimer = new();
@@ -34,6 +35,7 @@ public partial class PlayerWindow : Window
     private bool _opened;
     private bool _paused;
     private bool _stopped;
+    private bool _needsFreshPlayback;
     private bool _fullscreen;
     private WindowState _restoreState;
     private WindowStyle _restoreStyle;
@@ -47,18 +49,24 @@ public partial class PlayerWindow : Window
         Channel channel,
         string displayName,
         ResolvedPlayback? playback = null,
-        OverlayPreferences? overlayPreferences = null)
+        OverlayPreferences? overlayPreferences = null,
+        Func<CancellationToken, Task<ResolvedPlayback>>? refreshPlayback = null)
         : this(
             playback ?? new ResolvedPlayback(channel.StreamUrl, null, null),
             displayName,
             channel.LogoUrl,
-            overlayPreferences)
+            overlayPreferences,
+            refreshPlayback)
     {
     }
 
     /// <summary>Used by the EPG guide to play a catch-up stream.</summary>
-    public PlayerWindow(string streamUrl, string title, OverlayPreferences? overlayPreferences = null)
-        : this(new ResolvedPlayback(streamUrl, null, null), title, null, overlayPreferences)
+    public PlayerWindow(
+        string streamUrl,
+        string title,
+        OverlayPreferences? overlayPreferences = null,
+        Func<CancellationToken, Task<ResolvedPlayback>>? refreshPlayback = null)
+        : this(new ResolvedPlayback(streamUrl, null, null), title, null, overlayPreferences, refreshPlayback)
     {
     }
 
@@ -66,10 +74,12 @@ public partial class PlayerWindow : Window
         ResolvedPlayback playback,
         string title,
         string? logoUrl = null,
-        OverlayPreferences? overlayPreferences = null)
+        OverlayPreferences? overlayPreferences = null,
+        Func<CancellationToken, Task<ResolvedPlayback>>? refreshPlayback = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(playback.Url);
         _playback = playback;
+        _refreshPlayback = refreshPlayback;
         _overlayPreferences = overlayPreferences ?? OverlayPreferences.Default;
         InitializeComponent();
 
@@ -318,16 +328,23 @@ public partial class PlayerWindow : Window
         }
     }
 
-    private Task StartPlaybackAsync()
+    private async Task StartPlaybackAsync()
     {
         _stopped = false;
         _reportedError = null;
         SetPlaybackButton();
         PlaybackStatus.Text = "A ligar…";
-        return _player.OpenAsync(
+
+        if (_needsFreshPlayback && _refreshPlayback is not null)
+        {
+            _playback = await _refreshPlayback(CancellationToken.None);
+        }
+
+        await _player.OpenAsync(
             new PlaybackRequest(
                 _playback.Url, _playback.UserAgent, _playback.Referer, null, Title),
             CancellationToken.None);
+        _needsFreshPlayback = false;
     }
 
     private async void OnPlayPause(object sender, RoutedEventArgs e)
@@ -364,6 +381,7 @@ public partial class PlayerWindow : Window
         {
             await _player.StopAsync(CancellationToken.None);
             _stopped = true;
+            _needsFreshPlayback = true;
             _paused = false;
             SetPlaybackButton();
             PlaybackStatus.Text = "Parado.";
