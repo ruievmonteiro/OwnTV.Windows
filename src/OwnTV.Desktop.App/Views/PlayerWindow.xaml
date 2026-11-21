@@ -38,75 +38,82 @@
 
         <Popup x:Name="ControlOverlay"
                PlacementTarget="{Binding ElementName=VideoHost}"
-               Placement="Bottom"
+               Placement="Relative"
                HorizontalOffset="0"
-               VerticalOffset="-84"
+               VerticalOffset="0"
                StaysOpen="True"
                AllowsTransparency="True"
-               Width="{Binding ActualWidth, ElementName=VideoHost}">
-            <Border Height="84" Padding="18,0">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#00000000" Offset="0" />
-                        <GradientStop Color="#E6000000" Offset="1" />
-                    </LinearGradientBrush>
-                </Border.Background>
+               Width="{Binding ActualWidth, ElementName=VideoHost}"
+               Height="{Binding ActualHeight, ElementName=VideoHost}">
+            <Grid x:Name="OverlaySurface"
+                  Background="Transparent"
+                  MouseMove="OnOverlayMouseMove"
+                  MouseLeftButtonDown="OnOverlayMouseLeftButtonDown"
+                  KeyDown="OnOverlayKeyDown">
+                <Border x:Name="ControlBar" Height="84" Padding="18,0" VerticalAlignment="Bottom">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#00000000" Offset="0" />
+                            <GradientStop Color="#E6000000" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
 
-                <Grid VerticalAlignment="Center">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                    <Grid VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="PauseButton"
-                                Content="{StaticResource PauseIcon}"
-                                Style="{StaticResource OverlayIconButton}"
-                                ToolTip="Pausa"
-                                AutomationProperties.Name="Pausa"
-                                Click="OnPlayPause" />
-                        <Button Content="{StaticResource StopIcon}"
-                                Style="{StaticResource OverlayIconButton}"
-                                ToolTip="Parar"
-                                AutomationProperties.Name="Parar"
-                                Click="OnStop" />
-                    </StackPanel>
-
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0">
-                        <Image x:Name="ChannelLogoImage"
-                               Width="30" Height="30" Margin="0,0,10,0" Stretch="Uniform" />
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="ChannelTitle"
-                                       Foreground="White"
-                                       FontSize="14"
-                                       FontWeight="SemiBold"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="PlaybackStatus"
-                                       Margin="0,3,0,0"
-                                       Foreground="#C7D1DD"
-                                       FontSize="12"
-                                       TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="PauseButton"
+                                    Content="{StaticResource PauseIcon}"
+                                    Style="{StaticResource OverlayIconButton}"
+                                    ToolTip="Pausa"
+                                    AutomationProperties.Name="Pausa"
+                                    Click="OnPlayPause" />
+                            <Button Content="{StaticResource StopIcon}"
+                                    Style="{StaticResource OverlayIconButton}"
+                                    ToolTip="Parar"
+                                    AutomationProperties.Name="Parar"
+                                    Click="OnStop" />
                         </StackPanel>
-                    </StackPanel>
 
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <ContentControl Content="{StaticResource VolumeIcon}"
-                                        Width="18" Height="18" Margin="0,0,8,0"
-                                        VerticalAlignment="Center"
-                                        ToolTip="Volume"
-                                        AutomationProperties.Name="Volume" />
-                        <Slider x:Name="VolumeSlider" Width="110" Minimum="0" Maximum="150"
-                                Value="100" VerticalAlignment="Center" ValueChanged="OnVolumeChanged" />
-                        <Button Content="{StaticResource CloseIcon}"
-                                Style="{StaticResource OverlayIconButton}"
-                                Margin="10,0,0,0"
-                                ToolTip="Fechar"
-                                AutomationProperties.Name="Fechar"
-                                Click="OnClose" />
-                    </StackPanel>
-                </Grid>
-            </Border>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0">
+                            <Image x:Name="ChannelLogoImage"
+                                   Width="30" Height="30" Margin="0,0,10,0" Stretch="Uniform" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="ChannelTitle"
+                                           Foreground="White"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="PlaybackStatus"
+                                           Margin="0,3,0,0"
+                                           Foreground="#C7D1DD"
+                                           FontSize="12"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ContentControl Content="{StaticResource VolumeIcon}"
+                                            Width="18" Height="18" Margin="0,0,8,0"
+                                            VerticalAlignment="Center"
+                                            ToolTip="Volume"
+                                            AutomationProperties.Name="Volume" />
+                            <Slider x:Name="VolumeSlider" Width="110" Minimum="0" Maximum="150"
+                                    Value="100" VerticalAlignment="Center" ValueChanged="OnVolumeChanged" />
+                            <Button Content="{StaticResource CloseIcon}"
+                                    Style="{StaticResource OverlayIconButton}"
+                                    Margin="10,0,0,0"
+                                    ToolTip="Fechar"
+                                    AutomationProperties.Name="Fechar"
+                                    Click="OnClose" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
         </Popup>
     </Grid>
 </Window>

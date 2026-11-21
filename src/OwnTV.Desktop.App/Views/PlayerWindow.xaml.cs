@@ -1,5 +1,8 @@
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Threading;
+using MouseButtonEventArgs = System.Windows.Input.MouseButtonEventArgs;
+using MouseEventArgs = System.Windows.Input.MouseEventArgs;
 using OwnTV.Application;
 using OwnTV.Application.Ports;
 using OwnTV.Core.Domain;
@@ -9,12 +12,22 @@ namespace OwnTV.Desktop.App.Views;
 
 public partial class PlayerWindow : Window
 {
+    private static readonly TimeSpan OverlayIdleDelay = TimeSpan.FromSeconds(3);
+
     private readonly MpvPlayer _player = new();
     private readonly ResolvedPlayback _playback;
     private readonly IDisposable _subscription;
+    private readonly DispatcherTimer _overlayIdleTimer = new();
     private bool _opened;
     private bool _paused;
     private bool _stopped;
+    private bool _fullscreen;
+    private WindowState _restoreState;
+    private WindowStyle _restoreStyle;
+    private double _restoreLeft;
+    private double _restoreTop;
+    private double _restoreWidth;
+    private double _restoreHeight;
     private string? _reportedError;
 
     public PlayerWindow(Channel channel, string displayName, ResolvedPlayback? playback = null)
@@ -40,6 +53,9 @@ public partial class PlayerWindow : Window
 
         VideoHost.Child = new MpvHost(_player);
         _subscription = _player.State.Subscribe(OnPlaybackState);
+
+        _overlayIdleTimer.Interval = OverlayIdleDelay;
+        _overlayIdleTimer.Tick += (_, _) => HideOverlayIfIdle();
 
         Loaded += OnLoaded;
         LocationChanged += RepositionOverlay;
@@ -69,7 +85,80 @@ public partial class PlayerWindow : Window
         if (ControlOverlay.IsOpen)
         {
             RepositionOverlay(this, EventArgs.Empty);
+            ShowOverlay();
         }
+    }
+
+    private void OnOverlayMouseMove(object sender, MouseEventArgs e) => ShowOverlay();
+
+    private void OnOverlayMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount != 2)
+        {
+            return;
+        }
+
+        // Double-clicking a control must not toggle fullscreen.
+        if (e.OriginalSource is DependencyObject source && ControlBar.IsAncestorOf(source))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (_fullscreen)
+        {
+            ExitFullscreen();
+        }
+        else
+        {
+            EnterFullscreen();
+        }
+
+        ShowOverlay();
+    }
+
+    private void ShowOverlay()
+    {
+        ControlBar.Visibility = Visibility.Visible;
+        _overlayIdleTimer.Stop();
+        _overlayIdleTimer.Start();
+    }
+
+    private void HideOverlayIfIdle()
+    {
+        if (ControlBar.IsMouseOver)
+        {
+            ShowOverlay();
+            return;
+        }
+
+        ControlBar.Visibility = Visibility.Collapsed;
+        _overlayIdleTimer.Stop();
+    }
+
+    private void EnterFullscreen()
+    {
+        _restoreState = WindowState;
+        _restoreStyle = WindowStyle;
+        _restoreLeft = Left;
+        _restoreTop = Top;
+        _restoreWidth = Width;
+        _restoreHeight = Height;
+
+        _fullscreen = true;
+        WindowStyle = WindowStyle.None;
+        WindowState = WindowState.Maximized;
+    }
+
+    private void ExitFullscreen()
+    {
+        _fullscreen = false;
+        WindowStyle = _restoreStyle;
+        WindowState = _restoreState;
+        Left = _restoreLeft;
+        Top = _restoreTop;
+        Width = _restoreWidth;
+        Height = _restoreHeight;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -82,6 +171,7 @@ public partial class PlayerWindow : Window
         _opened = true;
         ControlOverlay.IsOpen = true;
         RepositionOverlay(this, EventArgs.Empty);
+        ShowOverlay();
 
         try
         {
@@ -241,14 +331,30 @@ public partial class PlayerWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _overlayIdleTimer.Stop();
         _subscription.Dispose();
         _player.Dispose();
         base.OnClosed(e);
     }
 
-    private void OnKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    private void OnKeyDown(object sender, System.Windows.Input.KeyEventArgs e) => HandleEscape(e);
+
+    private void OnOverlayKeyDown(object sender, System.Windows.Input.KeyEventArgs e) => HandleEscape(e);
+
+    private void HandleEscape(System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == System.Windows.Input.Key.Escape)
+        if (e.Key != System.Windows.Input.Key.Escape)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (_fullscreen)
+        {
+            ExitFullscreen();
+            ShowOverlay();
+        }
+        else
         {
             Close();
         }
