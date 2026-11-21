@@ -1,12 +1,16 @@
+using System.Diagnostics;
 using System.IO;
 using System.Net.Sockets;
+using System.Reflection;
 using OwnTV.Application.Ports;
 using OwnTV.Backup.Own;
 using OwnTV.Core.Ports;
 using OwnTV.Core.Domain;
+using OwnTV.Core.Updates;
 using OwnTV.Infrastructure.Catalog;
 using OwnTV.Infrastructure.Stalker;
 using OwnTV.Infrastructure.Storage;
+using OwnTV.Infrastructure.Updates;
 using OwnTV.Sync.Local;
 using OwnTV.Sync.Local.Abstractions;
 
@@ -27,6 +31,8 @@ public sealed class AppServices : IAsyncDisposable
     private readonly OwnBackupPayloadCodec _codec = new();
     private readonly MergeEngine _merge = new();
     private readonly AssetFileStore _assets = new();
+    private readonly GitHubReleaseSource _updateSource = new();
+    private readonly UpdateDownloader _updateDownloader = new();
     private StalkerPortalSource? _stalkerPortal;
     private bool _syncStarted;
 
@@ -41,6 +47,8 @@ public sealed class AppServices : IAsyncDisposable
         EpgSettingsStore = new SqliteEpgSettings(database);
         EpgStore = new SqliteEpgStore(database);
         Programmes = new SqliteProgrammeQuery(database);
+        UpdateSettingsStore = new SqliteUpdateSettings(database);
+        UpdateSettings = UpdateSettingsStore.LoadAsync().GetAwaiter().GetResult();
 
         var epgSettings = EpgSettingsStore.LoadAsync().GetAwaiter().GetResult();
         _stalkerPortal = new StalkerPortalSource(StalkerEpgOptions.From(epgSettings));
@@ -92,6 +100,10 @@ public sealed class AppServices : IAsyncDisposable
     public IStalkerPortalSource StalkerPortal { get; private set; }
     public IStalkerCatalogImporter StalkerImporter { get; private set; }
     public IPlaybackUrlResolver PlaybackResolver { get; private set; }
+
+    public IUpdateSettingsStore UpdateSettingsStore { get; }
+    public UpdateSettings UpdateSettings { get; private set; }
+    public string CurrentVersion { get; } = ReadCurrentVersion();
 
     public IDeviceIdentity DeviceIdentity { get; }
     public ISyncSettingsStore SyncSettingsStore { get; }
@@ -334,6 +346,65 @@ public sealed class AppServices : IAsyncDisposable
         }
     }
 
+    /// <summary>Fetches the latest public release and records the check timestamp.</summary>
+    public async Task<UpdateInfo?> GetLatestReleaseAsync(CancellationToken ct = default)
+    {
+        var info = await _updateSource.CheckAsync(ct).ConfigureAwait(false);
+        UpdateSettings = UpdateSettings with { LastCheckUtcMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+        await UpdateSettingsStore.SaveAsync(UpdateSettings, ct).ConfigureAwait(false);
+        return info;
+    }
+
+    public bool IsUpdateAvailable(UpdateInfo info)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        return UpdateVersion.IsNewer(info.Version, CurrentVersion) &&
+               !string.Equals(
+                   UpdateVersion.Normalize(info.Version),
+                   UpdateSettings.SkippedVersion,
+                   StringComparison.OrdinalIgnoreCase);
+    }
+
+    public async Task SkipVersionAsync(string version, CancellationToken ct = default)
+    {
+        UpdateSettings = UpdateSettings with { SkippedVersion = UpdateVersion.Normalize(version) };
+        await UpdateSettingsStore.SaveAsync(UpdateSettings, ct).ConfigureAwait(false);
+    }
+
+    public async Task SetAutoCheckAsync(bool enabled, CancellationToken ct = default)
+    {
+        UpdateSettings = UpdateSettings with { AutoCheckEnabled = enabled };
+        await UpdateSettingsStore.SaveAsync(UpdateSettings, ct).ConfigureAwait(false);
+    }
+
+    public Task<string> DownloadUpdateAsync(
+        UpdateInfo info,
+        IProgress<double>? progress = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        var directory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "OwnTV",
+            "updates");
+        var asset = info.Assets.Count > 0
+            ? info.Assets[0]
+            : throw new InvalidOperationException("Esta versão não tem ficheiro transferível.");
+        return _updateDownloader.DownloadAsync(asset, directory, progress, ct);
+    }
+
+    public static void OpenFile(string path) =>
+        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+
+    private static string ReadCurrentVersion()
+    {
+        var informational = typeof(AppServices).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        var value = string.IsNullOrWhiteSpace(informational) ? "0.0.0" : informational;
+        var suffix = value.IndexOf('+');
+        return suffix > 0 ? value[..suffix] : value;
+    }
+
     public async ValueTask DisposeAsync()
     {
         await _lifetime.CancelAsync().ConfigureAwait(false);
@@ -341,6 +412,7 @@ public sealed class AppServices : IAsyncDisposable
         await Discovery.DisposeAsync().ConfigureAwait(false);
         await SyncServer.DisposeAsync().ConfigureAwait(false);
         _stalkerPortal?.Dispose();
+        _updateSource.Dispose();
         _lifetime.Dispose();
     }
 }

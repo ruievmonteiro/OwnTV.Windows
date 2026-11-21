@@ -14,6 +14,7 @@
     <ProjectReference Include="..\OwnTV.Infrastructure.Storage\OwnTV.Infrastructure.Storage.csproj" />
     <ProjectReference Include="..\OwnTV.Infrastructure.Catalog\OwnTV.Infrastructure.Catalog.csproj" />
     <ProjectReference Include="..\OwnTV.Infrastructure.Stalker\OwnTV.Infrastructure.Stalker.csproj" />
+    <ProjectReference Include="..\OwnTV.Infrastructure.Updates\OwnTV.Infrastructure.Updates.csproj" />
     <ProjectReference Include="..\OwnTV.Backup.Own\OwnTV.Backup.Own.csproj" />
     <ProjectReference Include="..\OwnTV.Sync.Local\OwnTV.Sync.Local.csproj" />
     <ProjectReference Include="..\OwnTV.Player.Mpv\OwnTV.Player.Mpv.csproj" />

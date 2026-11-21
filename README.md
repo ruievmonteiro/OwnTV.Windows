@@ -12,7 +12,7 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 | M3 | `.own` backup codec (encryption, assets, file I/O) | done |
 | M4 | EPG / catch-up (Stalker XMLTV) | done |
 | M4.1 | Stalker live channels + stream resolution | done |
-| M5 | Polish, installer, updates | polish done; installer/updates pending |
+| M5 | Polish, installer, updates | polish + updates done; installer pending |
 
 ## Layout
 
@@ -22,6 +22,7 @@ src/OwnTV.Application          application port contracts
 src/OwnTV.Infrastructure.Storage   SQLite: migrations, repositories, queries
 src/OwnTV.Infrastructure.Catalog   M3U parser + importer
 src/OwnTV.Infrastructure.Stalker   Stalker EPG client + XMLTV parser
+src/OwnTV.Infrastructure.Updates   GitHub Releases client + asset downloader
 src/OwnTV.Backup.Own           .own backup format
 src/OwnTV.Sync.Local           merge engine + sync abstractions
 src/OwnTV.Player.Mpv           libmpv P/Invoke + IPlaybackService
@@ -41,6 +42,7 @@ dotnet test --project tests\OwnTV.Sync.Local.Tests\OwnTV.Sync.Local.Tests.csproj
 dotnet test --project tests\OwnTV.Backup.Own.Tests\OwnTV.Backup.Own.Tests.csproj
 dotnet test --project tests\OwnTV.Infrastructure.Stalker.Tests\OwnTV.Infrastructure.Stalker.Tests.csproj
 dotnet test --project tests\OwnTV.Player.Mpv.Tests\OwnTV.Player.Mpv.Tests.csproj
+dotnet test --project tests\OwnTV.Infrastructure.Updates.Tests\OwnTV.Infrastructure.Updates.Tests.csproj
 ```
 
 The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
@@ -96,6 +98,13 @@ The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
 - The player window has **Pausa/Continuar**, **Parar** and a volume slider (0–150). Live streams show **Em direto** instead of `00:00:00 / 00:00:00`; VOD/catch-up keeps the position/duration display.
 - libmpv `end_file` errors are mapped to Portuguese messages and shown in the player; `IPlaybackService` now exposes `SetPausedAsync` and `SeekAsync`. Errors and unhandled exceptions are appended to `%LOCALAPPDATA%\OwnTV\erros.log` (rotated at 512 KB).
 - Stalker/playlist/backup imports, channel clearing and EPG refresh show progress overlays and actionable validation messages (missing portal URL/MAC, empty guide, last guide update time).
+
+## Updates (M5)
+
+- **Ajuda → Verificar atualizações…** (also in the tray) queries `https://api.github.com/repos/ruievmonteiro/OwnTV.Windows/releases/latest`. Tags such as `v0.3.0` or `1.2.3-beta` are compared with the running version from the assembly (currently `0.2.0`).
+- The dialog shows the current/latest versions and release notes, and offers **Transferir** (downloads the first supported asset — `.zip`, `.msi` or `.exe` — into `%LOCALAPPDATA%\OwnTV\updates` and opens it), **Abrir página** and **Ignorar versão**. Release assets named `*source*` are skipped.
+- On startup the app checks at most every 6 hours and shows a tray balloon when a newer version exists. Last check time, auto-check and ignored version are stored in the shared `settings` table under `update.*`; a GitHub 404 simply means "no releases yet".
+- Downloads only accept HTTPS URLs on GitHub hosts. The installer/packaging step is still pending, so the downloaded asset is opened with the shell instead of being applied silently.
 
 Headless switches (useful for seeds and perf checks):
 

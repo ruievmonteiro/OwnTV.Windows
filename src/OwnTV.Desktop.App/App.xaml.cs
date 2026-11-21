@@ -69,11 +69,43 @@ public partial class App : WpfApplication
 
                 window.Activate();
             },
+            () => new UpdateWindow(services) { Owner = window }.Show(),
             () =>
             {
                 services.IsExiting = true;
                 Shutdown();
             });
+
+        _ = CheckUpdatesOnStartupAsync(services);
+    }
+
+    private async Task CheckUpdatesOnStartupAsync(AppServices services)
+    {
+        try
+        {
+            if (!services.UpdateSettings.AutoCheckEnabled)
+            {
+                return;
+            }
+
+            var elapsed = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - services.UpdateSettings.LastCheckUtcMs;
+            if (services.UpdateSettings.LastCheckUtcMs > 0 && elapsed < TimeSpan.FromHours(6).TotalMilliseconds)
+            {
+                return;
+            }
+
+            var info = await services.GetLatestReleaseAsync().ConfigureAwait(true);
+            if (info is not null && services.IsUpdateAvailable(info))
+            {
+                _tray?.ShowBalloon(
+                    "Atualização disponível",
+                    $"OwnTV {info.Version} · Ajuda → Verificar atualizações.");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Falha ao verificar atualizações no arranque", ex);
+        }
     }
 
     private void OnDispatcherUnhandledException(

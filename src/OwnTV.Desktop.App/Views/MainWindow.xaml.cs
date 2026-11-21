@@ -440,6 +440,17 @@ public partial class MainWindow : Window
     private void OnOpenGuide(object sender, RoutedEventArgs e) =>
         new GuideWindow(_services) { Owner = this }.Show();
 
+    private void OnCheckUpdates(object sender, RoutedEventArgs e) =>
+        new UpdateWindow(_services) { Owner = this }.Show();
+
+    private void OnAbout(object sender, RoutedEventArgs e) =>
+        MessageBox.Show(
+            this,
+            $"OwnTV {_services.CurrentVersion}\nCliente IPTV nativo para Windows com mpv, SQLite e sincronização local.",
+            "Acerca do OwnTV",
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+
     private void OnPairDevice(object sender, RoutedEventArgs e) =>
         new PairDeviceWindow(_services) { Owner = this }.Show();
 
