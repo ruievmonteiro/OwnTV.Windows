@@ -70,6 +70,11 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
 
             _hasFile = true;
             _error = null;
+            _position = TimeSpan.Zero;
+            _duration = TimeSpan.Zero;
+            _width = 0;
+            _height = 0;
+            _paused = false;
             SetProperty("pause", "no");
         }
 
@@ -81,6 +86,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     "start=" + request.StartPositionSeconds.Value.ToString(CultureInfo.InvariantCulture))
                 : Command("loadfile", request.Url, "replace");
             Check(result, "loadfile");
+            PublishState();
         }, ct);
     }
 
