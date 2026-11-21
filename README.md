@@ -53,12 +53,13 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 .\src\OwnTV.Desktop.App\bin\Debug\net10.0-windows\OwnTV.Desktop.App.exe
 ```
 
-- **Ficheiro → Importar M3U…** imports a playlist. Re-importing the same file replaces its channels.
+- **Ficheiro → Importar M3U…** imports a playlist. The dialog has an optional **Provider** field: type a URL or a custom name; when empty the file name is used. Re-importing the same provider replaces its channels.
 - **Guia → Programação (EPG)…** opens the cached guide; double-click a programme with a catch-up URL to play it.
-- **Ficheiro → Importar canais do Stalker…** loads the portal channel list into the catalog; double-click a live channel to resolve its stream and play it. The dialog can also clear every existing channel first. **Ficheiro → Limpar canais existentes…** does the same without importing.
+- **Ficheiro → Importar canais do Stalker…** loads the portal channel list into the catalog. The dialog also accepts an optional provider name; when empty the portal URL is used. Double-click a live channel to resolve its stream and play it. The dialog can also clear every existing channel first. **Ficheiro → Limpar canais existentes…** does the same without importing.
 - **Ferramentas → playlist sintética (50 mil)** seeds a deterministic 50k catalog for the virtualization gate.
 - **Ferramentas → Spike M0** opens the raw libmpv embedding harness.
-- Double-click a channel to play it in a separate mpv window.
+- The catalog is a **Provider → Category → Channel** tree. Providers are the labels chosen at import; categories come from the playlist groups (`group-title`, or the portal category list). Search filters channel names and keeps the surrounding tree.
+- Double-click a channel leaf to play it in a separate mpv window.
 - Closing the window hides the app in the system tray; auto-sync keeps running there. Use **Sair** in the tray menu to exit.
 
 ## Local Sync (M2)
@@ -86,7 +87,7 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 
 ## Stalker live channels (M4.1)
 
-- **Ficheiro → Importar canais do Stalker…** opens a credentials dialog (portal URL, MAC, optional token/map and clear-channels option) before importing. **Importar canais** in the guide settings uses the inline fields and requires the same MAC. Both save the settings and then fetch `get_all_channels` from `/server/load.php`, creating a `stalker` source through the same `CatalogWriter` used by M3U.
+- **Ficheiro → Importar canais do Stalker…** opens a credentials dialog (portal URL, optional provider label, MAC, optional token/map and clear-channels option) before importing. **Importar canais** in the guide settings uses the inline fields and requires the same MAC. Both save the settings and then fetch `get_all_channels` from `/server/load.php`, creating a `stalker` source through the same `CatalogWriter` used by M3U.
 - The portal URL can end in `/c` or `/stalker_portal`; the API base is the origin before that suffix. A `handshake` request exchanges the MAC for a token (cached for 30 minutes and refreshed on auth failures). The MAC is sent as `Cookie: mac=<MAC>; stb_lang=en; timezone=Europe/London` (plus `token` and `Authorization: Bearer` after handshake) on every portal request, because Stalker middleware identifies subscribers by MAC.
 - Channel identity is `{epgKey}#{SHA256(portal + '\n' + channelId)[0..8]}`. The `epgKey` comes from the existing `tvg-id=stalkerChannelId` map, so live channels and M4 programmes share the same guide.
 - `channels.stream_url` stores `stalker:{channelId}\nffmpeg {portalCmd}` — the stable reference plus the portal command needed by `create_link`. The command is hidden in the channel list; `IPlaybackUrlResolver` calls `create_link` on every double-click because the resulting `play_token` is single-use. The player must send the returned `UserAgent`/`Referer` to mpv (`user-agent`/`referrer` options) or the CDN replies with HTTP 401. The old **Template do stream** field is kept for compatibility but is no longer used.
@@ -128,7 +129,7 @@ OwnTV.Desktop.App.exe --query-bench
 
 ## Catalog notes
 
-- Keyset pagination over `(sort_key, source_id, native_id)`; the UI loads the full filtered set once and relies on WPF list virtualization.
+- Keyset pagination over `(sort_key, source_id, native_id)`; the UI loads the filtered set once and relies on WPF tree virtualization at every level.
 - Search folds case and diacritics in C# (`name_search`), so `cafe` finds `Café` without SQLite ICU.
 - Channel identity is `tvg-id` plus a stream-URL hash, keeping HD/SD variants distinct while preserving the EPG id.
 

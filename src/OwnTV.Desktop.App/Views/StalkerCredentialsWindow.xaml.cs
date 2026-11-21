@@ -13,6 +13,10 @@ public partial class StalkerCredentialsWindow : Window
 
     public bool ClearChannels => ClearChannelsBox.IsChecked == true;
 
+    public string PortalUrl => PortalBox.Text.Trim();
+
+    public string ProviderName => ProviderBox.Text.Trim();
+
     public StalkerCredentialsWindow(AppServices services)
     {
         _services = services;
@@ -30,7 +34,7 @@ public partial class StalkerCredentialsWindow : Window
     {
         ErrorText.Visibility = Visibility.Collapsed;
 
-        var portal = PortalBox.Text.Trim();
+        var portal = PortalUrl;
         var mac = MacBox.Text.Trim();
         if (portal.Length == 0)
         {

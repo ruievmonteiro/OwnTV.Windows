@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 
 namespace OwnTV.Desktop.App.Views;
@@ -17,7 +18,6 @@ public partial class MainWindow : Window
     private readonly AppServices _services;
     private readonly DispatcherTimer _searchTimer;
     private CancellationTokenSource? _reload;
-    private bool _suppressFilterEvents;
     private bool _loadedOnce;
 
     public MainWindow(AppServices services)
@@ -33,8 +33,6 @@ public partial class MainWindow : Window
         Closed += OnClosed;
     }
 
-    private long? SelectedSourceId => (SourceFilter.SelectedItem as SourceOption)?.Id;
-
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (_loadedOnce)
@@ -44,27 +42,7 @@ public partial class MainWindow : Window
 
         _loadedOnce = true;
         AutoSyncMenu.IsChecked = _services.Preferences.AutoSyncEnabled;
-        await LoadSourcesAsync();
         await ReloadAsync();
-    }
-
-    private async Task LoadSourcesAsync()
-    {
-        var current = SelectedSourceId;
-        var sources = await _services.Sources.ListAsync(CancellationToken.None);
-
-        var options = new List<SourceOption> { new(null, "Todas as fontes") };
-        options.AddRange(sources.Select(source => new SourceOption(source.Id, source.Name)));
-
-        _suppressFilterEvents = true;
-        try
-        {
-            SourceFilter.ItemsSource = options;
-            SourceFilter.SelectedItem = options.FirstOrDefault(option => option.Id == current) ?? options[0];
-        }        finally
-        {
-            _suppressFilterEvents = false;
-        }
     }
 
     private async Task ReloadAsync()
@@ -75,7 +53,6 @@ public partial class MainWindow : Window
         _reload = cts;
         var ct = cts.Token;
 
-        var sourceId = SelectedSourceId;
         var search = SearchBox.Text;
 
         LoadingOverlay.Visibility = Visibility.Visible;
@@ -86,36 +63,73 @@ public partial class MainWindow : Window
         {
             var stopwatch = Stopwatch.StartNew();
 
-            var rows = await Task.Run(
+            var (providers, count) = await Task.Run(
                 async () =>
                 {
-                    var categories = await _services.Categories.ListAsync(sourceId, ct).ConfigureAwait(false);
-                    var lookup = categories.ToDictionary(category => category.Id, category => category.Name);
+                    var sources = await _services.Sources.ListAsync(ct).ConfigureAwait(false);
+                    var categories = await _services.Categories.ListAsync(null, ct).ConfigureAwait(false);
+                    var names = categories.ToDictionary(category => category.Id, category => category.Name);
 
-                    var list = new List<ChannelListItem>(4096);
-                    var filter = new ChannelFilter(sourceId, null, search, PageSize: 2000);
+                    var providerIndex = sources
+                        .OrderBy(source => source.Name, StringComparer.CurrentCultureIgnoreCase)
+                        .Select(source => new ProviderNode(source.Id, source.Name))
+                        .ToDictionary(node => node.Id);
+                    var providers = providerIndex.Values.ToList();
 
-                    await foreach (var channel in _services.Channels.StreamAsync(filter, ct).ConfigureAwait(false))
+                    var categoryIndex = new Dictionary<long, CategoryNode>();
+                    foreach (var category in categories)
                     {
-                        list.Add(new ChannelListItem(
-                            channel,
-                            lookup.GetValueOrDefault(channel.CategoryId, "—")));
+                        if (!providerIndex.TryGetValue(category.SourceId, out var provider))
+                        {
+                            provider = new ProviderNode(category.SourceId, $"Fonte #{category.SourceId}");
+                            providerIndex[category.SourceId] = provider;
+                            providers.Add(provider);
+                        }
+
+                        var node = new CategoryNode(category.Id, category.Name);
+                        provider.Categories.Add(node);
+                        categoryIndex[category.Id] = node;
                     }
 
-                    return list;
+                    var filter = new ChannelFilter(null, null, search, PageSize: 2000);
+                    var total = 0;
+                    await foreach (var channel in _services.Channels.StreamAsync(filter, ct).ConfigureAwait(false))
+                    {
+                        if (!providerIndex.TryGetValue(channel.Id.SourceId, out var provider))
+                        {
+                            provider = new ProviderNode(channel.Id.SourceId, $"Fonte #{channel.Id.SourceId}");
+                            providerIndex[channel.Id.SourceId] = provider;
+                            providers.Add(provider);
+                        }
+
+                        if (!categoryIndex.TryGetValue(channel.CategoryId, out var category))
+                        {
+                            category = new CategoryNode(
+                                channel.CategoryId,
+                                names.GetValueOrDefault(channel.CategoryId, "—"));
+                            categoryIndex[channel.CategoryId] = category;
+                            provider.Categories.Add(category);
+                        }
+
+                        category.Channels.Add(new ChannelNode(channel, category.Name));
+                        provider.ChannelCount++;
+                        total++;
+                    }
+
+                    return (providers, total);
                 },
                 ct).ConfigureAwait(true);
 
             ct.ThrowIfCancellationRequested();
             stopwatch.Stop();
 
-            ChannelList.ItemsSource = rows;
-            CountText.Text = $"{rows.Count:N0} canais";
+            CatalogTree.ItemsSource = providers;
+            CountText.Text = $"{count:N0} canais";
             TimingText.Text = $"{stopwatch.ElapsedMilliseconds:N0} ms";
-            StatusText.Text = rows.Count == 0
+            StatusText.Text = count == 0
                 ? "Sem canais para este filtro."
-                : $"Pronto · {rows.Count:N0} canais";
-            EmptyState.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+                : $"Pronto · {count:N0} canais";
+            EmptyState.Visibility = count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (OperationCanceledException)
         {
@@ -146,33 +160,19 @@ public partial class MainWindow : Window
         await ReloadAsync();
     }
 
-    private async void OnSourceFilterChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_suppressFilterEvents || !_loadedOnce)
-        {
-            return;
-        }
-
-        await ReloadAsync();
-    }
-
     private async void OnImportPlaylist(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog
-        {
-            Title = "Importar playlist M3U",
-            Filter = "Playlists (*.m3u;*.m3u8)|*.m3u;*.m3u8|Todos os ficheiros (*.*)|*.*",
-            CheckFileExists = true
-        };
-
-        if (dialog.ShowDialog(this) != true)
+        var dialog = new ImportPlaylistWindow { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.FilePath is null)
         {
             return;
         }
 
-        await RunImportAsync(new PlaylistImportRequest(
-            Path.GetFileName(dialog.FileName),
-            FilePath: dialog.FileName));
+        var (name, url) = ProviderIdentity.Resolve(
+            dialog.ProviderName,
+            Path.GetFileName(dialog.FilePath));
+
+        await RunImportAsync(new PlaylistImportRequest(name, SourceUrl: url, FilePath: dialog.FilePath));
     }
 
     private async void OnImportStalkerChannels(object sender, RoutedEventArgs e)
@@ -196,9 +196,12 @@ public partial class MainWindow : Window
                 await Task.Run(() => _services.ClearChannelsAsync(CancellationToken.None));
             }
 
+            var provider = string.IsNullOrWhiteSpace(credentials.ProviderName)
+                ? credentials.PortalUrl
+                : credentials.ProviderName;
+
             var result = await Task.Run(
-                () => _services.ImportStalkerChannelsAsync("Stalker", CancellationToken.None));
-            await LoadSourcesAsync();
+                () => _services.ImportStalkerChannelsAsync(provider, CancellationToken.None));
             await ReloadAsync();
 
             var counts = await _services.Stats.GetCountsAsync(CancellationToken.None);
@@ -239,7 +242,6 @@ public partial class MainWindow : Window
         try
         {
             var removed = await Task.Run(() => _services.ClearChannelsAsync(CancellationToken.None));
-            await LoadSourcesAsync();
             await ReloadAsync();
 
             CountText.Text = "0 canais";
@@ -377,7 +379,6 @@ public partial class MainWindow : Window
             var result = await Task.Run(
                 () => _services.Importer.ImportAsync(request, progress, CancellationToken.None));
 
-            await LoadSourcesAsync();
             await ReloadAsync();
 
             var counts = await _services.Stats.GetCountsAsync(CancellationToken.None);
@@ -401,15 +402,8 @@ public partial class MainWindow : Window
 
     private async void OnChannelActivated(object sender, MouseButtonEventArgs e)
     {
-        if (ChannelList.SelectedItem is not ChannelListItem item)
+        if (CatalogTree.SelectedItem is not ChannelNode item)
         {
-            return;
-        }
-
-        if (e.OriginalSource is DependencyObject source &&
-            ItemsControl.ContainerFromElement(ChannelList, source) is null)
-        {
-            // Double-click on the header or on empty space.
             return;
         }
 
