@@ -46,7 +46,7 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
     public async Task<IReadOnlyList<string>> ListEpgKeysAsync(CancellationToken ct = default)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        var hidden = await CategoryVisibility.HiddenIdsAsync(connection, ct).ConfigureAwait(false);
+        var excluded = await CategoryVisibility.ExcludedIdsAsync(connection, ct).ConfigureAwait(false);
 
         await using var command = connection.CreateCommand();
         var sql = new StringBuilder("""
@@ -58,7 +58,7 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
             WHERE deleted = 0
               AND instr(native_id, '#') > 0
             """);
-        CategoryVisibility.AppendExclusion(sql, command, hidden);
+        CategoryVisibility.AppendExclusion(sql, command, excluded);
         sql.Append("\nORDER BY epg_key;");
         command.CommandText = sql.ToString();
 
@@ -80,7 +80,7 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
         CancellationToken ct)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        var hidden = await CategoryVisibility.HiddenIdsAsync(connection, ct).ConfigureAwait(false);
+        var excluded = await CategoryVisibility.ExcludedIdsAsync(connection, ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
 
         var sql = new StringBuilder("""
@@ -88,7 +88,7 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
             FROM channels c
             WHERE c.deleted = 0
             """);
-        CategoryVisibility.AppendExclusion(sql, command, hidden, "c");
+        CategoryVisibility.AppendExclusion(sql, command, excluded, "c");
 
         if (filter.SourceId is not null)
         {

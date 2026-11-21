@@ -11,7 +11,7 @@ public sealed class SqliteCategoryQuery(StorageDatabase database) : ICategoryQue
     public async Task<IReadOnlyList<Category>> ListAsync(long? sourceId, CancellationToken ct)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        var hidden = await CategoryVisibility.HiddenIdsAsync(connection, ct).ConfigureAwait(false);
+        var excluded = await CategoryVisibility.ExcludedIdsAsync(connection, ct).ConfigureAwait(false);
 
         await using var command = connection.CreateCommand();
         if (sourceId is null)
@@ -25,7 +25,7 @@ public sealed class SqliteCategoryQuery(StorageDatabase database) : ICategoryQue
         }
 
         var categories = await ReadAsync(command, ct).ConfigureAwait(false);
-        return categories.Where(category => !hidden.Contains(category.Id)).ToList();
+        return categories.Where(category => !excluded.Contains(category.Id)).ToList();
     }
 
     public async Task<IReadOnlyList<Category>> ListAllAsync(long? sourceId, CancellationToken ct)

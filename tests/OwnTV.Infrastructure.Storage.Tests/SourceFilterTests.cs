@@ -25,7 +25,7 @@ public sealed class SourceFilterTests
         """;
 
     [Fact]
-    public async Task CategoryRegexHidesCategoriesChannelsAndEpgKeys()
+    public async Task CategoryRegexKeepsOnlyMatchingCategoriesChannelsAndEpgKeys()
     {
         using var temp = await TempDatabase.CreateAsync();
         using var content = new MemoryStream(Encoding.UTF8.GetBytes(Playlist));
@@ -44,8 +44,8 @@ public sealed class SourceFilterTests
             CancellationToken.None);
 
         var visibleCategories = await categories.ListAsync(null, CancellationToken.None);
-        Assert.Equal(2, visibleCategories.Count);
-        Assert.DoesNotContain(visibleCategories, category => category.Name == "Adultos");
+        Assert.Single(visibleCategories);
+        Assert.Equal("Adultos", visibleCategories[0].Name);
         Assert.Equal(3, (await categories.ListAllAsync(result.SourceId, CancellationToken.None)).Count);
 
         var names = new List<string>();
@@ -56,13 +56,16 @@ public sealed class SourceFilterTests
             names.Add(channel.Name);
         }
 
-        Assert.Equal(2, names.Count);
-        Assert.DoesNotContain("Adulto", names);
+        Assert.Single(names);
+        Assert.Contains("Adulto", names);
+        Assert.DoesNotContain("Notícias", names);
+        Assert.DoesNotContain("Desporto", names);
 
         var keys = await channels.ListEpgKeysAsync(CancellationToken.None);
-        Assert.Equal(2, keys.Count);
-        Assert.DoesNotContain("adult", keys);
-        Assert.Contains("news", keys);
+        Assert.Single(keys);
+        Assert.Contains("adult", keys);
+        Assert.DoesNotContain("news", keys);
+        Assert.DoesNotContain("sports", keys);
 
         await filterStore.SaveAsync(
             new SourceFilterPreferences(CategoryRegex: "(?i)adult", ShowHiddenCategories: true),
@@ -97,10 +100,29 @@ public sealed class SourceFilterTests
             names.Add(channel.Name);
         }
 
-        Assert.DoesNotContain("Adulto", names);
-        Assert.DoesNotContain("Filme", names);
-        Assert.Contains("Notícias", names);
-        Assert.Contains("Crianças", names);
+        Assert.Contains("Adulto", names);
+        Assert.Contains("Filme", names);
+        Assert.DoesNotContain("Notícias", names);
+        Assert.DoesNotContain("Crianças", names);
+    }
+
+    [Fact]
+    public async Task EmptyRegexKeepsEveryCategory()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        using var content = new MemoryStream(Encoding.UTF8.GetBytes(Playlist));
+        await new M3uPlaylistImporter(temp.Database).ImportAsync(
+            new PlaylistImportRequest("Teste", Content: content),
+            ct: CancellationToken.None);
+
+        var filterStore = new SqliteSourceFilterStore(temp.Database);
+        await filterStore.SaveAsync(
+            new SourceFilterPreferences(CategoryRegex: string.Empty),
+            CancellationToken.None);
+
+        Assert.Equal(
+            3,
+            (await new SqliteCategoryQuery(temp.Database).ListAsync(null, CancellationToken.None)).Count);
     }
 
     [Fact]

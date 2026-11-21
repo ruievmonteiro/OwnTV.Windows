@@ -6,20 +6,20 @@ using OwnTV.Core.Domain;
 namespace OwnTV.Infrastructure.Storage;
 
 /// <summary>
-/// Resolves which category ids are hidden by the global regex. Kept in Storage so the
-/// catalog queries can exclude hidden rows before paging instead of filtering pages.
+/// Resolves which category ids are excluded by the global allowlist regex. Kept in Storage
+/// so catalog queries can drop non-matching rows before paging instead of filtering pages.
 /// </summary>
 internal static class CategoryVisibility
 {
     private const string RegexKey = "sources.categoryRegex";
     private const string ShowHiddenKey = "sources.showHiddenCategories";
 
-    internal static async Task<HashSet<long>> HiddenIdsAsync(
+    internal static async Task<HashSet<long>> ExcludedIdsAsync(
         SqliteConnection connection,
         CancellationToken ct)
     {
-        var (pattern, showHidden) = await ReadPreferencesAsync(connection, ct).ConfigureAwait(false);
-        if (showHidden)
+        var (pattern, showAll) = await ReadPreferencesAsync(connection, ct).ConfigureAwait(false);
+        if (showAll)
         {
             return [];
         }
@@ -30,28 +30,28 @@ internal static class CategoryVisibility
             return [];
         }
 
-        var hidden = new HashSet<long>();
+        var excluded = new HashSet<long>();
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT id, name FROM categories;";
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
         {
-            if (CategoryNameFilter.IsMatch(reader.GetString(1), regex))
+            if (!CategoryNameFilter.IsMatch(reader.GetString(1), regex))
             {
-                hidden.Add(reader.GetInt64(0));
+                excluded.Add(reader.GetInt64(0));
             }
         }
 
-        return hidden;
+        return excluded;
     }
 
     internal static void AppendExclusion(
         StringBuilder sql,
         SqliteCommand command,
-        HashSet<long> hidden,
+        HashSet<long> excluded,
         string? tableAlias = null)
     {
-        if (hidden.Count == 0)
+        if (excluded.Count == 0)
         {
             return;
         }
@@ -59,9 +59,9 @@ internal static class CategoryVisibility
         var column = tableAlias is null ? "category_id" : tableAlias + ".category_id";
         sql.Append("\n  AND ").Append(column).Append(" NOT IN (");
         var index = 0;
-        foreach (var id in hidden)
+        foreach (var id in excluded)
         {
-            var name = "$hidden" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var name = "$excluded" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (index > 0)
             {
                 sql.Append(", ");
@@ -75,12 +75,12 @@ internal static class CategoryVisibility
         sql.Append(')');
     }
 
-    private static async Task<(string? Pattern, bool ShowHidden)> ReadPreferencesAsync(
+    private static async Task<(string? Pattern, bool ShowAll)> ReadPreferencesAsync(
         SqliteConnection connection,
         CancellationToken ct)
     {
         string? pattern = null;
-        var showHidden = false;
+        var showAll = false;
 
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT key, value FROM settings WHERE key IN ($regex, $hidden);";
@@ -97,11 +97,11 @@ internal static class CategoryVisibility
                     pattern = value;
                     break;
                 case ShowHiddenKey:
-                    showHidden = bool.TryParse(value, out var parsed) && parsed;
+                    showAll = bool.TryParse(value, out var parsed) && parsed;
                     break;
             }
         }
 
-        return (pattern, showHidden);
+        return (pattern, showAll);
     }
 }

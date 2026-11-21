@@ -13,7 +13,7 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 | M4 | EPG / catch-up (Stalker XMLTV) | done |
 | M4.1 | Stalker live channels + stream resolution | done |
 | M5 | Polish, installer, updates | done (portable ZIP; updates disabled for private repo) |
-| M6 | Global category REGEX, source re-sync, PT-PT/EN-US UI | done |
+| M6 | Global category REGEX allowlist, source re-sync, PT-PT/EN-US UI | done |
 | M7 | Dark single-window shell, Home/Keep watching, UI scale | done |
 
 ## Layout
@@ -67,9 +67,9 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 
 ## Source filters (M6)
 
-- Category visibility is global: **Configurações → Fontes** has one REGEX applied to every provider, with an optional **mostrar categorias ocultas** override. The previous per-source REGEX was removed.
-- Matching categories are excluded from catalog queries and EPG key resolution, not deleted, so switching the filter back restores them.
-- The test button reports how many of the currently catalogued categories match the pattern without changing saved preferences.
+- Category visibility is global: **Configurações → Fontes** has one REGEX applied to every provider; only matching categories stay visible in the catalog and EPG. An optional **mostrar todas as categorias** override ignores the REGEX. The previous per-source REGEX was removed.
+- Categories outside the REGEX are excluded from catalog queries and EPG key resolution, not deleted, so editing the filter restores them.
+- The test button reports how many of the currently catalogued categories will be kept by the pattern without changing saved preferences.
 
 ## Local Sync (M2)
 

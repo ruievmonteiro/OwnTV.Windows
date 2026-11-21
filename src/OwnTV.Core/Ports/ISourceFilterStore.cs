@@ -1,6 +1,6 @@
 namespace OwnTV.Core.Ports;
 
-/// <summary>Global visibility preferences for regex-hidden categories.</summary>
+/// <summary>Global visibility preferences for the regex-allowed category list.</summary>
 public sealed record SourceFilterPreferences(
     string CategoryRegex = "",
     bool ShowHiddenCategories = false);
