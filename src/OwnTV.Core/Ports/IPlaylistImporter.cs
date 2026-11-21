@@ -1,0 +1,35 @@
+namespace OwnTV.Core.Ports;
+
+/// <summary>
+/// One M3U import request. Exactly one of <see cref="Content"/> or <see cref="FilePath"/>
+/// must be provided; the other is ignored.
+/// </summary>
+public sealed record PlaylistImportRequest(
+    string SourceName,
+    string? SourceUrl = null,
+    string Kind = "m3u",
+    Stream? Content = null,
+    string? FilePath = null,
+    bool ReplaceExistingChannels = true);
+
+public sealed record PlaylistImportProgress(
+    int LinesRead,
+    int EntriesParsed,
+    int ChannelsWritten,
+    string? CurrentName);
+
+public sealed record PlaylistImportResult(
+    long SourceId,
+    int Channels,
+    int Categories,
+    int Skipped,
+    TimeSpan Duration);
+
+/// <summary>Imports an M3U playlist into the catalog. Implemented by OwnTV.Infrastructure.Catalog.</summary>
+public interface IPlaylistImporter
+{
+    Task<PlaylistImportResult> ImportAsync(
+        PlaylistImportRequest request,
+        IProgress<PlaylistImportProgress>? progress = null,
+        CancellationToken ct = default);
+}

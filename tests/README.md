@@ -1,9 +1,18 @@
 # Test projects
 
-Projects are added with their milestones:
+| Project | Milestone | Covers |
+| --- | --- | --- |
+| `OwnTV.Core.Tests` | M1 | M3U parsing: attributes, quotes, groups, radio detection, BOM/CRLF |
+| `OwnTV.Infrastructure.Storage.Tests` | M1 | migrations, importer, keyset pagination, accent-insensitive search, 50k gate |
+| `OwnTV.Sync.Local.Tests` | M2/M4 | merge rules, pairing, transport |
+| `OwnTV.Backup.Own.Tests` | M3 | `.own` codec round-trip |
+| `OwnTV.Player.Mpv.SmokeTests` | M0 | manual harness, outside CI |
 
-- M1 — `OwnTV.Infrastructure.Storage.Tests`
-- M2/M4 — `OwnTV.Sync.Local.Tests`
-- M3 — `OwnTV.Backup.Own.Tests`
-- M0 — `OwnTV.Player.Mpv.SmokeTests` (manual harness, outside CI)
-- `OwnTV.Core.Tests` — parser tests from M1
+Tests run on the .NET 10 Microsoft.Testing.Platform runner (see `global.json`):
+
+```powershell
+dotnet test --project tests\OwnTV.Core.Tests\OwnTV.Core.Tests.csproj
+dotnet test --project tests\OwnTV.Infrastructure.Storage.Tests\OwnTV.Infrastructure.Storage.Tests.csproj
+```
+
+VSTest options such as `--nologo` are not accepted in this mode.

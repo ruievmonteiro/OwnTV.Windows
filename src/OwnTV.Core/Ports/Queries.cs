@@ -15,6 +15,8 @@ public sealed record GuideWindow(
     DateTimeOffset ToUtc,
     int SlotMinutes = 15);
 
+public sealed record CatalogCounts(int Sources, int Categories, int Channels);
+
 public interface IChannelQuery
 {
     IAsyncEnumerable<Channel> StreamAsync(ChannelFilter filter, CancellationToken ct);
@@ -23,4 +25,14 @@ public interface IChannelQuery
 public interface IProgrammeQuery
 {
     IAsyncEnumerable<Programme> StreamAsync(GuideWindow window, CancellationToken ct);
+}
+
+public interface ICategoryQuery
+{
+    Task<IReadOnlyList<Category>> ListAsync(long? sourceId, CancellationToken ct);
+}
+
+public interface ICatalogStats
+{
+    Task<CatalogCounts> GetCountsAsync(CancellationToken ct);
 }

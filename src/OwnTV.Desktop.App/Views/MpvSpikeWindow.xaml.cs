@@ -1,6 +1,7 @@
 using System.Windows;
 using OwnTV.Application;
 using OwnTV.Application.Ports;
+using OwnTV.Player.Mpv;
 
 namespace OwnTV.Desktop.App.Views;
 
@@ -9,13 +10,13 @@ public partial class MpvSpikeWindow : Window
     private readonly IPlaybackService _playback;
     private readonly IDisposable _subscription;
 
-    public MpvSpikeWindow(IPlaybackService playback)
+    public MpvSpikeWindow()
     {
-        _playback = playback;
+        _playback = new MpvPlayer();
         InitializeComponent();
 
-        VideoBorder.Child = new MpvHost(playback);
-        _subscription = playback.State.Subscribe(OnPlaybackState);
+        VideoBorder.Child = new MpvHost(_playback);
+        _subscription = _playback.State.Subscribe(OnPlaybackState);
     }
 
     private void OnPlaybackState(PlaybackState state)

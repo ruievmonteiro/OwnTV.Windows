@@ -1,6 +1,10 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text;
 using System.Windows;
+using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Views;
-using OwnTV.Player.Mpv;
+using OwnTV.Infrastructure.Storage;
 using WpfApplication = System.Windows.Application;
 
 namespace OwnTV.Desktop.App;
@@ -11,7 +15,99 @@ public partial class App : WpfApplication
     {
         base.OnStartup(e);
 
-        var player = new MpvPlayer();
-        new MpvSpikeWindow(player).Show();
+        var database = new StorageDatabase(Path.Combine(GetDataDirectory(), "owntv.db"));
+
+        try
+        {
+            // One-time, indexed DDL: blocking here keeps the window from opening on a broken schema.
+            database.MigrateAsync().GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"Não foi possível preparar a base de dados:\n\n{ex.Message}",
+                "OwnTV",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
+
+        if (e.Args.Length > 0 && e.Args[0].StartsWith("--", StringComparison.Ordinal))
+        {
+            Shutdown(RunCli(new AppServices(database), e.Args));
+            return;
+        }
+
+        var window = new MainWindow(new AppServices(database));
+        MainWindow = window;
+        window.Show();
+    }
+
+    private static string GetDataDirectory()
+    {
+        var directory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "OwnTV");
+        Directory.CreateDirectory(directory);
+        return directory;
+    }
+
+    /// <summary>
+    /// Headless switches used to seed and measure the catalog without clicking:
+    /// <c>--seed-synthetic [count]</c>, <c>--stats</c>, <c>--query-bench</c>.
+    /// </summary>
+    private static int RunCli(AppServices services, string[] args)
+    {
+        switch (args[0])
+        {
+            case "--seed-synthetic":
+            {
+                var count = args.Length > 1 && int.TryParse(args[1], out var parsed) ? parsed : 50_000;
+                using var content = new MemoryStream(Encoding.UTF8.GetBytes(SyntheticPlaylist.Build(count)));
+                var result = services.Importer
+                    .ImportAsync(new PlaylistImportRequest("Sintético 50k", Content: content))
+                    .GetAwaiter()
+                    .GetResult();
+                Console.WriteLine($"seeded={result.Channels} categories={result.Categories} elapsedMs={result.Duration.TotalMilliseconds:0}");
+                return 0;
+            }
+
+            case "--stats":
+            {
+                var counts = services.Stats.GetCountsAsync(CancellationToken.None).GetAwaiter().GetResult();
+                Console.WriteLine($"sources={counts.Sources} categories={counts.Categories} channels={counts.Channels}");
+                return 0;
+            }
+
+            case "--query-bench":
+            {
+                var stopwatch = Stopwatch.StartNew();
+                var count = 0;
+                var enumerator = services.Channels
+                    .StreamAsync(new ChannelFilter(null, null, null, PageSize: 2000), CancellationToken.None)
+                    .GetAsyncEnumerator(CancellationToken.None);
+
+                try
+                {
+                    while (enumerator.MoveNextAsync().GetAwaiter().GetResult())
+                    {
+                        count++;
+                    }
+                }
+                finally
+                {
+                    enumerator.DisposeAsync().GetAwaiter().GetResult();
+                }
+
+                stopwatch.Stop();
+                Console.WriteLine($"channels={count} elapsedMs={stopwatch.ElapsedMilliseconds}");
+                return 0;
+            }
+
+            default:
+                Console.WriteLine("unknown switch: " + args[0]);
+                return 2;
+        }
     }
 }

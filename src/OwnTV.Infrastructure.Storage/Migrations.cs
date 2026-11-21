@@ -1,0 +1,71 @@
+namespace OwnTV.Infrastructure.Storage;
+
+internal sealed record Migration(int Version, string Description, string Sql);
+
+/// <summary>
+/// Forward-only schema migrations, tracked with <c>PRAGMA user_version</c>.
+/// Never edit a shipped migration: append a new one instead.
+/// </summary>
+internal static class Migrations
+{
+    internal static IReadOnlyList<Migration> All { get; } =
+    [
+        new(
+            1,
+            "catalog: sources, categories, channels, profiles",
+            """
+            CREATE TABLE sources (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                url TEXT,
+                updated_at_ms INTEGER NOT NULL
+            );
+
+            CREATE UNIQUE INDEX ux_sources_kind_url ON sources(kind, url) WHERE url IS NOT NULL;
+
+            CREATE TABLE categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+                name TEXT NOT NULL,
+                UNIQUE (source_id, name)
+            );
+
+            CREATE TABLE channels (
+                source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+                native_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                name_search TEXT NOT NULL,
+                sort_key TEXT NOT NULL,
+                category_id INTEGER NOT NULL REFERENCES categories(id),
+                stream_url TEXT NOT NULL,
+                logo_url TEXT,
+                is_radio INTEGER NOT NULL DEFAULT 0,
+                version_ms INTEGER NOT NULL DEFAULT 0,
+                version_device TEXT NOT NULL DEFAULT '',
+                deleted INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (source_id, native_id)
+            ) WITHOUT ROWID;
+
+            CREATE INDEX ix_channels_sort ON channels(sort_key, source_id, native_id);
+            CREATE INDEX ix_channels_category ON channels(category_id, sort_key, source_id, native_id);
+            CREATE INDEX ix_channels_source ON channels(source_id);
+
+            CREATE TABLE profiles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                is_kids INTEGER NOT NULL DEFAULT 0,
+                pin_hash TEXT,
+                is_current INTEGER NOT NULL DEFAULT 0
+            );
+
+            INSERT INTO profiles (name, is_kids, pin_hash, is_current)
+            VALUES ('Default', 0, NULL, 1);
+
+            CREATE TABLE settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            ) WITHOUT ROWID;
+            """)
+    ];
+}
