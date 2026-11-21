@@ -63,6 +63,11 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 SetProperty("wid", _hostHandle.ToString(CultureInfo.InvariantCulture));
             }
 
+            SetOption("user-agent", string.IsNullOrWhiteSpace(request.UserAgent)
+                ? "OwnTV/1.0"
+                : request.UserAgent);
+            SetOption("referrer", request.Referer ?? string.Empty);
+
             _hasFile = true;
             _error = null;
         }
