@@ -49,7 +49,7 @@ public sealed class EpgPersistenceTests
 
         var saved = new EpgSettings(
             "http://portal/stalker", "token", "news=chan1", "{portal}/stream/{id}?t={token}",
-            "00:1A:2B:3C:4D:5E");
+            "00:1A:2B:3C:4D:5E", 12);
         await settings.SaveAsync(saved, CancellationToken.None);
 
         var loaded = await settings.LoadAsync(CancellationToken.None);
@@ -60,6 +60,8 @@ public sealed class EpgPersistenceTests
         await Assert.ThrowsAsync<ArgumentException>(() => settings.SaveAsync(
             new EpgSettings("http://portal", null, string.Empty, "{portal}/stream"),
             CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => settings.SaveAsync(
+            saved with { RefreshHours = 0 }, CancellationToken.None));
     }
 
     private static async Task<List<Programme>> CollectAsync(

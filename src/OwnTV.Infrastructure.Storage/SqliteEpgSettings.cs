@@ -11,6 +11,10 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
     private const string ChannelMapKey = "epg.channelMap";
     private const string StreamTemplateKey = "epg.streamTemplate";
     private const string MacKey = "epg.mac";
+    private const string RefreshHoursKey = "epg.refreshHours";
+    private const int DefaultRefreshHours = 6;
+    private const int MinRefreshHours = 1;
+    private const int MaxRefreshHours = 720;
 
     private readonly StorageDatabase _database = database;
 
@@ -27,12 +31,21 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
             values[reader.GetString(0)] = reader.GetString(1);
         }
 
+        var refreshHours = int.TryParse(
+            values.GetValueOrDefault(RefreshHoursKey),
+            System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var parsed)
+            ? Math.Clamp(parsed, MinRefreshHours, MaxRefreshHours)
+            : DefaultRefreshHours;
+
         return new EpgSettings(
             values.GetValueOrDefault(PortalUrlKey),
             values.GetValueOrDefault(TokenKey),
             values.GetValueOrDefault(ChannelMapKey, string.Empty),
             values.GetValueOrDefault(StreamTemplateKey, string.Empty),
-            values.GetValueOrDefault(MacKey, string.Empty));
+            values.GetValueOrDefault(MacKey, string.Empty),
+            refreshHours);
     }
 
     public async Task SaveAsync(EpgSettings settings, CancellationToken ct = default)
@@ -59,6 +72,14 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
             throw new ArgumentException("Stream template must contain the {id} placeholder.", nameof(settings));
         }
 
+        if (settings.RefreshHours < MinRefreshHours || settings.RefreshHours > MaxRefreshHours)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(settings),
+                settings.RefreshHours,
+                $"EPG refresh interval must be between {MinRefreshHours} and {MaxRefreshHours} hours.");
+        }
+
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
@@ -76,7 +97,8 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
                      (TokenKey, settings.Token?.Trim() ?? string.Empty),
                      (ChannelMapKey, settings.ChannelMap?.Trim() ?? string.Empty),
                      (StreamTemplateKey, streamTemplate),
-                     (MacKey, settings.Mac?.Trim() ?? string.Empty)
+                     (MacKey, settings.Mac?.Trim() ?? string.Empty),
+                     (RefreshHoursKey, settings.RefreshHours.ToString(System.Globalization.CultureInfo.InvariantCulture))
                  })
         {
             key.Value = name;

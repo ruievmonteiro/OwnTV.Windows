@@ -9,6 +9,7 @@ public partial class GuideWindow : Window
 {
     private readonly AppServices _services;
     private DateTimeOffset? _lastUpdated;
+    private EpgSettings _settings = new(null, null);
 
     public GuideWindow(AppServices services)
     {
@@ -32,6 +33,7 @@ public partial class GuideWindow : Window
     {
         DayPicker.SelectedDate = DateTime.Today;
         var settings = await _services.EpgSettingsStore.LoadAsync();
+        _settings = settings;
         PortalBox.Text = settings.PortalUrl ?? string.Empty;
         TokenBox.Text = settings.Token ?? string.Empty;
         MacBox.Text = settings.Mac ?? string.Empty;
@@ -130,12 +132,14 @@ public partial class GuideWindow : Window
         }
     }
 
-    private EpgSettings CurrentSettings() => new(
-        PortalBox.Text.Trim(),
-        TokenBox.Text.Trim(),
-        ChannelMapBox.Text.Trim(),
-        StreamTemplateBox.Text.Trim(),
-        MacBox.Text.Trim());
+    private EpgSettings CurrentSettings() => _settings with
+    {
+        PortalUrl = PortalBox.Text.Trim(),
+        Token = TokenBox.Text.Trim(),
+        ChannelMap = ChannelMapBox.Text.Trim(),
+        StreamTemplate = StreamTemplateBox.Text.Trim(),
+        Mac = MacBox.Text.Trim()
+    };
 
     private async void OnSaveSettings(object sender, RoutedEventArgs e)
     {

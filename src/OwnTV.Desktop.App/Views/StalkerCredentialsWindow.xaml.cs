@@ -10,6 +10,7 @@ namespace OwnTV.Desktop.App.Views;
 public partial class StalkerCredentialsWindow : Window
 {
     private readonly AppServices _services;
+    private readonly EpgSettings _settings;
 
     public bool ClearChannels => ClearChannelsBox.IsChecked == true;
 
@@ -23,6 +24,7 @@ public partial class StalkerCredentialsWindow : Window
         InitializeComponent();
 
         var settings = services.EpgSettingsStore.LoadAsync().GetAwaiter().GetResult();
+        _settings = settings;
         PortalBox.Text = settings.PortalUrl ?? string.Empty;
         MacBox.Text = settings.Mac ?? string.Empty;
         TokenBox.Text = settings.Token ?? string.Empty;
@@ -59,12 +61,14 @@ public partial class StalkerCredentialsWindow : Window
             return;
         }
 
-        var settings = new EpgSettings(
-            portal,
-            TokenBox.Text.Trim(),
-            ChannelMapBox.Text.Trim(),
-            StreamTemplateBox.Text.Trim(),
-            mac);
+        var settings = _settings with
+        {
+            PortalUrl = portal,
+            Token = TokenBox.Text.Trim(),
+            ChannelMap = ChannelMapBox.Text.Trim(),
+            StreamTemplate = StreamTemplateBox.Text.Trim(),
+            Mac = mac
+        };
 
         IsEnabled = false;
         try

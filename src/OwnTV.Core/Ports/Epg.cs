@@ -26,13 +26,17 @@ public interface IEpgStore
     Task<DateTimeOffset?> LastUpdatedAsync(CancellationToken ct = default);
 }
 
-/// <summary>Provider connection settings kept in the local settings table.</summary>
+/// <summary>
+/// Provider connection settings kept in the local settings table.
+/// <paramref name="RefreshHours"/> is how often Stalker EPG data is refreshed in the background.
+/// </summary>
 public sealed record EpgSettings(
     string? PortalUrl,
     string? Token,
     string ChannelMap = "",
     string StreamTemplate = "",
-    string Mac = "");
+    string Mac = "",
+    int RefreshHours = 6);
 
 public interface IEpgSettingsStore
 {

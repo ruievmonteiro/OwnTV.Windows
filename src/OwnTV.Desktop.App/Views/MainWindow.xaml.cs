@@ -437,6 +437,9 @@ public partial class MainWindow : Window
     private void OnOpenGuide(object sender, RoutedEventArgs e) =>
         new GuideWindow(_services) { Owner = this }.Show();
 
+    private void OnOpenSettings(object sender, RoutedEventArgs e) =>
+        new SettingsWindow(_services) { Owner = this }.Show();
+
     private void OnCheckUpdates(object sender, RoutedEventArgs e) =>
         new UpdateWindow(_services) { Owner = this }.Show();
 

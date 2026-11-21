@@ -45,6 +45,7 @@ public sealed class AppServices : IAsyncDisposable
     private readonly UpdateDownloader _updateDownloader = new();
     private StalkerPortalSource? _stalkerPortal;
     private bool _syncStarted;
+    private bool _epgRefreshStarted;
 
     public AppServices(StorageDatabase database)
     {
@@ -265,6 +266,63 @@ public sealed class AppServices : IAsyncDisposable
             .ConfigureAwait(false);
         var written = await EpgStore.ApplyAsync(batch, ct).ConfigureAwait(false);
         return new EpgRefreshResult(keys.Count, written);
+    }
+
+    /// <summary>Starts the polling loop that keeps Stalker guide data fresh while the app runs.</summary>
+    public void StartEpgBackgroundRefresh()
+    {
+        if (_epgRefreshStarted)
+        {
+            return;
+        }
+
+        _epgRefreshStarted = true;
+        _ = Task.Run(() => EpgRefreshLoopAsync(_lifetime.Token), CancellationToken.None);
+    }
+
+    private async Task EpgRefreshLoopAsync(CancellationToken ct)
+    {
+        var poll = TimeSpan.FromMinutes(15);
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await RefreshEpgIfDueAsync(ct).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Log("Falha na atualização automática do EPG", ex);
+            }
+
+            try
+            {
+                await Task.Delay(poll, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
+    /// <summary>Refreshes when the configured interval has elapsed. Null means not due or not configured.</summary>
+    public async Task<EpgRefreshResult?> RefreshEpgIfDueAsync(CancellationToken ct = default)
+    {
+        var settings = await EpgSettingsStore.LoadAsync(ct).ConfigureAwait(false);
+        if (!StalkerEpgOptions.From(settings).IsConfigured)
+        {
+            return null;
+        }
+
+        var interval = TimeSpan.FromHours(Math.Clamp(settings.RefreshHours, 1, 720));
+        var last = await EpgStore.LastUpdatedAsync(ct).ConfigureAwait(false);
+        if (last is not null && DateTimeOffset.UtcNow - last.Value < interval)
+        {
+            return null;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        return await RefreshEpgAsync(now, now.AddDays(2), ct).ConfigureAwait(false);
     }
 
     public async Task SaveEpgSettingsAsync(EpgSettings settings, CancellationToken ct = default)
