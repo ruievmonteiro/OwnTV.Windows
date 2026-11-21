@@ -89,6 +89,32 @@
                 </ScrollViewer>
             </TabItem>
 
+            <TabItem Header="Fontes">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Text="Fontes e categorias" FontSize="16" FontWeight="SemiBold" />
+
+                    <ScrollViewer Grid.Row="1" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <CheckBox x:Name="ShowHiddenCategoriesCheck"
+                                      Content="Mostrar categorias ocultas no catálogo" />
+                            <TextBlock Margin="0,10,0,0" TextWrapping="Wrap"
+                                       Foreground="{StaticResource MutedTextBrush}"
+                                       Text="Expressão regular por fonte: categorias que correspondem ficam ocultas no catálogo e no EPG. Deixa em branco para não filtrar." />
+                            <StackPanel x:Name="SourceRows" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <TextBlock x:Name="SourceStatusText" Grid.Row="2" Margin="0,8,0,0"
+                               TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                </Grid>
+            </TabItem>
+
             <TabItem Header="Atualizações">
                 <StackPanel Margin="12">
                     <TextBlock Text="Distribuição" FontSize="16" FontWeight="SemiBold" />

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Net.Sockets;
 using System.Reflection;
 using OwnTV.Application.Ports;
@@ -41,6 +42,7 @@ public sealed class AppServices : IAsyncDisposable
     private readonly OwnBackupPayloadCodec _codec = new();
     private readonly MergeEngine _merge = new();
     private readonly AssetFileStore _assets = new(AppPaths.AssetsRoot);
+    private readonly HttpClient _playlistClient = new();
     private readonly GitHubReleaseSource _updateSource = new();
     private readonly UpdateDownloader _updateDownloader = new();
     private StalkerPortalSource? _stalkerPortal;
@@ -71,6 +73,7 @@ public sealed class AppServices : IAsyncDisposable
 
         DeviceIdentity = new SqliteDeviceIdentity(database);
         SyncSettingsStore = new SqliteSyncSettings(database);
+        SourceFilterStore = new SqliteSourceFilterStore(database);
         SyncState = new SqliteSyncStateStore(database);
         SyncPayloads = new SqliteSyncPayloadStore(database);
         Pairing = new PairingState();
@@ -101,6 +104,9 @@ public sealed class AppServices : IAsyncDisposable
             discovery: Discovery);
     }
 
+    /// <summary>Raised when catalog visibility or provider contents change outside MainWindow.</summary>
+    public event EventHandler? CatalogChanged;
+
     public StorageDatabase Database { get; }
     public IChannelQuery Channels { get; }
     public ICategoryQuery Categories { get; }
@@ -110,6 +116,7 @@ public sealed class AppServices : IAsyncDisposable
     public IEpgSettingsStore EpgSettingsStore { get; }
     public IOverlaySettingsStore OverlaySettingsStore { get; }
     public OverlayPreferences OverlaySettings { get; private set; }
+    public ISourceFilterStore SourceFilterStore { get; }
     public IEpgStore EpgStore { get; }
     public IProgrammeQuery Programmes { get; }
     public IStalkerPortalSource StalkerPortal { get; private set; }
@@ -349,6 +356,82 @@ public sealed class AppServices : IAsyncDisposable
         OverlaySettings = preferences;
     }
 
+    public async Task SaveSourceFiltersAsync(
+        IReadOnlyDictionary<long, string> regexBySource,
+        bool showHiddenCategories,
+        CancellationToken ct = default)
+    {
+        await SourceFilterStore
+            .SaveAsync(new SourceFilterPreferences(showHiddenCategories), ct)
+            .ConfigureAwait(false);
+
+        foreach (var (sourceId, regex) in regexBySource)
+        {
+            await Sources.SetCategoryRegexAsync(sourceId, regex, ct).ConfigureAwait(false);
+        }
+
+        CatalogChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Re-imports one provider (M3U file/URL or Stalker portal) in place.</summary>
+    public async Task<PlaylistImportResult> ResyncSourceAsync(long sourceId, CancellationToken ct = default)
+    {
+        var source = await Sources.GetAsync(sourceId, ct).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("A fonte já não existe.");
+
+        if (string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase))
+        {
+            var result = await ImportStalkerChannelsAsync(source.Name, ct).ConfigureAwait(false);
+            CatalogChanged?.Invoke(this, EventArgs.Empty);
+            return result;
+        }
+
+        if (!string.Equals(source.Kind, "m3u", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"Não é possível re-sincronizar fontes do tipo '{source.Kind}'.");
+        }
+
+        var origin = source.ImportOrigin ?? source.Url;
+        if (string.IsNullOrWhiteSpace(origin))
+        {
+            throw new InvalidOperationException("Esta fonte não tem o caminho/original da playlist guardado.");
+        }
+
+        if (File.Exists(origin))
+        {
+            var result = await Importer.ImportAsync(
+                new PlaylistImportRequest(
+                    source.Name,
+                    source.Url,
+                    source.Kind,
+                    FilePath: origin,
+                    ReplaceExistingChannels: true),
+                ct: ct).ConfigureAwait(false);
+            CatalogChanged?.Invoke(this, EventArgs.Empty);
+            return result;
+        }
+
+        if (Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
+            uri.Scheme is "http" or "https")
+        {
+            using var response = await _playlistClient.GetAsync(uri, ct).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            await using var content = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            var result = await Importer.ImportAsync(
+                new PlaylistImportRequest(
+                    source.Name,
+                    source.Url,
+                    source.Kind,
+                    Content: content,
+                    ReplaceExistingChannels: true),
+                ct: ct).ConfigureAwait(false);
+            CatalogChanged?.Invoke(this, EventArgs.Empty);
+            return result;
+        }
+
+        throw new InvalidOperationException("A playlist original já não está disponível neste caminho ou URL.");
+    }
+
     /// <summary>Clears every local channel, category and source while keeping settings and EPG data.</summary>
     public async Task<int> ClearChannelsAsync(CancellationToken ct = default) =>
         await new CatalogWriter(Database).ClearAsync(ct).ConfigureAwait(false);
@@ -487,6 +570,7 @@ public sealed class AppServices : IAsyncDisposable
         await Discovery.DisposeAsync().ConfigureAwait(false);
         await SyncServer.DisposeAsync().ConfigureAwait(false);
         _stalkerPortal?.Dispose();
+        _playlistClient.Dispose();
         _updateSource.Dispose();
         _lifetime.Dispose();
     }

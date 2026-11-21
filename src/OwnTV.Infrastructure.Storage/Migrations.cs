@@ -132,6 +132,14 @@ internal static class Migrations
             ) WITHOUT ROWID;
 
             CREATE INDEX ix_epg_programmes_window ON epg_programmes(channel_key, start_ms, end_ms);
+            """),
+
+        new(
+            5,
+            "sources: re-sync origin and category regex filter",
+            """
+            ALTER TABLE sources ADD COLUMN import_origin TEXT;
+            ALTER TABLE sources ADD COLUMN category_regex TEXT NOT NULL DEFAULT '';
             """)
     ];
 }

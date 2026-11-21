@@ -29,7 +29,11 @@ public sealed class StalkerCatalogImporter(
         var channels = await _source.ListChannelsAsync(ct).ConfigureAwait(false);
         var writer = new CatalogWriter(_database);
         var catalogSource = await writer.EnsureSourceAsync(
-            new CatalogSourceDescriptor(request.SourceName, "stalker", _source.PortalUrl),
+            new CatalogSourceDescriptor(
+                request.SourceName,
+                "stalker",
+                _source.PortalUrl,
+                _source.PortalUrl),
             ct).ConfigureAwait(false);
 
         using var session = await writer

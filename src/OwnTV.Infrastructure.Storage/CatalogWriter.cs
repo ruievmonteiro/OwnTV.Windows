@@ -2,7 +2,11 @@ using Microsoft.Data.Sqlite;
 
 namespace OwnTV.Infrastructure.Storage;
 
-public sealed record CatalogSourceDescriptor(string Name, string Kind, string? Url);
+public sealed record CatalogSourceDescriptor(
+    string Name,
+    string Kind,
+    string? Url,
+    string? ImportOrigin = null);
 
 public sealed record CatalogChannelDraft(
     string NativeId,
@@ -112,7 +116,7 @@ public sealed class CatalogWriter(StorageDatabase database)
         await using (var find = connection.CreateCommand())
         {
             find.CommandText = """
-                SELECT id FROM sources
+                SELECT id, import_origin, category_regex FROM sources
                 WHERE kind = $kind
                   AND (($url IS NOT NULL AND url = $url) OR ($url IS NULL AND url IS NULL AND name = $name))
                 ORDER BY id
@@ -122,38 +126,61 @@ public sealed class CatalogWriter(StorageDatabase database)
             find.Parameters.AddWithValue("$url", (object?)descriptor.Url ?? DBNull.Value);
             find.Parameters.AddWithValue("$name", descriptor.Name);
 
-            var existing = await find.ExecuteScalarAsync(ct).ConfigureAwait(false);
-            if (existing is not null and not DBNull)
+            await using var reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            if (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
-                var id = Convert.ToInt64(existing, System.Globalization.CultureInfo.InvariantCulture);
+                var id = reader.GetInt64(0);
+                var origin = reader.IsDBNull(1) ? null : reader.GetString(1);
+                var regex = reader.GetString(2);
+                await reader.DisposeAsync().ConfigureAwait(false);
+
+                var resolvedOrigin = string.IsNullOrWhiteSpace(descriptor.ImportOrigin)
+                    ? origin
+                    : descriptor.ImportOrigin;
                 await using var update = connection.CreateCommand();
                 update.CommandText = """
-                    UPDATE sources SET name = $name, url = $url, updated_at_ms = $now
+                    UPDATE sources SET name = $name, url = $url, updated_at_ms = $now,
+                                       import_origin = $origin
                     WHERE id = $id;
                     """;
                 update.Parameters.AddWithValue("$name", descriptor.Name);
                 update.Parameters.AddWithValue("$url", (object?)descriptor.Url ?? DBNull.Value);
                 update.Parameters.AddWithValue("$now", nowMs);
+                update.Parameters.AddWithValue("$origin", (object?)resolvedOrigin ?? DBNull.Value);
                 update.Parameters.AddWithValue("$id", id);
                 await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
-                return new OwnTV.Core.Domain.Source(id, descriptor.Name, descriptor.Kind, descriptor.Url, DateTimeOffset.FromUnixTimeMilliseconds(nowMs));
+                return new OwnTV.Core.Domain.Source(
+                    id,
+                    descriptor.Name,
+                    descriptor.Kind,
+                    descriptor.Url,
+                    DateTimeOffset.FromUnixTimeMilliseconds(nowMs),
+                    resolvedOrigin,
+                    regex);
             }
         }
 
         await using var insert = connection.CreateCommand();
         insert.CommandText = """
-            INSERT INTO sources (name, kind, url, updated_at_ms)
-            VALUES ($name, $kind, $url, $now)
+            INSERT INTO sources (name, kind, url, updated_at_ms, import_origin)
+            VALUES ($name, $kind, $url, $now, $origin)
             RETURNING id;
             """;
         insert.Parameters.AddWithValue("$name", descriptor.Name);
         insert.Parameters.AddWithValue("$kind", descriptor.Kind);
         insert.Parameters.AddWithValue("$url", (object?)descriptor.Url ?? DBNull.Value);
         insert.Parameters.AddWithValue("$now", nowMs);
+        insert.Parameters.AddWithValue("$origin", (object?)descriptor.ImportOrigin ?? DBNull.Value);
 
         var created = await insert.ExecuteScalarAsync(ct).ConfigureAwait(false);
         var newId = Convert.ToInt64(created, System.Globalization.CultureInfo.InvariantCulture);
-        return new OwnTV.Core.Domain.Source(newId, descriptor.Name, descriptor.Kind, descriptor.Url, DateTimeOffset.FromUnixTimeMilliseconds(nowMs));
+        return new OwnTV.Core.Domain.Source(
+            newId,
+            descriptor.Name,
+            descriptor.Kind,
+            descriptor.Url,
+            DateTimeOffset.FromUnixTimeMilliseconds(nowMs),
+            descriptor.ImportOrigin);
     }
 }

@@ -7,7 +7,9 @@ public sealed record Source(
     string Name,
     string Kind,
     string? Url,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    string? ImportOrigin = null,
+    string CategoryRegex = "");
 
 public sealed record Category(long Id, long SourceId, string Name);
 

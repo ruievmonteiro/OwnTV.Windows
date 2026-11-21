@@ -33,6 +33,9 @@ public interface IProgrammeQuery
 public interface ICategoryQuery
 {
     Task<IReadOnlyList<Category>> ListAsync(long? sourceId, CancellationToken ct);
+
+    /// <summary>Unfiltered categories, used when previewing a new regex rule.</summary>
+    Task<IReadOnlyList<Category>> ListAllAsync(long? sourceId, CancellationToken ct);
 }
 
 public interface ICatalogStats

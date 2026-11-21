@@ -33,7 +33,13 @@ public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImp
         var stopwatch = Stopwatch.StartNew();
         var writer = new CatalogWriter(_database);
         var source = await writer
-            .EnsureSourceAsync(new CatalogSourceDescriptor(request.SourceName, request.Kind, request.SourceUrl), ct)
+            .EnsureSourceAsync(
+                new CatalogSourceDescriptor(
+                    request.SourceName,
+                    request.Kind,
+                    request.SourceUrl,
+                    request.FilePath ?? request.SourceUrl),
+                ct)
             .ConfigureAwait(false);
 
         var stream = request.Content ?? File.OpenRead(request.FilePath!);

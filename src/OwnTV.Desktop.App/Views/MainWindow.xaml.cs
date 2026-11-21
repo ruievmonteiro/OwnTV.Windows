@@ -31,6 +31,7 @@ public partial class MainWindow : Window
         Loaded += OnLoaded;
         Closing += OnClosing;
         Closed += OnClosed;
+        _services.CatalogChanged += OnCatalogChanged;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -495,8 +496,11 @@ public partial class MainWindow : Window
         Hide();
     }
 
+    private async void OnCatalogChanged(object? sender, EventArgs e) => await ReloadAsync();
+
     private void OnClosed(object? sender, EventArgs e)
     {
+        _services.CatalogChanged -= OnCatalogChanged;
         _searchTimer.Stop();
         _reload?.Cancel();
         _reload?.Dispose();

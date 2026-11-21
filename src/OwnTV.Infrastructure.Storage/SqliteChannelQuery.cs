@@ -46,8 +46,10 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
     public async Task<IReadOnlyList<string>> ListEpgKeysAsync(CancellationToken ct = default)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        var hidden = await CategoryVisibility.HiddenIdsAsync(connection, ct).ConfigureAwait(false);
+
         await using var command = connection.CreateCommand();
-        command.CommandText = """
+        var sql = new StringBuilder("""
             SELECT DISTINCT CASE
                 WHEN instr(native_id, '#') > 0 THEN substr(native_id, 1, instr(native_id, '#') - 1)
                 ELSE native_id
@@ -55,8 +57,10 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
             FROM channels
             WHERE deleted = 0
               AND instr(native_id, '#') > 0
-            ORDER BY epg_key;
-            """;
+            """);
+        CategoryVisibility.AppendExclusion(sql, command, hidden);
+        sql.Append("\nORDER BY epg_key;");
+        command.CommandText = sql.ToString();
 
         var keys = new List<string>();
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -76,6 +80,7 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
         CancellationToken ct)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        var hidden = await CategoryVisibility.HiddenIdsAsync(connection, ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
 
         var sql = new StringBuilder("""
@@ -83,6 +88,7 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
             FROM channels c
             WHERE c.deleted = 0
             """);
+        CategoryVisibility.AppendExclusion(sql, command, hidden, "c");
 
         if (filter.SourceId is not null)
         {
