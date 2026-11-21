@@ -140,6 +140,8 @@ public partial class PlayerWindow : Window
         _overlayIdleTimer.Stop();
     }
 
+    private void OnToggleFullscreen(object sender, RoutedEventArgs e) => ToggleFullscreen();
+
     private void ToggleFullscreen()
     {
         if (_fullscreen)
@@ -154,6 +156,13 @@ public partial class PlayerWindow : Window
         ShowOverlay();
     }
 
+    private void SetFullscreenButton()
+    {
+        var label = _fullscreen ? "Sair do ecrã inteiro" : "Ecrã inteiro";
+        FullscreenButton.ToolTip = label;
+        AutomationProperties.SetName(FullscreenButton, label);
+    }
+
     private void EnterFullscreen()
     {
         _restoreState = WindowState;
@@ -166,6 +175,7 @@ public partial class PlayerWindow : Window
         _fullscreen = true;
         WindowStyle = WindowStyle.None;
         WindowState = WindowState.Maximized;
+        SetFullscreenButton();
     }
 
     private void ExitFullscreen()
@@ -177,6 +187,7 @@ public partial class PlayerWindow : Window
         Top = _restoreTop;
         Width = _restoreWidth;
         Height = _restoreHeight;
+        SetFullscreenButton();
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
