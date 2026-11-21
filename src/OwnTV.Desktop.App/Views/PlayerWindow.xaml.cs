@@ -17,17 +17,17 @@ public partial class PlayerWindow : Window
     private string? _reportedError;
 
     public PlayerWindow(Channel channel, string displayName, ResolvedPlayback? playback = null)
-        : this(playback ?? new ResolvedPlayback(channel.StreamUrl, null, null), displayName)
+        : this(playback ?? new ResolvedPlayback(channel.StreamUrl, null, null), displayName, channel.LogoUrl)
     {
     }
 
     /// <summary>Used by the EPG guide to play a catch-up stream.</summary>
     public PlayerWindow(string streamUrl, string title)
-        : this(new ResolvedPlayback(streamUrl, null, null), title)
+        : this(new ResolvedPlayback(streamUrl, null, null), title, null)
     {
     }
 
-    public PlayerWindow(ResolvedPlayback playback, string title)
+    public PlayerWindow(ResolvedPlayback playback, string title, string? logoUrl = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(playback.Url);
         _playback = playback;
@@ -35,6 +35,7 @@ public partial class PlayerWindow : Window
 
         Title = title;
         ChannelTitle.Text = title;
+        ChannelLogo.SetRequest(ChannelLogoImage, new LogoRequest(logoUrl, title));
 
         VideoHost.Child = new MpvHost(_player);
         _subscription = _player.State.Subscribe(OnPlaybackState);

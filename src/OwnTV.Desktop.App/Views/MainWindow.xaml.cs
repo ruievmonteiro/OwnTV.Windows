@@ -411,7 +411,10 @@ public partial class MainWindow : Window
         {
             var playback = await Task.Run(
                 () => _services.PlaybackResolver.ResolveAsync(item.Channel, CancellationToken.None));
-            var player = new PlayerWindow(playback, $"{item.Name} · {item.Category}")
+            var player = new PlayerWindow(
+                playback,
+                $"{item.Name} · {item.Category}",
+                item.Channel.LogoUrl)
             {
                 Owner = this
             };

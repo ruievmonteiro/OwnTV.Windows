@@ -44,7 +44,7 @@ public sealed class StalkerCatalogImporter(
                     channel.Name,
                     channel.CategoryName ?? string.Empty,
                     "stalker:" + channel.Id + "\n" + channel.Cmd,
-                    channel.LogoUrl,
+                    ResolveLogoUrl(channel.LogoUrl),
                     channel.IsRadio)))
             {
                 skipped++;
@@ -59,6 +59,37 @@ public sealed class StalkerCatalogImporter(
             session.CategoriesWritten,
             skipped,
             stopwatch.Elapsed);
+    }
+
+    /// <summary>Portal logos are often relative; make them loadable by the desktop cache.</summary>
+    private string? ResolveLogoUrl(string? logo)
+    {
+        if (string.IsNullOrWhiteSpace(logo))
+        {
+            return null;
+        }
+
+        var value = logo.Trim();
+        if (Uri.TryCreate(value, UriKind.Absolute, out _))
+        {
+            return value;
+        }
+
+        if (!Uri.TryCreate(_source.PortalUrl, UriKind.Absolute, out var portal))
+        {
+            return null;
+        }
+
+        var authority = portal.GetLeftPart(UriPartial.Authority);
+        var baseUrl = value.StartsWith("/", StringComparison.Ordinal)
+            ? authority
+            : portal.AbsolutePath.EndsWith("/", StringComparison.Ordinal)
+                ? portal.AbsoluteUri
+                : portal.AbsoluteUri + "/";
+
+        return Uri.TryCreate(new Uri(baseUrl), value.TrimStart('/'), out var resolved)
+            ? resolved.AbsoluteUri
+            : null;
     }
 
     private string BuildNativeId(StalkerChannel channel)

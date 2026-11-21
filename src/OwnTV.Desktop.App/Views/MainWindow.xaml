@@ -27,9 +27,13 @@
         <DataTemplate DataType="{x:Type local:ChannelNode}">
             <Border Padding="4,2" AutomationProperties.Name="{Binding Name}">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding Name}" Width="360" />
-                    <TextBlock Text="{Binding Kind}" Width="56" Foreground="{StaticResource MutedTextBrush}" />
-                    <TextBlock Text="{Binding StreamUrl}" Foreground="{StaticResource MutedTextBrush}" />
+                    <Image Width="20" Height="20" Margin="0,0,8,0" Stretch="Uniform"
+                           local:ChannelLogo.Request="{Binding}" />
+                    <TextBlock Text="{Binding Name}" Width="352" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Kind}" Width="56" VerticalAlignment="Center"
+                               Foreground="{StaticResource MutedTextBrush}" />
+                    <TextBlock Text="{Binding StreamUrl}" VerticalAlignment="Center"
+                               Foreground="{StaticResource MutedTextBrush}" />
                 </StackPanel>
             </Border>
         </DataTemplate>

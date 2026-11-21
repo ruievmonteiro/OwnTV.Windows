@@ -35,5 +35,7 @@ public sealed class ChannelNode(Channel channel, string categoryName)
 
     public string Kind => Channel.IsRadio ? "Rádio" : "TV";
 
+    public string? LogoUrl => Channel.LogoUrl;
+
     public string StreamUrl => Channel.StreamUrl.Split('\n')[0];
 }

@@ -1,3 +1,4 @@
+using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Infrastructure.Catalog;
 
@@ -50,6 +51,31 @@ public sealed class StalkerCatalogImporterTests
             await sources.ListAsync(CancellationToken.None),
             item => item.Kind == "stalker");
         Assert.Equal("http://portal", source.Url);
+    }
+
+    [Fact]
+    public async Task Importer_ResolvesRelativePortalLogos()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        using var portal = new FakePortal(
+            "http://portal/stalker_portal",
+            [new StalkerChannel("chan1", "news", "Notícias", "News",
+                "/stalker_portal/misc/logos/news.png", false)]);
+
+        var importer = new StalkerCatalogImporter(temp.Database, portal);
+        await importer.ImportAsync(new StalkerImportRequest("Stalker"), CancellationToken.None);
+
+        var query = new SqliteChannelQuery(temp.Database);
+        var channels = new List<Channel>();
+        await foreach (var channel in query.StreamAsync(
+                           new ChannelFilter(null, null, null, 100), CancellationToken.None))
+        {
+            channels.Add(channel);
+        }
+
+        Assert.Equal(
+            "http://portal/stalker_portal/misc/logos/news.png",
+            Assert.Single(channels).LogoUrl);
     }
 
     [Fact]
