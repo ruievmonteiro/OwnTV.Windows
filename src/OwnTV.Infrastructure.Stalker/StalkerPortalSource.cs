@@ -3,111 +3,56 @@ using OwnTV.Core.Ports;
 
 namespace OwnTV.Infrastructure.Stalker;
 
-/// <summary>Live channel list and stream resolution for a Stalker portal.</summary>
-public sealed class StalkerPortalSource : IStalkerPortalSource
+/// <summary>
+/// Stalker channel catalogue access. All requests go through
+/// <see cref="StalkerPortalClient"/>, which owns the MAC handshake.
+/// </summary>
+public sealed class StalkerPortalSource : IStalkerPortalSource, IDisposable
 {
-    private readonly StalkerEpgOptions _options;
-    private readonly HttpClient _http;
-    private readonly bool _ownsClient;
+    private readonly StalkerPortalClient _client;
 
     public StalkerPortalSource(StalkerEpgOptions options, HttpClient? httpClient = null)
     {
-        _options = options;
-        _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        _ownsClient = httpClient is null;
+        _client = new StalkerPortalClient(options, httpClient);
     }
 
-    public string PortalUrl => _options.PortalUrl ?? string.Empty;
+    public string PortalUrl => _client.PortalUrl;
 
     public async Task<IReadOnlyList<StalkerChannel>> ListChannelsAsync(CancellationToken ct = default)
     {
-        EnsureConfigured();
-
-        var uri = StalkerUris.BuildChannelsUri(_options.PortalUrl!, _options.Token);
-        using var request = StalkerUris.CreateGetRequest(uri, _options.Mac);
-        using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        var payload = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-        var reverseMap = _options.ChannelIds
-            .GroupBy(pair => pair.Value, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.First().Key, StringComparer.Ordinal);
-
-        return StalkerChannelParser.Parse(payload)
-            .Select(channel => channel with
-            {
-                EpgKey = reverseMap.GetValueOrDefault(channel.Id, channel.Id)
-            })
-            .ToArray();
+        var body = await _client.GetStringAsync(StalkerUris.BuildChannelsUri(_client.PortalUrl), ct)
+            .ConfigureAwait(false);
+        return StalkerChannelParser.Parse(body, _client.ChannelIds);
     }
 
-    public async Task<string> ResolveStreamUrlAsync(string channelId, CancellationToken ct = default)
+    public async Task<string> ResolveStreamUrlAsync(
+        string channelId,
+        string cmd,
+        CancellationToken ct = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(channelId);
-        EnsureConfigured();
-
-        var uri = StalkerUris.BuildStreamUri(
-            _options.PortalUrl!, channelId, _options.Token, _options.StreamTemplate);
-        using var request = StalkerUris.CreateGetRequest(uri, _options.Mac);
-        using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-
-        var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-        if (body.TrimStart().StartsWith('{'))
+        if (string.IsNullOrWhiteSpace(cmd))
         {
-            var embedded = ReadEmbeddedUrl(body);
-            if (embedded is not null)
-            {
-                return embedded;
-            }
+            throw new InvalidOperationException("O canal Stalker não tem um comando de stream.");
         }
 
-        var final = response.RequestMessage?.RequestUri?.ToString();
-        if (string.IsNullOrWhiteSpace(final))
+        var body = await _client.GetStringAsync(StalkerUris.BuildStreamUri(_client.PortalUrl, cmd), ct)
+            .ConfigureAwait(false);
+        using var document = JsonDocument.Parse(body);
+        var js = document.RootElement.GetProperty("js");
+        var resolved = js.TryGetProperty("cmd", out var value) ? value.GetString() : null;
+        var error = js.TryGetProperty("error", out var err) ? err.GetString() : null;
+
+        if (string.IsNullOrWhiteSpace(resolved) ||
+            (!string.IsNullOrWhiteSpace(error) &&
+             !error.Equals("ok", StringComparison.OrdinalIgnoreCase)))
         {
-            throw new InvalidDataException("The Stalker portal did not return a stream URL.");
+            throw new InvalidOperationException(
+                string.IsNullOrWhiteSpace(error) ? "O portal não devolveu um stream." : error);
         }
 
-        return final;
+        var index = resolved.IndexOf("ffmpeg ", StringComparison.OrdinalIgnoreCase);
+        return (index >= 0 ? resolved[(index + 7)..] : resolved).Trim();
     }
 
-    public void Dispose()
-    {
-        if (_ownsClient)
-        {
-            _http.Dispose();
-        }
-    }
-
-    private void EnsureConfigured()
-    {
-        if (!_options.IsConfigured)
-        {
-            throw new InvalidOperationException("Stalker portal URL is not configured.");
-        }
-    }
-
-    private static string? ReadEmbeddedUrl(string json)
-    {
-        using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object)
-        {
-            return null;
-        }
-
-        foreach (var name in new[] { "url", "link", "stream", "playback" })
-        {
-            if (root.TryGetProperty(name, out var value) &&
-                value.ValueKind == JsonValueKind.String)
-            {
-                var text = value.GetString();
-                if (!string.IsNullOrWhiteSpace(text))
-                {
-                    return text.Trim();
-                }
-            }
-        }
-
-        return null;
-    }
+    public void Dispose() => _client.Dispose();
 }

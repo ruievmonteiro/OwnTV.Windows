@@ -1,169 +1,76 @@
 using System.Text.Json;
-using System.Xml.Linq;
 using OwnTV.Core.Ports;
 
 namespace OwnTV.Infrastructure.Stalker;
 
-/// <summary>
-/// Parses the channel list returned by a Stalker portal. JSON is the normal form;
-/// XMLTV <c>&lt;channel&gt;</c> entries are accepted as a vendor fallback.
-/// The EPG key is filled by <see cref="StalkerPortalSource"/> from the channel map.
-/// </summary>
 public static class StalkerChannelParser
 {
-    public static IReadOnlyList<StalkerChannel> Parse(string payload)
+    public static IReadOnlyList<StalkerChannel> Parse(
+        string json,
+        IReadOnlyDictionary<string, string>? channelMap = null)
     {
-        if (string.IsNullOrWhiteSpace(payload))
+        if (string.IsNullOrWhiteSpace(json))
         {
             return [];
         }
 
-        var text = payload.Trim();
-        return text[0] is '[' or '{' ? ParseJson(text) : ParseXml(text);
-    }
-
-    private static IReadOnlyList<StalkerChannel> ParseJson(string text)
-    {
-        using var document = JsonDocument.Parse(text);
-        var root = document.RootElement;
-        if (root.ValueKind == JsonValueKind.Object)
-        {
-            var found = false;
-            foreach (var name in new[] { "channels", "data", "items", "result" })
-            {
-                if (root.TryGetProperty(name, out var nested) && nested.ValueKind == JsonValueKind.Array)
-                {
-                    root = nested;
-                    found = true;
-                    break;
-                }
-            }
-
-            if (!found)
-            {
-                return [];
-            }
-        }
-
-        if (root.ValueKind != JsonValueKind.Array)
+        using var document = JsonDocument.Parse(json);
+        if (!document.RootElement.TryGetProperty("js", out var js))
         {
             return [];
         }
+
+        IEnumerable<JsonElement> items = js.ValueKind switch
+        {
+            JsonValueKind.Object when js.TryGetProperty("data", out var data) &&
+                                      data.ValueKind == JsonValueKind.Array => data.EnumerateArray(),
+            JsonValueKind.Array => js.EnumerateArray(),
+            _ => []
+        };
+
+        var epgKeysById = channelMap?
+            .GroupBy(pair => pair.Value, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First().Key, StringComparer.Ordinal);
 
         var channels = new List<StalkerChannel>();
-        foreach (var element in root.EnumerateArray())
+        foreach (var item in items)
         {
-            if (element.ValueKind != JsonValueKind.Object)
+            if (item.ValueKind != JsonValueKind.Object)
             {
                 continue;
             }
 
-            var id = ReadString(element, "id", "channel_id", "number");
-            var name = ReadString(element, "name", "title", "display_name");
-            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name))
+            var id = String(item, "id") ?? String(item, "ch_id");
+            if (string.IsNullOrWhiteSpace(id))
             {
                 continue;
             }
 
-            var category = ReadString(element, "category", "group", "group_title", "tvgenres");
+            var name = String(item, "name");
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+
+            var epgKey = epgKeysById is not null && epgKeysById.TryGetValue(id, out var mapped)
+                ? mapped
+                : String(item, "xmltv_id") ?? id;
+
             channels.Add(new StalkerChannel(
-                id.Trim(),
-                id.Trim(),
+                id,
+                epgKey,
                 name.Trim(),
-                string.IsNullOrWhiteSpace(category) ? null : category.Trim(),
-                NullIfBlank(ReadString(element, "logo", "icon", "image")),
-                ReadBool(element, "is_radio", "radio") ||
-                category?.Contains("radio", StringComparison.OrdinalIgnoreCase) == true));
+                String(item, "genres_str") is { Length: > 0 } genre ? genre : null,
+                String(item, "logo"),
+                false,
+                String(item, "cmd") ?? string.Empty));
         }
 
         return channels;
     }
 
-    private static IReadOnlyList<StalkerChannel> ParseXml(string text)
-    {
-        var document = XDocument.Parse(text, LoadOptions.None);
-        var channels = new List<StalkerChannel>();
-        foreach (var element in document.Descendants("channel"))
-        {
-            var id = ((string?)element.Attribute("id"))?.Trim();
-            var name = element.Elements("display-name")
-                .Select(node => node.Value.Trim())
-                .FirstOrDefault(value => value.Length > 0);
-            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name))
-            {
-                continue;
-            }
-
-            var category = element.Elements("category")
-                .Select(node => node.Value.Trim())
-                .FirstOrDefault(value => value.Length > 0);
-            var logo = ((string?)element.Element("icon")?.Attribute("src"))?.Trim();
-
-            channels.Add(new StalkerChannel(
-                id,
-                id,
-                name,
-                category,
-                NullIfBlank(logo),
-                category?.Contains("radio", StringComparison.OrdinalIgnoreCase) == true ||
-                string.Equals((string?)element.Attribute("radio"), "true", StringComparison.OrdinalIgnoreCase)));
-        }
-
-        return channels;
-    }
-
-    private static string? ReadString(JsonElement element, params string[] names)
-    {
-        foreach (var name in names)
-        {
-            if (!element.TryGetProperty(name, out var value))
-            {
-                continue;
-            }
-
-            return value.ValueKind switch
-            {
-                JsonValueKind.String => value.GetString(),
-                JsonValueKind.Number => value.GetRawText(),
-                _ => null
-            };
-        }
-
-        return null;
-    }
-
-    private static bool ReadBool(JsonElement element, params string[] names)
-    {
-        foreach (var name in names)
-        {
-            if (!element.TryGetProperty(name, out var value))
-            {
-                continue;
-            }
-
-            if (value.ValueKind == JsonValueKind.True)
-            {
-                return true;
-            }
-
-            if (value.ValueKind is JsonValueKind.String or JsonValueKind.Number)
-            {
-                var text = value.ToString();
-                if (bool.TryParse(text, out var parsed))
-                {
-                    return parsed;
-                }
-
-                if (text == "1")
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    private static string? NullIfBlank(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static string? String(JsonElement item, string property) =>
+        item.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 }

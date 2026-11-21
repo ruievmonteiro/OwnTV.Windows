@@ -258,6 +258,10 @@ public sealed class AppServices : IAsyncDisposable
         previous?.Dispose();
     }
 
+    /// <summary>Clears every local channel, category and source while keeping settings and EPG data.</summary>
+    public async Task<int> ClearChannelsAsync(CancellationToken ct = default) =>
+        await new CatalogWriter(Database).ClearAsync(ct).ConfigureAwait(false);
+
     public async Task<PlaylistImportResult> ImportStalkerChannelsAsync(
         string sourceName,
         CancellationToken ct = default)

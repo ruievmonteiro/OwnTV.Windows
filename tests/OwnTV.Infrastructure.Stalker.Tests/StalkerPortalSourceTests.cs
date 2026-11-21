@@ -6,133 +6,125 @@ namespace OwnTV.Infrastructure.Stalker.Tests;
 public sealed class StalkerPortalSourceTests
 {
     [Fact]
-    public void Parser_ReadsJsonAndXmlChannelLists()
+    public void Parser_ReadsPortalChannelList()
     {
         const string json = """
             {
-              "channels": [
-                { "id": "1", "name": "Canal A", "category": "General", "logo": "http://logo/a.png" },
-                { "id": 2, "title": "Rádio", "group": "Radio", "is_radio": 1 }
-              ]
+              "js": {
+                "total_items": 2,
+                "data": [
+                  { "id": "1", "name": "Canal A", "genres_str": "General",
+                    "logo": "http://logo/a.png", "cmd": "ffmpeg http://localhost/ch/1_" },
+                  { "id": "2", "name": "Rádio", "tv_genre_id": "22",
+                    "xmltv_id": "radio", "is_radio": 1 }
+                ]
+              }
             }
             """;
 
-        var fromJson = StalkerChannelParser.Parse(json);
-        Assert.Equal(2, fromJson.Count);
-        Assert.Equal("Canal A", fromJson[0].Name);
-        Assert.Equal("General", fromJson[0].CategoryName);
-        Assert.Equal("http://logo/a.png", fromJson[0].LogoUrl);
-        Assert.True(fromJson[1].IsRadio);
+        var channels = StalkerChannelParser.Parse(json);
 
-        const string xml = """
-            <tv>
-              <channel id="news">
-                <display-name>Notícias</display-name>
-                <icon src="http://logo/news.png" />
-                <category lang="en">News</category>
-              </channel>
-            </tv>
-            """;
-
-        var fromXml = StalkerChannelParser.Parse(xml);
-        var channel = Assert.Single(fromXml);
-        Assert.Equal("news", channel.Id);
-        Assert.Equal("Notícias", channel.Name);
-        Assert.Equal("News", channel.CategoryName);
+        Assert.Equal(2, channels.Count);
+        Assert.Equal("1", channels[0].Id);
+        Assert.Equal("Canal A", channels[0].Name);
+        Assert.Equal("General", channels[0].CategoryName);
+        Assert.Equal("http://logo/a.png", channels[0].LogoUrl);
+        Assert.Equal("ffmpeg http://localhost/ch/1_", channels[0].Cmd);
+        Assert.Equal("radio", channels[1].EpgKey);
     }
 
     [Fact]
-    public void BuildStreamUri_UsesDefaultAndCustomTemplate()
+    public void BuildStreamUri_UsesLoadPhpAndEscapesCmd()
     {
-        var defaultUri = StalkerUris.BuildStreamUri("http://portal/", "chan 1", "tok", string.Empty);
-        Assert.Equal(
-            "http://portal/server/api/?action=get_stream&channel_id=chan%201&token=tok",
-            defaultUri);
+        var uri = StalkerUris.BuildStreamUri("http://portal/c/", "ffmpeg http://localhost/ch/1_");
 
-        var customUri = StalkerUris.BuildStreamUri(
-            "http://portal", "chan 1", "tok&x", "{portal}/stream/{id}?t={token}");
+        Assert.Equal("http://portal", StalkerUris.BuildApiBase("http://portal/c/"));
+        Assert.StartsWith("http://portal/server/load.php?type=itv&action=create_link", uri);
+        Assert.Contains("cmd=ffmpeg%20http%3A%2F%2Flocalhost%2Fch%2F1_", uri);
         Assert.Equal(
-            "http://portal/server/api/stream/chan%201?t=tok%26x",
-            customUri);
-
-        Assert.Throws<ArgumentException>(() => StalkerUris.BuildStreamUri(
-            "http://portal", "1", null, "{portal}/stream"));
+            "http://portal/c/index.html",
+            StalkerUris.BuildReferer("http://portal/c/"));
     }
 
     [Fact]
-    public async Task ListChannelsAsync_MapsEpgKeysFromChannelMap()
+    public async Task ListChannelsAsync_MapsEpgKeysAndSendsMacAndToken()
     {
-        using var http = new HttpClient(new PortalHandler(_ =>
+        var handler = new RecordingHandler(_ =>
             """
-            [{"id":"chan1","name":"Notícias"},{"id":"sports","name":"Desporto"}]
-            """));
-        var options = new StalkerEpgOptions("http://portal", "token", "news=chan1");
+            {"js":{"data":[{"id":"chan1","name":"Notícias","cmd":"ffmpeg http://localhost/ch/chan1_"}]}}
+            """);
+        using var http = new HttpClient(handler);
+        var options = new StalkerEpgOptions(
+            "http://portal/c", "token", "news=chan1", "", "00:1A:2B:3C:4D:5E");
         using var source = new StalkerPortalSource(options, http);
 
         var channels = await source.ListChannelsAsync(CancellationToken.None);
 
-        Assert.Equal(2, channels.Count);
-        Assert.Equal("news", channels[0].EpgKey);
-        Assert.Equal("chan1", channels[0].Id);
-        Assert.Equal("sports", channels[1].EpgKey);
-        Assert.Equal("http://portal", source.PortalUrl);
+        var channel = Assert.Single(channels);
+        Assert.Equal("news", channel.EpgKey);
+        Assert.Equal("chan1", channel.Id);
+        Assert.Equal("http://portal/c", source.PortalUrl);
+        var request = Assert.Single(handler.Requests);
+        Assert.Contains("action=get_all_channels", request.RequestUri!.ToString());
+        Assert.Contains("mac=00:1A:2B:3C:4D:5E", Cookie(request));
+        Assert.Contains("token=token", Cookie(request));
     }
 
     [Fact]
-    public async Task ResolveStreamUrlAsync_UsesFinalUriWhenBodyIsNotJson()
+    public async Task ResolveStreamUrlAsync_UsesCreateLinkAndStripsFfmpeg()
     {
-        using var http = new HttpClient(new PortalHandler(_ => string.Empty));
+        var handler = new RecordingHandler(_ =>
+            """{"js":{"cmd":"ffmpeg http://cdn/live.m3u8","error":""}}""");
+        using var http = new HttpClient(handler);
         using var source = new StalkerPortalSource(
             new StalkerEpgOptions("http://portal", "token"), http);
 
-        var url = await source.ResolveStreamUrlAsync("chan1", CancellationToken.None);
-
-        Assert.Equal(
-            "http://portal/server/api/?action=get_stream&channel_id=chan1&token=token",
-            url);
-    }
-
-    [Fact]
-    public async Task ResolveStreamUrlAsync_ReadsEmbeddedUrl()
-    {
-        using var http = new HttpClient(new PortalHandler(_ =>
-            """{"url":"http://cdn/live.m3u8"}"""));
-        using var source = new StalkerPortalSource(
-            new StalkerEpgOptions("http://portal", "token"), http);
-
-        var url = await source.ResolveStreamUrlAsync("chan1", CancellationToken.None);
+        var url = await source.ResolveStreamUrlAsync(
+            "chan1", "ffmpeg http://localhost/ch/chan1_", CancellationToken.None);
 
         Assert.Equal("http://cdn/live.m3u8", url);
+        Assert.Contains("action=create_link", Assert.Single(handler.Requests).RequestUri!.ToString());
     }
 
     [Fact]
-    public async Task Requests_IncludeMacCookie()
+    public async Task Requests_PerformHandshakeWhenTokenIsMissing()
     {
-        string? cookie = null;
-        using var http = new HttpClient(new PortalHandler(request =>
-        {
-            cookie = request.Headers.TryGetValues("Cookie", out var values)
-                ? values.FirstOrDefault()
-                : null;
-            return "[]";
-        }));
-        var options = new StalkerEpgOptions("http://portal", "token", "", "", "00:1A:2B:3C:4D:5E");
+        var handler = new RecordingHandler(request =>
+            request.RequestUri!.Query.Contains("action=handshake")
+                ? """{"js":{"token":"fresh"}}"""
+                : """{"js":{"data":[]}}""");
+        using var http = new HttpClient(handler);
+        var options = new StalkerEpgOptions(
+            "http://portal/c", null, "", "", "00:1A:2B:3C:4D:5E");
         using var source = new StalkerPortalSource(options, http);
 
         await source.ListChannelsAsync(CancellationToken.None);
 
-        Assert.Equal("mac=00:1A:2B:3C:4D:5E; stb_lang=en;", cookie);
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Contains("action=handshake", handler.Requests[0].RequestUri!.ToString());
+        Assert.Contains("token=fresh", Cookie(handler.Requests[1]));
+        Assert.Contains("mac=00:1A:2B:3C:4D:5E", Cookie(handler.Requests[1]));
     }
 
-    private sealed class PortalHandler(Func<HttpRequestMessage, string> responder) : HttpMessageHandler
+    private static string Cookie(HttpRequestMessage request) =>
+        request.Headers.TryGetValues("Cookie", out var values)
+            ? values.FirstOrDefault() ?? string.Empty
+            : string.Empty;
+
+    private sealed class RecordingHandler(Func<HttpRequestMessage, string> responder) : HttpMessageHandler
     {
+        internal List<HttpRequestMessage> Requests { get; } = [];
+
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(responder(request)),
                 RequestMessage = request
             });
+        }
     }
 }

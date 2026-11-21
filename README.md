@@ -52,7 +52,7 @@ The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
 
 - **Ficheiro → Importar M3U…** imports a playlist. Re-importing the same file replaces its channels.
 - **Guia → Programação (EPG)…** opens the cached guide; double-click a programme with a catch-up URL to play it.
-- **Ficheiro → Importar canais do Stalker…** loads the portal channel list into the catalog; double-click a live channel to resolve its stream and play it.
+- **Ficheiro → Importar canais do Stalker…** loads the portal channel list into the catalog; double-click a live channel to resolve its stream and play it. The dialog can also clear every existing channel first. **Ficheiro → Limpar canais existentes…** does the same without importing.
 - **Ferramentas → playlist sintética (50 mil)** seeds a deterministic 50k catalog for the virtualization gate.
 - **Ferramentas → Spike M0** opens the raw libmpv embedding harness.
 - Double-click a channel to play it in a separate mpv window.
@@ -77,17 +77,17 @@ The app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`.
 
 - The guide caches XMLTV programmes in SQLite (`epg_programmes`, schema v4) and reads them without contacting the portal. Rows older than 30 days are pruned on every refresh.
 - **Guia → Programação (EPG)…** has a Stalker settings panel: portal base URL (e.g. `http://provider/stalker_portal`), optional token and an optional channel map (`tvg-id=stalkerChannelId;...`). Unmapped channels use their `tvg-id` directly.
-- **Atualizar do Stalker** calls `get_epg_info` for yesterday/today/tomorrow as needed, maps channel ids back to their `tvg-id`, discards out-of-window and unknown channels, de-duplicates programmes and stores catch-up URLs.
-- Stalker timestamps (`yyyyMMddHHmmss +ZZZZ`), ISO 8601 and date-only values are accepted. Catch-up URLs may come from `<catchup>`, `<catchup-url>`, `<url>` or `<properties><url>`.
+- **Atualizar do Stalker** calls `get_epg_info` for yesterday/today/tomorrow as needed, maps channel ids back to their `tvg-id`, discards out-of-window and unknown channels, de-duplicates programmes and stores catch-up URLs. Both JSON (modern portals) and XMLTV responses are accepted.
+- All portal calls use `/server/load.php?type=...&action=...&JsHttpRequest=1-xml` with a MAC handshake; a `/c` suffix in the portal URL is treated as UI-only. Stalker timestamps (`yyyyMMddHHmmss +ZZZZ`), ISO 8601 and date-only values are accepted. Catch-up URLs may come from `<catchup>`, `<catchup-url>`, `<url>` or `<properties><url>`, or from the JSON `catchup`/`url` fields.
 - The importer's native id is `{tvg-id}#{url-hash}`; only the `tvg-id` part is used as the EPG key, so HD/SD variants share the same guide.
 
 ## Stalker live channels (M4.1)
 
-- **Ficheiro → Importar canais do Stalker…** opens a credentials dialog (portal URL, MAC, optional token/map/template) before importing. **Importar canais** in the guide settings uses the inline fields and requires the same MAC. Both save the settings and then fetch `get_all_channels`, creating a `stalker` source through the same `CatalogWriter` used by M3U.
-- The MAC is sent as a `Cookie: mac=<MAC>; stb_lang=en;` header on every portal request (EPG, channel list and stream resolution), because Stalker middleware identifies subscribers by MAC — the token alone is not enough.
+- **Ficheiro → Importar canais do Stalker…** opens a credentials dialog (portal URL, MAC, optional token/map and clear-channels option) before importing. **Importar canais** in the guide settings uses the inline fields and requires the same MAC. Both save the settings and then fetch `get_all_channels` from `/server/load.php`, creating a `stalker` source through the same `CatalogWriter` used by M3U.
+- The portal URL can end in `/c` or `/stalker_portal`; the API base is the origin before that suffix. A `handshake` request exchanges the MAC for a token (cached for 30 minutes and refreshed on auth failures). The MAC is sent as `Cookie: mac=<MAC>; stb_lang=en; timezone=Europe/London` (plus `token` and `Authorization: Bearer` after handshake) on every portal request, because Stalker middleware identifies subscribers by MAC.
 - Channel identity is `{epgKey}#{SHA256(portal + '\n' + channelId)[0..8]}`. The `epgKey` comes from the existing `tvg-id=stalkerChannelId` map, so live channels and M4 programmes share the same guide.
-- `channels.stream_url` stores the stable reference `stalker:{channelId}` — not an expiring portal URL. `IPlaybackUrlResolver` resolves it on double-click (30-second in-memory cache) and passes the portal origin as `Referer`.
-- **Template do stream** in the guide settings is optional. Default is `{portal}/server/api/?action=get_stream&channel_id={id}&token={token}`; vendor variants can use `{portal}`, `{id}` and `{token}` placeholders.
+- `channels.stream_url` stores `stalker:{channelId}\nffmpeg {portalCmd}` — the stable reference plus the portal command needed by `create_link`. The command is hidden in the channel list; `IPlaybackUrlResolver` calls `create_link` on double-click (30-second in-memory cache) and passes `/c/index.html` as `Referer`. The old **Template do stream** field is kept for compatibility but is no longer used.
+- **Ficheiro → Limpar canais existentes…** (or the dialog checkbox) removes all local channels, categories and sources in one transaction after confirmation; settings and cached EPG rows are kept. Sync may restore channels from a peer, so disable auto-sync first when clearing permanently.
 - Stalker channels are local catalog rows (not synced facts); re-importing replaces that source. No schema migration was needed.
 
 Headless switches (useful for seeds and perf checks):

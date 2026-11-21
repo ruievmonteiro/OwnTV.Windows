@@ -57,12 +57,38 @@ public sealed class StalkerEpgTests
     }
 
     [Fact]
+    public void Parser_ReadsPortalJsonProgrammes()
+    {
+        const string json = """
+            {"js":{"2710":[
+              {"ch_id":"2710","name":"Jornal","descr":"Notícias",
+               "start_timestamp":1767225600,"stop_timestamp":1767229200,
+               "catchup":"http://portal/ts/news.ts"},
+              {"ch_id":"2710","time":"2026-01-01 12:00:00","time_to":"2026-01-01 11:00:00",
+               "name":"Intervalo inválido"}
+            ]}}
+            """;
+
+        var parsed = StalkerEpgParser.Parse(json);
+        var programme = Assert.Single(parsed);
+
+        Assert.Equal("2710", programme.ChannelKey);
+        Assert.Equal("Jornal", programme.Title);
+        Assert.Equal("Notícias", programme.Description);
+        Assert.Equal("http://portal/ts/news.ts", programme.CatchupUrl);
+        Assert.Equal(
+            new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+            programme.StartUtc);
+    }
+
+    [Fact]
     public void BuildUri_AppendsApiEscapesParametersAndToken()
     {
         var uri = StalkerEpgSource.BuildUri(
             "http://portal/stalker_portal/", "canal 1&2", "today", "tok&en");
 
-        Assert.Equal("http://portal/stalker_portal/server/api/", uri[..uri.IndexOf('?')]);
+        Assert.Equal("http://portal/server/load.php", uri[..uri.IndexOf('?')]);
+        Assert.Contains("type=itv", uri);
         Assert.Contains("action=get_epg_info", uri);
         Assert.Contains("period=today", uri);
         Assert.Contains("channel_id=canal%201%262", uri);
@@ -99,7 +125,7 @@ public sealed class StalkerEpgTests
 
         Assert.Equal(6, handler.Requests.Count); // 2 channels x 3 periods
         Assert.All(handler.Cookies, value =>
-            Assert.Equal("mac=00:1A:2B:3C:4D:5E; stb_lang=en;", value));
+            Assert.Contains("mac=00:1A:2B:3C:4D:5E", value));
         Assert.Equal(2, batch.Programmes.Count);
 
         var news = Assert.Single(batch.Programmes, p => p.ChannelKey == "news");

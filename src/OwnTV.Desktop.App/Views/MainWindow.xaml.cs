@@ -187,6 +187,12 @@ public partial class MainWindow : Window
         StatusText.Text = "A importar canais do Stalker…";
         try
         {
+            if (credentials.ClearChannels)
+            {
+                StatusText.Text = "A limpar canais existentes…";
+                await Task.Run(() => _services.ClearChannelsAsync(CancellationToken.None));
+            }
+
             var result = await Task.Run(
                 () => _services.ImportStalkerChannelsAsync("Stalker", CancellationToken.None));
             await LoadSourcesAsync();
@@ -201,6 +207,41 @@ public partial class MainWindow : Window
         {
             StatusText.Text = $"Falha ao importar canais Stalker: {ex.Message}";
             MessageBox.Show(this, ex.Message, "Falha no portal Stalker", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+    }
+
+    private async void OnClearChannels(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show(
+            this,
+            "Vais apagar todos os canais, categorias e fontes do catálogo local. Continuar?",
+            "Limpar canais existentes",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        IsEnabled = false;
+        StatusText.Text = "A limpar canais…";
+        try
+        {
+            var removed = await Task.Run(() => _services.ClearChannelsAsync(CancellationToken.None));
+            await LoadSourcesAsync();
+            await ReloadAsync();
+
+            CountText.Text = "0 canais";
+            StatusText.Text = $"Removidos {removed:N0} canais do catálogo local.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Falha ao limpar canais: {ex.Message}";
+            MessageBox.Show(this, ex.Message, "Falha ao limpar canais", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {

@@ -1,73 +1,62 @@
 namespace OwnTV.Infrastructure.Stalker;
 
-/// <summary>Builds Stalker API URLs. Vendor-specific stream endpoints use a template.</summary>
+/// <summary>
+/// Builds Stalker middleware URLs. Portals expose the API at
+/// <c>/server/load.php</c> with <c>type</c>, <c>action</c> and
+/// <c>JsHttpRequest=1-xml</c>; the <c>/c</c> suffix in a portal URL is only the UI.
+/// </summary>
 public static class StalkerUris
 {
-    /// <summary>
-    /// Creates a GET request carrying the MAC address in the cookie, as expected by
-    /// Stalker middleware (the token alone is not enough on most portals).
-    /// </summary>
-    public static HttpRequestMessage CreateGetRequest(string uri, string? mac)
-    {
-        var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        if (!string.IsNullOrWhiteSpace(mac))
-        {
-            request.Headers.TryAddWithoutValidation("Cookie", $"mac={mac.Trim()}; stb_lang=en;");
-        }
-
-        return request;
-    }
-
+    /// <summary>Returns the origin (and optional sub-path) before /c, /server or /stalker_portal.</summary>
     public static string BuildApiBase(string portalUrl)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(portalUrl);
 
-        var baseUrl = portalUrl.Trim().TrimEnd('/');
-        return baseUrl.EndsWith("/server/api", StringComparison.OrdinalIgnoreCase)
-            ? baseUrl
-            : string.Concat(baseUrl, "/server/api");
+        var url = portalUrl.Trim().TrimEnd('/');
+        foreach (var suffix in new[] { "/c", "/server", "/stalker_portal" })
+        {
+            if (url.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                url = url[..^suffix.Length].TrimEnd('/');
+            }
+        }
+
+        return url;
     }
 
-    public static string BuildEpgUri(string portalUrl, string channelId, string period, string? token) =>
-        BuildActionUri(portalUrl, "get_epg_info",
-            ("period", period),
-            ("channel_id", channelId),
-            ("token", token));
+    public static string BuildReferer(string portalUrl) =>
+        string.Concat(BuildApiBase(portalUrl), "/c/index.html");
 
-    public static string BuildChannelsUri(string portalUrl, string? token) =>
-        BuildActionUri(portalUrl, "get_all_channels", ("token", token));
+    public static string BuildHandshakeUri(string portalUrl) =>
+        BuildLoadUri(portalUrl, "stb", "handshake");
 
-    public static string BuildStreamUri(
+    public static string BuildChannelsUri(string portalUrl) =>
+        BuildLoadUri(portalUrl, "itv", "get_all_channels");
+
+    public static string BuildGenresUri(string portalUrl) =>
+        BuildLoadUri(portalUrl, "itv", "get_genres");
+
+    public static string BuildEpgUri(
         string portalUrl,
         string channelId,
-        string? token,
-        string streamTemplate)
+        string period,
+        string? token = null) =>
+        BuildLoadUri(portalUrl, "itv", "get_epg_info",
+            ("channel_id", channelId), ("period", period), ("token", token));
+
+    public static string BuildStreamUri(string portalUrl, string cmd) =>
+        BuildLoadUri(portalUrl, "itv", "create_link", ("cmd", cmd));
+
+    private static string BuildLoadUri(
+        string portalUrl,
+        string type,
+        string action,
+        params (string Name, string? Value)[] parameters)
     {
-        var baseUrl = BuildApiBase(portalUrl);
-        var id = Uri.EscapeDataString(channelId);
-        var accessToken = Uri.EscapeDataString(token ?? string.Empty);
+        var uri = string.Concat(
+            BuildApiBase(portalUrl), "/server/load.php?type=", Uri.EscapeDataString(type),
+            "&action=", Uri.EscapeDataString(action), "&JsHttpRequest=1-xml");
 
-        if (string.IsNullOrWhiteSpace(streamTemplate))
-        {
-            return string.Concat(
-                baseUrl, "/?action=get_stream&channel_id=", id,
-                string.IsNullOrEmpty(accessToken) ? string.Empty : "&token=" + accessToken);
-        }
-
-        if (!streamTemplate.Contains("{id}", StringComparison.Ordinal))
-        {
-            throw new ArgumentException("Stream template must contain the {id} placeholder.", nameof(streamTemplate));
-        }
-
-        return streamTemplate
-            .Replace("{portal}", baseUrl, StringComparison.Ordinal)
-            .Replace("{id}", id, StringComparison.Ordinal)
-            .Replace("{token}", accessToken, StringComparison.Ordinal);
-    }
-
-    private static string BuildActionUri(string portalUrl, string action, params (string Name, string? Value)[] parameters)
-    {
-        var uri = string.Concat(BuildApiBase(portalUrl), "/?action=", Uri.EscapeDataString(action));
         foreach (var (name, value) in parameters)
         {
             if (string.IsNullOrWhiteSpace(value))

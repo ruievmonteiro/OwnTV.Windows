@@ -11,6 +11,8 @@ public partial class StalkerCredentialsWindow : Window
 {
     private readonly AppServices _services;
 
+    public bool ClearChannels => ClearChannelsBox.IsChecked == true;
+
     public StalkerCredentialsWindow(AppServices services)
     {
         _services = services;
@@ -39,6 +41,17 @@ public partial class StalkerCredentialsWindow : Window
         if (mac.Length == 0)
         {
             ShowError("Indica o MAC do portal Stalker.");
+            return;
+        }
+
+        if (ClearChannels &&
+            MessageBox.Show(
+                this,
+                "Vais apagar todos os canais, categorias e fontes atuais antes da importação. Continuar?",
+                "Limpar canais existentes",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        {
             return;
         }
 

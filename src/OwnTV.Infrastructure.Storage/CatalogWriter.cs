@@ -70,6 +70,29 @@ public sealed class CatalogWriter(StorageDatabase database)
         }
     }
 
+    /// <summary>Removes the whole local catalog in one transaction. Settings and EPG data are kept.</summary>
+    public async Task<int> ClearAsync(CancellationToken ct = default)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        await using var deleteChannels = connection.CreateCommand();
+        deleteChannels.Transaction = transaction;
+        deleteChannels.CommandText = "DELETE FROM channels;";
+        var removed = await deleteChannels.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+        foreach (var table in new[] { "categories", "sources" })
+        {
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = $"DELETE FROM {table};";
+            await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        return removed;
+    }
+
     public async Task DeleteSourceAsync(long sourceId, CancellationToken ct = default)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);

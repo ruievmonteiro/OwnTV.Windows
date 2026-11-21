@@ -1,23 +1,121 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Xml.Linq;
 using OwnTV.Core.Domain;
 
 namespace OwnTV.Infrastructure.Stalker;
 
 /// <summary>
-/// Parses the XMLTV document returned by Stalker's <c>get_epg_info</c> action.
-/// Stalker timestamps use <c>yyyyMMddHHmmss +ZZZZ</c>; ISO 8601 and date-only
-/// values are accepted as well. Catch-up URLs may appear in several vendor variants.
+/// Parses EPG data returned by Stalker's <c>get_epg_info</c> action. Modern portals
+/// answer with JSON keyed by channel id; older ones return XMLTV. Stalker timestamps
+/// use <c>yyyyMMddHHmmss +ZZZZ</c>; ISO 8601 and date-only values are accepted too.
 /// </summary>
 public static class StalkerEpgParser
 {
-    public static IReadOnlyList<Programme> Parse(string xml)
+    public static IReadOnlyList<Programme> Parse(string body)
     {
-        if (string.IsNullOrWhiteSpace(xml))
+        if (string.IsNullOrWhiteSpace(body))
         {
             return [];
         }
 
+        return body.TrimStart().StartsWith('{') || body.TrimStart().StartsWith('[')
+            ? ParseJson(body)
+            : ParseXml(body);
+    }
+
+    private static IReadOnlyList<Programme> ParseJson(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        var js = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("js", out var node)
+            ? node
+            : root;
+
+        var programmes = new List<Programme>();
+        if (js.ValueKind == JsonValueKind.Object &&
+            js.TryGetProperty("data", out var data) &&
+            data.ValueKind == JsonValueKind.Array)
+        {
+            AddItems(data, null, programmes);
+            return programmes;
+        }
+
+        if (js.ValueKind == JsonValueKind.Array)
+        {
+            AddItems(js, null, programmes);
+            return programmes;
+        }
+
+        if (js.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in js.EnumerateObject())
+            {
+                if (property.Value.ValueKind == JsonValueKind.Array)
+                {
+                    AddItems(property.Value, property.Name, programmes);
+                }
+                else if (property.Value.ValueKind == JsonValueKind.Object &&
+                         property.Value.TryGetProperty("data", out var nested) &&
+                         nested.ValueKind == JsonValueKind.Array)
+                {
+                    AddItems(nested, property.Name, programmes);
+                }
+            }
+        }
+
+        return programmes;
+    }
+
+    private static void AddItems(
+        JsonElement items,
+        string? fallbackChannel,
+        List<Programme> programmes)
+    {
+        foreach (var item in items.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            var channel = Text(item, "ch_id") ?? Text(item, "channel") ?? fallbackChannel;
+            var start = UnixSeconds(item, "start_timestamp") ?? ParseStamp(Text(item, "time"));
+            var stop = UnixSeconds(item, "stop_timestamp") ?? ParseStamp(Text(item, "time_to"));
+            if (string.IsNullOrWhiteSpace(channel) || start is null || stop is null || stop <= start)
+            {
+                continue;
+            }
+
+            programmes.Add(new Programme(
+                channel.Trim(),
+                start.Value,
+                stop.Value,
+                Text(item, "name") ?? Text(item, "title") ?? string.Empty,
+                Text(item, "descr") ?? Text(item, "description"),
+                Text(item, "catchup") ?? Text(item, "catchup_url") ?? Text(item, "url")));
+        }
+    }
+
+    private static string? Text(JsonElement item, string name) =>
+        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static DateTimeOffset? UnixSeconds(JsonElement item, string name)
+    {
+        if (!item.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Number)
+        {
+            return null;
+        }
+
+        return value.TryGetInt64(out var seconds)
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+            : null;
+    }
+
+    private static IReadOnlyList<Programme> ParseXml(string xml)
+    {
         var document = XDocument.Parse(xml, LoadOptions.None);
         var programmes = new List<Programme>();
         foreach (var element in document.Descendants("programme"))

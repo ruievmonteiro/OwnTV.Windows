@@ -47,7 +47,8 @@ public sealed record StalkerChannel(
     string Name,
     string? CategoryName,
     string? LogoUrl,
-    bool IsRadio);
+    bool IsRadio,
+    string Cmd = "");
 
 /// <summary>Live channel list and stream resolution for a Stalker portal.</summary>
 public interface IStalkerPortalSource : IDisposable
@@ -56,8 +57,8 @@ public interface IStalkerPortalSource : IDisposable
 
     Task<IReadOnlyList<StalkerChannel>> ListChannelsAsync(CancellationToken ct = default);
 
-    /// <summary>Returns a playable URL for one channel, following the portal redirect.</summary>
-    Task<string> ResolveStreamUrlAsync(string channelId, CancellationToken ct = default);
+    /// <summary>Returns a playable URL for one channel using the portal command from the catalog.</summary>
+    Task<string> ResolveStreamUrlAsync(string channelId, string cmd, CancellationToken ct = default);
 }
 
 /// <summary>Imports Stalker live channels into the local catalog.</summary>

@@ -12,8 +12,10 @@ public sealed class StalkerCatalogImporterTests
         using var portal = new FakePortal(
             "http://portal",
             [
-                new StalkerChannel("chan1", "news", "Notícias", "News", null, false),
-                new StalkerChannel("radio1", "radio1", "Rádio", "Radio", null, true)
+                new StalkerChannel("chan1", "news", "Notícias", "News", null, false,
+                    "ffmpeg http://localhost/ch/chan1_"),
+                new StalkerChannel("radio1", "radio1", "Rádio", "Radio", null, true,
+                    "ffmpeg http://localhost/ch/radio1_")
             ]);
 
         var importer = new StalkerCatalogImporter(temp.Database, portal);
@@ -34,7 +36,7 @@ public sealed class StalkerCatalogImporterTests
 
         var news = Assert.Single(seen, item => item.Name == "Notícias");
         Assert.StartsWith("news#", news.NativeId);
-        Assert.Equal("stalker:chan1", news.StreamUrl);
+        Assert.Equal("stalker:chan1\nffmpeg http://localhost/ch/chan1_", news.StreamUrl);
 
         var radio = Assert.Single(seen, item => item.Name == "Rádio");
         Assert.StartsWith("radio1#", radio.NativeId);
@@ -50,6 +52,26 @@ public sealed class StalkerCatalogImporterTests
         Assert.Equal("http://portal", source.Url);
     }
 
+    [Fact]
+    public async Task ClearAsync_RemovesAllCatalogRows()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        using var portal = new FakePortal(
+            "http://portal",
+            [new StalkerChannel("chan1", "news", "Notícias", "News", null, false)]);
+        var importer = new StalkerCatalogImporter(temp.Database, portal);
+        await importer.ImportAsync(new StalkerImportRequest("Stalker"), CancellationToken.None);
+
+        var removed = await new CatalogWriter(temp.Database).ClearAsync(CancellationToken.None);
+        var counts = await new SqliteCatalogStats(temp.Database)
+            .GetCountsAsync(CancellationToken.None);
+
+        Assert.Equal(1, removed);
+        Assert.Equal(0, counts.Sources);
+        Assert.Equal(0, counts.Categories);
+        Assert.Equal(0, counts.Channels);
+    }
+
     private sealed class FakePortal(string portalUrl, IReadOnlyList<StalkerChannel> channels)
         : IStalkerPortalSource
     {
@@ -58,7 +80,10 @@ public sealed class StalkerCatalogImporterTests
         public Task<IReadOnlyList<StalkerChannel>> ListChannelsAsync(CancellationToken ct = default) =>
             Task.FromResult(channels);
 
-        public Task<string> ResolveStreamUrlAsync(string channelId, CancellationToken ct = default) =>
+        public Task<string> ResolveStreamUrlAsync(
+            string channelId,
+            string cmd,
+            CancellationToken ct = default) =>
             Task.FromResult("http://cdn/" + channelId);
 
         public void Dispose()

@@ -4,27 +4,25 @@ using OwnTV.Core.Ports;
 namespace OwnTV.Infrastructure.Stalker;
 
 /// <summary>
-/// Reads EPG data from a Stalker portal over HTTP. One <c>get_epg_info</c> request is
-/// issued per channel and period (yesterday/today/tomorrow); entries outside the
-/// requested window and unknown channels are discarded before they reach the store.
+/// Reads EPG data from a Stalker portal. One <c>get_epg_info</c> request is issued
+/// per channel and period (yesterday/today/tomorrow); entries outside the requested
+/// window and unknown channels are discarded before they reach the store.
 /// </summary>
 public sealed class StalkerEpgSource : IEpgSource, IDisposable
 {
-    private readonly StalkerEpgOptions _options;
-    private readonly HttpClient _http;
-    private readonly bool _ownsClient;
+    private readonly StalkerPortalClient _client;
 
     public StalkerEpgSource(StalkerEpgOptions options, HttpClient? httpClient = null)
     {
-        _options = options;
-        _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        _ownsClient = httpClient is null;
+        _client = new StalkerPortalClient(options, httpClient);
     }
 
-    public static string BuildUri(string portalUrl, string channelId, string period, string? token)
-    {
-        return StalkerUris.BuildEpgUri(portalUrl, channelId, period, token);
-    }
+    public static string BuildUri(
+        string portalUrl,
+        string channelId,
+        string period,
+        string? token = null) =>
+        StalkerUris.BuildEpgUri(portalUrl, channelId, period, token);
 
     public static string[] PeriodsFor(DateTimeOffset fromUtc, DateTimeOffset toUtc)
     {
@@ -48,13 +46,9 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
     public async Task<EpgBatch> FetchAsync(EpgRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (!_options.IsConfigured)
-        {
-            throw new InvalidOperationException("Stalker portal URL is not configured.");
-        }
 
         var wanted = request.ChannelKeys.ToHashSet(StringComparer.Ordinal);
-        var reverseMap = _options.ChannelIds
+        var reverseMap = _client.ChannelIds
             .GroupBy(pair => pair.Value, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First().Key, StringComparer.Ordinal);
         var periods = PeriodsFor(request.FromUtc, request.ToUtc);
@@ -63,17 +57,14 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
 
         foreach (var key in request.ChannelKeys)
         {
-            var channelId = _options.ChannelIds.TryGetValue(key, out var mapped) ? mapped : key;
+            var channelId = _client.ChannelIds.TryGetValue(key, out var mapped) ? mapped : key;
             foreach (var period in periods)
             {
                 ct.ThrowIfCancellationRequested();
-                var uri = BuildUri(_options.PortalUrl!, channelId, period, _options.Token);
-                using var httpRequest = StalkerUris.CreateGetRequest(uri, _options.Mac);
-                using var response = await _http.SendAsync(httpRequest, ct).ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
-                var xml = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                var uri = BuildUri(_client.PortalUrl, channelId, period);
+                var body = await _client.GetStringAsync(uri, ct).ConfigureAwait(false);
 
-                foreach (var programme in StalkerEpgParser.Parse(xml))
+                foreach (var programme in StalkerEpgParser.Parse(body))
                 {
                     var canonical = reverseMap.GetValueOrDefault(programme.ChannelKey, programme.ChannelKey);
                     if (!wanted.Contains(canonical) ||
@@ -95,11 +86,5 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
         return new EpgBatch(programmes, DateTimeOffset.UtcNow);
     }
 
-    public void Dispose()
-    {
-        if (_ownsClient)
-        {
-            _http.Dispose();
-        }
-    }
+    public void Dispose() => _client.Dispose();
 }

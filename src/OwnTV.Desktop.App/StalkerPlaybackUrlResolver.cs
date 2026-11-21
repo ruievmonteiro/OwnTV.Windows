@@ -1,5 +1,6 @@
 using OwnTV.Application.Ports;
 using OwnTV.Core.Ports;
+using OwnTV.Infrastructure.Stalker;
 
 namespace OwnTV.Desktop.App;
 
@@ -25,11 +26,16 @@ public sealed class StalkerPlaybackUrlResolver(IStalkerPortalSource portal) : IP
             return new ResolvedPlayback(stored, null, null);
         }
 
-        var channelId = stored[Prefix.Length..];
+        var separator = stored.IndexOf('\n');
+        var channelId = separator < 0
+            ? stored[Prefix.Length..]
+            : stored[Prefix.Length..separator];
+        var cmd = separator < 0 ? string.Empty : stored[(separator + 1)..];
+        var cacheKey = string.Concat(channelId, "\n", cmd);
         string url;
         lock (_gate)
         {
-            if (_cache.TryGetValue(channelId, out var cached) && cached.Expires > DateTimeOffset.UtcNow)
+            if (_cache.TryGetValue(cacheKey, out var cached) && cached.Expires > DateTimeOffset.UtcNow)
             {
                 url = cached.Url;
             }
@@ -41,18 +47,16 @@ public sealed class StalkerPlaybackUrlResolver(IStalkerPortalSource portal) : IP
 
         if (url.Length == 0)
         {
-            url = await portal.ResolveStreamUrlAsync(channelId, ct).ConfigureAwait(false);
+            url = await portal.ResolveStreamUrlAsync(channelId, cmd, ct).ConfigureAwait(false);
             lock (_gate)
             {
-                _cache[channelId] = (url, DateTimeOffset.UtcNow.Add(CacheLifetime));
+                _cache[cacheKey] = (url, DateTimeOffset.UtcNow.Add(CacheLifetime));
             }
         }
 
-        return new ResolvedPlayback(url, "OwnTV/1.0", RefererFor(portal.PortalUrl));
+        return new ResolvedPlayback(
+            url,
+            "OwnTV/1.0",
+            string.IsNullOrWhiteSpace(portal.PortalUrl) ? null : StalkerUris.BuildReferer(portal.PortalUrl));
     }
-
-    private static string? RefererFor(string portalUrl) =>
-        Uri.TryCreate(portalUrl, UriKind.Absolute, out var uri)
-            ? string.Concat(uri.GetLeftPart(UriPartial.Authority), "/")
-            : null;
 }

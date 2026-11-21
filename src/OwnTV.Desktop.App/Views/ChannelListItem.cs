@@ -13,5 +13,5 @@ public sealed class ChannelListItem(Channel channel, string categoryName)
 
     public string Kind => Channel.IsRadio ? "Rádio" : "TV";
 
-    public string StreamUrl => Channel.StreamUrl;
+    public string StreamUrl => Channel.StreamUrl.Split('\n')[0];
 }
