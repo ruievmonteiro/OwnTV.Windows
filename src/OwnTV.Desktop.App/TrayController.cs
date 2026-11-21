@@ -34,7 +34,7 @@ public sealed class TrayController : IDisposable
         menu.Items.Add("Abrir OwnTV", null, (_, _) => _showWindow());
         menu.Items.Add("Sincronizar agora", null, async (_, _) => await SyncNowAsync());
         menu.Items.Add("Emparelhar…", null, (_, _) => ShowPairWindow());
-        menu.Items.Add("Verificar atualizações…", null, (_, _) => _showUpdates());
+        menu.Items.Add("Abrir página de versões…", null, (_, _) => _showUpdates());
         _autoSync = new ToolStripMenuItem("Auto-sync")
         {
             CheckOnClick = true,

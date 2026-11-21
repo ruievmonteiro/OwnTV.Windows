@@ -35,7 +35,7 @@
                 <MenuItem Header="Spike M0 (mpv)" Click="OnOpenSpike" />
             </MenuItem>
             <MenuItem Header="_Ajuda">
-                <MenuItem Header="Verificar _atualizações…" Click="OnCheckUpdates" />
+                <MenuItem Header="Abrir _página de versões…" Click="OnCheckUpdates" />
                 <MenuItem Header="_Acerca do OwnTV…" Click="OnAbout" />
             </MenuItem>
         </Menu>

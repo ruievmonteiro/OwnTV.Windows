@@ -12,7 +12,7 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 | M3 | `.own` backup codec (encryption, assets, file I/O) | done |
 | M4 | EPG / catch-up (Stalker XMLTV) | done |
 | M4.1 | Stalker live channels + stream resolution | done |
-| M5 | Polish, installer, updates | done (portable ZIP); MSIX/MSI optional |
+| M5 | Polish, installer, updates | done (portable ZIP; updates disabled for private repo) |
 
 ## Layout
 
@@ -101,10 +101,10 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 
 ## Updates (M5)
 
-- **Ajuda → Verificar atualizações…** (also in the tray) queries `https://api.github.com/repos/ruievmonteiro/OwnTV.Windows/releases/latest`. Tags such as `v0.3.0` or `1.2.3-beta` are compared with the running version from the assembly (currently `0.2.0`).
-- The dialog shows the current/latest versions and release notes, and offers **Transferir** (downloads the first supported asset — `.zip`, `.msi` or `.exe` — into the app data folder (`%LOCALAPPDATA%\OwnTV\updates`, or `.\data\updates` in portable mode) and opens it), **Abrir página** and **Ignorar versão**. Release assets named `*source*` are skipped.
-- The **Verificar no arranque** checkbox toggles the 6-hour background check. Last check time, auto-check and ignored version are stored in the shared `settings` table under `update.*`; a GitHub 404 simply means "no releases yet". A newer version raises a tray balloon.
-- Downloads only accept HTTPS URLs on GitHub hosts. The portable ZIP is the supported package (see below); the downloaded asset is opened with the shell so Windows extracts it and the user runs the extracted exe — there is no silent self-update.
+- Automatic updates are **disabled** in the shipped build: the repository `ruievmonteiro/OwnTV.Windows` is private, so the anonymous `/releases/latest` endpoint returns 404. No HTTP check runs at startup.
+- **Ajuda → Abrir página de versões…** (also in the tray) opens `https://github.com/ruievmonteiro/OwnTV.Windows/releases` in the logged-in browser. The private `v0.2.0` release contains `OwnTV-0.2.0-portable.zip`.
+- The GitHub Releases client, version comparison, secure downloader and tests remain in the codebase. To enable automatic checks, make the repository public and set `UpdateDistribution.UpdatesEnabled` to `true`; the dialog, startup check and `update.*` settings then work unchanged.
+- The portable ZIP is the supported package; it is opened with the shell, so Windows extracts it and the user runs the extracted exe — there is no silent self-update.
 
 ## Portable build (M5)
 
@@ -116,7 +116,7 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 - The script publishes `OwnTV.Desktop.App` self-contained for `win-x64`, verifies the pinned `mpv-2.dll` SHA256, adds `portable.txt` and `THIRD_PARTY_NOTICES.md` (GPL), and zips the result (~117 MB). Output is ignored by Git.
 - Extract the ZIP anywhere and run `OwnTV.Desktop.App.exe`: no installer, admin rights or .NET runtime needed. Because `portable.txt` is present, the database, assets, error log and downloaded updates live in `.\data\` next to the executable — the whole folder can be copied to another PC.
 - Removing `portable.txt` switches back to `%LOCALAPPDATA%\OwnTV`. Data does **not** migrate automatically between the two modes; use **Exportar/Importar backup .own** to move a catalog.
-- The generated ZIP is the asset to attach to a GitHub release, so **Verificar atualizações** downloads exactly this package.
+- The generated ZIP is attached to the private `v0.2.0` release; until automatic updates are enabled, download it from the releases page after signing in with an account that has access.
 
 Headless switches (useful for seeds and perf checks):
 

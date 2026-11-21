@@ -84,6 +84,11 @@ public partial class App : WpfApplication
     {
         try
         {
+            if (!UpdateDistribution.UpdatesEnabled)
+            {
+                return;
+            }
+
             if (!services.UpdateSettings.AutoCheckEnabled)
             {
                 return;

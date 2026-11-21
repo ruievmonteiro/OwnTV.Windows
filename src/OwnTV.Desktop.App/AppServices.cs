@@ -21,6 +21,16 @@ public sealed record BackupImportResult(int Facts, int Assets, BackupFormat Form
 public sealed record EpgRefreshResult(int Channels, int Programmes);
 
 /// <summary>
+/// The repository is private, so the anonymous GitHub Releases endpoint is not usable.
+/// Flip <see cref="UpdatesEnabled"/> to true if the repository becomes public.
+/// </summary>
+public static class UpdateDistribution
+{
+    public static readonly bool UpdatesEnabled = false;
+    public const string ReleasesPageUrl = "https://github.com/ruievmonteiro/OwnTV.Windows/releases";
+}
+
+/// <summary>
 /// Composition root for the desktop app. Handlers are wired here and nowhere else,
 /// so view models never construct infrastructure types.
 /// </summary>

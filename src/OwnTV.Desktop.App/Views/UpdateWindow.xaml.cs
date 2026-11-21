@@ -16,6 +16,19 @@ public partial class UpdateWindow : Window
         _services = services;
         InitializeComponent();
         CurrentVersionText.Text = _services.CurrentVersion;
+        PageButton.IsEnabled = true;
+        AutoCheckBox.Visibility = UpdateDistribution.UpdatesEnabled
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        if (!UpdateDistribution.UpdatesEnabled)
+        {
+            StatusText.Text = "As atualizações automáticas não estão disponíveis nesta instalação privada.";
+            LatestVersionText.Text = "—";
+            NotesBox.Text = "Abre a página de releases no GitHub para ver as versões e transferir o ZIP portátil.";
+            return;
+        }
+
         AutoCheckBox.IsChecked = _services.UpdateSettings.AutoCheckEnabled;
         _ready = true;
         Loaded += async (_, _) => await RefreshAsync();
@@ -93,14 +106,13 @@ public partial class UpdateWindow : Window
 
     private void OnOpenPage(object sender, RoutedEventArgs e)
     {
-        if (_info is null || string.IsNullOrWhiteSpace(_info.PageUrl))
-        {
-            return;
-        }
+        var url = string.IsNullOrWhiteSpace(_info?.PageUrl)
+            ? UpdateDistribution.ReleasesPageUrl
+            : _info!.PageUrl;
 
         try
         {
-            AppServices.OpenFile(_info.PageUrl);
+            AppServices.OpenFile(url);
         }
         catch (Exception ex)
         {
