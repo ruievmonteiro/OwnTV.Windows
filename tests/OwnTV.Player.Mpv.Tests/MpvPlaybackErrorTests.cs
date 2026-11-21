@@ -14,19 +14,18 @@ public class MpvPlaybackErrorTests
     [Fact]
     public void FromEndFile_ReportsErrorReason()
     {
-        var message = MpvPlaybackError.FromEndFile(4, 0);
-
-        Assert.NotNull(message);
-        Assert.Contains("Falha no stream", message);
+        Assert.Equal(MpvPlaybackError.NoVideo, MpvPlaybackError.FromEndFile(4, 0));
     }
 
     [Fact]
-    public void FromEndFile_ReportsMpvErrorCode()
+    public void FromEndFile_ReportsKnownMpvErrorCode()
     {
-        var message = MpvPlaybackError.FromEndFile(4, -5);
+        Assert.Equal(MpvPlaybackError.Format, MpvPlaybackError.FromEndFile(4, -5));
+    }
 
-        Assert.NotNull(message);
-        Assert.StartsWith("Falha no stream:", message);
-        Assert.DoesNotContain("erro mpv -5", message);
+    [Fact]
+    public void FromEndFile_ReportsUnknownMpvErrorCode()
+    {
+        Assert.Equal("mpv.-999", MpvPlaybackError.FromEndFile(4, -999));
     }
 }

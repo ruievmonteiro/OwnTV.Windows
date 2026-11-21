@@ -1,6 +1,7 @@
 using System.Windows;
 using OwnTV.Core.Ports;
 using OwnTV.Core.Updates;
+using OwnTV.Desktop.App.Localization;
 
 namespace OwnTV.Desktop.App.Views;
 
@@ -10,6 +11,10 @@ public partial class UpdateWindow : Window
     private readonly AppServices _services;
     private UpdateInfo? _info;
     private bool _ready;
+    private bool _disabled;
+    private Func<string> _status = null!;
+
+    private static TranslationSource T => TranslationSource.Instance;
 
     public UpdateWindow(AppServices services)
     {
@@ -17,60 +22,82 @@ public partial class UpdateWindow : Window
         InitializeComponent();
         CurrentVersionText.Text = _services.CurrentVersion;
         PageButton.IsEnabled = true;
-        AutoCheckBox.Visibility = UpdateDistribution.UpdatesEnabled
-            ? Visibility.Visible
-            : Visibility.Collapsed;
 
-        if (!UpdateDistribution.UpdatesEnabled)
+        if (UpdateDistribution.UpdatesEnabled)
         {
-            StatusText.Text = "As atualizações automáticas não estão disponíveis nesta instalação privada.";
+            AutoCheckBox.IsChecked = _services.UpdateSettings.AutoCheckEnabled;
+            _ready = true;
+            SetStatus(() => T.Get("Update.Checking"));
+            Loaded += async (_, _) => await RefreshAsync();
+        }
+        else
+        {
+            _disabled = true;
+            AutoCheckBox.Visibility = Visibility.Collapsed;
             LatestVersionText.Text = "—";
-            NotesBox.Text = "Abre a página de releases no GitHub para ver as versões e transferir o ZIP portátil.";
-            return;
+            NotesBox.Text = T.Get("Update.NoReleasesHint");
+            SetStatus(() => T.Get("Update.Disabled"));
         }
 
-        AutoCheckBox.IsChecked = _services.UpdateSettings.AutoCheckEnabled;
-        _ready = true;
-        Loaded += async (_, _) => await RefreshAsync();
+        Closed += OnClosed;
+        T.LanguageChanged += OnLanguageChanged;
     }
+
+    private void SetStatus(Func<string> message)
+    {
+        _status = message;
+        StatusText.Text = message();
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        StatusText.Text = _status();
+        if (_disabled)
+        {
+            NotesBox.Text = T.Get("Update.NoReleasesHint");
+        }
+    }
+
+    private void OnClosed(object? sender, EventArgs e) => T.LanguageChanged -= OnLanguageChanged;
 
     private async Task RefreshAsync()
     {
-        StatusText.Text = "A verificar atualizações…";
+        SetStatus(() => T.Get("Update.Checking"));
         try
         {
             _info = await Task.Run(() => _services.GetLatestReleaseAsync()).ConfigureAwait(true);
             if (_info is null)
             {
-                StatusText.Text = "Ainda não há versões publicadas neste repositório.";
+                SetStatus(() => T.Get("Update.NoPublished"));
                 return;
             }
 
             LatestVersionText.Text = _info.Version;
             NotesBox.Text = string.IsNullOrWhiteSpace(_info.Notes)
-                ? "Sem notas de versão."
+                ? T.Get("Update.NoNotes")
                 : _info.Notes;
 
             if (!_services.IsUpdateAvailable(_info))
             {
-                StatusText.Text = string.Equals(
+                var skipped = string.Equals(
                     UpdateVersion.Normalize(_info.Version),
                     _services.UpdateSettings.SkippedVersion,
-                    StringComparison.OrdinalIgnoreCase)
-                    ? $"Versão {_info.Version} ignorada. Estás na {_services.CurrentVersion}."
-                    : $"Já tens a versão mais recente ({_services.CurrentVersion}).";
+                    StringComparison.OrdinalIgnoreCase);
+                SetStatus(skipped
+                    ? () => T.Get("Update.Skipped", _info!.Version, _services.CurrentVersion)
+                    : () => T.Get("Update.UpToDate", _services.CurrentVersion));
                 return;
             }
 
-            StatusText.Text = $"Nova versão disponível: {_info.Version}.";
+            SetStatus(() => T.Get("Update.NewVersion", _info!.Version));
             DownloadButton.IsEnabled = _info.Assets.Count > 0;
             PageButton.IsEnabled = !string.IsNullOrWhiteSpace(_info.PageUrl);
             SkipButton.IsEnabled = true;
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao verificar atualizações", ex);
-            StatusText.Text = $"Falha ao verificar atualizações: {ex.Message}";
+            AppLogger.Log("Failed to check for updates", ex);
+            SetStatus(() => T.Get("Update.CheckFailed", ex.Message));
         }
     }
 
@@ -89,13 +116,13 @@ public partial class UpdateWindow : Window
         try
         {
             var path = await Task.Run(() => _services.DownloadUpdateAsync(_info, progress)).ConfigureAwait(true);
-            StatusText.Text = $"Transferido para {path}.";
+            SetStatus(() => T.Get("Update.Downloaded", path));
             AppServices.OpenFile(path);
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao transferir atualização", ex);
-            StatusText.Text = $"Falha ao transferir: {ex.Message}";
+            AppLogger.Log("Failed to download update", ex);
+            SetStatus(() => T.Get("Update.DownloadFailed", ex.Message));
         }
         finally
         {
@@ -116,8 +143,8 @@ public partial class UpdateWindow : Window
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao abrir página da versão", ex);
-            StatusText.Text = $"Falha ao abrir a página: {ex.Message}";
+            AppLogger.Log("Failed to open the release page", ex);
+            SetStatus(() => T.Get("Update.PageFailed", ex.Message));
         }
     }
 
@@ -135,8 +162,8 @@ public partial class UpdateWindow : Window
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao ignorar versão", ex);
-            StatusText.Text = $"Falha ao ignorar versão: {ex.Message}";
+            AppLogger.Log("Failed to skip version", ex);
+            SetStatus(() => T.Get("Update.SkipFailed", ex.Message));
         }
     }
 
@@ -153,8 +180,8 @@ public partial class UpdateWindow : Window
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao guardar preferência de atualizações", ex);
-            StatusText.Text = $"Falha ao guardar preferência: {ex.Message}";
+            AppLogger.Log("Failed to save update preference", ex);
+            SetStatus(() => T.Get("Update.PrefFailed", ex.Message));
         }
     }
 

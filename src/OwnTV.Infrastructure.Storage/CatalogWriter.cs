@@ -116,7 +116,7 @@ public sealed class CatalogWriter(StorageDatabase database)
         await using (var find = connection.CreateCommand())
         {
             find.CommandText = """
-                SELECT id, import_origin, category_regex FROM sources
+                SELECT id, import_origin FROM sources
                 WHERE kind = $kind
                   AND (($url IS NOT NULL AND url = $url) OR ($url IS NULL AND url IS NULL AND name = $name))
                 ORDER BY id
@@ -131,7 +131,6 @@ public sealed class CatalogWriter(StorageDatabase database)
             {
                 var id = reader.GetInt64(0);
                 var origin = reader.IsDBNull(1) ? null : reader.GetString(1);
-                var regex = reader.GetString(2);
                 await reader.DisposeAsync().ConfigureAwait(false);
 
                 var resolvedOrigin = string.IsNullOrWhiteSpace(descriptor.ImportOrigin)
@@ -156,8 +155,7 @@ public sealed class CatalogWriter(StorageDatabase database)
                     descriptor.Kind,
                     descriptor.Url,
                     DateTimeOffset.FromUnixTimeMilliseconds(nowMs),
-                    resolvedOrigin,
-                    regex);
+                    resolvedOrigin);
             }
         }
 

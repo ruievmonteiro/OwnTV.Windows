@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using OwnTV.Core.Ports;
+using OwnTV.Desktop.App.Localization;
 using OwnTV.Desktop.App.Views;
 using OwnTV.Infrastructure.Storage;
 using WpfApplication = System.Windows.Application;
@@ -13,6 +14,8 @@ public partial class App : WpfApplication
 {
     private static AppServices? _services;
     private static TrayController? _tray;
+
+    private static TranslationSource T => TranslationSource.Instance;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -34,7 +37,7 @@ public partial class App : WpfApplication
         {
             AppLogger.Log("Falha ao migrar a base de dados", ex);
             MessageBox.Show(
-                $"Não foi possível preparar a base de dados:\n\n{ex.Message}",
+                T.Get("App.DatabaseError", ex.Message),
                 "OwnTV",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
@@ -105,8 +108,8 @@ public partial class App : WpfApplication
             if (info is not null && services.IsUpdateAvailable(info))
             {
                 _tray?.ShowBalloon(
-                    "Atualização disponível",
-                    $"OwnTV {info.Version} · Ajuda → Verificar atualizações.");
+                    T.Get("Tray.UpdateTitle"),
+                    T.Get("Tray.UpdateBody", info.Version));
             }
         }
         catch (Exception ex)
@@ -121,7 +124,7 @@ public partial class App : WpfApplication
     {
         AppLogger.Log("Exceção não tratada na interface", e.Exception);
         MessageBox.Show(
-            $"Ocorreu um erro inesperado:\n\n{e.Exception.Message}",
+            T.Get("App.UnexpectedError", e.Exception.Message),
             "OwnTV",
             MessageBoxButton.OK,
             MessageBoxImage.Error);

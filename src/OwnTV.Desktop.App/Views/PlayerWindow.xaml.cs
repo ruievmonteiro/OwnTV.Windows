@@ -8,6 +8,7 @@ using OwnTV.Application.Ports;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Interop;
+using OwnTV.Desktop.App.Localization;
 using OwnTV.Player.Mpv;
 
 namespace OwnTV.Desktop.App.Views;
@@ -44,6 +45,25 @@ public partial class PlayerWindow : Window
     private double _restoreWidth;
     private double _restoreHeight;
     private string? _reportedError;
+    private Func<string> _status = null!;
+
+    private static TranslationSource T => TranslationSource.Instance;
+
+    private static string LocalizePlaybackError(string? error) => error switch
+    {
+        null => string.Empty,
+        MpvPlaybackError.NoVideo => T.Get("Error.StreamNoVideo"),
+        MpvPlaybackError.Open => T.Get("Error.StreamOpen"),
+        MpvPlaybackError.Read => T.Get("Error.StreamRead"),
+        MpvPlaybackError.Format => T.Get("Error.StreamFormat"),
+        MpvPlaybackError.Load => T.Get("Error.StreamLoad"),
+        MpvPlaybackError.NoData => T.Get("Error.StreamNoData"),
+        MpvPlaybackError.Unsupported => T.Get("Error.StreamUnsupported"),
+        MpvPlaybackError.Network => T.Get("Error.StreamNetwork"),
+        _ when error.StartsWith(MpvPlaybackError.MpvPrefix, StringComparison.Ordinal) =>
+            T.Get("Error.StreamMpv", error[MpvPlaybackError.MpvPrefix.Length..]),
+        _ => error
+    };
 
     public PlayerWindow(
         Channel channel,
@@ -83,6 +103,8 @@ public partial class PlayerWindow : Window
         _overlayPreferences = overlayPreferences ?? OverlayPreferences.Default;
         InitializeComponent();
 
+        _status = () => T.Get("Player.Connecting");
+        T.LanguageChanged += OnLanguageChanged;
         Title = title;
         ChannelTitle.Text = title;
         ChannelLogo.SetRequest(ChannelLogoImage, new LogoRequest(logoUrl, title));
@@ -261,7 +283,7 @@ public partial class PlayerWindow : Window
 
     private void SetFullscreenButton()
     {
-        var label = _fullscreen ? "Sair do ecrã inteiro" : "Ecrã inteiro";
+        var label = T.Get(_fullscreen ? "Player.ExitFullscreen" : "Player.Fullscreen");
         FullscreenButton.ToolTip = label;
         AutomationProperties.SetName(FullscreenButton, label);
     }
@@ -320,9 +342,15 @@ public partial class PlayerWindow : Window
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao iniciar reprodução", ex);
-            PlaybackStatus.Text = $"Erro: {ex.Message}";
-            MessageBox.Show(this, ex.Message, "Falha de reprodução", MessageBoxButton.OK, MessageBoxImage.Error);
+            var message = T.Get("Common.Error", ex.Message);
+            AppLogger.Log(message, ex);
+            SetStatus(() => message);
+            MessageBox.Show(
+                this,
+                ex.Message,
+                T.Get("Main.PlaybackErrorTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
             _stopped = true;
             SetPlaybackButton();
         }
@@ -333,7 +361,7 @@ public partial class PlayerWindow : Window
         _stopped = false;
         _reportedError = null;
         SetPlaybackButton();
-        PlaybackStatus.Text = "A ligar…";
+        SetStatus(() => T.Get("Player.Connecting"));
 
         if (_needsFreshPlayback && _refreshPlayback is not null)
         {
@@ -365,8 +393,9 @@ public partial class PlayerWindow : Window
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao controlar reprodução", ex);
-            PlaybackStatus.Text = $"Erro: {ex.Message}";
+            var message = T.Get("Common.Error", ex.Message);
+            AppLogger.Log(message, ex);
+            SetStatus(() => message);
             if (wasStopped)
             {
                 _stopped = true;
@@ -384,12 +413,13 @@ public partial class PlayerWindow : Window
             _needsFreshPlayback = true;
             _paused = false;
             SetPlaybackButton();
-            PlaybackStatus.Text = "Parado.";
+            SetStatus(() => T.Get("Player.Stopped"));
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao parar", ex);
-            PlaybackStatus.Text = $"Erro: {ex.Message}";
+            var message = T.Get("Common.Error", ex.Message);
+            AppLogger.Log(message, ex);
+            SetStatus(() => message);
         }
     }
 
@@ -422,15 +452,18 @@ public partial class PlayerWindow : Window
                     _reportedError = state.Error;
                 }
 
-                PlaybackStatus.Text = $"Erro: {state.Error}";
+                var message = T.Get("Common.Error", LocalizePlaybackError(state.Error));
+                SetStatus(() => message);
             }
             else if (state.Duration <= TimeSpan.Zero)
             {
-                PlaybackStatus.Text = state.IsPlaying ? "Em direto" : "Em direto · parado";
+                SetStatus(() => T.Get(state.IsPlaying ? "Player.Live" : "Player.LiveStopped"));
             }
             else
             {
-                PlaybackStatus.Text = $"{state.Position:hh\\:mm\\:ss} / {state.Duration:hh\\:mm\\:ss}";
+                var position = state.Position;
+                var duration = state.Duration;
+                SetStatus(() => $"{position:hh\\:mm\\:ss} / {duration:hh\\:mm\\:ss}");
             }
 
             if (_paused != state.IsPaused)
@@ -448,22 +481,40 @@ public partial class PlayerWindow : Window
         if (_stopped)
         {
             icon = FindResource("PlayIcon");
-            label = "Reproduzir";
+            label = T.Get("Player.Play");
         }
         else if (_paused)
         {
             icon = FindResource("PlayIcon");
-            label = "Continuar";
+            label = T.Get("Player.Resume");
         }
         else
         {
             icon = FindResource("PauseIcon");
-            label = "Pausa";
+            label = T.Get("Player.Pause");
         }
 
         PauseButton.Content = icon;
         PauseButton.ToolTip = label;
         AutomationProperties.SetName(PauseButton, label);
+    }
+
+    private void SetStatus(Func<string> message)
+    {
+        _status = message;
+        PlaybackStatus.Text = message();
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        PlaybackStatus.Text = _status();
+        if (_reportedError is not null)
+        {
+            PlaybackStatus.Text = T.Get("Common.Error", LocalizePlaybackError(_reportedError));
+        }
+
+        SetFullscreenButton();
+        SetPlaybackButton();
     }
 
     /// <summary>Shows the player above its owner instead of leaving it in the background.</summary>
@@ -480,6 +531,7 @@ public partial class PlayerWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        T.LanguageChanged -= OnLanguageChanged;
         _overlayIdleTimer.Stop();
         _mousePollTimer.Stop();
         _clockTimer.Stop();

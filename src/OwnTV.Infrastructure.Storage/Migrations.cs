@@ -140,6 +140,13 @@ internal static class Migrations
             """
             ALTER TABLE sources ADD COLUMN import_origin TEXT;
             ALTER TABLE sources ADD COLUMN category_regex TEXT NOT NULL DEFAULT '';
+            """),
+
+        new(
+            6,
+            "sources: category filter is global, not per provider",
+            """
+            ALTER TABLE sources DROP COLUMN category_regex;
             """)
     ];
 }

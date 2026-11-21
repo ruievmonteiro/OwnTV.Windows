@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
+using OwnTV.Desktop.App.Localization;
 using GuideRequest = OwnTV.Core.Ports.GuideWindow;
 
 namespace OwnTV.Desktop.App.Views;
@@ -13,12 +14,18 @@ public partial class GuideWindow : Window
     private EpgSettings _settings = new(null, null);
     private CancellationTokenSource? _refreshCts;
 
+    private static TranslationSource T => TranslationSource.Instance;
+
     public GuideWindow(AppServices services)
     {
         _services = services;
         InitializeComponent();
+
+        StatusText.Text = T.Get("Common.Ready");
         Loaded += OnLoaded;
+        Closed += OnClosed;
         ChannelCombo.SelectionChanged += async (_, _) => await LoadProgrammesAsync();
+        T.LanguageChanged += OnLanguageChanged;
     }
 
     private sealed record ProgrammeItem(
@@ -46,7 +53,7 @@ public partial class GuideWindow : Window
         ChannelCombo.ItemsSource = keys;
         if (keys.Count == 0)
         {
-            StatusText.Text = "Importa uma playlist com tvg-id para ver a programação.";
+            StatusText.Text = T.Get("Guide.NoPlaylist");
             return;
         }
 
@@ -80,21 +87,22 @@ public partial class GuideWindow : Window
                     $"{programme.StartUtc.ToLocalTime():HH:mm}–{programme.EndUtc.ToLocalTime():HH:mm}",
                     programme.Title,
                     programme.Description,
-                    programme.CatchupUrl is null ? string.Empty : "catch-up"));
+                    programme.CatchupUrl is null ? string.Empty : T.Get("Guide.Catchup")));
             }
 
             ProgrammeList.ItemsSource = items;
             var updated = _lastUpdated is null
-                ? "guia ainda não atualizado"
-                : $"guia atualizado a {_lastUpdated.Value.ToLocalTime():dd/MM HH:mm}";
+                ? T.Get("Guide.NeverUpdated")
+                : T.Get("Guide.UpdatedAt", _lastUpdated.Value.ToLocalTime());
+            var channel = key ?? T.Get("Guide.AllChannels");
             StatusText.Text = items.Count == 0
-                ? $"Sem programas para {key ?? "todos os canais"} a {from:dd/MM/yyyy} · {updated}."
-                : $"{items.Count} programa(s) · {key ?? "todos os canais"} · {from:dd/MM/yyyy} · {updated}.";
+                ? T.Get("Guide.NoProgrammes", channel, from, updated)
+                : T.Get("Guide.Programmes", items.Count, channel, from, updated);
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao carregar guia", ex);
-            StatusText.Text = $"Falha ao carregar guia: {ex.Message}";
+            AppLogger.Log("Failed to load guide", ex);
+            StatusText.Text = T.Get("Guide.LoadFailed", ex.Message);
         }
     }
 
@@ -102,7 +110,7 @@ public partial class GuideWindow : Window
     {
         if (_refreshCts is not null)
         {
-            StatusText.Text = "A cancelar…";
+            StatusText.Text = T.Get("Common.Cancelling");
             _refreshCts.Cancel();
             return;
         }
@@ -110,21 +118,21 @@ public partial class GuideWindow : Window
         var settings = CurrentSettings();
         if (string.IsNullOrWhiteSpace(settings.PortalUrl))
         {
-            StatusText.Text = "Indica o endereço do portal Stalker na configuração antes de atualizar.";
+            StatusText.Text = T.Get("Guide.PortalAddressRequired");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(settings.Mac))
         {
-            StatusText.Text = "Indica o MAC do portal Stalker na configuração antes de atualizar.";
+            StatusText.Text = T.Get("Guide.PortalMacRequired");
             return;
         }
 
         using var cts = new CancellationTokenSource();
         _refreshCts = cts;
-        RefreshButton.Content = "Cancelar";
+        RefreshButton.Content = T.Get("Common.Cancel");
         var progress = new Progress<EpgFetchProgress>(value =>
-            StatusText.Text = $"A atualizar do Stalker… {value.Completed:N0}/{value.Total:N0}");
+            StatusText.Text = T.Get("Guide.Refreshing", value.Completed, value.Total));
         try
         {
             var result = await Task.Run(
@@ -132,21 +140,21 @@ public partial class GuideWindow : Window
                 cts.Token);
             _lastUpdated = await _services.EpgStore.LastUpdatedAsync();
             await LoadProgrammesAsync();
-            StatusText.Text = $"Atualizado: {result.Programmes} programa(s) de {result.Channels} canal(is).";
+            StatusText.Text = T.Get("Guide.Refreshed", result.Programmes, result.Channels);
         }
         catch (OperationCanceledException)
         {
-            StatusText.Text = "Atualização cancelada.";
+            StatusText.Text = T.Get("Guide.RefreshCancelled");
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao atualizar EPG", ex);
-            StatusText.Text = $"Falha na atualização: {ex.Message}";
+            AppLogger.Log("Failed to refresh EPG", ex);
+            StatusText.Text = T.Get("Guide.RefreshFailed", ex.Message);
         }
         finally
         {
             _refreshCts = null;
-            RefreshButton.Content = "Atualizar do Stalker";
+            RefreshButton.Content = T.Get("Guide.Refresh");
         }
     }
 
@@ -170,12 +178,12 @@ public partial class GuideWindow : Window
         try
         {
             await _services.SaveEpgSettingsAsync(CurrentSettings());
-            StatusText.Text = "Configuração do portal guardada.";
+            StatusText.Text = T.Get("Guide.PortalSaved");
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao guardar configuração do portal", ex);
-            StatusText.Text = $"Falha ao guardar configuração: {ex.Message}";
+            AppLogger.Log("Failed to save portal settings", ex);
+            StatusText.Text = T.Get("Guide.PortalSaveFailed", ex.Message);
         }
     }
 
@@ -184,30 +192,29 @@ public partial class GuideWindow : Window
         var settings = CurrentSettings();
         if (string.IsNullOrWhiteSpace(settings.PortalUrl))
         {
-            StatusText.Text = "Indica o endereço do portal Stalker na configuração antes de importar.";
+            StatusText.Text = T.Get("Guide.ImportAddressRequired");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(settings.Mac))
         {
-            StatusText.Text = "Indica o MAC do portal Stalker na configuração antes de importar.";
+            StatusText.Text = T.Get("Guide.ImportMacRequired");
             return;
         }
 
-        StatusText.Text = "A importar canais do Stalker…";
+        StatusText.Text = T.Get("Guide.Importing");
         IsEnabled = false;
         try
         {
             await _services.SaveEpgSettingsAsync(CurrentSettings());
             var result = await Task.Run(
                 () => _services.ImportStalkerChannelsAsync("Stalker", CancellationToken.None));
-            StatusText.Text =
-                $"Importados {result.Channels} canais e {result.Categories} categorias do Stalker.";
+            StatusText.Text = T.Get("Guide.Imported", result.Channels, result.Categories);
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao importar canais do Stalker a partir do guia", ex);
-            StatusText.Text = $"Falha ao importar canais: {ex.Message}";
+            AppLogger.Log("Failed to import Stalker channels from the guide", ex);
+            StatusText.Text = T.Get("Guide.ImportFailed", ex.Message);
         }
         finally
         {
@@ -224,7 +231,7 @@ public partial class GuideWindow : Window
 
         if (item.Programme.CatchupUrl is null)
         {
-            StatusText.Text = "Este programa não tem URL de catch-up.";
+            StatusText.Text = T.Get("Guide.NoCatchup");
             return;
         }
 
@@ -237,4 +244,15 @@ public partial class GuideWindow : Window
         };
         player.ShowForeground();
     }
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        RefreshButton.Content = T.Get(_refreshCts is null ? "Guide.Refresh" : "Common.Cancel");
+        if (IsLoaded)
+        {
+            _ = LoadProgrammesAsync();
+        }
+    }
+
+    private void OnClosed(object? sender, EventArgs e) => T.LanguageChanged -= OnLanguageChanged;
 }

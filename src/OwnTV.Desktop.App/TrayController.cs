@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 using OwnTV.Application;
+using OwnTV.Desktop.App.Localization;
 using OwnTV.Desktop.App.Views;
 
 namespace OwnTV.Desktop.App;
@@ -10,11 +11,18 @@ public sealed class TrayController : IDisposable
 {
     private readonly AppServices _services;
     private readonly NotifyIcon _icon;
+    private readonly ToolStripMenuItem _openItem;
+    private readonly ToolStripMenuItem _syncItem;
+    private readonly ToolStripMenuItem _pairItem;
+    private readonly ToolStripMenuItem _releasesItem;
     private readonly ToolStripMenuItem _autoSync;
+    private readonly ToolStripMenuItem _exitItem;
     private readonly Action _showWindow;
     private readonly Action _showUpdates;
     private readonly Action _exit;
     private IDisposable? _statusSubscription;
+
+    private static TranslationSource T => TranslationSource.Instance;
 
     public TrayController(AppServices services, Action showWindow, Action showUpdates, Action exit)
     {
@@ -30,20 +38,26 @@ public sealed class TrayController : IDisposable
             Visible = true
         };
 
-        var menu = new ContextMenuStrip();
-        menu.Items.Add("Abrir OwnTV", null, (_, _) => _showWindow());
-        menu.Items.Add("Sincronizar agora", null, async (_, _) => await SyncNowAsync());
-        menu.Items.Add("Emparelhar…", null, (_, _) => ShowPairWindow());
-        menu.Items.Add("Abrir página de versões…", null, (_, _) => _showUpdates());
-        _autoSync = new ToolStripMenuItem("Auto-sync")
+        _openItem = new ToolStripMenuItem(T.Get("Tray.Open"), null, (_, _) => _showWindow());
+        _syncItem = new ToolStripMenuItem(T.Get("Tray.SyncNow"), null, async (_, _) => await SyncNowAsync());
+        _pairItem = new ToolStripMenuItem(T.Get("Tray.Pair"), null, (_, _) => ShowPairWindow());
+        _releasesItem = new ToolStripMenuItem(T.Get("Tray.Releases"), null, (_, _) => _showUpdates());
+        _autoSync = new ToolStripMenuItem(T.Get("Menu.AutoSync"))
         {
             CheckOnClick = true,
             Checked = services.Preferences.AutoSyncEnabled
         };
         _autoSync.CheckedChanged += async (_, _) => await ToggleAutoSyncAsync();
+        _exitItem = new ToolStripMenuItem(T.Get("Tray.Exit"), null, (_, _) => _exit());
+
+        var menu = new ContextMenuStrip();
+        menu.Items.Add(_openItem);
+        menu.Items.Add(_syncItem);
+        menu.Items.Add(_pairItem);
+        menu.Items.Add(_releasesItem);
         menu.Items.Add(_autoSync);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Sair", null, (_, _) => _exit());
+        menu.Items.Add(_exitItem);
 
         _icon.ContextMenuStrip = menu;
         _icon.DoubleClick += (_, _) => _showWindow();
@@ -53,6 +67,18 @@ public sealed class TrayController : IDisposable
             var text = $"OwnTV · {status.Stage}";
             _icon.Text = text.Length > 63 ? text[..63] : text;
         });
+
+        T.LanguageChanged += OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        _openItem.Text = T.Get("Tray.Open");
+        _syncItem.Text = T.Get("Tray.SyncNow");
+        _pairItem.Text = T.Get("Tray.Pair");
+        _releasesItem.Text = T.Get("Tray.Releases");
+        _autoSync.Text = T.Get("Menu.AutoSync");
+        _exitItem.Text = T.Get("Tray.Exit");
     }
 
     private async Task SyncNowAsync()
@@ -61,14 +87,14 @@ public sealed class TrayController : IDisposable
         {
             var report = await _services.RunSyncAsync();
             ShowBalloon(
-                report.Success ? "Sincronização concluída" : "Falha na sincronização",
+                report.Success ? T.Get("Tray.SyncDone") : T.Get("Tray.SyncFailed"),
                 report.Success
-                    ? $"{report.AppliedChanges} alterações · {report.Conflicts} conflitos"
-                    : report.Error ?? "Erro desconhecido");
+                    ? T.Get("Tray.Changes", report.AppliedChanges, report.Conflicts)
+                    : report.Error ?? T.Get("Common.UnknownError"));
         }
         catch (Exception ex)
         {
-            ShowBalloon("Falha na sincronização", ex.Message);
+            ShowBalloon(T.Get("Tray.SyncFailed"), ex.Message);
         }
     }
 
@@ -82,7 +108,7 @@ public sealed class TrayController : IDisposable
         }
         catch (Exception ex)
         {
-            ShowBalloon("Auto-sync", ex.Message);
+            ShowBalloon(T.Get("Menu.AutoSync"), ex.Message);
         }
     }
 
@@ -94,6 +120,7 @@ public sealed class TrayController : IDisposable
 
     public void Dispose()
     {
+        T.LanguageChanged -= OnLanguageChanged;
         _statusSubscription?.Dispose();
         _statusSubscription = null;
         _icon.Visible = false;

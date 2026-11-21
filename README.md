@@ -13,6 +13,7 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 | M4 | EPG / catch-up (Stalker XMLTV) | done |
 | M4.1 | Stalker live channels + stream resolution | done |
 | M5 | Polish, installer, updates | done (portable ZIP; updates disabled for private repo) |
+| M6 | Global category REGEX, source re-sync, PT-PT/EN-US UI | done |
 
 ## Layout
 
@@ -53,14 +54,21 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 .\src\OwnTV.Desktop.App\bin\Debug\net10.0-windows\OwnTV.Desktop.App.exe
 ```
 
-- **Ficheiro → Importar M3U…** imports a playlist. The dialog has an optional **Provider** field: type a URL or a custom name; when empty the file name is used. Re-importing the same provider replaces its channels.
 - **Guia → Programação (EPG)…** opens the cached guide; double-click a programme with a catch-up URL to play it.
+- **Configurações → Fontes** lists every catalog source. **Re-sincronizar** re-imports one source in place from its saved M3U file/URL or Stalker portal; hidden categories are never deleted.
+- **Configurações → Geral** selects **Português (PT-PT)** or **English (EN-US)**. The choice is saved and applied immediately to open windows and the tray.
 - **Ficheiro → Importar canais do Stalker…** loads the portal channel list into the catalog. The dialog also accepts an optional provider name; when empty the portal URL is used. Double-click a live channel to resolve its stream and play it. The dialog can also clear every existing channel first. **Ficheiro → Limpar canais existentes…** does the same without importing.
 - **Ferramentas → playlist sintética (50 mil)** seeds a deterministic 50k catalog for the virtualization gate.
 - **Ferramentas → Spike M0** opens the raw libmpv embedding harness.
 - The catalog is a **Provider → Category → Channel** tree. Providers are the labels chosen at import; categories come from the playlist groups (`group-title`, or the portal category list). Search filters channel names and keeps the surrounding tree.
 - Double-click a channel leaf to play it in a separate mpv window.
 - Closing the window hides the app in the system tray; auto-sync keeps running there. Use **Sair** in the tray menu to exit.
+
+## Source filters (M6)
+
+- Category visibility is global: **Configurações → Fontes** has one REGEX applied to every provider, with an optional **mostrar categorias ocultas** override. The previous per-source REGEX was removed.
+- Matching categories are excluded from catalog queries and EPG key resolution, not deleted, so switching the filter back restores them.
+- The test button reports how many of the currently catalogued categories match the pattern without changing saved preferences.
 
 ## Local Sync (M2)
 
@@ -98,7 +106,7 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 
 - Channel logos from `tvg-logo` (M3U) and the portal list (Stalker, including relative URLs) are shown in the catalog tree and player overlay. They are downloaded lazily for visible rows only and cached under `data/logos` (or `%LOCALAPPDATA%\OwnTV\logos`); failures and missing logos fall back to a deterministic monogram. Logos are **not** included in `.own` backups or sync payloads.
 - The player window has icon buttons for **Pausa/Continuar**, **Parar**, **Fechar** and a speaker icon with a volume slider (0–150) in a translucent overlay above the video. The overlay stays anchored to the video when the window is moved or resized and auto-hides after 3 seconds of inactivity; moving the mouse brings it back for another 3 seconds. Use the fullscreen button in the overlay (or double-click the video) to toggle fullscreen, and press `Esc` to leave fullscreen or close the player. After **Parar**, the button becomes **Reproduzir** and reloads the same stream. The player is activated on open so it never stays behind the catalog window. Live streams show **Em direto** instead of `00:00:00 / 00:00:00`; VOD/catch-up keeps the position/duration display.
-- libmpv `end_file` errors are mapped to Portuguese messages and shown in the player; `IPlaybackService` now exposes `SetPausedAsync` and `SeekAsync`. Errors and unhandled exceptions are appended to the app data log (`%LOCALAPPDATA%\OwnTV\erros.log`, or `.\data\erros.log` in portable mode) and rotated at 512 KB.
+- libmpv `end_file` errors use stable codes that the WPF player translates to the selected culture; `IPlaybackService` also exposes `SetPausedAsync` and `SeekAsync`. Errors and unhandled exceptions are appended to the app data log (`%LOCALAPPDATA%\OwnTV\erros.log`, or `.\data\erros.log` in portable mode) and rotated at 512 KB.
 - Stalker/playlist/backup imports, channel clearing and EPG refresh show progress overlays and actionable validation messages (missing portal URL/MAC, empty guide, last guide update time).
 
 ## Updates (M5)

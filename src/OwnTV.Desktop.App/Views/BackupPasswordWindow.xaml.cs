@@ -1,16 +1,22 @@
 using System.Windows;
+using OwnTV.Desktop.App.Localization;
 
 namespace OwnTV.Desktop.App.Views;
 
 public partial class BackupPasswordWindow : Window
 {
+    private readonly bool _requirePassword;
+
+    private static TranslationSource T => TranslationSource.Instance;
+
     public BackupPasswordWindow(bool requirePassword, bool allowNoPassword)
     {
+        _requirePassword = requirePassword;
         InitializeComponent();
 
-        PromptText.Text = requirePassword
-            ? "Este backup está encriptado. Introduz a palavra-passe para o ler."
-            : "Podes proteger o backup com uma palavra-passe.";
+        Closed += OnClosed;
+        T.LanguageChanged += OnLanguageChanged;
+        ApplyPrompt();
 
         NoPasswordCheck.Visibility = allowNoPassword ? Visibility.Visible : Visibility.Collapsed;
         NoPasswordCheck.IsChecked = !requirePassword;
@@ -26,6 +32,13 @@ public partial class BackupPasswordWindow : Window
         NoPasswordCheck.Visibility == Visibility.Visible && NoPasswordCheck.IsChecked == true
             ? null
             : PasswordBox.Password;
+
+    private void ApplyPrompt() => PromptText.Text = T.Get(
+        _requirePassword ? "Backup.EncryptedPrompt" : "Backup.OptionalPrompt");
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => ApplyPrompt();
+
+    private void OnClosed(object? sender, EventArgs e) => T.LanguageChanged -= OnLanguageChanged;
 
     private void UpdateOk()
     {

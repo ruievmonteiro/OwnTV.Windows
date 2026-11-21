@@ -1,52 +1,59 @@
 using System.Globalization;
 using System.Windows;
+using OwnTV.Desktop.App.Localization;
 
 namespace OwnTV.Desktop.App.Views;
 
 public partial class PairDeviceWindow : Window
 {
     private readonly AppServices _services;
+    private Action _refreshResult = null!;
+
+    private static TranslationSource T => TranslationSource.Instance;
 
     public PairDeviceWindow(AppServices services)
     {
         _services = services;
         InitializeComponent();
         Closed += OnClosed;
+        T.LanguageChanged += OnLanguageChanged;
+        _refreshResult = () => ResultText.Text = T.Get("Pair.ResultInitial");
+        _refreshResult();
     }
 
     private async void OnDiscover(object sender, RoutedEventArgs e)
     {
-        ResultText.Text = "A procurar dispositivos na rede…";
+        SetResult(() => T.Get("Pair.Discovering"));
         try
         {
             var devices = await _services.DiscoverAsync();
             if (devices.Count == 0)
             {
-                ResultText.Text = "Nenhum dispositivo encontrado. Introduz o endereço manualmente.";
+                SetResult(() => T.Get("Pair.NoDevices"));
                 return;
             }
 
             var first = devices[0];
             AddressBox.Text = first.Endpoint.Address;
-            PortBox.Text = first.Endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            ResultText.Text = $"Encontrado: {first.Name} · {devices.Count} dispositivo(s).";
+            PortBox.Text = first.Endpoint.Port.ToString(CultureInfo.InvariantCulture);
+            SetResult(() => T.Get("Pair.Found", first.Name, devices.Count));
         }
         catch (Exception ex)
         {
-            ResultText.Text = $"Falha na descoberta: {ex.Message}";
+            SetResult(() => T.Get("Pair.DiscoverFailed", ex.Message));
         }
     }
 
     private async void OnPair(object sender, RoutedEventArgs e)
     {
-        ResultText.Text = "A emparelhar…";
+        SetResult(() => T.Get("Pair.Pairing"));
         IsEnabled = false;
 
         try
         {
             if (!int.TryParse(PortBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var port))
             {
-                throw new FormatException("A porta deve ser um número.");
+                throw new FormatException(T.Get("Pair.PortInvalid"));
             }
 
             var info = await _services.PairAsync(
@@ -55,11 +62,11 @@ public partial class PairDeviceWindow : Window
                 PinBox.Text.Trim(),
                 AutoSyncCheck.IsChecked == true);
 
-            ResultText.Text = $"Emparelhado com {info.Name} ({info.AppVersion}). A janela pode ser fechada.";
+            SetResult(() => T.Get("Pair.Paired", info.Name, info.AppVersion));
         }
         catch (Exception ex)
         {
-            ResultText.Text = $"Falha: {ex.Message}";
+            SetResult(() => T.Get("Pair.PairFailed", ex.Message));
         }
         finally
         {
@@ -71,8 +78,16 @@ public partial class PairDeviceWindow : Window
     {
         var pin = _services.BeginPairing();
         LocalPinText.Text = pin;
-        ResultText.Text = "PIN ativo durante 5 minutos. Introduz este PIN no outro dispositivo.";
+        SetResult(() => T.Get("Pair.PinActive"));
     }
 
-    private void OnClosed(object? sender, System.EventArgs e) => _services.EndPairing();
+    private void SetResult(Func<string> message)
+    {
+        _refreshResult = () => ResultText.Text = message();
+        _refreshResult();
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => _refreshResult();
+
+    private void OnClosed(object? sender, System.EventArgs e) => T.LanguageChanged -= OnLanguageChanged;
 }

@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:OwnTV.Desktop.App.Views"
+        xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization"
         Title="OwnTV"
         Width="1200"
         Height="760"
@@ -44,32 +45,47 @@
         <Border DockPanel.Dock="Top" Height="3" Background="{StaticResource AccentBrush}" />
 
         <Menu DockPanel.Dock="Top">
-            <MenuItem Style="{StaticResource TopMenuItem}" Header="_Ficheiro">
-                <MenuItem Header="Importar _M3U…" Click="OnImportPlaylist" />
-                <MenuItem Header="Importar canais do _Stalker…" Click="OnImportStalkerChannels" />
-                <MenuItem Header="_Limpar canais existentes…" Click="OnClearChannels" />
+            <MenuItem Style="{StaticResource TopMenuItem}"
+                      Header="{Binding [Menu.File], Source={x:Static loc:TranslationSource.Instance}}">
+                <MenuItem Header="{Binding [Menu.ImportStalker], Source={x:Static loc:TranslationSource.Instance}}"
+                          Click="OnImportStalkerChannels" />
+                <MenuItem Header="{Binding [Menu.ClearChannels], Source={x:Static loc:TranslationSource.Instance}}"
+                          Click="OnClearChannels" />
                 <Separator />
-                <MenuItem Header="Importar _backup .own…" Click="OnImportBackup" />
-                <MenuItem Header="Exportar _backup .own…" Click="OnExportBackup" />
+                <MenuItem Header="{Binding [Menu.ImportBackup], Source={x:Static loc:TranslationSource.Instance}}"
+                          Click="OnImportBackup" />
+                <MenuItem Header="{Binding [Menu.ExportBackup], Source={x:Static loc:TranslationSource.Instance}}"
+                          Click="OnExportBackup" />
                 <Separator />
-                <MenuItem Header="_Sair" Click="OnExit" />
+                <MenuItem Header="{Binding [Menu.Exit], Source={x:Static loc:TranslationSource.Instance}}"
+                          Click="OnExit" />
             </MenuItem>
-            <MenuItem Style="{StaticResource TopMenuItem}" Header="_Sincronização">
-                <MenuItem Header="_Emparelhar…" Click="OnPairDevice" />
-                <MenuItem Header="_Dispositivos emparelhados…" Click="OnManageDevices" />
-                <MenuItem Header="Sincronizar _agora" Click="OnSyncNow" />
+            <MenuItem Style="{StaticResource TopMenuItem}"
+                      Header="{Binding [Menu.Sync], Source={x:Static loc:TranslationSource.Instance}}">
+                <MenuItem Header="{Binding [Menu.Pair], Source={x:Static loc:TranslationSource.Instance}}"
+                          Click="OnPairDevice" />
+                <MenuItem Header="{Binding [Menu.Devices], Source={x:Static loc:TranslationSource.Instance}}"
+                          Click="OnManageDevices" />
+                <MenuItem Header="{Binding [Menu.SyncNow], Source={x:Static loc:TranslationSource.Instance}}"
+                          Click="OnSyncNow" />
                 <MenuItem x:Name="AutoSyncMenu"
-                          Header="Auto-sync"
+                          Header="{Binding [Menu.AutoSync], Source={x:Static loc:TranslationSource.Instance}}"
                           IsCheckable="True"
                           Click="OnToggleAutoSync" />
             </MenuItem>
-            <MenuItem Style="{StaticResource TopMenuItem}" Header="_Guia">
-                <MenuItem Header="Programação (_EPG)…" Click="OnOpenGuide" />
-                <MenuItem Header="_Configurações…" Click="OnOpenSettings" />
+            <MenuItem Style="{StaticResource TopMenuItem}"
+                      Header="{Binding [Menu.Guide], Source={x:Static loc:TranslationSource.Instance}}">
+                <MenuItem Header="{Binding [Menu.Epg], Source={x:Static loc:TranslationSource.Instance}}"
+                          Click="OnOpenGuide" />
+                <MenuItem Header="{Binding [Menu.Settings], Source={x:Static loc:TranslationSource.Instance}}"
+                          Click="OnOpenSettings" />
             </MenuItem>
-            <MenuItem Style="{StaticResource TopMenuItem}" Header="_Ajuda">
-                <MenuItem Header="Abrir _página de versões…" Click="OnCheckUpdates" />
-                <MenuItem Header="_Acerca do OwnTV…" Click="OnAbout" />
+            <MenuItem Style="{StaticResource TopMenuItem}"
+                      Header="{Binding [Menu.Help], Source={x:Static loc:TranslationSource.Instance}}">
+                <MenuItem Header="{Binding [Menu.Releases], Source={x:Static loc:TranslationSource.Instance}}"
+                          Click="OnCheckUpdates" />
+                <MenuItem Header="{Binding [Menu.About], Source={x:Static loc:TranslationSource.Instance}}"
+                          Click="OnAbout" />
             </MenuItem>
         </Menu>
 
@@ -78,7 +94,6 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <TextBox x:Name="SearchBox"
@@ -86,28 +101,22 @@
                          Grid.Column="0"
                          Height="32"
                          TextChanged="OnSearchChanged"
-                         ToolTip="Pesquisar por nome (ignora maiúsculas e acentos)" />
-
-                <Button Grid.Column="1"
-                        Style="{StaticResource BrandButton}"
-                        Content="Importar M3U…"
-                        Height="32"
-                        Margin="8,0,0,0"
-                        Click="OnImportPlaylist" />
+                         ToolTip="{Binding [Main.SearchToolTip], Source={x:Static loc:TranslationSource.Instance}}" />
 
                 <TextBlock x:Name="CountText"
-                           Grid.Column="2"
+                           Grid.Column="1"
                            Margin="16,0,0,0"
                            VerticalAlignment="Center"
                            FontWeight="SemiBold"
                            Foreground="{StaticResource MutedTextBrush}"
-                           Text="0 canais" />
+                           Text="{Binding [Main.ChannelsCountZero], Source={x:Static loc:TranslationSource.Instance}}" />
             </Grid>
         </Border>
 
         <StatusBar DockPanel.Dock="Bottom">
             <StatusBarItem>
-                <TextBlock x:Name="StatusText" Text="Pronto." />
+                <TextBlock x:Name="StatusText"
+                           Text="{Binding [Common.Ready], Source={x:Static loc:TranslationSource.Instance}}" />
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
                 <TextBlock x:Name="TimingText" Foreground="#666666" />
@@ -130,21 +139,19 @@
 
             <Border x:Name="EmptyState" Background="White" Visibility="Collapsed">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock Text="Ainda não há canais" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                    <TextBlock Margin="0,8,0,0"
-                               FontSize="14"
-                               Foreground="#666666"
+                    <TextBlock Text="{Binding [Main.EmptyTitle], Source={x:Static loc:TranslationSource.Instance}}"
+                               FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <TextBlock Margin="0,8,0,0" FontSize="14" Foreground="#666666"
                                HorizontalAlignment="Center"
-                               Text="Ficheiro → Importar M3U… ou Ferramentas → playlist sintética (50 mil)." />
+                               Text="{Binding [Main.EmptyHint], Source={x:Static loc:TranslationSource.Instance}}" />
                 </StackPanel>
             </Border>
 
-            <Border x:Name="LoadingOverlay"
-                    Background="#CCFFFFFF"
-                    Visibility="Collapsed">
+            <Border x:Name="LoadingOverlay" Background="#CCFFFFFF" Visibility="Collapsed">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                     <ProgressBar IsIndeterminate="True" Width="260" Height="6" />
-                    <TextBlock x:Name="LoadingText" Margin="0,10,0,0" HorizontalAlignment="Center" Text="A carregar…" />
+                    <TextBlock x:Name="LoadingText" Margin="0,10,0,0" HorizontalAlignment="Center"
+                               Text="{Binding [Main.Loading], Source={x:Static loc:TranslationSource.Instance}}" />
                 </StackPanel>
             </Border>
         </Grid>

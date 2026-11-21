@@ -8,6 +8,7 @@ using OwnTV.Backup.Own;
 using OwnTV.Core.Ports;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Updates;
+using OwnTV.Desktop.App.Localization;
 using OwnTV.Infrastructure.Catalog;
 using OwnTV.Infrastructure.Stalker;
 using OwnTV.Infrastructure.Storage;
@@ -49,9 +50,14 @@ public sealed class AppServices : IAsyncDisposable
     private bool _syncStarted;
     private bool _epgRefreshStarted;
 
+    private static TranslationSource T => TranslationSource.Instance;
+
     public AppServices(StorageDatabase database)
     {
         Database = database;
+        LanguageSettingsStore = new SqliteLanguageSettingsStore(database);
+        Language = LanguageSettingsStore.LoadAsync().GetAwaiter().GetResult();
+        T.SetCulture(Language.Culture);
         Channels = new SqliteChannelQuery(database);
         Categories = new SqliteCategoryQuery(database);
         Sources = new SqliteSourceRepository(database);
@@ -114,6 +120,8 @@ public sealed class AppServices : IAsyncDisposable
     public ICatalogStats Stats { get; }
     public IPlaylistImporter Importer { get; }
     public IEpgSettingsStore EpgSettingsStore { get; }
+    public ILanguageSettingsStore LanguageSettingsStore { get; }
+    public LanguageSettings Language { get; private set; }
     public IOverlaySettingsStore OverlaySettingsStore { get; }
     public OverlayPreferences OverlaySettings { get; private set; }
     public ISourceFilterStore SourceFilterStore { get; }
@@ -263,7 +271,7 @@ public sealed class AppServices : IAsyncDisposable
         var options = StalkerEpgOptions.From(settings);
         if (!options.IsConfigured)
         {
-            throw new InvalidOperationException("Configura o endereço do portal Stalker no guia de programação.");
+            throw new InvalidOperationException(T.Get("Error.EpgPortal"));
         }
 
         var keys = await Channels.ListEpgKeysAsync(ct).ConfigureAwait(false);
@@ -356,19 +364,22 @@ public sealed class AppServices : IAsyncDisposable
         OverlaySettings = preferences;
     }
 
+    public async Task SaveLanguageAsync(string culture, CancellationToken ct = default)
+    {
+        var normalized = AppLanguages.Normalize(culture);
+        await LanguageSettingsStore.SaveAsync(new LanguageSettings(normalized), ct).ConfigureAwait(false);
+        Language = new LanguageSettings(normalized);
+        T.SetCulture(normalized);
+    }
+
     public async Task SaveSourceFiltersAsync(
-        IReadOnlyDictionary<long, string> regexBySource,
+        string categoryRegex,
         bool showHiddenCategories,
         CancellationToken ct = default)
     {
         await SourceFilterStore
-            .SaveAsync(new SourceFilterPreferences(showHiddenCategories), ct)
+            .SaveAsync(new SourceFilterPreferences(categoryRegex, showHiddenCategories), ct)
             .ConfigureAwait(false);
-
-        foreach (var (sourceId, regex) in regexBySource)
-        {
-            await Sources.SetCategoryRegexAsync(sourceId, regex, ct).ConfigureAwait(false);
-        }
 
         CatalogChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -377,7 +388,7 @@ public sealed class AppServices : IAsyncDisposable
     public async Task<PlaylistImportResult> ResyncSourceAsync(long sourceId, CancellationToken ct = default)
     {
         var source = await Sources.GetAsync(sourceId, ct).ConfigureAwait(false)
-            ?? throw new InvalidOperationException("A fonte já não existe.");
+            ?? throw new InvalidOperationException(T.Get("Error.SourceMissing"));
 
         if (string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase))
         {
@@ -388,13 +399,13 @@ public sealed class AppServices : IAsyncDisposable
 
         if (!string.Equals(source.Kind, "m3u", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException($"Não é possível re-sincronizar fontes do tipo '{source.Kind}'.");
+            throw new InvalidOperationException(T.Get("Error.SourceKind", source.Kind));
         }
 
         var origin = source.ImportOrigin ?? source.Url;
         if (string.IsNullOrWhiteSpace(origin))
         {
-            throw new InvalidOperationException("Esta fonte não tem o caminho/original da playlist guardado.");
+            throw new InvalidOperationException(T.Get("Error.NoOrigin"));
         }
 
         if (File.Exists(origin))
@@ -429,7 +440,7 @@ public sealed class AppServices : IAsyncDisposable
             return result;
         }
 
-        throw new InvalidOperationException("A playlist original já não está disponível neste caminho ou URL.");
+        throw new InvalidOperationException(T.Get("Error.OriginUnavailable"));
     }
 
     /// <summary>Clears every local channel, category and source while keeping settings and EPG data.</summary>
@@ -445,7 +456,7 @@ public sealed class AppServices : IAsyncDisposable
         var settings = await EpgSettingsStore.LoadAsync(ct).ConfigureAwait(false);
         if (!StalkerEpgOptions.From(settings).IsConfigured)
         {
-            throw new InvalidOperationException("Configura o endereço do portal Stalker antes de importar canais.");
+            throw new InvalidOperationException(T.Get("Error.StalkerImportPortal"));
         }
 
         return await StalkerImporter
@@ -547,7 +558,7 @@ public sealed class AppServices : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(info);
         var asset = info.Assets.Count > 0
             ? info.Assets[0]
-            : throw new InvalidOperationException("Esta versão não tem ficheiro transferível.");
+            : throw new InvalidOperationException(T.Get("Error.NoAsset"));
         return _updateDownloader.DownloadAsync(asset, AppPaths.UpdatesRoot, progress, ct);
     }
 

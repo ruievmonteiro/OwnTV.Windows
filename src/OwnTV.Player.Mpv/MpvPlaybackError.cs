@@ -1,35 +1,45 @@
+using System.Globalization;
+
 namespace OwnTV.Player.Mpv;
 
 /// <summary>
-/// Maps the libmpv <c>end_file</c> event into a user-facing error. Reason 4 is
-/// <c>MPV_END_FILE_REASON_ERROR</c>; a negative error is an mpv error code.
-/// Descriptions are managed so the mapping works without loading the native DLL.
+/// Maps the libmpv <c>end_file</c> event into stable, language-neutral error codes.
+/// Reason 4 is <c>MPV_END_FILE_REASON_ERROR</c>; a negative error is an mpv error code.
+/// The UI translates the returned codes so the player follows the selected culture.
 /// </summary>
 public static class MpvPlaybackError
 {
     private const int ReasonError = 4;
 
+    public const string NoVideo = "stream.no_video";
+    public const string Open = "stream.open";
+    public const string Read = "stream.read";
+    public const string Format = "stream.format";
+    public const string Load = "stream.load";
+    public const string NoData = "stream.no_data";
+    public const string Unsupported = "stream.unsupported";
+    public const string Network = "stream.network";
+    public const string MpvPrefix = "mpv.";
+
     public static string? FromEndFile(int reason, int error)
     {
         if (error < 0)
         {
-            return $"Falha no stream: {Describe(error)}";
+            return Describe(error);
         }
 
-        return reason == ReasonError
-            ? "Falha no stream: o portal não devolveu dados de vídeo."
-            : null;
+        return reason == ReasonError ? NoVideo : null;
     }
 
     private static string Describe(int error) => error switch
     {
-        -2 => "não foi possível abrir o stream",
-        -3 => "falha ao ler dados do stream",
-        -5 => "formato de stream inválido",
-        -15 => "falha ao carregar o stream",
-        -17 => "sem dados de vídeo disponíveis",
-        -19 => "stream não suportado",
-        -21 => "erro de rede ou do portal",
-        _ => $"erro mpv {error}"
+        -2 => Open,
+        -3 => Read,
+        -5 => Format,
+        -15 => Load,
+        -17 => NoData,
+        -19 => Unsupported,
+        -21 => Network,
+        _ => MpvPrefix + error.ToString(CultureInfo.InvariantCulture)
     };
 }

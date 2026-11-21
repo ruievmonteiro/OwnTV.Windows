@@ -1,11 +1,14 @@
 using System.Windows;
 using OwnTV.Core.Ports;
+using OwnTV.Desktop.App.Localization;
 
 namespace OwnTV.Desktop.App.Views;
 
 public partial class SyncDevicesWindow : Window
 {
     private readonly AppServices _services;
+
+    private static TranslationSource T => TranslationSource.Instance;
 
     public SyncDevicesWindow(AppServices services)
     {
@@ -30,15 +33,20 @@ public partial class SyncDevicesWindow : Window
             MessageBox.Show(
                 this,
                 report.Success
-                    ? $"{report.AppliedChanges} alterações aplicadas · {report.Conflicts} conflitos"
-                    : report.Error ?? "Falha na sincronização.",
-                "Sincronização",
+                    ? T.Get("Sync.SyncResult", report.AppliedChanges, report.Conflicts)
+                    : report.Error ?? T.Get("Sync.SyncFailed"),
+                T.Get("Sync.SyncTitle"),
                 MessageBoxButton.OK,
                 report.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Falha na sincronização", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(
+                this,
+                ex.Message,
+                T.Get("Sync.SyncFailed"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
     }
 
@@ -51,8 +59,8 @@ public partial class SyncDevicesWindow : Window
 
         var answer = MessageBox.Show(
             this,
-            $"Remover '{device.Name}' e o acordo de auto-sync?",
-            "Confirmar",
+            T.Get("Sync.RemoveConfirm", device.Name),
+            T.Get("Sync.Confirm"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
 

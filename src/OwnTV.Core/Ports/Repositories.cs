@@ -13,5 +13,4 @@ public interface ISourceRepository
 {
     Task<IReadOnlyList<Source>> ListAsync(CancellationToken ct);
     Task<Source?> GetAsync(long id, CancellationToken ct);
-    Task SetCategoryRegexAsync(long sourceId, string regex, CancellationToken ct = default);
 }

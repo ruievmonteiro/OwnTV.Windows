@@ -5,34 +5,38 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
+using OwnTV.Desktop.App.Localization;
 using Brush = System.Windows.Media.Brush;
 using Button = System.Windows.Controls.Button;
-using Orientation = System.Windows.Controls.Orientation;
-using TextBox = System.Windows.Controls.TextBox;
+using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace OwnTV.Desktop.App.Views;
 
-/// <summary>Application preferences: Stalker connection, EPG cadence and read-only diagnostics.</summary>
+/// <summary>Application preferences: Stalker connection, sources, EPG cadence and diagnostics.</summary>
 public partial class SettingsWindow : Window
 {
     private readonly AppServices _services;
     private readonly List<SourceRow> _sourceRows = [];
     private EpgSettings _settings = new(null, null);
     private OverlayPreferences _overlay = OverlayPreferences.Default;
-    private IReadOnlyDictionary<long, string> _sourceFilters = new Dictionary<long, string>();
     private CancellationTokenSource? _refreshCts;
 
-    private sealed record SourceRow(long Id, string Name, TextBox RegexBox, TextBlock Result);
+    private static TranslationSource T => TranslationSource.Instance;
+
+    private sealed record SourceRow(long Id, string Name);
 
     public SettingsWindow(AppServices services)
     {
         _services = services;
         InitializeComponent();
         Loaded += OnLoaded;
+        T.LanguageChanged += OnLanguageChanged;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        LanguageCombo.SelectedValue = _services.Language.Culture;
+
         _settings = await _services.EpgSettingsStore.LoadAsync();
         PortalBox.Text = _settings.PortalUrl ?? string.Empty;
         MacBox.Text = _settings.Mac ?? string.Empty;
@@ -45,6 +49,10 @@ public partial class SettingsWindow : Window
         ClockEnabledCheck.IsChecked = _overlay.ClockEnabled;
         ClockFontSizeBox.Text = _overlay.ClockFontSize.ToString(CultureInfo.InvariantCulture);
 
+        var filters = await _services.SourceFilterStore.LoadAsync();
+        CategoryRegexBox.Text = filters.CategoryRegex;
+        ShowHiddenCategoriesCheck.IsChecked = filters.ShowHiddenCategories;
+
         await LoadSourcesAsync();
         await LoadInfoAsync();
     }
@@ -56,25 +64,29 @@ public partial class SettingsWindow : Window
         var preferences = _services.Preferences;
 
         VersionText.Text = _services.CurrentVersion;
-        DataModeText.Text = AppPaths.IsPortable ? "Portátil (pasta data)" : "Instalado (%LOCALAPPDATA%)";
+        DataModeText.Text = AppPaths.IsPortable
+            ? T.Get("Settings.App.DataModePortable")
+            : T.Get("Settings.App.DataModeInstalled");
         DataPathText.Text = AppPaths.DataRoot;
         LogosPathText.Text = AppPaths.LogosRoot;
-        CatalogText.Text =
-            $"{counts.Channels:N0} canais · {counts.Categories:N0} categorias · {counts.Sources:N0} fontes";
+        CatalogText.Text = T.Get("Settings.Status.Catalog", counts.Channels, counts.Categories, counts.Sources);
         EpgLastText.Text = last is null
-            ? "Guia ainda não atualizado."
-            : $"Última atualização do guia: {last.Value.ToLocalTime():dd/MM/yyyy HH:mm}";
-        SyncText.Text =
-            $"Auto-sync: {(preferences.AutoSyncEnabled ? "ativado" : "desativado")} · porta {preferences.Port} · intervalo {preferences.GapMs / 60_000} min";
+            ? T.Get("Settings.Status.EpgNever")
+            : T.Get("Settings.Status.EpgLast", last.Value.ToLocalTime());
+        SyncText.Text = T.Get(
+            "Settings.Status.Sync",
+            preferences.AutoSyncEnabled ? T.Get("Settings.Status.SyncOn") : T.Get("Settings.Status.SyncOff"),
+            preferences.Port,
+            preferences.GapMs / 60_000);
 
         UpdateModeText.Text = UpdateDistribution.UpdatesEnabled
-            ? "Verificações automáticas disponíveis."
-            : "Atualizações automáticas desativadas nesta compilação (repositório privado). Use a página de versões.";
+            ? T.Get("Settings.Status.UpdatesAvailable")
+            : T.Get("Settings.Status.UpdatesDisabled");
         UpdateVersionText.Text = _services.CurrentVersion;
         var checkedAt = _services.UpdateSettings.LastCheckUtcMs;
         UpdateLastText.Text = checkedAt > 0
-            ? $"Última verificação: {DateTimeOffset.FromUnixTimeMilliseconds(checkedAt).ToLocalTime():dd/MM/yyyy HH:mm}"
-            : "Ainda não foi verificada.";
+            ? T.Get("Settings.Status.LastCheck", DateTimeOffset.FromUnixTimeMilliseconds(checkedAt).ToLocalTime())
+            : T.Get("Settings.Status.NeverChecked");
     }
 
     private bool TryGetSettings(out EpgSettings settings)
@@ -84,7 +96,7 @@ public partial class SettingsWindow : Window
                 CultureInfo.InvariantCulture, out var hours) ||
             hours is < 1 or > 720)
         {
-            EpgStatusText.Text = "Indica o intervalo em horas com um número inteiro entre 1 e 720.";
+            EpgStatusText.Text = T.Get("Settings.Status.RefreshHoursInvalid");
             return false;
         }
 
@@ -106,8 +118,10 @@ public partial class SettingsWindow : Window
                 CultureInfo.InvariantCulture, out var size) ||
             size is < OverlayPreferences.MinClockFontSize or > OverlayPreferences.MaxClockFontSize)
         {
-            OverlayStatusText.Text =
-                $"Indica o tamanho da fonte com um número inteiro entre {OverlayPreferences.MinClockFontSize} e {OverlayPreferences.MaxClockFontSize}.";
+            OverlayStatusText.Text = T.Get(
+                "Settings.Status.ClockSizeInvalid",
+                OverlayPreferences.MinClockFontSize,
+                OverlayPreferences.MaxClockFontSize);
             preferences = _overlay;
             return false;
         }
@@ -120,6 +134,19 @@ public partial class SettingsWindow : Window
         return true;
     }
 
+    private bool TryGetSourceFilters(out string regex, out bool showHidden)
+    {
+        regex = CategoryRegexBox.Text.Trim();
+        showHidden = ShowHiddenCategoriesCheck.IsChecked == true;
+        if (!CategoryNameFilter.IsValid(regex))
+        {
+            SourceStatusText.Text = T.Get("Settings.Sources.InvalidRegex");
+            return false;
+        }
+
+        return true;
+    }
+
     private void SetStatus(string text)
     {
         EpgStatusText.Text = text;
@@ -129,9 +156,6 @@ public partial class SettingsWindow : Window
 
     private async Task LoadSourcesAsync()
     {
-        var preferences = await _services.SourceFilterStore.LoadAsync();
-        ShowHiddenCategoriesCheck.IsChecked = preferences.ShowHiddenCategories;
-
         var sources = await _services.Sources.ListAsync(CancellationToken.None);
         _sourceRows.Clear();
         SourceRows.Children.Clear();
@@ -139,7 +163,7 @@ public partial class SettingsWindow : Window
         {
             SourceRows.Children.Add(new TextBlock
             {
-                Text = "Ainda não existem fontes importadas.",
+                Text = T.Get("Settings.Sources.NoSources"),
                 Foreground = FindResource("MutedTextBrush") as Brush
             });
             return;
@@ -148,11 +172,10 @@ public partial class SettingsWindow : Window
         foreach (var source in sources)
         {
             var panel = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-
             var header = new DockPanel();
             var resync = new Button
             {
-                Content = "Re-sincronizar",
+                Content = T.Get("Settings.Sources.Resync"),
                 Width = 140,
                 Height = 28,
                 Margin = new Thickness(8, 0, 0, 0),
@@ -160,6 +183,10 @@ public partial class SettingsWindow : Window
             };
             DockPanel.SetDock(resync, Dock.Right);
             header.Children.Add(resync);
+
+            var row = new SourceRow(source.Id, source.Name);
+            resync.Tag = row;
+            resync.Click += OnResyncSource;
             header.Children.Add(new TextBlock
             {
                 Text = $"{source.Name} ({source.Kind})",
@@ -168,87 +195,29 @@ public partial class SettingsWindow : Window
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
 
-            var regexBox = new TextBox
-            {
-                Text = source.CategoryRegex,
-                Height = 28,
-                Margin = new Thickness(0, 6, 0, 0),
-                Style = (Style)FindResource("SoftInput")
-            };
-
-            var actions = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Margin = new Thickness(0, 6, 0, 0)
-            };
-            var test = new Button { Content = "Testar regex", Width = 110, Height = 26 };
-            var result = new TextBlock
-            {
-                Margin = new Thickness(10, 0, 0, 0),
-                VerticalAlignment = System.Windows.VerticalAlignment.Center,
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = FindResource("MutedTextBrush") as Brush
-            };
-            actions.Children.Add(test);
-            actions.Children.Add(result);
-
-            var row = new SourceRow(source.Id, source.Name, regexBox, result);
-            resync.Tag = row;
-            test.Tag = row;
-            resync.Click += OnResyncSource;
-            test.Click += OnTestSourceRegex;
-
             panel.Children.Add(header);
-            panel.Children.Add(regexBox);
-            panel.Children.Add(actions);
             SourceRows.Children.Add(panel);
             _sourceRows.Add(row);
         }
     }
 
-    private bool TryGetSourceFilters(
-        out IReadOnlyDictionary<long, string> filters,
-        out bool showHidden)
+    private void OnTestCategoryRegex(object sender, RoutedEventArgs e)
     {
-        var values = new Dictionary<long, string>();
-        foreach (var row in _sourceRows)
-        {
-            var pattern = row.RegexBox.Text.Trim();
-            if (!CategoryNameFilter.IsValid(pattern))
-            {
-                SourceStatusText.Text = $"Regex inválida na fonte {row.Name}.";
-                filters = values;
-                showHidden = false;
-                return false;
-            }
-
-            values[row.Id] = pattern;
-        }
-
-        filters = values;
-        showHidden = ShowHiddenCategoriesCheck.IsChecked == true;
-        return true;
-    }
-
-    private async void OnTestSourceRegex(object sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: SourceRow row })
-        {
-            return;
-        }
-
-        var pattern = row.RegexBox.Text.Trim();
+        var pattern = CategoryRegexBox.Text.Trim();
         var regex = CategoryNameFilter.Compile(pattern);
         if (!CategoryNameFilter.IsValid(pattern))
         {
-            row.Result.Text = "Regex inválida.";
+            RegexResultText.Text = T.Get("Settings.Sources.InvalidRegex");
             return;
         }
 
-        var categories = await _services.Categories.ListAllAsync(row.Id, CancellationToken.None);
-        row.Result.Text = regex is null
-            ? $"{categories.Count} categoria(s) visível(eis)."
-            : $"{categories.Count(c => CategoryNameFilter.IsMatch(c.Name, regex))} categoria(s) correspondem.";
+        var categories = _services.Categories
+            .ListAllAsync(null, CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
+        RegexResultText.Text = regex is null
+            ? T.Get("Settings.Sources.Visible", categories.Count)
+            : T.Get("Settings.Sources.Matches", categories.Count(category => CategoryNameFilter.IsMatch(category.Name, regex)));
     }
 
     private async void OnResyncSource(object sender, RoutedEventArgs e)
@@ -260,8 +229,8 @@ public partial class SettingsWindow : Window
 
         var answer = MessageBox.Show(
             this,
-            $"Vais substituir os canais da fonte '{row.Name}' pelos dados atuais do provider. Continuar?",
-            "Re-sincronizar fonte",
+            T.Get("Settings.Sources.ResyncConfirm", row.Name),
+            T.Get("Settings.Sources.ResyncTitle"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
         if (answer != MessageBoxResult.Yes)
@@ -269,17 +238,17 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        SetStatus($"A re-sincronizar '{row.Name}'…");
+        SetStatus(T.Get("Settings.Sources.Resyncing", row.Name));
         try
         {
             var result = await Task.Run(() => _services.ResyncSourceAsync(row.Id, CancellationToken.None));
-            SetStatus($"Fonte atualizada: {result.Channels} canais, {result.Categories} categorias.");
+            SetStatus(T.Get("Settings.Sources.ResyncDone", result.Channels, result.Categories));
             await LoadSourcesAsync();
             await LoadInfoAsync();
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao re-sincronizar fonte", ex);
+            AppLogger.Log(T.Get("Settings.Sources.ResyncFailed"), ex);
             SetStatus(ex.Message);
         }
     }
@@ -288,25 +257,25 @@ public partial class SettingsWindow : Window
     {
         if (!TryGetSettings(out var settings) ||
             !TryGetOverlayPreferences(out var overlay) ||
-            !TryGetSourceFilters(out var filters, out var showHidden))
+            !TryGetSourceFilters(out var regex, out var showHidden))
         {
             return;
         }
 
         try
         {
+            await _services.SaveLanguageAsync(LanguageCombo.SelectedValue as string ?? AppLanguages.Portuguese);
             await _services.SaveEpgSettingsAsync(settings);
             await _services.SaveOverlaySettingsAsync(overlay);
-            await _services.SaveSourceFiltersAsync(filters, showHidden);
+            await _services.SaveSourceFiltersAsync(regex, showHidden);
             _settings = settings;
             _overlay = overlay;
-            _sourceFilters = filters;
-            SetStatus("Configuração guardada.");
+            SetStatus(T.Get("Settings.Status.Saved"));
             await LoadInfoAsync();
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao guardar configurações", ex);
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
             SetStatus(ex.Message);
         }
     }
@@ -315,7 +284,7 @@ public partial class SettingsWindow : Window
     {
         if (_refreshCts is not null)
         {
-            EpgStatusText.Text = "A cancelar…";
+            EpgStatusText.Text = T.Get("Common.Cancelling");
             _refreshCts.Cancel();
             return;
         }
@@ -327,15 +296,15 @@ public partial class SettingsWindow : Window
 
         if (string.IsNullOrWhiteSpace(settings.PortalUrl) || string.IsNullOrWhiteSpace(settings.Mac))
         {
-            EpgStatusText.Text = "Indica o endereço e o MAC do portal antes de atualizar.";
+            EpgStatusText.Text = T.Get("Settings.Epg.NoPortal");
             return;
         }
 
         using var cts = new CancellationTokenSource();
         _refreshCts = cts;
-        RefreshEpgButton.Content = "Cancelar";
+        RefreshEpgButton.Content = T.Get("Common.Cancel");
         var progress = new Progress<EpgFetchProgress>(value =>
-            EpgStatusText.Text = $"A atualizar do Stalker… {value.Completed:N0}/{value.Total:N0}");
+            EpgStatusText.Text = T.Get("Settings.Epg.Refreshing", value.Completed, value.Total));
         try
         {
             await _services.SaveEpgSettingsAsync(settings, cts.Token);
@@ -345,26 +314,41 @@ public partial class SettingsWindow : Window
                 () => _services.RefreshEpgAsync(now, now.AddDays(2), progress, cts.Token),
                 cts.Token);
             await LoadInfoAsync();
-            EpgStatusText.Text = $"Atualizado: {result.Programmes} programa(s) de {result.Channels} canal(is).";
+            EpgStatusText.Text = T.Get("Settings.Epg.Updated", result.Programmes, result.Channels);
         }
         catch (OperationCanceledException)
         {
-            EpgStatusText.Text = "Atualização cancelada.";
+            EpgStatusText.Text = T.Get("Settings.Epg.Cancelled");
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao atualizar EPG a partir das configurações", ex);
+            AppLogger.Log(T.Get("Settings.Epg.Failed"), ex);
             EpgStatusText.Text = ex.Message;
         }
         finally
         {
             _refreshCts = null;
-            RefreshEpgButton.Content = "Atualizar EPG agora";
+            RefreshEpgButton.ClearValue(Button.ContentProperty);
         }
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        if (IsLoaded)
+        {
+            _ = RefreshLocalizedAsync();
+        }
+    }
+
+    private async Task RefreshLocalizedAsync()
+    {
+        await LoadInfoAsync();
+        await LoadSourcesAsync();
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
+        T.LanguageChanged -= OnLanguageChanged;
         _refreshCts?.Cancel();
         base.OnClosing(e);
     }

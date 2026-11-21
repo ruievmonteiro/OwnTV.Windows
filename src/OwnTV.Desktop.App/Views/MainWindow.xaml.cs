@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,6 +9,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
+using OwnTV.Desktop.App.Localization;
 
 namespace OwnTV.Desktop.App.Views;
 
@@ -20,10 +20,15 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _reload;
     private bool _loadedOnce;
 
+    private static TranslationSource T => TranslationSource.Instance;
+
     public MainWindow(AppServices services)
     {
         _services = services;
         InitializeComponent();
+
+        CountText.Text = T.Get("Main.ChannelsCount", 0);
+        StatusText.Text = T.Get("Common.Ready");
 
         _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         _searchTimer.Tick += OnSearchTimerTick;
@@ -31,6 +36,7 @@ public partial class MainWindow : Window
         Loaded += OnLoaded;
         Closing += OnClosing;
         Closed += OnClosed;
+        T.LanguageChanged += OnLanguageChanged;
         _services.CatalogChanged += OnCatalogChanged;
     }
 
@@ -57,8 +63,8 @@ public partial class MainWindow : Window
         var search = SearchBox.Text;
 
         LoadingOverlay.Visibility = Visibility.Visible;
-        LoadingText.Text = "A carregar canais…";
-        StatusText.Text = "A consultar a base de dados…";
+        LoadingText.Text = T.Get("Main.Loading");
+        StatusText.Text = T.Get("Main.QueryingDatabase");
 
         try
         {
@@ -82,7 +88,9 @@ public partial class MainWindow : Window
                     {
                         if (!providerIndex.TryGetValue(category.SourceId, out var provider))
                         {
-                            provider = new ProviderNode(category.SourceId, $"Fonte #{category.SourceId}");
+                            provider = new ProviderNode(
+                                category.SourceId,
+                                T.Get("Main.UnknownProvider", category.SourceId));
                             providerIndex[category.SourceId] = provider;
                             providers.Add(provider);
                         }
@@ -98,7 +106,9 @@ public partial class MainWindow : Window
                     {
                         if (!providerIndex.TryGetValue(channel.Id.SourceId, out var provider))
                         {
-                            provider = new ProviderNode(channel.Id.SourceId, $"Fonte #{channel.Id.SourceId}");
+                            provider = new ProviderNode(
+                                channel.Id.SourceId,
+                                T.Get("Main.UnknownProvider", channel.Id.SourceId));
                             providerIndex[channel.Id.SourceId] = provider;
                             providers.Add(provider);
                         }
@@ -125,11 +135,11 @@ public partial class MainWindow : Window
             stopwatch.Stop();
 
             CatalogTree.ItemsSource = providers;
-            CountText.Text = $"{count:N0} canais";
+            CountText.Text = T.Get("Main.ChannelsCount", count);
             TimingText.Text = $"{stopwatch.ElapsedMilliseconds:N0} ms";
             StatusText.Text = count == 0
-                ? "Sem canais para este filtro."
-                : $"Pronto · {count:N0} canais";
+                ? T.Get("Main.NoChannelsFilter")
+                : T.Get("Main.ReadyChannels", count);
             EmptyState.Visibility = count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (OperationCanceledException)
@@ -138,7 +148,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusText.Text = $"Erro: {ex.Message}";
+            StatusText.Text = T.Get("Common.Error", ex.Message);
         }
         finally
         {
@@ -161,21 +171,6 @@ public partial class MainWindow : Window
         await ReloadAsync();
     }
 
-    private async void OnImportPlaylist(object sender, RoutedEventArgs e)
-    {
-        var dialog = new ImportPlaylistWindow { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.FilePath is null)
-        {
-            return;
-        }
-
-        var (name, url) = ProviderIdentity.Resolve(
-            dialog.ProviderName,
-            Path.GetFileName(dialog.FilePath));
-
-        await RunImportAsync(new PlaylistImportRequest(name, SourceUrl: url, FilePath: dialog.FilePath));
-    }
-
     private async void OnImportStalkerChannels(object sender, RoutedEventArgs e)
     {
         var credentials = new StalkerCredentialsWindow(_services) { Owner = this };
@@ -185,15 +180,15 @@ public partial class MainWindow : Window
         }
 
         IsEnabled = false;
-        StatusText.Text = "A importar canais do Stalker…";
+        StatusText.Text = T.Get("Main.ImportingStalker");
         LoadingOverlay.Visibility = Visibility.Visible;
-        LoadingText.Text = "A contactar o portal Stalker…";
+        LoadingText.Text = T.Get("Main.ContactingPortal");
         try
         {
             if (credentials.ClearChannels)
             {
-                StatusText.Text = "A limpar canais existentes…";
-                LoadingText.Text = "A limpar canais existentes…";
+                StatusText.Text = T.Get("Main.ClearingExisting");
+                LoadingText.Text = T.Get("Main.ClearingExisting");
                 await Task.Run(() => _services.ClearChannelsAsync(CancellationToken.None));
             }
 
@@ -206,15 +201,20 @@ public partial class MainWindow : Window
             await ReloadAsync();
 
             var counts = await _services.Stats.GetCountsAsync(CancellationToken.None);
-            CountText.Text = $"{counts.Channels:N0} canais";
-            StatusText.Text =
-                $"Stalker: {result.Channels} canais, {result.Categories} categorias.";
+            CountText.Text = T.Get("Main.ChannelsCount", counts.Channels);
+            StatusText.Text = T.Get("Main.StalkerResult", result.Channels, result.Categories);
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao importar canais Stalker", ex);
-            StatusText.Text = $"Falha ao importar canais Stalker: {ex.Message}";
-            MessageBox.Show(this, ex.Message, "Falha no portal Stalker", MessageBoxButton.OK, MessageBoxImage.Error);
+            var message = T.Get("Main.StalkerImportFailed", ex.Message);
+            AppLogger.Log(message, ex);
+            StatusText.Text = message;
+            MessageBox.Show(
+                this,
+                ex.Message,
+                T.Get("Main.StalkerPortalErrorTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
         finally
         {
@@ -227,8 +227,8 @@ public partial class MainWindow : Window
     {
         var answer = MessageBox.Show(
             this,
-            "Vais apagar todos os canais, categorias e fontes do catálogo local. Continuar?",
-            "Limpar canais existentes",
+            T.Get("Main.ClearConfirm"),
+            T.Get("Main.ClearTitle"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes)
@@ -237,22 +237,28 @@ public partial class MainWindow : Window
         }
 
         IsEnabled = false;
-        StatusText.Text = "A limpar canais…";
+        StatusText.Text = T.Get("Main.Clearing");
         LoadingOverlay.Visibility = Visibility.Visible;
-        LoadingText.Text = "A limpar canais…";
+        LoadingText.Text = T.Get("Main.Clearing");
         try
         {
             var removed = await Task.Run(() => _services.ClearChannelsAsync(CancellationToken.None));
             await ReloadAsync();
 
-            CountText.Text = "0 canais";
-            StatusText.Text = $"Removidos {removed:N0} canais do catálogo local.";
+            CountText.Text = T.Get("Main.ChannelsCount", 0);
+            StatusText.Text = T.Get("Main.RemovedChannels", removed);
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao limpar canais", ex);
-            StatusText.Text = $"Falha ao limpar canais: {ex.Message}";
-            MessageBox.Show(this, ex.Message, "Falha ao limpar canais", MessageBoxButton.OK, MessageBoxImage.Error);
+            var message = T.Get("Main.ClearFailed", ex.Message);
+            AppLogger.Log(message, ex);
+            StatusText.Text = message;
+            MessageBox.Show(
+                this,
+                ex.Message,
+                T.Get("Main.ClearErrorTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
         finally
         {
@@ -265,8 +271,8 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Importar backup OwnTV",
-            Filter = "Backups OwnTV (*.own)|*.own|Todos os ficheiros (*.*)|*.*",
+            Title = T.Get("Main.ImportBackupTitle"),
+            Filter = T.Get("Main.BackupFilter"),
             CheckFileExists = true
         };
 
@@ -276,7 +282,7 @@ public partial class MainWindow : Window
         }
 
         IsEnabled = false;
-        StatusText.Text = "A ler backup…";
+        StatusText.Text = T.Get("Main.ReadingBackup");
         try
         {
             var format = await _services.ProbeBackupAsync(dialog.FileName);
@@ -296,20 +302,29 @@ public partial class MainWindow : Window
             var result = await Task.Run(
                 () => _services.ImportBackupAsync(dialog.FileName, password, CancellationToken.None));
 
-            StatusText.Text =
-                $"Backup importado: {result.Facts} factos, {result.Assets} assets ({result.Format}).";
+            StatusText.Text = T.Get(
+                "Main.BackupImported",
+                result.Facts,
+                result.Assets,
+                result.Format);
             MessageBox.Show(
                 this,
-                $"Importados {result.Facts} factos e {result.Assets} assets.",
-                "Backup .own",
+                T.Get("Main.BackupImportedBody", result.Facts, result.Assets),
+                T.Get("Main.BackupTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao importar backup", ex);
-            StatusText.Text = $"Falha ao importar backup: {ex.Message}";
-            MessageBox.Show(this, ex.Message, "Falha no backup", MessageBoxButton.OK, MessageBoxImage.Error);
+            var message = T.Get("Main.BackupImportFailed", ex.Message);
+            AppLogger.Log(message, ex);
+            StatusText.Text = message;
+            MessageBox.Show(
+                this,
+                ex.Message,
+                T.Get("Main.BackupErrorTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
         finally
         {
@@ -321,8 +336,8 @@ public partial class MainWindow : Window
     {
         var dialog = new SaveFileDialog
         {
-            Title = "Exportar backup OwnTV",
-            Filter = "Backups OwnTV (*.own)|*.own",
+            Title = T.Get("Main.ExportBackupTitle"),
+            Filter = T.Get("Main.BackupExportFilter"),
             FileName = $"owntv-{DateTime.UtcNow:yyyyMMdd-HHmm}.own"
         };
 
@@ -339,57 +354,28 @@ public partial class MainWindow : Window
         }
 
         IsEnabled = false;
-        StatusText.Text = "A exportar backup…";
+        StatusText.Text = T.Get("Main.ExportingBackup");
         try
         {
             await Task.Run(() => _services.ExportBackupAsync(
                 dialog.FileName, prompt.EffectivePassword, CancellationToken.None));
-            StatusText.Text = $"Backup exportado: {dialog.FileName}";
+            StatusText.Text = T.Get("Main.BackupExported", dialog.FileName);
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao exportar backup", ex);
-            StatusText.Text = $"Falha ao exportar backup: {ex.Message}";
-            MessageBox.Show(this, ex.Message, "Falha no backup", MessageBoxButton.OK, MessageBoxImage.Error);
+            var message = T.Get("Main.BackupExportFailed", ex.Message);
+            AppLogger.Log(message, ex);
+            StatusText.Text = message;
+            MessageBox.Show(
+                this,
+                ex.Message,
+                T.Get("Main.BackupErrorTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
         finally
         {
             IsEnabled = true;
-        }
-    }
-
-    private async Task RunImportAsync(PlaylistImportRequest request)
-    {
-        IsEnabled = false;
-        LoadingOverlay.Visibility = Visibility.Visible;
-        LoadingText.Text = "A importar playlist…";
-
-        try
-        {
-            var progress = new Progress<PlaylistImportProgress>(value =>
-                StatusText.Text = $"A importar: {value.EntriesParsed:N0} canais… {value.CurrentName}");
-
-            var result = await Task.Run(
-                () => _services.Importer.ImportAsync(request, progress, CancellationToken.None));
-
-            await ReloadAsync();
-
-            var counts = await _services.Stats.GetCountsAsync(CancellationToken.None);
-            CountText.Text = $"{counts.Channels:N0} canais";
-            StatusText.Text =
-                $"Importados {result.Channels:N0} canais em {result.Categories} categorias " +
-                $"({result.Duration.TotalSeconds:0.00} s) · fonte #{result.SourceId}";
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Log("Falha na importação de playlist", ex);
-            StatusText.Text = $"Falha na importação: {ex.Message}";
-            MessageBox.Show(this, ex.Message, "Falha na importação", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-        finally
-        {
-            IsEnabled = true;
-            LoadingOverlay.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -418,9 +404,15 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            AppLogger.Log("Falha ao resolver stream Stalker", ex);
-            StatusText.Text = $"Falha ao resolver stream: {ex.Message}";
-            MessageBox.Show(this, ex.Message, "Falha de reprodução", MessageBoxButton.OK, MessageBoxImage.Error);
+            var message = T.Get("Main.ResolveFailed", ex.Message);
+            AppLogger.Log(message, ex);
+            StatusText.Text = message;
+            MessageBox.Show(
+                this,
+                ex.Message,
+                T.Get("Main.PlaybackErrorTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
     }
 
@@ -436,8 +428,8 @@ public partial class MainWindow : Window
     private void OnAbout(object sender, RoutedEventArgs e) =>
         MessageBox.Show(
             this,
-            $"OwnTV {_services.CurrentVersion}\nCliente IPTV nativo para Windows com mpv, SQLite e sincronização local.",
-            "Acerca do OwnTV",
+            T.Get("Main.AboutBody", _services.CurrentVersion),
+            T.Get("Main.AboutTitle"),
             MessageBoxButton.OK,
             MessageBoxImage.Information);
 
@@ -449,17 +441,17 @@ public partial class MainWindow : Window
 
     private async void OnSyncNow(object sender, RoutedEventArgs e)
     {
-        StatusText.Text = "A sincronizar…";
+        StatusText.Text = T.Get("Main.Syncing");
         try
         {
             var report = await _services.RunSyncAsync();
             StatusText.Text = report.Success
-                ? $"Sincronizado: {report.AppliedChanges} alterações, {report.Conflicts} conflitos."
-                : $"Falha na sincronização: {report.Error}";
+                ? T.Get("Main.SyncResult", report.AppliedChanges, report.Conflicts)
+                : T.Get("Main.SyncFailed", report.Error ?? T.Get("Common.UnknownError"));
         }
         catch (Exception ex)
         {
-            StatusText.Text = $"Falha na sincronização: {ex.Message}";
+            StatusText.Text = T.Get("Main.SyncFailed", ex.Message);
         }
     }
 
@@ -469,12 +461,12 @@ public partial class MainWindow : Window
         {
             var enabled = await _services.SetAutoSyncAsync(AutoSyncMenu.IsChecked);
             StatusText.Text = enabled
-                ? "Auto-sync ativado. O OwnTV continua em segundo plano."
-                : "Auto-sync desativado.";
+                ? T.Get("Main.AutoSyncOn")
+                : T.Get("Main.AutoSyncOff");
         }
         catch (Exception ex)
         {
-            StatusText.Text = $"Falha ao alterar auto-sync: {ex.Message}";
+            StatusText.Text = T.Get("Main.AutoSyncFailed", ex.Message);
         }
     }
 
@@ -498,8 +490,17 @@ public partial class MainWindow : Window
 
     private async void OnCatalogChanged(object? sender, EventArgs e) => await ReloadAsync();
 
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        if (IsLoaded)
+        {
+            _ = ReloadAsync();
+        }
+    }
+
     private void OnClosed(object? sender, EventArgs e)
     {
+        T.LanguageChanged -= OnLanguageChanged;
         _services.CatalogChanged -= OnCatalogChanged;
         _searchTimer.Stop();
         _reload?.Cancel();

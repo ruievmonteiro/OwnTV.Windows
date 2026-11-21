@@ -1,7 +1,9 @@
 namespace OwnTV.Core.Ports;
 
-/// <summary>Global visibility preference for regex-hidden categories.</summary>
-public sealed record SourceFilterPreferences(bool ShowHiddenCategories = false);
+/// <summary>Global visibility preferences for regex-hidden categories.</summary>
+public sealed record SourceFilterPreferences(
+    string CategoryRegex = "",
+    bool ShowHiddenCategories = false);
 
 public interface ISourceFilterStore
 {

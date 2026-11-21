@@ -1,5 +1,6 @@
 using System.Windows;
 using OwnTV.Core.Ports;
+using OwnTV.Desktop.App.Localization;
 
 namespace OwnTV.Desktop.App.Views;
 
@@ -11,6 +12,8 @@ public partial class StalkerCredentialsWindow : Window
 {
     private readonly AppServices _services;
     private readonly EpgSettings _settings;
+
+    private static TranslationSource T => TranslationSource.Instance;
 
     public bool ClearChannels => ClearChannelsBox.IsChecked == true;
 
@@ -40,21 +43,21 @@ public partial class StalkerCredentialsWindow : Window
         var mac = MacBox.Text.Trim();
         if (portal.Length == 0)
         {
-            ShowError("Indica o endereço do portal Stalker.");
+            ShowError(T.Get("Stalker.AddressRequired"));
             return;
         }
 
         if (mac.Length == 0)
         {
-            ShowError("Indica o MAC do portal Stalker.");
+            ShowError(T.Get("Stalker.MacRequired"));
             return;
         }
 
         if (ClearChannels &&
             MessageBox.Show(
                 this,
-                "Vais apagar todos os canais, categorias e fontes atuais antes da importação. Continuar?",
-                "Limpar canais existentes",
+                T.Get("Stalker.ClearConfirm"),
+                T.Get("Stalker.ClearTitle"),
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {

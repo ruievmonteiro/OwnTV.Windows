@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Common.Save" xml:space="preserve"><value>Guardar</value></data>
+  <data name="Common.Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Common.Close" xml:space="preserve"><value>Fechar</value></data>
+  <data name="Common.Import" xml:space="preserve"><value>Importar</value></data>
+  <data name="Common.Ready" xml:space="preserve"><value>Pronto.</value></data>
+  <data name="Common.Cancelling" xml:space="preserve"><value>A cancelar…</value></data>
+  <data name="Common.Error" xml:space="preserve"><value>Erro: {0}</value></data>
+  <data name="Common.UnknownError" xml:space="preserve"><value>Erro desconhecido</value></data>
+  <data name="Menu.File" xml:space="preserve"><value>_Ficheiro</value></data>
+  <data name="Menu.ImportStalker" xml:space="preserve"><value>Importar canais do _Stalker…</value></data>
+  <data name="Menu.ClearChannels" xml:space="preserve"><value>_Limpar canais existentes…</value></data>
+  <data name="Menu.ImportBackup" xml:space="preserve"><value>Importar _backup .own…</value></data>
+  <data name="Menu.ExportBackup" xml:space="preserve"><value>Exportar _backup .own…</value></data>
+  <data name="Menu.Exit" xml:space="preserve"><value>_Sair</value></data>
+  <data name="Menu.Sync" xml:space="preserve"><value>_Sincronização</value></data>
+  <data name="Menu.Pair" xml:space="preserve"><value>_Emparelhar…</value></data>
+  <data name="Menu.Devices" xml:space="preserve"><value>_Dispositivos emparelhados…</value></data>
+  <data name="Menu.SyncNow" xml:space="preserve"><value>Sincronizar _agora</value></data>
+  <data name="Menu.AutoSync" xml:space="preserve"><value>Auto-sync</value></data>
+  <data name="Menu.Guide" xml:space="preserve"><value>_Guia</value></data>
+  <data name="Menu.Epg" xml:space="preserve"><value>Programação (_EPG)…</value></data>
+  <data name="Menu.Settings" xml:space="preserve"><value>_Configurações…</value></data>
+  <data name="Menu.Help" xml:space="preserve"><value>_Ajuda</value></data>
+  <data name="Menu.Releases" xml:space="preserve"><value>Abrir _página de versões…</value></data>
+  <data name="Menu.About" xml:space="preserve"><value>_Acerca do OwnTV…</value></data>
+  <data name="Main.SearchToolTip" xml:space="preserve"><value>Pesquisar por nome (ignora maiúsculas e acentos)</value></data>
+  <data name="Main.QueryingDatabase" xml:space="preserve"><value>A consultar a base de dados…</value></data>
+  <data name="Main.UnknownProvider" xml:space="preserve"><value>Fonte #{0}</value></data>
+  <data name="Main.TV" xml:space="preserve"><value>TV</value></data>
+  <data name="Main.Radio" xml:space="preserve"><value>Rádio</value></data>
+  <data name="Main.ChannelsCountZero" xml:space="preserve"><value>0 canais</value></data>
+  <data name="Main.ChannelsCount" xml:space="preserve"><value>{0:N0} canais</value></data>
+  <data name="Main.NoChannelsFilter" xml:space="preserve"><value>Sem canais para este filtro.</value></data>
+  <data name="Main.ReadyChannels" xml:space="preserve"><value>Pronto · {0:N0} canais</value></data>
+  <data name="Main.EmptyTitle" xml:space="preserve"><value>Ainda não há canais</value></data>
+  <data name="Main.EmptyHint" xml:space="preserve"><value>Importa canais do Stalker em Ficheiro → Importar canais do Stalker…</value></data>
+  <data name="Main.Loading" xml:space="preserve"><value>A carregar…</value></data>
+  <data name="Main.ImportingStalker" xml:space="preserve"><value>A importar canais do Stalker…</value></data>
+  <data name="Main.ContactingPortal" xml:space="preserve"><value>A contactar o portal Stalker…</value></data>
+  <data name="Main.ClearingExisting" xml:space="preserve"><value>A limpar canais existentes…</value></data>
+  <data name="Main.StalkerResult" xml:space="preserve"><value>Stalker: {0} canais, {1} categorias.</value></data>
+  <data name="Main.StalkerImportFailed" xml:space="preserve"><value>Falha ao importar canais Stalker: {0}</value></data>
+  <data name="Main.StalkerPortalErrorTitle" xml:space="preserve"><value>Falha no portal Stalker</value></data>
+  <data name="Main.ClearConfirm" xml:space="preserve"><value>Vais apagar todos os canais, categorias e fontes do catálogo local. Continuar?</value></data>
+  <data name="Main.ClearTitle" xml:space="preserve"><value>Limpar canais existentes</value></data>
+  <data name="Main.Clearing" xml:space="preserve"><value>A limpar canais…</value></data>
+  <data name="Main.RemovedChannels" xml:space="preserve"><value>Removidos {0:N0} canais do catálogo local.</value></data>
+  <data name="Main.ClearFailed" xml:space="preserve"><value>Falha ao limpar canais: {0}</value></data>
+  <data name="Main.ClearErrorTitle" xml:space="preserve"><value>Falha ao limpar canais</value></data>
+  <data name="Main.ImportBackupTitle" xml:space="preserve"><value>Importar backup OwnTV</value></data>
+  <data name="Main.BackupFilter" xml:space="preserve"><value>Backups OwnTV (*.own)|*.own|Todos os ficheiros (*.*)|*.*</value></data>
+  <data name="Main.ReadingBackup" xml:space="preserve"><value>A ler backup…</value></data>
+  <data name="Main.BackupImported" xml:space="preserve"><value>Backup importado: {0} factos, {1} assets ({2}).</value></data>
+  <data name="Main.BackupImportedBody" xml:space="preserve"><value>Importados {0} factos e {1} assets.</value></data>
+  <data name="Main.BackupTitle" xml:space="preserve"><value>Backup .own</value></data>
+  <data name="Main.BackupImportFailed" xml:space="preserve"><value>Falha ao importar backup: {0}</value></data>
+  <data name="Main.BackupErrorTitle" xml:space="preserve"><value>Falha no backup</value></data>
+  <data name="Main.ExportBackupTitle" xml:space="preserve"><value>Exportar backup OwnTV</value></data>
+  <data name="Main.BackupExportFilter" xml:space="preserve"><value>Backups OwnTV (*.own)|*.own</value></data>
+  <data name="Main.ExportingBackup" xml:space="preserve"><value>A exportar backup…</value></data>
+  <data name="Main.BackupExported" xml:space="preserve"><value>Backup exportado: {0}</value></data>
+  <data name="Main.BackupExportFailed" xml:space="preserve"><value>Falha ao exportar backup: {0}</value></data>
+  <data name="Main.ResolveFailed" xml:space="preserve"><value>Falha ao resolver stream: {0}</value></data>
+  <data name="Main.PlaybackErrorTitle" xml:space="preserve"><value>Falha de reprodução</value></data>
+  <data name="Main.AboutBody" xml:space="preserve"><value>OwnTV {0}
+Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value></data>
+  <data name="Main.AboutTitle" xml:space="preserve"><value>Acerca do OwnTV</value></data>
+  <data name="Main.Syncing" xml:space="preserve"><value>A sincronizar…</value></data>
+  <data name="Main.SyncResult" xml:space="preserve"><value>Sincronizado: {0} alterações, {1} conflitos.</value></data>
+  <data name="Main.SyncFailed" xml:space="preserve"><value>Falha na sincronização: {0}</value></data>
+  <data name="Main.AutoSyncOn" xml:space="preserve"><value>Auto-sync ativado. O OwnTV continua em segundo plano.</value></data>
+  <data name="Main.AutoSyncOff" xml:space="preserve"><value>Auto-sync desativado.</value></data>
+  <data name="Main.AutoSyncFailed" xml:space="preserve"><value>Falha ao alterar auto-sync: {0}</value></data>
+  <data name="Settings.Title" xml:space="preserve"><value>Configurações</value></data>
+  <data name="Settings.RefreshEpg" xml:space="preserve"><value>Atualizar EPG agora</value></data>
+  <data name="Settings.Tab.Stalker" xml:space="preserve"><value>Stalker / EPG</value></data>
+  <data name="Settings.Tab.Application" xml:space="preserve"><value>Aplicação</value></data>
+  <data name="Settings.Tab.Sources" xml:space="preserve"><value>Fontes</value></data>
+  <data name="Settings.Tab.Updates" xml:space="preserve"><value>Atualizações</value></data>
+  <data name="Settings.Stalker.Connection" xml:space="preserve"><value>Ligação ao portal</value></data>
+  <data name="Settings.Stalker.Address" xml:space="preserve"><value>Endereço (ex.: http://proveedor/stalker_portal)</value></data>
+  <data name="Settings.Stalker.Mac" xml:space="preserve"><value>MAC (ex.: 00:1A:2B:3C:4D:5E)</value></data>
+  <data name="Settings.Stalker.Token" xml:space="preserve"><value>Token (opcional)</value></data>
+  <data name="Settings.Stalker.ChannelMap" xml:space="preserve"><value>Mapa de canais (tvg-id=idDoStalker;...)</value></data>
+  <data name="Settings.Stalker.StreamTemplate" xml:space="preserve"><value>Template do stream (opcional: {portal}, {id}, {token})</value></data>
+  <data name="Settings.Stalker.RefreshTitle" xml:space="preserve"><value>Atualização da programação</value></data>
+  <data name="Settings.Stalker.RefreshHint" xml:space="preserve"><value>Período entre atualizações do EPG dos canais Stalker, em horas (1–720).</value></data>
+  <data name="Settings.App.VersionData" xml:space="preserve"><value>Versão e dados</value></data>
+  <data name="Settings.App.Version" xml:space="preserve"><value>Versão</value></data>
+  <data name="Settings.App.DataMode" xml:space="preserve"><value>Modo de dados</value></data>
+  <data name="Settings.App.DataModePortable" xml:space="preserve"><value>Portátil (pasta data)</value></data>
+  <data name="Settings.App.DataModeInstalled" xml:space="preserve"><value>Instalado (%LOCALAPPDATA%)</value></data>
+  <data name="Settings.App.DataPath" xml:space="preserve"><value>Pasta de dados</value></data>
+  <data name="Settings.App.LogosPath" xml:space="preserve"><value>Diretório de logótipos</value></data>
+  <data name="Settings.App.Catalog" xml:space="preserve"><value>Catálogo</value></data>
+  <data name="Settings.App.Language" xml:space="preserve"><value>Idioma</value></data>
+  <data name="Settings.App.LanguageHint" xml:space="preserve"><value>Escolhe o idioma da interface.</value></data>
+  <data name="Settings.App.LanguagePortuguese" xml:space="preserve"><value>Português (Portugal)</value></data>
+  <data name="Settings.App.LanguageEnglish" xml:space="preserve"><value>English (Estados Unidos)</value></data>
+  <data name="Settings.App.ClockTitle" xml:space="preserve"><value>Relógio do overlay</value></data>
+  <data name="Settings.App.ClockEnable" xml:space="preserve"><value>Mostrar relógio digital (24 horas)</value></data>
+  <data name="Settings.App.ClockSize" xml:space="preserve"><value>Tamanho da fonte (18–56 px)</value></data>
+  <data name="Settings.App.LocalSync" xml:space="preserve"><value>Sincronização local</value></data>
+  <data name="Settings.Status.Saved" xml:space="preserve"><value>Configuração guardada.</value></data>
+  <data name="Settings.Status.SaveFailed" xml:space="preserve"><value>Falha ao guardar configurações</value></data>
+  <data name="Settings.Status.RefreshHoursInvalid" xml:space="preserve"><value>Indica o intervalo em horas com um número inteiro entre 1 e 720.</value></data>
+  <data name="Settings.Status.ClockSizeInvalid" xml:space="preserve"><value>Indica o tamanho da fonte com um número inteiro entre {0} e {1}.</value></data>
+  <data name="Settings.Status.Catalog" xml:space="preserve"><value>{0:N0} canais · {1:N0} categorias · {2:N0} fontes</value></data>
+  <data name="Settings.Status.EpgNever" xml:space="preserve"><value>Guia ainda não atualizado.</value></data>
+  <data name="Settings.Status.EpgLast" xml:space="preserve"><value>Última atualização do guia: {0:dd/MM/yyyy HH:mm}</value></data>
+  <data name="Settings.Status.Sync" xml:space="preserve"><value>Auto-sync: {0} · porta {1} · intervalo {2} min</value></data>
+  <data name="Settings.Status.SyncOn" xml:space="preserve"><value>ativado</value></data>
+  <data name="Settings.Status.SyncOff" xml:space="preserve"><value>desativado</value></data>
+  <data name="Settings.Status.UpdatesAvailable" xml:space="preserve"><value>Verificações automáticas disponíveis.</value></data>
+  <data name="Settings.Status.UpdatesDisabled" xml:space="preserve"><value>Atualizações automáticas desativadas nesta compilação (repositório privado). Use a página de versões.</value></data>
+  <data name="Settings.Status.LastCheck" xml:space="preserve"><value>Última verificação: {0:dd/MM/yyyy HH:mm}</value></data>
+  <data name="Settings.Status.NeverChecked" xml:space="preserve"><value>Ainda não foi verificada.</value></data>
+  <data name="Settings.Sources.Title" xml:space="preserve"><value>Fontes e categorias</value></data>
+  <data name="Settings.Sources.ShowHidden" xml:space="preserve"><value>Mostrar categorias ocultas no catálogo</value></data>
+  <data name="Settings.Sources.RegexLabel" xml:space="preserve"><value>REGEX das categorias</value></data>
+  <data name="Settings.Sources.RegexHint" xml:space="preserve"><value>Expressão regular global: as categorias que correspondem ficam ocultas no catálogo e no EPG em todas as fontes. Deixa em branco para não filtrar.</value></data>
+  <data name="Settings.Sources.TestRegex" xml:space="preserve"><value>Testar regex</value></data>
+  <data name="Settings.Sources.NoSources" xml:space="preserve"><value>Ainda não existem fontes importadas.</value></data>
+  <data name="Settings.Sources.Resync" xml:space="preserve"><value>Re-sincronizar</value></data>
+  <data name="Settings.Sources.InvalidRegex" xml:space="preserve"><value>Regex inválida.</value></data>
+  <data name="Settings.Sources.Matches" xml:space="preserve"><value>{0} categoria(s) correspondem.</value></data>
+  <data name="Settings.Sources.Visible" xml:space="preserve"><value>{0} categoria(s) visível(eis).</value></data>
+  <data name="Settings.Sources.ResyncConfirm" xml:space="preserve"><value>Vais substituir os canais da fonte &apos;{0}&apos; pelos dados atuais do provider. Continuar?</value></data>
+  <data name="Settings.Sources.ResyncTitle" xml:space="preserve"><value>Re-sincronizar fonte</value></data>
+  <data name="Settings.Sources.Resyncing" xml:space="preserve"><value>A re-sincronizar &apos;{0}&apos;…</value></data>
+  <data name="Settings.Sources.ResyncDone" xml:space="preserve"><value>Fonte atualizada: {0} canais, {1} categorias.</value></data>
+  <data name="Settings.Sources.ResyncFailed" xml:space="preserve"><value>Falha ao re-sincronizar fonte</value></data>
+  <data name="Settings.Epg.NoPortal" xml:space="preserve"><value>Indica o endereço e o MAC do portal antes de atualizar.</value></data>
+  <data name="Settings.Epg.Refreshing" xml:space="preserve"><value>A atualizar do Stalker… {0:N0}/{1:N0}</value></data>
+  <data name="Settings.Epg.Updated" xml:space="preserve"><value>Atualizado: {0} programa(s) de {1} canal(is).</value></data>
+  <data name="Settings.Epg.Cancelled" xml:space="preserve"><value>Atualização cancelada.</value></data>
+  <data name="Settings.Epg.Failed" xml:space="preserve"><value>Falha ao atualizar EPG a partir das configurações</value></data>
+  <data name="Settings.Updates.Distribution" xml:space="preserve"><value>Distribuição</value></data>
+  <data name="Settings.Updates.InstalledVersion" xml:space="preserve"><value>Versão instalada</value></data>
+  <data name="Settings.Updates.OpenPage" xml:space="preserve"><value>Abrir página de versões</value></data>
+  <data name="Guide.Title" xml:space="preserve"><value>Guia de programação</value></data>
+  <data name="Guide.Channel" xml:space="preserve"><value>Canal</value></data>
+  <data name="Guide.Load" xml:space="preserve"><value>Carregar</value></data>
+  <data name="Guide.Refresh" xml:space="preserve"><value>Atualizar do Stalker</value></data>
+  <data name="Guide.PortalConfig" xml:space="preserve"><value>Configuração do portal Stalker</value></data>
+  <data name="Guide.NoPlaylist" xml:space="preserve"><value>Importa uma fonte com tvg-id para ver a programação.</value></data>
+  <data name="Guide.Catchup" xml:space="preserve"><value>catch-up</value></data>
+  <data name="Guide.NeverUpdated" xml:space="preserve"><value>guia ainda não atualizado</value></data>
+  <data name="Guide.UpdatedAt" xml:space="preserve"><value>guia atualizado a {0:dd/MM HH:mm}</value></data>
+  <data name="Guide.NoProgrammes" xml:space="preserve"><value>Sem programas para {0} a {1:dd/MM/yyyy} · {2}.</value></data>
+  <data name="Guide.Programmes" xml:space="preserve"><value>{0} programa(s) · {1} · {2:dd/MM/yyyy} · {3}.</value></data>
+  <data name="Guide.AllChannels" xml:space="preserve"><value>todos os canais</value></data>
+  <data name="Guide.LoadFailed" xml:space="preserve"><value>Falha ao carregar guia: {0}</value></data>
+  <data name="Guide.PortalAddressRequired" xml:space="preserve"><value>Indica o endereço do portal Stalker na configuração antes de atualizar.</value></data>
+  <data name="Guide.PortalMacRequired" xml:space="preserve"><value>Indica o MAC do portal Stalker na configuração antes de atualizar.</value></data>
+  <data name="Guide.Refreshing" xml:space="preserve"><value>A atualizar do Stalker… {0:N0}/{1:N0}</value></data>
+  <data name="Guide.Refreshed" xml:space="preserve"><value>Atualizado: {0} programa(s) de {1} canal(is).</value></data>
+  <data name="Guide.RefreshCancelled" xml:space="preserve"><value>Atualização cancelada.</value></data>
+  <data name="Guide.RefreshFailed" xml:space="preserve"><value>Falha na atualização: {0}</value></data>
+  <data name="Guide.PortalSaved" xml:space="preserve"><value>Configuração do portal guardada.</value></data>
+  <data name="Guide.PortalSaveFailed" xml:space="preserve"><value>Falha ao guardar configuração: {0}</value></data>
+  <data name="Guide.ImportAddressRequired" xml:space="preserve"><value>Indica o endereço do portal Stalker na configuração antes de importar.</value></data>
+  <data name="Guide.ImportMacRequired" xml:space="preserve"><value>Indica o MAC do portal Stalker na configuração antes de importar.</value></data>
+  <data name="Guide.Importing" xml:space="preserve"><value>A importar canais do Stalker…</value></data>
+  <data name="Guide.Imported" xml:space="preserve"><value>Importados {0} canais e {1} categorias do Stalker.</value></data>
+  <data name="Guide.ImportFailed" xml:space="preserve"><value>Falha ao importar canais: {0}</value></data>
+  <data name="Guide.NoCatchup" xml:space="preserve"><value>Este programa não tem URL de catch-up.</value></data>
+  <data name="Guide.ImportChannels" xml:space="preserve"><value>Importar canais</value></data>
+  <data name="Stalker.Title" xml:space="preserve"><value>Credenciais do portal Stalker</value></data>
+  <data name="Stalker.Address" xml:space="preserve"><value>Endereço do portal (ex.: http://proveedor/stalker_portal)</value></data>
+  <data name="Stalker.Provider" xml:space="preserve"><value>Nome do provider (opcional: URL ou nome personalizado)</value></data>
+  <data name="Stalker.Mac" xml:space="preserve"><value>MAC (ex.: 00:1A:2B:3C:4D:5E)</value></data>
+  <data name="Stalker.Token" xml:space="preserve"><value>Token (opcional)</value></data>
+  <data name="Stalker.ChannelMap" xml:space="preserve"><value>Mapa de canais (opcional: tvg-id=idDoStalker;...)</value></data>
+  <data name="Stalker.StreamTemplate" xml:space="preserve"><value>Template do stream (opcional: {portal}, {id}, {token})</value></data>
+  <data name="Stalker.Clear" xml:space="preserve"><value>Limpar todos os canais existentes antes de importar</value></data>
+  <data name="Stalker.AddressRequired" xml:space="preserve"><value>Indica o endereço do portal Stalker.</value></data>
+  <data name="Stalker.MacRequired" xml:space="preserve"><value>Indica o MAC do portal Stalker.</value></data>
+  <data name="Stalker.ClearConfirm" xml:space="preserve"><value>Vais apagar todos os canais, categorias e fontes atuais antes da importação. Continuar?</value></data>
+  <data name="Stalker.ClearTitle" xml:space="preserve"><value>Limpar canais existentes</value></data>
+  <data name="Pair.Title" xml:space="preserve"><value>Emparelhar dispositivo OwnTV</value></data>
+  <data name="Pair.Address" xml:space="preserve"><value>Endereço do outro dispositivo</value></data>
+  <data name="Pair.Port" xml:space="preserve"><value>Porta de sincronização</value></data>
+  <data name="Pair.Discover" xml:space="preserve"><value>Procurar na rede</value></data>
+  <data name="Pair.Pin" xml:space="preserve"><value>PIN apresentado no outro dispositivo</value></data>
+  <data name="Pair.AutoSync" xml:space="preserve"><value>Ativar auto-sync com este dispositivo</value></data>
+  <data name="Pair.Pair" xml:space="preserve"><value>Emparelhar</value></data>
+  <data name="Pair.ResultInitial" xml:space="preserve"><value>Introduz o IP e o PIN do outro dispositivo.</value></data>
+  <data name="Pair.AllowIncoming" xml:space="preserve"><value>Permitir que este PC seja emparelhado</value></data>
+  <data name="Pair.AllowHint" xml:space="preserve"><value>Abre uma janela de 5 minutos para o outro dispositivo introduzir o PIN.</value></data>
+  <data name="Pair.ShowPin" xml:space="preserve"><value>Mostrar PIN deste PC</value></data>
+  <data name="Pair.Discovering" xml:space="preserve"><value>A procurar dispositivos na rede…</value></data>
+  <data name="Pair.NoDevices" xml:space="preserve"><value>Nenhum dispositivo encontrado. Introduz o endereço manualmente.</value></data>
+  <data name="Pair.Found" xml:space="preserve"><value>Encontrado: {0} · {1} dispositivo(s).</value></data>
+  <data name="Pair.DiscoverFailed" xml:space="preserve"><value>Falha na descoberta: {0}</value></data>
+  <data name="Pair.Pairing" xml:space="preserve"><value>A emparelhar…</value></data>
+  <data name="Pair.PortInvalid" xml:space="preserve"><value>A porta deve ser um número.</value></data>
+  <data name="Pair.Paired" xml:space="preserve"><value>Emparelhado com {0} ({1}). A janela pode ser fechada.</value></data>
+  <data name="Pair.PairFailed" xml:space="preserve"><value>Falha: {0}</value></data>
+  <data name="Pair.PinActive" xml:space="preserve"><value>PIN ativo durante 5 minutos. Introduz este PIN no outro dispositivo.</value></data>
+  <data name="Sync.Title" xml:space="preserve"><value>Dispositivos emparelhados</value></data>
+  <data name="Sync.SyncNow" xml:space="preserve"><value>Sincronizar agora</value></data>
+  <data name="Sync.Remove" xml:space="preserve"><value>Remover</value></data>
+  <data name="Sync.SyncResult" xml:space="preserve"><value>{0} alterações aplicadas · {1} conflitos</value></data>
+  <data name="Sync.SyncTitle" xml:space="preserve"><value>Sincronização</value></data>
+  <data name="Sync.SyncFailed" xml:space="preserve"><value>Falha na sincronização.</value></data>
+  <data name="Sync.RemoveConfirm" xml:space="preserve"><value>Remover &apos;{0}&apos; e o acordo de auto-sync?</value></data>
+  <data name="Sync.Confirm" xml:space="preserve"><value>Confirmar</value></data>
+  <data name="Backup.Title" xml:space="preserve"><value>Palavra-passe do backup</value></data>
+  <data name="Backup.NoPassword" xml:space="preserve"><value>Sem palavra-passe (ficheiro não encriptado)</value></data>
+  <data name="Backup.Ok" xml:space="preserve"><value>OK</value></data>
+  <data name="Backup.EncryptedPrompt" xml:space="preserve"><value>Este backup está encriptado. Introduz a palavra-passe para o ler.</value></data>
+  <data name="Backup.OptionalPrompt" xml:space="preserve"><value>Podes proteger o backup com uma palavra-passe.</value></data>
+  <data name="Update.Title" xml:space="preserve"><value>Versões</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>A verificar atualizações…</value></data>
+  <data name="Update.CurrentVersion" xml:space="preserve"><value>Versão atual:</value></data>
+  <data name="Update.LatestVersion" xml:space="preserve"><value>Última publicada:</value></data>
+  <data name="Update.AutoCheck" xml:space="preserve"><value>Verificar no arranque</value></data>
+  <data name="Update.Download" xml:space="preserve"><value>Transferir</value></data>
+  <data name="Update.OpenPage" xml:space="preserve"><value>Abrir página</value></data>
+  <data name="Update.Skip" xml:space="preserve"><value>Ignorar versão</value></data>
+  <data name="Update.Disabled" xml:space="preserve"><value>As atualizações automáticas não estão disponíveis nesta instalação privada.</value></data>
+  <data name="Update.NoReleasesHint" xml:space="preserve"><value>Abre a página de releases no GitHub para ver as versões e transferir o ZIP portátil.</value></data>
+  <data name="Update.NoPublished" xml:space="preserve"><value>Ainda não há versões publicadas neste repositório.</value></data>
+  <data name="Update.NoNotes" xml:space="preserve"><value>Sem notas de versão.</value></data>
+  <data name="Update.Skipped" xml:space="preserve"><value>Versão {0} ignorada. Estás na {1}.</value></data>
+  <data name="Update.UpToDate" xml:space="preserve"><value>Já tens a versão mais recente ({0}).</value></data>
+  <data name="Update.NewVersion" xml:space="preserve"><value>Nova versão disponível: {0}.</value></data>
+  <data name="Update.CheckFailed" xml:space="preserve"><value>Falha ao verificar atualizações: {0}</value></data>
+  <data name="Update.Downloaded" xml:space="preserve"><value>Transferido para {0}.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Falha ao transferir: {0}</value></data>
+  <data name="Update.PageFailed" xml:space="preserve"><value>Falha ao abrir a página: {0}</value></data>
+  <data name="Update.SkipFailed" xml:space="preserve"><value>Falha ao ignorar versão: {0}</value></data>
+  <data name="Update.PrefFailed" xml:space="preserve"><value>Falha ao guardar preferência: {0}</value></data>
+  <data name="Player.Title" xml:space="preserve"><value>OwnTV Player</value></data>
+  <data name="Player.Pause" xml:space="preserve"><value>Pausa</value></data>
+  <data name="Player.Stop" xml:space="preserve"><value>Parar</value></data>
+  <data name="Player.Fullscreen" xml:space="preserve"><value>Ecrã inteiro</value></data>
+  <data name="Player.ExitFullscreen" xml:space="preserve"><value>Sair do ecrã inteiro</value></data>
+  <data name="Player.Volume" xml:space="preserve"><value>Volume</value></data>
+  <data name="Player.Close" xml:space="preserve"><value>Fechar</value></data>
+  <data name="Player.Connecting" xml:space="preserve"><value>A ligar…</value></data>
+  <data name="Player.Stopped" xml:space="preserve"><value>Parado.</value></data>
+  <data name="Player.Live" xml:space="preserve"><value>Em direto</value></data>
+  <data name="Player.LiveStopped" xml:space="preserve"><value>Em direto · parado</value></data>
+  <data name="Player.Play" xml:space="preserve"><value>Reproduzir</value></data>
+  <data name="Player.Resume" xml:space="preserve"><value>Continuar</value></data>
+  <data name="Tray.Open" xml:space="preserve"><value>Abrir OwnTV</value></data>
+  <data name="Tray.SyncNow" xml:space="preserve"><value>Sincronizar agora</value></data>
+  <data name="Tray.Pair" xml:space="preserve"><value>Emparelhar…</value></data>
+  <data name="Tray.Releases" xml:space="preserve"><value>Abrir página de versões…</value></data>
+  <data name="Tray.Exit" xml:space="preserve"><value>Sair</value></data>
+  <data name="Tray.SyncDone" xml:space="preserve"><value>Sincronização concluída</value></data>
+  <data name="Tray.SyncFailed" xml:space="preserve"><value>Falha na sincronização</value></data>
+  <data name="Tray.Changes" xml:space="preserve"><value>{0} alterações · {1} conflitos</value></data>
+  <data name="Tray.UpdateTitle" xml:space="preserve"><value>Atualização disponível</value></data>
+  <data name="Tray.UpdateBody" xml:space="preserve"><value>OwnTV {0} · Ajuda → Verificar atualizações.</value></data>
+  <data name="App.DatabaseError" xml:space="preserve"><value>Não foi possível preparar a base de dados:
+
+{0}</value></data>
+  <data name="App.UnexpectedError" xml:space="preserve"><value>Ocorreu um erro inesperado:
+
+{0}</value></data>
+  <data name="Error.SourceMissing" xml:space="preserve"><value>A fonte já não existe.</value></data>
+  <data name="Error.SourceKind" xml:space="preserve"><value>Não é possível re-sincronizar fontes do tipo &apos;{0}&apos;.</value></data>
+  <data name="Error.NoOrigin" xml:space="preserve"><value>Esta fonte não tem o caminho/original da playlist guardado.</value></data>
+  <data name="Error.OriginUnavailable" xml:space="preserve"><value>A playlist original já não está disponível neste caminho ou URL.</value></data>
+  <data name="Error.EpgPortal" xml:space="preserve"><value>Configura o endereço do portal Stalker no guia de programação.</value></data>
+  <data name="Error.StalkerImportPortal" xml:space="preserve"><value>Configura o endereço do portal Stalker antes de importar canais.</value></data>
+  <data name="Error.NoAsset" xml:space="preserve"><value>Esta versão não tem ficheiro transferível.</value></data>
+  <data name="Error.InvalidLogo" xml:space="preserve"><value>Logótipo inválido.</value></data>
+  <data name="Error.LogoTooLarge" xml:space="preserve"><value>Logótipo demasiado grande.</value></data>
+  <data name="Error.StreamFailed" xml:space="preserve"><value>Falha no stream: {0}</value></data>
+  <data name="Error.StreamNoVideo" xml:space="preserve"><value>Falha no stream: o portal não devolveu dados de vídeo.</value></data>
+  <data name="Error.StreamOpen" xml:space="preserve"><value>não foi possível abrir o stream</value></data>
+  <data name="Error.StreamRead" xml:space="preserve"><value>falha ao ler dados do stream</value></data>
+  <data name="Error.StreamFormat" xml:space="preserve"><value>formato de stream inválido</value></data>
+  <data name="Error.StreamLoad" xml:space="preserve"><value>falha ao carregar o stream</value></data>
+  <data name="Error.StreamNoData" xml:space="preserve"><value>sem dados de vídeo disponíveis</value></data>
+  <data name="Error.StreamUnsupported" xml:space="preserve"><value>stream não suportado</value></data>
+  <data name="Error.StreamNetwork" xml:space="preserve"><value>erro de rede ou do portal</value></data>
+  <data name="Error.StreamMpv" xml:space="preserve"><value>erro mpv {0}</value></data>
+</root>

@@ -1,4 +1,5 @@
 using OwnTV.Core.Domain;
+using OwnTV.Desktop.App.Localization;
 
 namespace OwnTV.Desktop.App.Views;
 
@@ -33,7 +34,8 @@ public sealed class ChannelNode(Channel channel, string categoryName)
 
     public string Category => categoryName;
 
-    public string Kind => Channel.IsRadio ? "Rádio" : "TV";
+    public string Kind => TranslationSource.Instance.Get(
+        Channel.IsRadio ? "Main.Radio" : "Main.TV");
 
     public string? LogoUrl => Channel.LogoUrl;
 

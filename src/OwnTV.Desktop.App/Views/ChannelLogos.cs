@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using OwnTV.Core.Domain;
+using OwnTV.Desktop.App.Localization;
 using BitmapCacheOption = System.Windows.Media.Imaging.BitmapCacheOption;
 using BitmapImage = System.Windows.Media.Imaging.BitmapImage;
 using Brush = System.Windows.Media.Brush;
@@ -160,13 +161,13 @@ public static class ChannelLogoCache
 
                 if (response.Content.Headers.ContentLength is > MaxBytes)
                 {
-                    throw new InvalidDataException("Logo demasiado grande.");
+                    throw new InvalidDataException(TranslationSource.Instance.Get("Error.LogoTooLarge"));
                 }
 
                 bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
                 if (bytes.Length is 0 or > MaxBytes)
                 {
-                    throw new InvalidDataException("Logo inválido.");
+                    throw new InvalidDataException(TranslationSource.Instance.Get("Error.InvalidLogo"));
                 }
 
                 Directory.CreateDirectory(AppPaths.LogosRoot);
