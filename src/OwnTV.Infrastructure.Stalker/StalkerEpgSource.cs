@@ -4,9 +4,9 @@ using OwnTV.Core.Ports;
 namespace OwnTV.Infrastructure.Stalker;
 
 /// <summary>
-/// Reads EPG data from a Stalker portal. One <c>get_epg_info</c> request is issued
-/// per channel and period (yesterday/today/tomorrow); entries outside the requested
-/// window and unknown channels are discarded before they reach the store.
+/// Reads EPG data from a Stalker portal. The whole guide is requested once with a
+/// numeric <c>period</c> (hours) and keyed by channel id. Portals that do not support
+/// that bulk shape fall back to parallel per-channel requests.
 /// </summary>
 public sealed class StalkerEpgSource : IEpgSource, IDisposable
 {
@@ -67,6 +67,17 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
         var reverseMap = _client.ChannelIds
             .GroupBy(pair => pair.Value, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First().Key, StringComparer.Ordinal);
+
+        var bulk = await TryFetchBulkAsync(request, progress, ct).ConfigureAwait(false);
+        if (bulk is { Count: > 0 })
+        {
+            var mapped = Filter(bulk, wanted, reverseMap, request);
+            if (mapped.Count > 0)
+            {
+                return new EpgBatch(mapped, DateTimeOffset.UtcNow);
+            }
+        }
+
         var periods = PeriodsFor(request.FromUtc, request.ToUtc);
         var jobs = (
             from key in request.ChannelKeys
@@ -118,35 +129,73 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
                 firstFailure);
         }
 
-        var seen = new HashSet<(string, long)>();
-        var programmes = new List<Programme>();
-        for (var index = 0; index < jobs.Length; index++)
+        var parsed = new List<Programme>();
+        foreach (var body in bodies)
         {
-            var body = bodies[index];
-            if (body is null)
+            if (body is not null)
+            {
+                parsed.AddRange(StalkerEpgParser.Parse(body));
+            }
+        }
+
+        return new EpgBatch(Filter(parsed, wanted, reverseMap, request), DateTimeOffset.UtcNow);
+    }
+
+    private async Task<IReadOnlyList<Programme>?> TryFetchBulkAsync(
+        EpgRequest request,
+        IProgress<EpgFetchProgress>? progress,
+        CancellationToken ct)
+    {
+        var hours = (int)Math.Clamp(
+            Math.Ceiling((request.ToUtc - request.FromUtc).TotalHours), 1, 720);
+        progress?.Report(new EpgFetchProgress(0, 1));
+        try
+        {
+            var body = await _client.GetStringAsync(
+                StalkerUris.BuildBulkEpgUri(_client.PortalUrl, hours), ct).ConfigureAwait(false);
+            return StalkerEpgParser.Parse(body);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            // Older portals reject the bulk call; the per-channel path covers them.
+            return null;
+        }
+        finally
+        {
+            progress?.Report(new EpgFetchProgress(1, 1));
+        }
+    }
+
+    private static List<Programme> Filter(
+        IEnumerable<Programme> programmes,
+        HashSet<string> wanted,
+        IReadOnlyDictionary<string, string> reverseMap,
+        EpgRequest request)
+    {
+        var seen = new HashSet<(string, long)>();
+        var result = new List<Programme>();
+        foreach (var programme in programmes)
+        {
+            var canonical = reverseMap.GetValueOrDefault(programme.ChannelKey, programme.ChannelKey);
+            if (!wanted.Contains(canonical) ||
+                programme.EndUtc <= request.FromUtc ||
+                programme.StartUtc >= request.ToUtc)
             {
                 continue;
             }
 
-            foreach (var programme in StalkerEpgParser.Parse(body))
+            var normalised = programme with { ChannelKey = canonical };
+            if (seen.Add((canonical, normalised.StartUtc.UtcTicks)))
             {
-                var canonical = reverseMap.GetValueOrDefault(programme.ChannelKey, programme.ChannelKey);
-                if (!wanted.Contains(canonical) ||
-                    programme.EndUtc <= request.FromUtc ||
-                    programme.StartUtc >= request.ToUtc)
-                {
-                    continue;
-                }
-
-                var normalised = programme with { ChannelKey = canonical };
-                if (seen.Add((canonical, normalised.StartUtc.UtcTicks)))
-                {
-                    programmes.Add(normalised);
-                }
+                result.Add(normalised);
             }
         }
 
-        return new EpgBatch(programmes, DateTimeOffset.UtcNow);
+        return result;
     }
 
     public void Dispose() => _client.Dispose();

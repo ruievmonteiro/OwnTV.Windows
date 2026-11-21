@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Text.Json;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 
@@ -124,7 +125,7 @@ public sealed class StalkerEpgTests
             new EpgRequest(["news", "sports"], from, to),
             CancellationToken.None);
 
-        Assert.Equal(6, handler.Requests.Count); // 2 channels x 3 periods
+        Assert.Equal(7, handler.Requests.Count); // 1 bulk probe + 2 channels x 3 periods
         Assert.All(handler.Cookies, value =>
             Assert.Contains("mac=00:1A:2B:3C:4D:5E", value));
         Assert.Equal(2, batch.Programmes.Count);
@@ -154,7 +155,7 @@ public sealed class StalkerEpgTests
             collector,
             CancellationToken.None);
 
-        Assert.Equal(3, handler.Requests.Count);
+        Assert.Equal(4, handler.Requests.Count); // 1 bulk probe + 3 channels
         var last = Assert.IsType<EpgFetchProgress>(collector.Values.Last());
         Assert.Equal(3, last.Total);
         Assert.Equal(3, last.Completed);
@@ -175,6 +176,67 @@ public sealed class StalkerEpgTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => source.FetchAsync(
             new EpgRequest(["news"], today, today.AddDays(1)),
             CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task FetchAsync_UsesBulkEndpointWhenPortalSupportsIt()
+    {
+        var today = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
+        var from = today.AddHours(12);
+        var to = from.AddHours(48);
+        var start = from.AddHours(1).ToUnixTimeSeconds();
+        var stop = start + 3600;
+        var json = JsonSerializer.Serialize(new
+        {
+            js = new
+            {
+                data = new Dictionary<string, object>
+                {
+                    ["chan1"] = new[] { Program("Jornal", start, stop) },
+                    ["sports"] = new[] { Program("Desporto", start, stop) }
+                }
+            }
+        });
+
+        var handler = new StubHandler(json);
+        using var http = new HttpClient(handler);
+        var options = new StalkerEpgOptions(
+            "http://portal", "token", "news=chan1;sports=sports", "", "00:1A:2B:3C:4D:5E");
+        using var source = new StalkerEpgSource(options, http);
+
+        var batch = await source.FetchAsync(
+            new EpgRequest(["news", "sports"], from, to), CancellationToken.None);
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Contains("action=get_epg_info", request.Query);
+        Assert.Contains("period=48", request.Query);
+        Assert.DoesNotContain("channel_id", request.Query);
+        Assert.Equal(2, batch.Programmes.Count);
+        Assert.Contains(batch.Programmes, p => p.ChannelKey == "news" && p.Title == "Jornal");
+        Assert.Contains(batch.Programmes, p => p.ChannelKey == "sports" && p.Title == "Desporto");
+    }
+
+    private static object Program(string name, long start, long stop) => new
+    {
+        name,
+        start_timestamp = start.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        stop_timestamp = stop.ToString(System.Globalization.CultureInfo.InvariantCulture)
+    };
+
+    private sealed class StubHandler(string body) : HttpMessageHandler
+    {
+        internal ConcurrentQueue<Uri> Requests { get; } = new();
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Requests.Enqueue(request.RequestUri!);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(body)
+            });
+        }
     }
 
     private sealed class ProgressCollector : IProgress<EpgFetchProgress>

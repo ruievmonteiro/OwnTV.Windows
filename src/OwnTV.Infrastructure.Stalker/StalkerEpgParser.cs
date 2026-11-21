@@ -34,11 +34,27 @@ public static class StalkerEpgParser
 
         var programmes = new List<Programme>();
         if (js.ValueKind == JsonValueKind.Object &&
-            js.TryGetProperty("data", out var data) &&
-            data.ValueKind == JsonValueKind.Array)
+            js.TryGetProperty("data", out var data))
         {
-            AddItems(data, null, programmes);
-            return programmes;
+            if (data.ValueKind == JsonValueKind.Array)
+            {
+                AddItems(data, null, programmes);
+                return programmes;
+            }
+
+            // Bulk get_epg_info: {"js":{"data":{"45":[...],"46":[...]}}}
+            if (data.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var channel in data.EnumerateObject())
+                {
+                    if (channel.Value.ValueKind == JsonValueKind.Array)
+                    {
+                        AddItems(channel.Value, channel.Name, programmes);
+                    }
+                }
+
+                return programmes;
+            }
         }
 
         if (js.ValueKind == JsonValueKind.Array)
@@ -97,21 +113,47 @@ public static class StalkerEpgParser
         }
     }
 
-    private static string? Text(JsonElement item, string name) =>
-        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
-
-    private static DateTimeOffset? UnixSeconds(JsonElement item, string name)
+    private static string? Text(JsonElement item, string name)
     {
-        if (!item.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Number)
+        if (!item.TryGetProperty(name, out var value))
         {
             return null;
         }
 
-        return value.TryGetInt64(out var seconds)
-            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
-            : null;
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.Number => value.GetRawText(),
+            _ => null
+        };
+    }
+
+    private static DateTimeOffset? UnixSeconds(JsonElement item, string name)
+    {
+        if (!item.TryGetProperty(name, out var value))
+        {
+            return null;
+        }
+
+        long number;
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Number when value.TryGetInt64(out number):
+                break;
+            case JsonValueKind.String when long.TryParse(
+                value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out number):
+                break;
+            default:
+                return null;
+        }
+
+        // Some portals send milliseconds instead of seconds.
+        if (Math.Abs(number) > 100_000_000_000)
+        {
+            number /= 1000;
+        }
+
+        return DateTimeOffset.FromUnixTimeSeconds(number);
     }
 
     private static IReadOnlyList<Programme> ParseXml(string xml)

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace OwnTV.Infrastructure.Stalker;
 
 /// <summary>
@@ -43,6 +45,17 @@ public static class StalkerUris
         string? token = null) =>
         BuildLoadUri(portalUrl, "itv", "get_epg_info",
             ("channel_id", channelId), ("period", period), ("token", token));
+
+    /// <summary>
+    /// Requests the whole guide in one call. Stalker's <c>period</c> is a number of hours;
+    /// the response is keyed by channel id. Classic portals ignore <c>channel_id</c> here.
+    /// </summary>
+    public static string BuildBulkEpgUri(
+        string portalUrl,
+        int hours,
+        string? token = null) =>
+        BuildLoadUri(portalUrl, "itv", "get_epg_info",
+            ("period", hours.ToString(CultureInfo.InvariantCulture)), ("token", token));
 
     public static string BuildStreamUri(string portalUrl, string cmd) =>
         BuildLoadUri(portalUrl, "itv", "create_link", ("cmd", cmd));
