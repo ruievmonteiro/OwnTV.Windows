@@ -194,6 +194,7 @@ public partial class PlayerWindow : Window
     private void ShowOverlay()
     {
         ControlBar.Visibility = Visibility.Visible;
+        UpdateClockVisibility();
         _overlayIdleTimer.Stop();
         _overlayIdleTimer.Start();
     }
@@ -207,15 +208,14 @@ public partial class PlayerWindow : Window
         }
 
         ControlBar.Visibility = Visibility.Collapsed;
+        UpdateClockVisibility();
         _overlayIdleTimer.Stop();
     }
 
     private void ApplyClockPreferences()
     {
-        ClockBadge.Visibility = _overlayPreferences.ClockEnabled
-            ? Visibility.Visible
-            : Visibility.Collapsed;
         ClockText.FontSize = _overlayPreferences.ClockFontSize;
+        UpdateClockVisibility();
         UpdateClock();
 
         if (_overlayPreferences.ClockEnabled)
@@ -223,6 +223,12 @@ public partial class PlayerWindow : Window
             _clockTimer.Start();
         }
     }
+
+    private void UpdateClockVisibility() =>
+        ClockBadge.Visibility = _overlayPreferences.ClockEnabled &&
+                                ControlBar.Visibility == Visibility.Visible
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     private void UpdateClock() =>
         ClockText.Text = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
