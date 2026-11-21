@@ -6,8 +6,10 @@
         Height="760"
         WindowStartupLocation="CenterScreen">
     <DockPanel>
+        <Border DockPanel.Dock="Top" Height="3" Background="{StaticResource AccentBrush}" />
+
         <Menu DockPanel.Dock="Top">
-            <MenuItem Header="_Ficheiro">
+            <MenuItem Style="{StaticResource TopMenuItem}" Header="_Ficheiro">
                 <MenuItem Header="Importar _M3U…" Click="OnImportPlaylist" />
                 <MenuItem Header="Importar canais do _Stalker…" Click="OnImportStalkerChannels" />
                 <MenuItem Header="_Limpar canais existentes…" Click="OnClearChannels" />
@@ -17,7 +19,7 @@
                 <Separator />
                 <MenuItem Header="_Sair" Click="OnExit" />
             </MenuItem>
-            <MenuItem Header="_Sincronização">
+            <MenuItem Style="{StaticResource TopMenuItem}" Header="_Sincronização">
                 <MenuItem Header="_Emparelhar…" Click="OnPairDevice" />
                 <MenuItem Header="_Dispositivos emparelhados…" Click="OnManageDevices" />
                 <MenuItem Header="Sincronizar _agora" Click="OnSyncNow" />
@@ -26,21 +28,21 @@
                           IsCheckable="True"
                           Click="OnToggleAutoSync" />
             </MenuItem>
-            <MenuItem Header="_Guia">
+            <MenuItem Style="{StaticResource TopMenuItem}" Header="_Guia">
                 <MenuItem Header="Programação (_EPG)…" Click="OnOpenGuide" />
             </MenuItem>
-            <MenuItem Header="_Ferramentas">
+            <MenuItem Style="{StaticResource TopMenuItem}" Header="_Ferramentas">
                 <MenuItem Header="Importar playlist sintética (50 _mil canais)" Click="OnImportSynthetic" />
                 <Separator />
                 <MenuItem Header="Spike M0 (mpv)" Click="OnOpenSpike" />
             </MenuItem>
-            <MenuItem Header="_Ajuda">
+            <MenuItem Style="{StaticResource TopMenuItem}" Header="_Ajuda">
                 <MenuItem Header="Abrir _página de versões…" Click="OnCheckUpdates" />
                 <MenuItem Header="_Acerca do OwnTV…" Click="OnAbout" />
             </MenuItem>
         </Menu>
 
-        <Border DockPanel.Dock="Top" Padding="12,8" Background="#F4F5F7" BorderBrush="#DDDDDD" BorderThickness="0,0,0,1">
+        <Border DockPanel.Dock="Top" Padding="12,10" Background="White" BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="0,0,0,1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -50,17 +52,17 @@
                 </Grid.ColumnDefinitions>
 
                 <TextBox x:Name="SearchBox"
+                         Style="{StaticResource SoftInput}"
                          Grid.Column="0"
-                         Height="30"
-                         VerticalContentAlignment="Center"
-                         Padding="6,0"
+                         Height="32"
                          TextChanged="OnSearchChanged"
                          ToolTip="Pesquisar por nome (ignora maiúsculas e acentos)" />
 
                 <ComboBox x:Name="SourceFilter"
+                          Style="{StaticResource SoftCombo}"
                           Grid.Column="1"
                           Width="220"
-                          Height="30"
+                          Height="32"
                           Margin="8,0,0,0"
                           SelectionChanged="OnSourceFilterChanged"
                           ToolTip="Filtrar por fonte">
@@ -72,9 +74,9 @@
                 </ComboBox>
 
                 <Button Grid.Column="2"
+                        Style="{StaticResource BrandButton}"
                         Content="Importar M3U…"
-                        Height="30"
-                        Padding="12,0"
+                        Height="32"
                         Margin="8,0,0,0"
                         Click="OnImportPlaylist" />
 
@@ -83,6 +85,7 @@
                            Margin="16,0,0,0"
                            VerticalAlignment="Center"
                            FontWeight="SemiBold"
+                           Foreground="{StaticResource MutedTextBrush}"
                            Text="0 canais" />
             </Grid>
         </Border>

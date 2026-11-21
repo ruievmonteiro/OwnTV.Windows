@@ -95,7 +95,7 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 
 ## Player and UX polish (M5)
 
-- The player window has **Pausa/Continuar**, **Parar** and a volume slider (0–150). Live streams show **Em direto** instead of `00:00:00 / 00:00:00`; VOD/catch-up keeps the position/duration display.
+- The player window has **Pausa/Continuar**, **Parar** and a volume slider (0–150) in a translucent overlay above the video. It is activated on open so it never stays behind the catalog window. Live streams show **Em direto** instead of `00:00:00 / 00:00:00`; VOD/catch-up keeps the position/duration display.
 - libmpv `end_file` errors are mapped to Portuguese messages and shown in the player; `IPlaybackService` now exposes `SetPausedAsync` and `SeekAsync`. Errors and unhandled exceptions are appended to the app data log (`%LOCALAPPDATA%\OwnTV\erros.log`, or `.\data\erros.log` in portable mode) and rotated at 512 KB.
 - Stalker/playlist/backup imports, channel clearing and EPG refresh show progress overlays and actionable validation messages (missing portal URL/MAC, empty guide, last guide update time).
 

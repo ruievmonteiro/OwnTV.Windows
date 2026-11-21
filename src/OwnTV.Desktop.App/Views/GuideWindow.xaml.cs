@@ -200,9 +200,10 @@ public partial class GuideWindow : Window
             return;
         }
 
-        new PlayerWindow(item.Programme.CatchupUrl, $"{item.Title} · {item.TimeRange}")
+        var player = new PlayerWindow(item.Programme.CatchupUrl, $"{item.Title} · {item.TimeRange}")
         {
             Owner = this
-        }.Show();
+        };
+        player.ShowForeground();
     }
 }

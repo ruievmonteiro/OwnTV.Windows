@@ -38,6 +38,7 @@ public partial class PlayerWindow : Window
         _subscription = _player.State.Subscribe(OnPlaybackState);
 
         Loaded += OnLoaded;
+        StateChanged += (_, _) => ControlOverlay.IsOpen = WindowState != WindowState.Minimized;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -48,6 +49,7 @@ public partial class PlayerWindow : Window
         }
 
         _opened = true;
+        ControlOverlay.IsOpen = true;
 
         try
         {
@@ -139,8 +141,21 @@ public partial class PlayerWindow : Window
         });
     }
 
+    /// <summary>Shows the player above its owner instead of leaving it in the background.</summary>
+    public void ShowForeground()
+    {
+        Show();
+        Activate();
+        Focus();
+        Topmost = true;
+        Topmost = false;
+    }
+
+    private void OnClose(object sender, RoutedEventArgs e) => Close();
+
     protected override void OnClosed(EventArgs e)
     {
+        ControlOverlay.IsOpen = false;
         _subscription.Dispose();
         _player.Dispose();
         base.OnClosed(e);

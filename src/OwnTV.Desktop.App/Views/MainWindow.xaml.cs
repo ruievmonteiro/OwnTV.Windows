@@ -422,7 +422,7 @@ public partial class MainWindow : Window
                 Owner = this
             };
 
-            player.Show();
+            player.ShowForeground();
         }
         catch (Exception ex)
         {
