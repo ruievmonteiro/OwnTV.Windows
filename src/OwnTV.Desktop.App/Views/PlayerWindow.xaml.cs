@@ -12,6 +12,10 @@ namespace OwnTV.Desktop.App.Views;
 
 public partial class PlayerWindow : Window
 {
+    private const int WhMouseLl = 14;
+    private const int WmLButtonDown = 0x0201;
+    private const long DoubleClickMs = 500;
+
     private static readonly TimeSpan OverlayIdleDelay = TimeSpan.FromSeconds(3);
 
     private readonly MpvPlayer _player = new();
@@ -19,7 +23,10 @@ public partial class PlayerWindow : Window
     private readonly IDisposable _subscription;
     private readonly DispatcherTimer _overlayIdleTimer = new();
     private readonly DispatcherTimer _mousePollTimer = new();
+    private nint _mouseHook;
+    private NativeMethods.LowLevelMouseProc? _mouseHookProc;
     private Point _lastCursor;
+    private long _lastHookClickTick;
     private bool _opened;
     private bool _paused;
     private bool _stopped;
@@ -53,9 +60,7 @@ public partial class PlayerWindow : Window
         ChannelTitle.Text = title;
         ChannelLogo.SetRequest(ChannelLogoImage, new LogoRequest(logoUrl, title));
 
-        var host = new MpvHost(_player);
-        host.VideoDoubleClicked += (_, _) => ToggleFullscreen();
-        VideoHost.Child = host;
+        VideoHost.Child = new MpvHost(_player);
         _subscription = _player.State.Subscribe(OnPlaybackState);
 
         _overlayIdleTimer.Interval = OverlayIdleDelay;
@@ -119,6 +124,51 @@ public partial class PlayerWindow : Window
         {
             ShowOverlay();
         }
+    }
+
+    /// <summary>
+    /// mpv renders into its own child HWND, so neither WPF events nor the HwndHost
+    /// WndProc see clicks over the video. A low-level mouse hook does, regardless
+    /// of which native window currently owns the mouse.
+    /// </summary>
+    private nint OnLowLevelMouse(int code, nint wParam, nint lParam)
+    {
+        try
+        {
+            if (code >= 0 && wParam.ToInt64() == WmLButtonDown && IsOnVideoArea())
+            {
+                var now = Environment.TickCount64;
+                if (now - _lastHookClickTick <= DoubleClickMs)
+                {
+                    _lastHookClickTick = 0;
+                    Dispatcher.BeginInvoke(ToggleFullscreen);
+                }
+                else
+                {
+                    _lastHookClickTick = now;
+                }
+            }
+        }
+        catch
+        {
+            // A hook exception must never break system input.
+        }
+
+        return NativeMethods.CallNextHookEx(_mouseHook, code, wParam, lParam);
+    }
+
+    private bool IsOnVideoArea()
+    {
+        if (WindowState == WindowState.Minimized ||
+            !NativeMethods.GetCursorPos(out var pos))
+        {
+            return false;
+        }
+
+        var local = PointFromScreen(new Point(pos.X, pos.Y));
+        return local.X >= 0 && local.Y >= 0 &&
+               local.X <= ActualWidth &&
+               local.Y <= ActualHeight - ControlBar.ActualHeight;
     }
 
     private void ShowOverlay()
@@ -206,6 +256,9 @@ public partial class PlayerWindow : Window
         }
 
         _mousePollTimer.Start();
+        _mouseHookProc = OnLowLevelMouse;
+        _mouseHook = NativeMethods.SetWindowsHookEx(
+            WhMouseLl, _mouseHookProc, NativeMethods.GetModuleHandle(null), 0);
         ShowOverlay();
 
         try
@@ -368,6 +421,13 @@ public partial class PlayerWindow : Window
     {
         _overlayIdleTimer.Stop();
         _mousePollTimer.Stop();
+        if (_mouseHook != 0)
+        {
+            NativeMethods.UnhookWindowsHookEx(_mouseHook);
+            _mouseHook = 0;
+        }
+
+        _mouseHookProc = null;
         _subscription.Dispose();
         _player.Dispose();
         base.OnClosed(e);
