@@ -357,14 +357,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OnImportSynthetic(object sender, RoutedEventArgs e)
-    {
-        var playlist = SyntheticPlaylist.Build(50_000);
-        using var content = new MemoryStream(Encoding.UTF8.GetBytes(playlist));
-
-        await RunImportAsync(new PlaylistImportRequest("Sintético 50k", Content: content));
-    }
-
     private async Task RunImportAsync(PlaylistImportRequest request)
     {
         IsEnabled = false;
@@ -427,11 +419,6 @@ public partial class MainWindow : Window
             StatusText.Text = $"Falha ao resolver stream: {ex.Message}";
             MessageBox.Show(this, ex.Message, "Falha de reprodução", MessageBoxButton.OK, MessageBoxImage.Error);
         }
-    }
-
-    private void OnOpenSpike(object sender, RoutedEventArgs e)
-    {
-        new MpvSpikeWindow { Owner = this }.Show();
     }
 
     private void OnOpenGuide(object sender, RoutedEventArgs e) =>

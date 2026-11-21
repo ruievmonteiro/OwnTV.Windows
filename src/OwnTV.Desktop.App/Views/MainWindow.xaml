@@ -67,11 +67,6 @@
                 <MenuItem Header="Programação (_EPG)…" Click="OnOpenGuide" />
                 <MenuItem Header="_Configurações…" Click="OnOpenSettings" />
             </MenuItem>
-            <MenuItem Style="{StaticResource TopMenuItem}" Header="_Ferramentas">
-                <MenuItem Header="Importar playlist sintética (50 _mil canais)" Click="OnImportSynthetic" />
-                <Separator />
-                <MenuItem Header="Spike M0 (mpv)" Click="OnOpenSpike" />
-            </MenuItem>
             <MenuItem Style="{StaticResource TopMenuItem}" Header="_Ajuda">
                 <MenuItem Header="Abrir _página de versões…" Click="OnCheckUpdates" />
                 <MenuItem Header="_Acerca do OwnTV…" Click="OnAbout" />
