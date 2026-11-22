@@ -62,6 +62,15 @@
                     <RowDefinition Height="0.02*" />
                 </Grid.RowDefinitions>
 
+                <Border Grid.Row="5" Grid.RowSpan="2" IsHitTestVisible="False">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#00071014" Offset="0" />
+                            <GradientStop Color="#EE071014" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+
                 <Grid x:Name="OverlayContent" Grid.RowSpan="7">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="0" />
@@ -186,12 +195,6 @@
                             <ColumnDefinition Width="0" />
                         </Grid.ColumnDefinitions>
                         <Border Grid.Column="1">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#00071014" Offset="0" />
-                                    <GradientStop Color="#EE071014" Offset="1" />
-                                </LinearGradientBrush>
-                            </Border.Background>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="0.35*" />
