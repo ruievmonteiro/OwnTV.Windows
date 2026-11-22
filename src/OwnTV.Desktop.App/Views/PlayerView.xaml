@@ -8,52 +8,52 @@
         <local:FractionConverter x:Key="FractionConverter" />
         <local:RatioMarginConverter x:Key="RatioMarginConverter" />
 
-        <!-- Player HUD tokens: 44 dp controls, 64 dp primary, hudShade(0.55), hudInk@0.10 rim. -->
+        <!-- Compact HUD metrics. Fractions are calibrated on 1920x1080: 0.0296 ~= 32 px. -->
         <Style x:Key="PlayerIconButton" TargetType="{x:Type Button}" BasedOn="{StaticResource CircleGeometryButton}">
-            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.073}" />
-            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.073}" />
-            <Setter Property="Margin" Value="0,0,6,0" />
-            <Setter Property="Padding" Value="9" />
-            <Setter Property="Background" Value="#1AFFFFFF" />
-            <Setter Property="BorderBrush" Value="#1AFFFFFF" />
+            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0296}" />
+            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0296}" />
+            <Setter Property="Margin" Value="0,0,3,0" />
+            <Setter Property="Padding" Value="6" />
+            <Setter Property="Background" Value="#14FFFFFF" />
+            <Setter Property="BorderBrush" Value="#14FFFFFF" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="White" />
         </Style>
 
         <Style x:Key="PlayerFilledIconButton" TargetType="{x:Type Button}" BasedOn="{StaticResource FilledCircleGeometryButton}">
-            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.073}" />
-            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.073}" />
-            <Setter Property="Margin" Value="0,0,6,0" />
-            <Setter Property="Padding" Value="9" />
-            <Setter Property="Background" Value="#1AFFFFFF" />
-            <Setter Property="BorderBrush" Value="#1AFFFFFF" />
+            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0296}" />
+            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0296}" />
+            <Setter Property="Margin" Value="0,0,3,0" />
+            <Setter Property="Padding" Value="6" />
+            <Setter Property="Background" Value="#14FFFFFF" />
+            <Setter Property="BorderBrush" Value="#14FFFFFF" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="White" />
         </Style>
 
         <Style x:Key="PlayerTransportButton" TargetType="{x:Type Button}" BasedOn="{StaticResource FilledCircleGeometryButton}">
-            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.073}" />
-            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.073}" />
-            <Setter Property="Margin" Value="5,0" />
-            <Setter Property="Padding" Value="12" />
-            <Setter Property="Background" Value="#1AFFFFFF" />
+            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0259}" />
+            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0259}" />
+            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="Padding" Value="5" />
+            <Setter Property="Background" Value="#12FFFFFF" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Foreground" Value="White" />
         </Style>
 
         <Style x:Key="PlayerTransportPrimary" TargetType="{x:Type Button}" BasedOn="{StaticResource FilledCircleGeometryButton}">
-            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.106}" />
-            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.106}" />
-            <Setter Property="Margin" Value="8,0" />
-            <Setter Property="Padding" Value="18" />
-            <Setter Property="Background" Value="#0E1513" />
+            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0315}" />
+            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0315}" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Padding" Value="7" />
+            <Setter Property="Background" Value="#24FFFFFF" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Foreground" Value="White" />
         </Style>
 
         <Style x:Key="PlayerPanelClose" TargetType="{x:Type Button}" BasedOn="{StaticResource FilledCircleGeometryButton}">
-            <Setter Property="Width" Value="26" />
-            <Setter Property="Height" Value="26" />
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
             <Setter Property="Padding" Value="2" />
             <Setter Property="Background" Value="#1AFFFFFF" />
             <Setter Property="BorderBrush" Value="#1AFFFFFF" />
@@ -62,29 +62,29 @@
         </Style>
 
         <Style x:Key="PlayerPanel" TargetType="{x:Type Border}">
-            <Setter Property="Background" Value="#D9000000" />
+            <Setter Property="Background" Value="#EE05080A" />
             <Setter Property="BorderBrush" Value="#1AFFFFFF" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="16" />
-            <Setter Property="Padding" Value="18" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="12" />
             <Setter Property="Visibility" Value="Collapsed" />
         </Style>
 
         <Style x:Key="PlayerPanelTitle" TargetType="{x:Type TextBlock}">
             <Setter Property="Foreground" Value="White" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="FontSize" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.024}" />
+            <Setter Property="FontSize" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.013}" />
         </Style>
 
         <Style x:Key="PlayerPanelText" TargetType="{x:Type TextBlock}">
             <Setter Property="Foreground" Value="{StaticResource SoftTextBrush}" />
-            <Setter Property="FontSize" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.017}" />
+            <Setter Property="FontSize" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0111}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
-        <!-- Stage SeekBar: 4 px track, 14 px playhead, accent fill. -->
+        <!-- Thin seek bar: 3 px track, 10 px playhead. -->
         <Style x:Key="PlayerSeekBar" TargetType="{x:Type Slider}">
-            <Setter Property="Height" Value="24" />
+            <Setter Property="Height" Value="16" />
             <Setter Property="Minimum" Value="0" />
             <Setter Property="Maximum" Value="100" />
             <Setter Property="IsHitTestVisible" Value="False" />
@@ -97,17 +97,17 @@
                                     <RepeatButton Command="Slider.DecreaseLarge">
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="{x:Type RepeatButton}">
-                                                <Border Height="4" CornerRadius="2" VerticalAlignment="Center"
+                                                <Border Height="3" CornerRadius="1.5" VerticalAlignment="Center"
                                                         Background="{StaticResource AccentBrush}" />
                                             </ControlTemplate>
                                         </RepeatButton.Template>
                                     </RepeatButton>
                                 </Track.DecreaseRepeatButton>
                                 <Track.Thumb>
-                                    <Thumb Width="14" Height="14">
+                                    <Thumb Width="10" Height="10">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="{x:Type Thumb}">
-                                                <Ellipse Fill="{StaticResource AccentBrush}" Stroke="#8C000000" StrokeThickness="2" />
+                                                <Ellipse Fill="{StaticResource AccentBrush}" Stroke="#66000000" StrokeThickness="1" />
                                             </ControlTemplate>
                                         </Thumb.Template>
                                     </Thumb>
@@ -116,7 +116,7 @@
                                     <RepeatButton Command="Slider.IncreaseLarge">
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="{x:Type RepeatButton}">
-                                                <Border Height="4" CornerRadius="2" VerticalAlignment="Center"
+                                                <Border Height="3" CornerRadius="1.5" VerticalAlignment="Center"
                                                         Background="#38FFFFFF" />
                                             </ControlTemplate>
                                         </RepeatButton.Template>
@@ -149,25 +149,25 @@
                     <RowDefinition Height="0.02*" />
                 </Grid.RowDefinitions>
 
-                <!-- Stage scrims: 210 dp top, 260 dp bottom, scaled to the player height. -->
+                <!-- Subtle scrims behind the compact panels. -->
                 <Border Grid.Row="0" Grid.RowSpan="3" VerticalAlignment="Top" IsHitTestVisible="False"
-                        Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.35}">
+                        Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.22}">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#B8000000" Offset="0" />
-                            <GradientStop Color="#AD000000" Offset="0.5" />
+                            <GradientStop Color="#99000000" Offset="0" />
+                            <GradientStop Color="#66000000" Offset="0.55" />
                             <GradientStop Color="#00000000" Offset="1" />
                         </LinearGradientBrush>
                     </Border.Background>
                 </Border>
 
                 <Border Grid.Row="4" Grid.RowSpan="3" VerticalAlignment="Bottom" IsHitTestVisible="False"
-                        Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.43}">
+                        Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.20}">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                             <GradientStop Color="#00000000" Offset="0" />
-                            <GradientStop Color="#AD000000" Offset="0.45" />
-                            <GradientStop Color="#C7000000" Offset="1" />
+                            <GradientStop Color="#66000000" Offset="0.45" />
+                            <GradientStop Color="#B3000000" Offset="1" />
                         </LinearGradientBrush>
                     </Border.Background>
                 </Border>
@@ -183,19 +183,30 @@
                         <RowDefinition Height="0.02*" />
                     </Grid.RowDefinitions>
 
-                    <!-- Header -->
+                    <!-- Header: 105 px tall, 14 px inset, rounded container; clock has its own column. -->
                     <Grid x:Name="HeaderBar" Grid.Row="1">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="0" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="0" />
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="1">
+                        <Border Grid.Column="1" VerticalAlignment="Top" Padding="10,8"
+                                CornerRadius="14" Background="#CC05080A"
+                                BorderBrush="#14FFFFFF" BorderThickness="1"
+                                Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0972}">
+                            <Border.Margin>
+                                <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                              ConverterParameter="left:0.0073,right:0.0073,top:0.013">
+                                    <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                    <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                </MultiBinding>
+                            </Border.Margin>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
@@ -204,74 +215,82 @@
                                         ToolTip="{Binding [Player.Back], Source={x:Static loc:TranslationSource.Instance}}"
                                         AutomationProperties.Name="{Binding [Player.Back], Source={x:Static loc:TranslationSource.Instance}}" />
 
-                                <Grid Grid.Column="1" Margin="12,0,14,0"
-                                      Width="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.077}"
-                                      Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.077}">
-                                    <Border Background="#FF004F46" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="10">
+                                <Grid Grid.Column="1" Margin="10,0,10,0"
+                                      Width="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0444}"
+                                      Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0444}">
+                                    <Border Background="#FF004F46" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="7">
                                         <Image x:Name="ChannelLogoImage" Stretch="Uniform"
                                                RenderOptions.BitmapScalingMode="HighQuality" />
                                     </Border>
                                     <Border VerticalAlignment="Bottom" HorizontalAlignment="Right"
-                                            Background="#FF1A1300" Padding="5,1" CornerRadius="6">
-                                        <TextBlock x:Name="ChannelNumberText" FontSize="11" Foreground="White" />
+                                            Background="#CC101512" Padding="4,1" CornerRadius="4">
+                                        <TextBlock x:Name="ChannelNumberText"
+                                                   FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}"
+                                                   Foreground="White" />
                                     </Border>
                                 </Grid>
 
-                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock x:Name="ChannelNameText" Foreground="White" FontWeight="SemiBold"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.054}" />
-                                        <Border Margin="12,0,0,0" Padding="8,2" CornerRadius="10"
-                                                Background="#44FFFFFF" VerticalAlignment="Center">
-                                            <TextBlock x:Name="EngineBadge" Text="mpv" Foreground="White" FontSize="11" />
-                                        </Border>
-                                    </StackPanel>
+                                <Grid Grid.Column="2" Margin="0,0,10,0" VerticalAlignment="Center">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="4" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="5" />
+                                        <RowDefinition Height="3" />
+                                        <RowDefinition Height="5" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
 
-                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                        <Border Padding="8,3" CornerRadius="999" Background="#D9DC3232">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Path Data="{x:Static local:OwnTVIcons.LiveDot}" Fill="White"
-                                                      Width="6" Height="6" Margin="0,0,6,0" Stretch="Uniform" />
-                                                <TextBlock Text="{Binding [Player.LiveNow], Source={x:Static loc:TranslationSource.Instance}}"
-                                                           Foreground="White" FontSize="10" FontWeight="SemiBold" />
-                                            </StackPanel>
-                                        </Border>
-                                        <TextBlock x:Name="NowTitleText" Margin="8,0,0,0" Foreground="White"
-                                                   FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.019}"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
+                                    <TextBlock x:Name="ChannelNameText" Grid.Column="1" Foreground="White" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis"
+                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0157}" />
+                                    <Border Grid.Column="2" Margin="8,0,0,0" Padding="6,2" CornerRadius="6"
+                                            Background="#14FFFFFF" VerticalAlignment="Center">
+                                        <TextBlock x:Name="EngineBadge" Text="mpv" Foreground="#C8FFFFFF"
+                                                   FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}" />
+                                    </Border>
 
-                                    <ProgressBar x:Name="NowProgress" Height="3" Margin="0,5,0,0" Minimum="0" Maximum="100"
-                                                 Foreground="{StaticResource AccentBrush}" Background="#44FFFFFF" />
+                                    <TextBlock Grid.Row="2" Text="{Binding [Player.LiveNow], Source={x:Static loc:TranslationSource.Instance}}"
+                                               Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold"
+                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}" />
+                                    <TextBlock x:Name="NowTitleText" Grid.Row="2" Grid.Column="1" Foreground="White"
+                                               Margin="10,0,0,0" TextTrimming="CharacterEllipsis"
+                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0116}" />
 
-                                    <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
-                                        <Border Padding="7,2" CornerRadius="4" Background="#21FFFFFF">
-                                            <TextBlock Text="{Binding [Player.LiveNext], Source={x:Static loc:TranslationSource.Instance}}"
-                                                       Foreground="White" FontSize="10" FontWeight="SemiBold" />
-                                        </Border>
-                                        <TextBlock x:Name="NextTitleText" Margin="8,0,0,0" Foreground="{StaticResource SoftTextBrush}"
-                                                   FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.017}"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </StackPanel>
+                                    <ProgressBar x:Name="NowProgress" Grid.Row="4" Grid.ColumnSpan="3" Height="3"
+                                                 Minimum="0" Maximum="100" Foreground="{StaticResource AccentBrush}"
+                                                 Background="#2CFFFFFF" />
 
-                                <TextBlock x:Name="PlayerClockText" Grid.Column="2" Panel.ZIndex="1"
+                                    <TextBlock Grid.Row="6" Text="{Binding [Player.LiveNext], Source={x:Static loc:TranslationSource.Instance}}"
+                                               Foreground="{StaticResource MutedTextBrush}"
+                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}" />
+                                    <TextBlock x:Name="NextTitleText" Grid.Row="6" Grid.Column="1" Margin="10,0,0,0"
+                                               Foreground="{StaticResource SoftTextBrush}" TextTrimming="CharacterEllipsis"
+                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0116}" />
+                                </Grid>
+
+                                <TextBlock x:Name="PlayerClockText" Grid.Column="3" Margin="12,0,12,0"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           IsHitTestVisible="False" Foreground="#B8FFFFFF"
-                                           FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.04}" />
-                                <Button x:Name="FullscreenButton" Grid.Column="3" Style="{StaticResource PlayerIconButton}"
-                                        Content="{x:Static local:OwnTVIcons.Fullscreen}" Margin="0,0,4,0" Click="OnToggleFullscreen" />
+                                           IsHitTestVisible="False" Foreground="{StaticResource MutedTextBrush}"
+                                           FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0106}" />
+
+                                <Button x:Name="FullscreenButton" Grid.Column="4" Style="{StaticResource PlayerIconButton}"
+                                        Content="{x:Static local:OwnTVIcons.Fullscreen}" Click="OnToggleFullscreen" />
                             </Grid>
                         </Border>
                     </Grid>
 
-                    <!-- Center transport: 44 dp skips, 64 dp primary, 10 dp gaps. -->
+                    <!-- Center transport: 168x52 px capsule, 28/34 px controls. -->
                     <Grid Grid.Row="3">
                         <Border HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.31}"
-                                Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.14}"
-                                CornerRadius="999" Background="#8C000000" BorderBrush="#1AFFFFFF" BorderThickness="1">
+                                Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0875}"
+                                Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0481}"
+                                CornerRadius="14" Background="#99000000" BorderBrush="#14FFFFFF" BorderThickness="1">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Button x:Name="PreviousButton" Style="{StaticResource PlayerTransportButton}"
                                         Content="{x:Static local:OwnTVIcons.Previous}" Click="OnPrevious"
@@ -297,19 +316,20 @@
                         </Border>
                     </Grid>
 
-                    <!-- Bottom dock: timeline band + tool band over hudShade(0.55). -->
-                    <Grid Grid.Row="5">
+                    <!-- Bottom dock: 84 px tall, 14 px inset, two compact bands. -->
+                    <Grid Grid.Row="5" Grid.RowSpan="2">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="0" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="0" />
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="1" Padding="12,6"
-                                CornerRadius="22" Background="#8C000000"
-                                BorderBrush="#1AFFFFFF" BorderThickness="1">
+                        <Border Grid.Column="1" VerticalAlignment="Bottom" Padding="10,8"
+                                CornerRadius="14" Background="#99000000"
+                                BorderBrush="#14FFFFFF" BorderThickness="1"
+                                Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0778}">
                             <Border.Margin>
                                 <MultiBinding Converter="{StaticResource RatioMarginConverter}"
-                                              ConverterParameter="left:0.026,right:0.026,bottom:0.033">
+                                              ConverterParameter="left:0.0073,right:0.0073,bottom:0.013">
                                     <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
                                     <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
                                 </MultiBinding>
@@ -317,11 +337,11 @@
                             <Grid>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="10" />
+                                    <RowDefinition Height="8" />
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
-                                <!-- Band A: timeline + live state. -->
+                                <!-- Band A: thin timeline + live state. -->
                                 <Grid Grid.Row="0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
@@ -330,21 +350,21 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock x:Name="ElapsedText" Text="00:00" Foreground="#B3FFFFFF"
-                                               FontWeight="SemiBold" Margin="0,0,12,0" VerticalAlignment="Center"
-                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.036}" />
+                                               FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center"
+                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0106}" />
                                     <Slider x:Name="TimelineSlider" Grid.Column="1" Style="{StaticResource PlayerSeekBar}"
                                             VerticalAlignment="Center" />
                                     <TextBlock x:Name="DurationText" Grid.Column="2" Text="LIVE" Foreground="#B3FFFFFF"
-                                               FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center"
-                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.036}" />
-                                    <Border x:Name="LiveBadge" Grid.Column="3" Padding="10,3" Margin="14,0,0,0"
-                                            CornerRadius="7" Background="#D9DC3232" VerticalAlignment="Center"
+                                               FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"
+                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0106}" />
+                                    <Border x:Name="LiveBadge" Grid.Column="3" Padding="6,2" Margin="10,0,2,0"
+                                            CornerRadius="5" Background="#D9DC3232" VerticalAlignment="Center"
                                             Visibility="Collapsed">
                                         <StackPanel Orientation="Horizontal">
                                             <Path Data="{x:Static local:OwnTVIcons.LiveDot}" Fill="White"
-                                                  Width="10" Height="10" Margin="0,0,5,0" Stretch="Uniform" />
+                                                  Width="5" Height="5" Margin="0,0,4,0" Stretch="Uniform" />
                                             <TextBlock Text="LIVE" Foreground="White" FontWeight="SemiBold"
-                                                       FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.034}" />
+                                                       FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}" />
                                         </StackPanel>
                                     </Border>
                                 </Grid>
@@ -352,9 +372,9 @@
                                 <!-- Band B: tools, speed/engine and live action. -->
                                 <Grid Grid.Row="2">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="0.35*" />
-                                        <ColumnDefinition Width="0.40*" />
-                                        <ColumnDefinition Width="0.25*" />
+                                        <ColumnDefinition Width="0.34*" />
+                                        <ColumnDefinition Width="0.32*" />
+                                        <ColumnDefinition Width="0.34*" />
                                     </Grid.ColumnDefinitions>
 
                                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
@@ -377,28 +397,28 @@
 
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center"
                                                 VerticalAlignment="Center" IsHitTestVisible="False">
-                                        <Border Padding="12,3" CornerRadius="12" Background="#21FFFFFF" Margin="0,0,8,0">
-                                            <TextBlock Text="1.0×" Foreground="White" FontWeight="SemiBold"
-                                                       FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.041}" />
+                                        <Border Padding="8,2" CornerRadius="6" Background="#14FFFFFF" Margin="0,0,6,0">
+                                            <TextBlock Text="1.0×" Foreground="#C8FFFFFF" FontWeight="SemiBold"
+                                                       FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}" />
                                         </Border>
-                                        <Border Padding="12,3" CornerRadius="12" Background="#21FFFFFF">
-                                            <TextBlock Text="AUTO" Foreground="White" FontWeight="SemiBold"
-                                                       FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.041}" />
+                                        <Border Padding="8,2" CornerRadius="6" Background="#14FFFFFF">
+                                            <TextBlock Text="AUTO" Foreground="#C8FFFFFF" FontWeight="SemiBold"
+                                                       FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}" />
                                         </Border>
                                     </StackPanel>
 
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right"
-                                                VerticalAlignment="Center">
+                                                VerticalAlignment="Center" Margin="0,0,2,0">
                                         <Button x:Name="GoLiveButton" Content="GO LIVE" Click="OnGoLive"
-                                                Padding="18,4" Margin="0,0,6,0" Cursor="Hand"
+                                                Padding="10,3" Margin="0,0,6,0" Cursor="Hand"
                                                 ToolTip="{Binding [Player.GoLive], Source={x:Static loc:TranslationSource.Instance}}"
                                                 AutomationProperties.Name="{Binding [Player.GoLive], Source={x:Static loc:TranslationSource.Instance}}"
                                                 Foreground="White" FontWeight="SemiBold" BorderThickness="0"
                                                 Background="#D9DC3232"
-                                                FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.041}">
+                                                FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}">
                                             <Button.Template>
                                                 <ControlTemplate TargetType="{x:Type Button}">
-                                                    <Border Background="{TemplateBinding Background}" CornerRadius="12"
+                                                    <Border Background="{TemplateBinding Background}" CornerRadius="6"
                                                             Padding="{TemplateBinding Padding}">
                                                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                     </Border>
