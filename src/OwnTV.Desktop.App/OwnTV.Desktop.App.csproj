@@ -9,6 +9,10 @@
     <None Include="..\..\native\mpv\x64\mpv-2.dll" Link="mpv-2.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <Resource Include="Resources\Brand\*.png" />
+    <Resource Include="Resources\Fonts\*.ttf" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\OwnTV.Core\OwnTV.Core.csproj" />
     <ProjectReference Include="..\OwnTV.Application\OwnTV.Application.csproj" />
     <ProjectReference Include="..\OwnTV.Infrastructure.Storage\OwnTV.Infrastructure.Storage.csproj" />

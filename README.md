@@ -33,6 +33,10 @@ native/mpv                     pinned libmpv download (see README there)
 tests/                         see tests/README.md
 ```
 
+## Brand assets and fonts
+
+The wordmark, icon and fonts under `src/OwnTV.Desktop.App/Resources` come from the [OwnTV reference project](https://github.com/ahXN00/OwnTV), which is licensed under GPL-3.0. See `THIRD_PARTY_NOTICES.md` for the full attribution.
+
 ## Build
 
 ```powershell
@@ -62,7 +66,7 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 - **Configurações → Geral** selects **Português (PT-PT)** or **English (EN-US)** and the persisted **Escala da interface** (80–150%). Both apply immediately without reopening the app.
 - The ⋯ menu in the top bar holds Stalker import, clear channels, `.own` backup import/export, pairing, paired devices, sync now, auto-sync, updates, about and exit. Stalker import accepts an optional provider name; when empty the portal URL is used and existing channels can be cleared first.
 - The catalog is a **Provider → Category → Channel** tree. Providers are the labels chosen at import; categories come from the playlist groups (`group-title`, or the portal category list). Search filters channel names and keeps the surrounding tree.
-- Double-click a channel leaf, a Home tile or a Keep watching card to resolve its stream and play it in a separate mpv window.
+- Double-click a channel leaf, a Home tile or a Keep watching card to resolve its stream and play it inside the main window.
 - Closing the window hides the app in the system tray; auto-sync keeps running there. Use **Sair** in the tray menu to exit.
 
 ## Source filters (M6)
