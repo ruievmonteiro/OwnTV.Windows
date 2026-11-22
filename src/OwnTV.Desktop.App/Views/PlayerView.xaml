@@ -39,6 +39,8 @@
                     </MultiBinding>
                 </Setter.Value>
             </Setter>
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
         </Style>
 
         <Style x:Key="PlayerFilledIconButton" TargetType="{x:Type Button}" BasedOn="{StaticResource FilledCircleGeometryButton}">
@@ -258,26 +260,29 @@
                                     <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
                                 </MultiBinding>
                             </Border.Margin>
+                            <!-- Absolute header metrics: offsets are fractions of the window
+                                 (1 px = 1/1920 width or 1/1080 height at fullscreen 1080p). -->
                             <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
                                 <Button x:Name="BackButton" Style="{StaticResource PlayerHeaderIconButton}"
-                                        Content="{x:Static local:OwnTVIcons.Back}" Click="OnBack"
+                                        HorizontalAlignment="Left" VerticalAlignment="Top"
+                                        Content="{x:Static local:OwnTVIcons.ChevronLeft}" Click="OnBack"
                                         ToolTip="{Binding [Player.Back], Source={x:Static loc:TranslationSource.Instance}}"
-                                        AutomationProperties.Name="{Binding [Player.Back], Source={x:Static loc:TranslationSource.Instance}}" />
+                                        AutomationProperties.Name="{Binding [Player.Back], Source={x:Static loc:TranslationSource.Instance}}">
+                                    <Button.Margin>
+                                        <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                                      ConverterParameter="left:0.0015625">
+                                            <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                            <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                        </MultiBinding>
+                                    </Button.Margin>
+                                </Button>
 
-                                <Grid Grid.Column="1"
-                                      Width="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0444}"
-                                      Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0444}">
+                                <Grid HorizontalAlignment="Left" VerticalAlignment="Top"
+                                      Width="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
+                                      Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}">
                                     <Grid.Margin>
                                         <MultiBinding Converter="{StaticResource RatioMarginConverter}"
-                                                      ConverterParameter="left:0.0052083,right:0.0052083">
+                                                      ConverterParameter="left:0.0317708,top:0.0037037">
                                             <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
                                             <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
                                         </MultiBinding>
@@ -286,7 +291,8 @@
                                         <Image x:Name="ChannelLogoImage" Stretch="Uniform"
                                                RenderOptions.BitmapScalingMode="HighQuality" />
                                     </Border>
-                                    <Border VerticalAlignment="Bottom" HorizontalAlignment="Right"
+                                    <Border VerticalAlignment="Bottom" HorizontalAlignment="Stretch"
+                                            Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0166667}"
                                             Background="#CC101512" CornerRadius="4">
                                         <Border.Padding>
                                             <MultiBinding Converter="{StaticResource RatioMarginConverter}"
@@ -301,103 +307,131 @@
                                     </Border>
                                 </Grid>
 
-                                <Grid Grid.Column="2" VerticalAlignment="Center">
-                                    <Grid.Margin>
-                                        <MultiBinding Converter="{StaticResource RatioMarginConverter}"
-                                                      ConverterParameter="right:0.0052083">
-                                            <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
-                                            <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
-                                        </MultiBinding>
-                                    </Grid.Margin>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="4" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="5" />
-                                        <RowDefinition Height="3" />
-                                        <RowDefinition Height="5" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <TextBlock x:Name="ChannelNameText" Grid.Column="1" Foreground="White" FontWeight="SemiBold"
-                                               TextTrimming="CharacterEllipsis"
-                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0157}" />
-                                    <Border Grid.Column="2" CornerRadius="6"
-                                            Background="#14FFFFFF" VerticalAlignment="Center">
-                                        <Border.Margin>
-                                            <MultiBinding Converter="{StaticResource RatioMarginConverter}"
-                                                          ConverterParameter="left:0.0041667">
-                                                <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
-                                                <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
-                                            </MultiBinding>
-                                        </Border.Margin>
-                                        <Border.Padding>
-                                            <MultiBinding Converter="{StaticResource RatioMarginConverter}"
-                                                          ConverterParameter="left:0.003125,right:0.003125,top:0.0018519,bottom:0.0018519">
-                                                <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
-                                                <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
-                                            </MultiBinding>
-                                        </Border.Padding>
-                                        <TextBlock x:Name="EngineBadge" Text="mpv" Foreground="#C8FFFFFF"
-                                                   FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}" />
-                                    </Border>
-
-                                    <TextBlock Grid.Row="2" Text="{Binding [Player.LiveNow], Source={x:Static loc:TranslationSource.Instance}}"
-                                               Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold"
-                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}" />
-                                    <TextBlock x:Name="NowTitleText" Grid.Row="2" Grid.Column="1" Foreground="White"
-                                               TextTrimming="CharacterEllipsis"
-                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0116}">
-                                        <TextBlock.Margin>
-                                            <MultiBinding Converter="{StaticResource RatioMarginConverter}"
-                                                          ConverterParameter="left:0.0052083">
-                                                <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
-                                                <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
-                                            </MultiBinding>
-                                        </TextBlock.Margin>
-                                    </TextBlock>
-
-                                    <ProgressBar x:Name="NowProgress" Grid.Row="4" Grid.ColumnSpan="3"
-                                                 Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0027778}"
-                                                 Minimum="0" Maximum="100" Foreground="{StaticResource AccentBrush}"
-                                                 Background="#2CFFFFFF" />
-
-                                    <TextBlock Grid.Row="6" Text="{Binding [Player.LiveNext], Source={x:Static loc:TranslationSource.Instance}}"
-                                               Foreground="{StaticResource MutedTextBrush}"
-                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}" />
-                                    <TextBlock x:Name="NextTitleText" Grid.Row="6" Grid.Column="1"
-                                               Foreground="{StaticResource SoftTextBrush}" TextTrimming="CharacterEllipsis"
-                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0116}">
-                                        <TextBlock.Margin>
-                                            <MultiBinding Converter="{StaticResource RatioMarginConverter}"
-                                                          ConverterParameter="left:0.0052083">
-                                                <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
-                                                <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
-                                            </MultiBinding>
-                                        </TextBlock.Margin>
-                                    </TextBlock>
-                                </Grid>
-
-                                <TextBlock x:Name="PlayerClockText" Grid.Column="3"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                                           IsHitTestVisible="False" Foreground="{StaticResource MutedTextBrush}"
-                                           FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0106}">
+                                <TextBlock x:Name="ChannelNameText" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                           Foreground="White" FontWeight="SemiBold"
+                                           FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.012037}">
                                     <TextBlock.Margin>
                                         <MultiBinding Converter="{StaticResource RatioMarginConverter}"
-                                                      ConverterParameter="left:0.00625,right:0.00625">
+                                                      ConverterParameter="left:0.065625,top:0.0148148">
                                             <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
                                             <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
                                         </MultiBinding>
                                     </TextBlock.Margin>
                                 </TextBlock>
 
-                                <Button x:Name="FullscreenButton" Grid.Column="4" Style="{StaticResource PlayerHeaderIconButton}"
-                                        Content="{x:Static local:OwnTVIcons.Fullscreen}" Click="OnToggleFullscreen" />
+                                <Border CornerRadius="6" Background="#14FFFFFF"
+                                        HorizontalAlignment="Left" VerticalAlignment="Top">
+                                    <Border.Margin>
+                                        <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                                      ConverterParameter="left:0.9109375,top:0.0324074">
+                                            <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                            <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                        </MultiBinding>
+                                    </Border.Margin>
+                                    <Border.Padding>
+                                        <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                                      ConverterParameter="left:0.003125,right:0.003125,top:0.0018519,bottom:0.0018519">
+                                            <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                            <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                        </MultiBinding>
+                                    </Border.Padding>
+                                    <TextBlock x:Name="EngineBadge" Text="mpv" Foreground="#C8FFFFFF"
+                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}" />
+                                </Border>
+
+                                <TextBlock Text="{Binding [Player.LiveNow], Source={x:Static loc:TranslationSource.Instance}}"
+                                           HorizontalAlignment="Left" VerticalAlignment="Top"
+                                           Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold"
+                                           FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}">
+                                    <TextBlock.Margin>
+                                        <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                                      ConverterParameter="left:0.0536458,top:0.0518519">
+                                            <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                            <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                        </MultiBinding>
+                                    </TextBlock.Margin>
+                                </TextBlock>
+                                <TextBlock x:Name="NowTitleText" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                           Foreground="White"
+                                           Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.8203125}"
+                                           TextTrimming="CharacterEllipsis"
+                                           FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0116}">
+                                    <TextBlock.Margin>
+                                        <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                                      ConverterParameter="left:0.0833333,top:0.0518519">
+                                            <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                            <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                        </MultiBinding>
+                                    </TextBlock.Margin>
+                                </TextBlock>
+
+                                <ProgressBar x:Name="NowProgress" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                             Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.871875}"
+                                             Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0027778}"
+                                             Minimum="0" Maximum="100" Foreground="{StaticResource AccentBrush}"
+                                             Background="#2CFFFFFF">
+                                    <ProgressBar.Margin>
+                                        <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                                      ConverterParameter="left:0.0536458,top:0.0712963">
+                                            <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                            <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                        </MultiBinding>
+                                    </ProgressBar.Margin>
+                                </ProgressBar>
+
+                                <TextBlock Text="{Binding [Player.LiveNext], Source={x:Static loc:TranslationSource.Instance}}"
+                                           HorizontalAlignment="Left" VerticalAlignment="Top"
+                                           Foreground="{StaticResource MutedTextBrush}"
+                                           FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}">
+                                    <TextBlock.Margin>
+                                        <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                                      ConverterParameter="left:0.0536458,top:0.0787037">
+                                            <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                            <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                        </MultiBinding>
+                                    </TextBlock.Margin>
+                                </TextBlock>
+                                <TextBlock x:Name="NextTitleText" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                           Foreground="{StaticResource SoftTextBrush}"
+                                           Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.8203125}"
+                                           TextTrimming="CharacterEllipsis"
+                                           FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0116}">
+                                    <TextBlock.Margin>
+                                        <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                                      ConverterParameter="left:0.0833333,top:0.0787037">
+                                            <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                            <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                        </MultiBinding>
+                                    </TextBlock.Margin>
+                                </TextBlock>
+
+                                <TextBlock x:Name="PlayerClockText"
+                                           HorizontalAlignment="Left" VerticalAlignment="Top"
+                                           IsHitTestVisible="False" Foreground="{StaticResource MutedTextBrush}"
+                                           Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0276042}"
+                                           FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.012037}">
+                                    <TextBlock.Margin>
+                                        <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                                      ConverterParameter="left:0.9463542,top:0.0648148">
+                                            <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                            <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                        </MultiBinding>
+                                    </TextBlock.Margin>
+                                </TextBlock>
+
+                                <Button x:Name="FullscreenButton" Style="{StaticResource PlayerHeaderIconButton}"
+                                        HorizontalAlignment="Left" VerticalAlignment="Top"
+                                        Width="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0592593}"
+                                        Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0592593}"
+                                        Content="{x:Static local:OwnTVIcons.Fullscreen}" Click="OnToggleFullscreen">
+                                    <Button.Margin>
+                                        <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                                      ConverterParameter="left:0.9442708">
+                                            <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                            <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                        </MultiBinding>
+                                    </Button.Margin>
+                                </Button>
                             </Grid>
                         </Border>
                     </Grid>

@@ -44,6 +44,7 @@ public static class OwnTVIcons
     public static Geometry Info { get; } = G("M12 22 A10 10 0 1 0 12 2 A10 10 0 1 0 12 22 M12 11 V17 M12 7 V8");
     public static Geometry Pip { get; } = G("M3 5 H21 V19 H3 Z M12 11 H20 V18 H12 Z");
     public static Geometry Back { get; } = G("M20 12 H4 M11 5 L4 12 L11 19");
+    public static Geometry ChevronLeft { get; } = G("M15 4 L7 12 L15 20");
     public static Geometry Catchup { get; } = G("M3 6 H21 V18 H3 Z M10 10 A3 3 0 1 1 10 16 M13 10 L10 13 L13 16");
     public static Geometry Playlist { get; } = G("M4 6 H20 M4 12 H20 M4 18 H14 M17 16 L20 18 L17 20");
     public static Geometry Rec { get; } = G("M12 20 A8 8 0 1 0 12 4 A8 8 0 1 0 12 20");

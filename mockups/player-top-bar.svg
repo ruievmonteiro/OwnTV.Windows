@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <linearGradient id="scrimTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000000" stop-opacity="0.60" />
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0.40" />
+      <stop offset="1" stop-color="#000000" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <!-- fundo-video: simula o frame de vídeo por trás do overlay translúcido. -->
+  <g id="fundo-video">
+    <rect x="0" y="0" width="1920" height="1080" fill="#12161C" />
+  </g>
+
+  <!-- scrim-superior: gradiente de contraste atrás da barra do topo. -->
+  <g id="scrim-superior">
+    <rect x="0" y="0" width="1920" height="238" fill="url(#scrimTop)" />
+  </g>
+
+  <!-- barra-topo: 1900x150 px, offset 10/5 px, raio 14 px. -->
+  <g id="barra-topo">
+    <rect x="10" y="5" width="1900" height="150" rx="14"
+          fill="#05080A" fill-opacity="0.80"
+          stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1" />
+  </g>
+
+  <!-- botao-voltar: centro 40/30, sem fundo em repouso, glifo em forma de '<'. -->
+  <g id="botao-voltar">
+    <circle cx="40" cy="30" r="16" fill="none"
+            stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1" />
+    <path d="M 46 22 L 36 30 L 46 38"
+          fill="none" stroke="#FFFFFF" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  <!-- logo-canal: contentor 54x54 px em 82/18, com glifo esquemático. -->
+  <g id="logo-canal">
+    <rect x="82" y="18" width="54" height="54" rx="7"
+          fill="#004F46" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1" />
+    <path d="M 100 32 L 118 45 L 100 58 Z" fill="#FFFFFF" />
+    <rect x="96" y="32" width="26" height="26" fill="none" stroke="#FFFFFF" stroke-opacity="0.25" stroke-width="1" />
+  </g>
+
+  <!-- numero-canal: badge alinhado com a base do logótipo. -->
+  <g id="numero-canal">
+    <rect x="82" y="54" width="54" height="18" rx="4" fill="#101512" fill-opacity="0.80" />
+    <text x="86" y="67" font-family="Arial, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#FFFFFF">930034</text>
+  </g>
+
+  <!-- titulo-canal: 1585x21 px, fonte 17 px. -->
+  <g id="titulo-canal">
+    <text x="147" y="43" font-family="Arial, 'Segoe UI', sans-serif" font-size="13" font-weight="600" fill="#FFFFFF">SPORT TV 1 HD &#8226; PT &#183; DESPORTO</text>
+  </g>
+
+  <!-- badge-motor: 22x13 px, raio 6 px. -->
+  <g id="badge-motor">
+    <rect x="1770" y="49" width="22" height="13" rx="6" fill="#FFFFFF" fill-opacity="0.08" />
+    <text x="1774" y="59" font-family="Arial, 'Segoe UI', sans-serif" font-size="10.5" fill="#C9D3CF">mpv</text>
+  </g>
+
+  <!-- bloco-live-now: etiqueta AGORA e título do programa atual. -->
+  <g id="bloco-live-now">
+    <text x="124" y="80" font-family="Arial, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#52DBC8">AGORA</text>
+    <text x="181" y="80" font-family="Arial, 'Segoe UI', sans-serif" font-size="12.5" fill="#FFFFFF">Sem programa&#231;&#227;o dispon&#237;vel</text>
+  </g>
+
+  <!-- barra-progresso-epg: track 1674x3 px, raio 1.5 px. -->
+  <g id="barra-progresso-epg">
+    <rect x="124" y="91" width="1674" height="3" rx="1.5" fill="#FFFFFF" fill-opacity="0.17" />
+  </g>
+
+  <!-- bloco-live-next: etiqueta A SEGUIR e título do programa seguinte. -->
+  <g id="bloco-live-next">
+    <text x="124" y="109" font-family="Arial, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#A7B3AE">A SEGUIR</text>
+    <text x="181" y="109" font-family="Arial, 'Segoe UI', sans-serif" font-size="12.5" fill="#C9D3CF">Sem programa&#231;&#227;o dispon&#237;vel</text>
+  </g>
+
+  <!-- relogio: HH:mm discreto, 53x16 px. -->
+  <g id="relogio">
+    <text x="1838" y="97" font-family="Arial, 'Segoe UI', sans-serif" font-size="13" fill="#A7B3AE">23:09</text>
+  </g>
+
+  <!-- botao-ecra-inteiro: centro 1866/46, 64x64 px, sem fundo em repouso. -->
+  <g id="botao-ecra-inteiro">
+    <circle cx="1866" cy="46" r="32" fill="none"
+            stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1" />
+    <path d="M 1852.667 41 L 1852.667 39.333 L 1861 39.333 M 1871 39.333 L 1872.667 39.333 L 1872.667 41 M 1872.667 51 L 1872.667 52.667 L 1871 52.667 M 1861 52.667 L 1852.667 52.667 L 1852.667 51"
+          fill="none" stroke="#FFFFFF" stroke-width="3"
+          stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>
