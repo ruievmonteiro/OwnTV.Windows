@@ -64,6 +64,7 @@ public partial class PlayerView : UserControl
     private PlaybackState _state = new(false, false, TimeSpan.Zero, TimeSpan.Zero, 0, 0, null);
     private string? _reportedError;
     private bool _hostReady;
+    private bool _overlayWakeQueued;
     private bool _windowDragActive;
     private NativeMethods.POINT _windowDragOrigin;
     private NativeMethods.POINT _windowDragLast;
@@ -313,6 +314,7 @@ public partial class PlayerView : UserControl
             return;
         }
 
+        _windowDragActive = false;
         PlayerOverlay.IsOpen = false;
         _idleTimer.Stop();
     }
@@ -341,6 +343,14 @@ public partial class PlayerView : UserControl
     /// <summary>mpv owns the video HWND, so WPF never sees mouse input over the stream.</summary>
     private IntPtr OnMouseActivity(int code, IntPtr wParam, IntPtr lParam)
     {
+        // A release outside the active-host branch must still end a drag; otherwise the
+        // following moves keep dragging the window and are swallowed from the shell.
+        if (code >= 0 && _windowDragActive && wParam.ToInt32() == WmLButtonUp)
+        {
+            _windowDragActive = false;
+            return IntPtr.Zero;
+        }
+
         if (code >= 0 && _active && _hostWindow is { IsActive: true } host && !_fullscreen)
         {
             var message = wParam.ToInt32();
@@ -372,21 +382,23 @@ public partial class PlayerView : UserControl
                     0x0014);
                 return IntPtr.Zero;
             }
-
-            if (_windowDragActive && message == WmLButtonUp)
-            {
-                _windowDragActive = false;
-                return IntPtr.Zero;
-            }
         }
 
         if (code >= 0 &&
             _active &&
             _hostWindow is { IsActive: true } &&
             IsPointerInPlayer() &&
-            wParam.ToInt32() is WmMouseMove or WmLButtonDown or WmRButtonDown or WmMouseWheel)
+            wParam.ToInt32() is WmMouseMove or WmLButtonDown or WmRButtonDown or WmMouseWheel &&
+            !_overlayWakeQueued)
         {
-            Dispatcher.BeginInvoke(ShowOverlay);
+            // Mouse hooks can fire >100 times per second. Coalesce the wake-ups so a hover
+            // cannot flood the dispatcher with full-screen overlay layout passes.
+            _overlayWakeQueued = true;
+            Dispatcher.BeginInvoke(() =>
+            {
+                _overlayWakeQueued = false;
+                ShowOverlay();
+            });
         }
 
         return NativeMethods.CallNextHookEx(_mouseHook, code, wParam, lParam);
@@ -430,11 +442,12 @@ public partial class PlayerView : UserControl
         if (_hostWindow?.WindowState == WindowState.Minimized)
         {
             PlayerOverlay.IsOpen = false;
+            _idleTimer.Stop();
         }
         else if (_active)
         {
             _host.SetVisible(true);
-            PlayerOverlay.IsOpen = true;
+            ShowOverlay();
             Dispatcher.BeginInvoke(RefreshOverlayLayout);
         }
     }
@@ -693,18 +706,15 @@ public partial class PlayerView : UserControl
 
         PlayerClockText.Text = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
 
+        OverlayRoot.Visibility = Visibility.Visible;
+        OverlayContent.Visibility = Visibility.Visible;
         if (!PlayerOverlay.IsOpen)
         {
-            // Re-attaching the child forces WPF to repaint after the popup HWND is recreated.
-            PlayerOverlay.Child = null;
-            PlayerOverlay.Child = OverlayRoot;
             PlayerOverlay.IsOpen = true;
             PositionOverlay();
             Dispatcher.BeginInvoke(PositionOverlay);
-            OverlayRoot.InvalidateVisual();
         }
 
-        OverlayContent.Visibility = Visibility.Visible;
         _idleTimer.Stop();
         _idleTimer.Start();
     }

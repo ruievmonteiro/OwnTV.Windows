@@ -57,6 +57,10 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 SetOption("force-window", "yes");
                 SetOption("keep-open", "yes");
                 SetOption("idle", "yes");
+                // The WPF overlay owns all interaction; mpv must not act on raw input that
+                // reaches the video HWND while the overlay is hidden (MBTN_LEFT pauses by default).
+                SetOption("input-default-bindings", "no");
+                SetOption("input-vo-keyboard", "no");
 
                 Check(MpvNative.Initialize(_handle!.DangerousGetHandle()), "mpv_initialize");
                 _initialized = true;
