@@ -52,6 +52,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 EnsureCreated();
                 SetOption("wid", _hostHandle.ToString(CultureInfo.InvariantCulture));
                 SetOption("vo", "gpu");
+                SetOption("gpu-context", "d3d11");
                 SetOption("hwdec", "auto-safe");
                 SetOption("force-window", "yes");
                 SetOption("keep-open", "yes");
@@ -436,18 +437,21 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
 
     private void TrySetProperty(string name, string value)
     {
-        if (!_initialized || _handle is null || _handle.IsClosed || _handle.IsInvalid)
+        lock (_gate)
         {
-            return;
-        }
+            if (_disposed || !_initialized || _handle is null || _handle.IsClosed || _handle.IsInvalid)
+            {
+                return;
+            }
 
-        try
-        {
-            SetProperty(name, value);
-        }
-        catch (InvalidOperationException)
-        {
-            // Optional framing/subtitle properties are not available in every mpv build.
+            try
+            {
+                SetProperty(name, value);
+            }
+            catch (InvalidOperationException)
+            {
+                // Optional properties can be unavailable, or the player may be disposed mid-update.
+            }
         }
     }
 

@@ -210,7 +210,20 @@ public partial class MainWindow : Window
 
     private void OnShellSized(object? sender, SizeChangedEventArgs e) => ApplyScale(_services.UiPreferences);
 
-    private void OnUiPreferencesChanged(object? sender, UiPreferences preferences) => ApplyScale(preferences);
+    private void OnUiPreferencesChanged(object? sender, UiPreferences preferences) =>
+        OnUiThread(() => ApplyScale(preferences));
+
+    private void OnUiThread(Action action)
+    {
+        if (Dispatcher.CheckAccess())
+        {
+            action();
+        }
+        else
+        {
+            Dispatcher.BeginInvoke(action);
+        }
+    }
 
     private void OnProgressChanged(object? sender, UiProgress? progress)
     {
@@ -966,15 +979,16 @@ public partial class MainWindow : Window
         Hide();
     }
 
-    private async void OnCatalogChanged(object? sender, EventArgs e) => await ReloadAsync();
+    private void OnCatalogChanged(object? sender, EventArgs e) => OnUiThread(() => _ = ReloadAsync());
 
-    private void OnLanguageChanged(object? sender, EventArgs e)
-    {
-        if (IsLoaded)
+    private void OnLanguageChanged(object? sender, EventArgs e) =>
+        OnUiThread(() =>
         {
-            _ = ReloadAsync();
-        }
-    }
+            if (IsLoaded)
+            {
+                _ = ReloadAsync();
+            }
+        });
 
     private void OnClosed(object? sender, EventArgs e)
     {

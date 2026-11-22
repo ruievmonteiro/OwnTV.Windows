@@ -366,7 +366,7 @@ public partial class SettingsView : UserControl
         }
     }
 
-    private void OnLanguageChanged(object? sender, EventArgs e)
+    private void OnLanguageChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
     {
         RefreshEpgButton.Content = T.Get(_refreshCts is null ? "Settings.RefreshEpg" : "Common.Cancel");
         if (IsLoaded)
@@ -375,7 +375,7 @@ public partial class SettingsView : UserControl
             _ = LoadInfoAsync();
             _ = LoadSourcesAsync();
         }
-    }
+    });
 
     private void OnOpenReleases(object sender, RoutedEventArgs e) =>
         AppServices.OpenFile(UpdateDistribution.ReleasesPageUrl);

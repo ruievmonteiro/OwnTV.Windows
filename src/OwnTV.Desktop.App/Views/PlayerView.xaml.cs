@@ -30,6 +30,7 @@ public partial class PlayerView : UserControl
     private readonly MpvHost _host;
     private readonly IDisposable _subscription;
     private readonly DispatcherTimer _idleTimer = new();
+    private readonly DispatcherTimer _startTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly ShellMetrics _metrics;
     private Window? _hostWindow;
     private ResolvedPlayback _playback = new(string.Empty, null, null);
@@ -69,6 +70,7 @@ public partial class PlayerView : UserControl
 
         _idleTimer.Interval = OverlayIdleDelay;
         _idleTimer.Tick += (_, _) => HideOverlayIfIdle();
+        _startTimer.Tick += (_, _) => TryStartPlayback();
 
         Loaded += OnLoaded;
         SizeChanged += OnSizeChanged;
@@ -122,11 +124,30 @@ public partial class PlayerView : UserControl
         PositionOverlay();
         ShowOverlay();
         LoadEpgAsync(_epgLoad.Token).FireAndForget();
+        _startTimer.Start();
 
-        if (_hostReady)
+        if (_hostReady && IsHostSized())
         {
             await StartPlaybackAsync();
         }
+        else
+        {
+            TryStartPlayback();
+        }
+    }
+
+    private bool IsHostSized() =>
+        VideoHost.ActualWidth > 16 && VideoHost.ActualHeight > 16 && _host.HasClientArea;
+
+    private void TryStartPlayback()
+    {
+        if (!_active || !_hostReady || !IsHostSized() || _started || _starting)
+        {
+            return;
+        }
+
+        _startTimer.Stop();
+        StartPlaybackAsync().FireAndForget();
     }
 
     private async Task StartPlaybackAsync()
@@ -151,11 +172,12 @@ public partial class PlayerView : UserControl
     {
         _hostReady = true;
         _host.SetVisible(_active);
-        Dispatcher.BeginInvoke(() => _host.SetVisible(_active));
-        if (_active && !_started && !_starting)
+        _startTimer.Start();
+        Dispatcher.BeginInvoke(() =>
         {
-            StartPlaybackAsync().FireAndForget();
-        }
+            _host.SetVisible(_active);
+            TryStartPlayback();
+        });
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -179,16 +201,14 @@ public partial class PlayerView : UserControl
             _host.SetVisible(false);
         }
 
-        if (_active && _hostReady && !_started && !_starting)
-        {
-            StartPlaybackAsync().FireAndForget();
-        }
+        TryStartPlayback();
     }
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
         UpdateMetrics();
         PositionOverlay();
+        TryStartPlayback();
         if (_active && _started)
         {
             UpdateFraming().FireAndForget();
@@ -510,6 +530,7 @@ public partial class PlayerView : UserControl
         PlayerOverlay.IsOpen = false;
         Visibility = Visibility.Collapsed;
         _idleTimer.Stop();
+        _startTimer.Stop();
         BackRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -527,6 +548,7 @@ public partial class PlayerView : UserControl
         _host.SetVisible(false);
         PlayerOverlay.IsOpen = false;
         _idleTimer.Stop();
+        _startTimer.Stop();
     }
 
     public void Resume()
@@ -767,7 +789,7 @@ public partial class PlayerView : UserControl
         }
     }
 
-    private void OnLanguageChanged(object? sender, EventArgs e)
+    private void OnLanguageChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
     {
         if (!_active)
         {
@@ -777,7 +799,7 @@ public partial class PlayerView : UserControl
         ApplyMetadata();
         SelectAspect(_aspect);
         ShowOverlay();
-    }
+    });
 
     public void Dispose()
     {
@@ -785,6 +807,7 @@ public partial class PlayerView : UserControl
         _epgLoad?.Dispose();
         _epgLoad = null;
         _idleTimer.Stop();
+        _startTimer.Stop();
         if (_hostWindow is not null)
         {
             _hostWindow.LocationChanged -= OnHostMoved;

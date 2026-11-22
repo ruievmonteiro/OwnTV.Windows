@@ -23,12 +23,31 @@ public sealed class MpvHost : HwndHost
     private readonly IPlaybackService _playback;
     private nint _hwnd;
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetClientRect(nint window, out Rect rect);
+
     public event EventHandler? HostCreated;
 
     public MpvHost(IPlaybackService playback)
     {
         _playback = playback;
     }
+
+    /// <summary>True once WPF has given the embedded window a usable rendering area.</summary>
+    public bool HasClientArea =>
+        _hwnd != 0 &&
+        GetClientRect(_hwnd, out var rect) &&
+        rect.Right - rect.Left > 16 &&
+        rect.Bottom - rect.Top > 16;
 
     /// <summary>Keeps the native child from painting over WPF content when the player is closed.</summary>
     public void SetVisible(bool visible)

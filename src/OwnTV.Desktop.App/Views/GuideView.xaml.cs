@@ -266,14 +266,14 @@ public partial class GuideView : UserControl
         CatchupRequested?.Invoke(this, (item.Programme.CatchupUrl, $"{item.Title} · {item.TimeRange}"));
     }
 
-    private void OnLanguageChanged(object? sender, EventArgs e)
+    private void OnLanguageChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
     {
         RefreshButton.Content = T.Get(_refreshCts is null ? "Guide.Refresh" : "Common.Cancel");
         if (IsLoaded)
         {
             _ = LoadProgrammesAsync();
         }
-    }
+    });
 
     private void OnUnloaded(object sender, RoutedEventArgs e) => _refreshCts?.Cancel();
 }
