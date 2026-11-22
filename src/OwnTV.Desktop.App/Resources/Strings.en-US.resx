@@ -261,6 +261,9 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Player.NoProgramme" xml:space="preserve"><value>No programme information</value></data>
   <data name="Player.Previous" xml:space="preserve"><value>Previous channel</value></data>
   <data name="Player.Next" xml:space="preserve"><value>Next channel</value></data>
+  <data name="Player.Rewind" xml:space="preserve"><value>Rewind 10 seconds</value></data>
+  <data name="Player.Forward" xml:space="preserve"><value>Forward 10 seconds</value></data>
+  <data name="Player.GoLive" xml:space="preserve"><value>Go live</value></data>
   <data name="Player.Mute" xml:space="preserve"><value>Mute</value></data>
   <data name="Player.Unmute" xml:space="preserve"><value>Unmute</value></data>
   <data name="Player.Subtitles" xml:space="preserve"><value>Subtitles</value></data>

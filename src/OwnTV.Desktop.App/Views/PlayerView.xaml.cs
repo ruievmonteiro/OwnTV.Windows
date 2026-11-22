@@ -455,6 +455,7 @@ public partial class PlayerView : UserControl
         UpdateMuteButton();
         UpdateSubtitleButton();
         UpdateTransportButton();
+        UpdateTimeline();
         UpdateFraming();
 
         SourcesCurrentText.Text = string.IsNullOrWhiteSpace(_title)
@@ -589,6 +590,7 @@ public partial class PlayerView : UserControl
             }
 
             LiveBadge.Visibility = state.Duration <= TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
+            UpdateTimeline();
 
             if (state.Error is not null)
             {
@@ -624,6 +626,28 @@ public partial class PlayerView : UserControl
             T.Get("Error.StreamMpv", error[MpvPlaybackError.MpvPrefix.Length..]),
         _ => error
     };
+
+    private void UpdateTimeline()
+    {
+        if (_state.Duration > TimeSpan.Zero)
+        {
+            var ratio = _state.Position.TotalSeconds / Math.Max(0.1, _state.Duration.TotalSeconds);
+            TimelineSlider.Value = Math.Clamp(ratio * 100, 0, 100);
+            ElapsedText.Text = FormatTime(_state.Position);
+            DurationText.Text = FormatTime(_state.Duration);
+        }
+        else
+        {
+            TimelineSlider.Value = 100;
+            ElapsedText.Text = T.Get("Player.Live");
+            DurationText.Text = T.Get("Player.Live");
+        }
+    }
+
+    private static string FormatTime(TimeSpan value) =>
+        value.TotalHours >= 1
+            ? $"{(int)value.TotalHours:00}:{value.Minutes:00}:{value.Seconds:00}"
+            : $"{value.Minutes:00}:{value.Seconds:00}";
 
     private void UpdateTransportButton()
     {
@@ -666,6 +690,8 @@ public partial class PlayerView : UserControl
         {
             return;
         }
+
+        PlayerClockText.Text = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
 
         if (!PlayerOverlay.IsOpen)
         {
@@ -856,6 +882,30 @@ public partial class PlayerView : UserControl
     private void OnPrevious(object sender, RoutedEventArgs e) => Step(-1);
 
     private void OnNext(object sender, RoutedEventArgs e) => Step(1);
+
+    private async void OnRewind(object sender, RoutedEventArgs e) => await Seek(-10);
+
+    private async void OnForward(object sender, RoutedEventArgs e) => await Seek(10);
+
+    private async Task Seek(long seconds)
+    {
+        try
+        {
+            await _player.SeekAsync(seconds, CancellationToken.None);
+            ShowOverlay();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to seek", ex);
+        }
+    }
+
+    private async void OnGoLive(object sender, RoutedEventArgs e)
+    {
+        _needsFresh = true;
+        await StartPlaybackAsync();
+        ShowOverlay();
+    }
 
     private void Step(int direction)
     {

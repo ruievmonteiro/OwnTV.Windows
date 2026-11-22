@@ -81,6 +81,53 @@
             <Setter Property="FontSize" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.017}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
+
+        <!-- Stage SeekBar: 4 px track, 14 px playhead, accent fill. -->
+        <Style x:Key="PlayerSeekBar" TargetType="{x:Type Slider}">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Minimum" Value="0" />
+            <Setter Property="Maximum" Value="100" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Slider}">
+                        <Grid VerticalAlignment="Center">
+                            <Track x:Name="PART_Track" IsDirectionReversed="False">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                                <Border Height="4" CornerRadius="2" VerticalAlignment="Center"
+                                                        Background="{StaticResource AccentBrush}" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="14" Height="14">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="{x:Type Thumb}">
+                                                <Ellipse Fill="{StaticResource AccentBrush}" Stroke="#8C000000" StrokeThickness="2" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                                <Border Height="4" CornerRadius="2" VerticalAlignment="Center"
+                                                        Background="#38FFFFFF" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <Grid x:Name="Root" Background="Black">
@@ -97,12 +144,25 @@
                     <RowDefinition Height="0.14*" />
                     <RowDefinition Height="0.31*" />
                     <RowDefinition Height="0.10*" />
-                    <RowDefinition Height="0.36*" />
-                    <RowDefinition Height="0.07*" />
+                    <RowDefinition Height="0.23*" />
+                    <RowDefinition Height="0.20*" />
                     <RowDefinition Height="0.02*" />
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="5" Grid.RowSpan="2" IsHitTestVisible="False">
+                <!-- Stage scrims: 210 dp top, 260 dp bottom, scaled to the player height. -->
+                <Border Grid.Row="0" Grid.RowSpan="3" VerticalAlignment="Top" IsHitTestVisible="False"
+                        Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.35}">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#B8000000" Offset="0" />
+                            <GradientStop Color="#AD000000" Offset="0.5" />
+                            <GradientStop Color="#00000000" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
+
+                <Border Grid.Row="4" Grid.RowSpan="3" VerticalAlignment="Bottom" IsHitTestVisible="False"
+                        Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.43}">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                             <GradientStop Color="#00000000" Offset="0" />
@@ -118,8 +178,8 @@
                         <RowDefinition Height="0.14*" />
                         <RowDefinition Height="0.31*" />
                         <RowDefinition Height="0.10*" />
-                        <RowDefinition Height="0.36*" />
-                        <RowDefinition Height="0.07*" />
+                        <RowDefinition Height="0.23*" />
+                        <RowDefinition Height="0.20*" />
                         <RowDefinition Height="0.02*" />
                     </Grid.RowDefinitions>
 
@@ -131,13 +191,6 @@
                             <ColumnDefinition Width="0" />
                         </Grid.ColumnDefinitions>
                         <Border Grid.Column="1">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#B8000000" Offset="0" />
-                                    <GradientStop Color="#AD000000" Offset="0.5" />
-                                    <GradientStop Color="#00000000" Offset="1" />
-                                </LinearGradientBrush>
-                            </Border.Background>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -203,27 +256,39 @@
                                     </StackPanel>
                                 </StackPanel>
 
+                                <TextBlock x:Name="PlayerClockText" Grid.Column="2" Panel.ZIndex="1"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           IsHitTestVisible="False" Foreground="#B8FFFFFF"
+                                           FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.04}" />
                                 <Button x:Name="FullscreenButton" Grid.Column="3" Style="{StaticResource PlayerIconButton}"
                                         Content="{x:Static local:OwnTVIcons.Fullscreen}" Margin="0,0,4,0" Click="OnToggleFullscreen" />
                             </Grid>
                         </Border>
                     </Grid>
 
-                    <!-- Center transport -->
+                    <!-- Center transport: 44 dp skips, 64 dp primary, 10 dp gaps. -->
                     <Grid Grid.Row="3">
                         <Border HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.18}"
-                                Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.12}"
+                                Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.31}"
+                                Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.14}"
                                 CornerRadius="999" Background="#8C000000" BorderBrush="#1AFFFFFF" BorderThickness="1">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Button x:Name="PreviousButton" Style="{StaticResource PlayerTransportButton}"
                                         Content="{x:Static local:OwnTVIcons.Previous}" Click="OnPrevious"
                                         ToolTip="{Binding [Player.Previous], Source={x:Static loc:TranslationSource.Instance}}"
                                         AutomationProperties.Name="{Binding [Player.Previous], Source={x:Static loc:TranslationSource.Instance}}" />
+                                <Button x:Name="RewindButton" Style="{StaticResource PlayerTransportButton}"
+                                        Content="{x:Static local:OwnTVIcons.Rewind}" Click="OnRewind"
+                                        ToolTip="{Binding [Player.Rewind], Source={x:Static loc:TranslationSource.Instance}}"
+                                        AutomationProperties.Name="{Binding [Player.Rewind], Source={x:Static loc:TranslationSource.Instance}}" />
                                 <Button x:Name="PlayPauseButton" Style="{StaticResource PlayerTransportPrimary}"
                                         Content="{x:Static local:OwnTVIcons.Pause}" Click="OnPlayPause"
                                         ToolTip="{Binding [Player.Pause], Source={x:Static loc:TranslationSource.Instance}}"
                                         AutomationProperties.Name="{Binding [Player.Pause], Source={x:Static loc:TranslationSource.Instance}}" />
+                                <Button x:Name="ForwardButton" Style="{StaticResource PlayerTransportButton}"
+                                        Content="{x:Static local:OwnTVIcons.Forward}" Click="OnForward"
+                                        ToolTip="{Binding [Player.Forward], Source={x:Static loc:TranslationSource.Instance}}"
+                                        AutomationProperties.Name="{Binding [Player.Forward], Source={x:Static loc:TranslationSource.Instance}}" />
                                 <Button x:Name="NextButton" Style="{StaticResource PlayerTransportButton}"
                                         Content="{x:Static local:OwnTVIcons.Next}" Click="OnNext"
                                         ToolTip="{Binding [Player.Next], Source={x:Static loc:TranslationSource.Instance}}"
@@ -232,74 +297,126 @@
                         </Border>
                     </Grid>
 
-                    <!-- Bottom bar -->
+                    <!-- Bottom dock: timeline band + tool band over hudShade(0.55). -->
                     <Grid Grid.Row="5">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="0" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="0" />
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="1" Margin="12,0,12,4" Padding="10,4"
-                                CornerRadius="14" Background="#8C000000"
+                        <Border Grid.Column="1" Padding="12,6"
+                                CornerRadius="22" Background="#8C000000"
                                 BorderBrush="#1AFFFFFF" BorderThickness="1">
+                            <Border.Margin>
+                                <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                              ConverterParameter="left:0.026,right:0.026,bottom:0.033">
+                                    <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                    <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                </MultiBinding>
+                            </Border.Margin>
                             <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="0.35*" />
-                                    <ColumnDefinition Width="0.40*" />
-                                    <ColumnDefinition Width="0.25*" />
-                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="10" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
 
-                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="MuteButton" Style="{StaticResource PlayerIconButton}"
-                                            Content="{x:Static local:OwnTVIcons.VolumeHigh}"
-                                            Click="OnMute" ToolTip="{Binding [Player.Mute], Source={x:Static loc:TranslationSource.Instance}}" />
-                                    <Button x:Name="SubtitleButton" Style="{StaticResource PlayerIconButton}"
-                                            Content="{x:Static local:OwnTVIcons.Subtitles}"
-                                            Click="OnSubtitles" ToolTip="{Binding [Player.Subtitles], Source={x:Static loc:TranslationSource.Instance}}" />
-                                    <Button x:Name="AudioButton" Style="{StaticResource PlayerIconButton}"
-                                            Content="{x:Static local:OwnTVIcons.Audio}"
-                                            Click="OnAudioTracks" ToolTip="{Binding [Player.AudioTracks], Source={x:Static loc:TranslationSource.Instance}}" />
-                                    <Button x:Name="FavoriteButton" Style="{StaticResource PlayerIconButton}"
-                                            Content="{x:Static local:OwnTVIcons.FavoriteOutline}"
-                                            Click="OnFavorite" ToolTip="{Binding [Player.Favorite], Source={x:Static loc:TranslationSource.Instance}}" />
-                                    <Button x:Name="SourcesButton" Style="{StaticResource PlayerIconButton}"
-                                            Content="{x:Static local:OwnTVIcons.Playlist}"
-                                            Click="OnSources" ToolTip="{Binding [Player.Sources], Source={x:Static loc:TranslationSource.Instance}}" />
-                                </StackPanel>
-
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center"
-                                            VerticalAlignment="Center" IsHitTestVisible="False">
-                                    <Border Padding="12,3" CornerRadius="999" Background="#8C000000"
-                                            BorderBrush="#1AFFFFFF" BorderThickness="1" Margin="0,0,8,0">
-                                        <TextBlock Text="1.0×" Foreground="White" FontSize="11" />
-                                    </Border>
-                                    <Border Padding="12,3" CornerRadius="999" Background="#8C000000"
-                                            BorderBrush="#1AFFFFFF" BorderThickness="1">
-                                        <TextBlock Text="AUTO" Foreground="White" FontSize="11" />
-                                    </Border>
-                                </StackPanel>
-
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right"
-                                            VerticalAlignment="Center">
-                                    <Button Style="{StaticResource PlayerIconButton}"
-                                            Content="{x:Static local:OwnTVIcons.Pip}" IsEnabled="False" />
-                                    <Button Style="{StaticResource PlayerIconButton}"
-                                            Content="{x:Static local:OwnTVIcons.Catchup}" IsEnabled="False" />
-                                    <Button x:Name="AspectButton" Style="{StaticResource PlayerIconButton}"
-                                            Content="{x:Static local:OwnTVIcons.Aspect}"
-                                            Click="OnAspect" ToolTip="{Binding [Player.Aspect], Source={x:Static loc:TranslationSource.Instance}}" />
-                                    <Button x:Name="InfoButton" Style="{StaticResource PlayerIconButton}"
-                                            Content="{x:Static local:OwnTVIcons.Info}"
-                                            Click="OnStreamInfo" ToolTip="{Binding [Player.Info], Source={x:Static loc:TranslationSource.Instance}}" />
-                                    <Border x:Name="LiveBadge" Padding="10,3" Margin="6,0,0,0" CornerRadius="999"
-                                            Background="#D9DC3232" VerticalAlignment="Center" Visibility="Collapsed">
+                                <!-- Band A: timeline + live state. -->
+                                <Grid Grid.Row="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="ElapsedText" Text="00:00" Foreground="#B3FFFFFF"
+                                               FontWeight="SemiBold" Margin="0,0,12,0" VerticalAlignment="Center"
+                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.036}" />
+                                    <Slider x:Name="TimelineSlider" Grid.Column="1" Style="{StaticResource PlayerSeekBar}"
+                                            VerticalAlignment="Center" />
+                                    <TextBlock x:Name="DurationText" Grid.Column="2" Text="LIVE" Foreground="#B3FFFFFF"
+                                               FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center"
+                                               FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.036}" />
+                                    <Border x:Name="LiveBadge" Grid.Column="3" Padding="10,3" Margin="14,0,0,0"
+                                            CornerRadius="7" Background="#D9DC3232" VerticalAlignment="Center"
+                                            Visibility="Collapsed">
                                         <StackPanel Orientation="Horizontal">
                                             <Path Data="{x:Static local:OwnTVIcons.LiveDot}" Fill="White"
-                                                  Width="6" Height="6" Margin="0,0,6,0" Stretch="Uniform" />
-                                            <TextBlock Text="LIVE" Foreground="White" FontWeight="SemiBold" FontSize="11" />
+                                                  Width="10" Height="10" Margin="0,0,5,0" Stretch="Uniform" />
+                                            <TextBlock Text="LIVE" Foreground="White" FontWeight="SemiBold"
+                                                       FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.034}" />
                                         </StackPanel>
                                     </Border>
-                                </StackPanel>
+                                </Grid>
+
+                                <!-- Band B: tools, speed/engine and live action. -->
+                                <Grid Grid.Row="2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="0.35*" />
+                                        <ColumnDefinition Width="0.40*" />
+                                        <ColumnDefinition Width="0.25*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="MuteButton" Style="{StaticResource PlayerIconButton}"
+                                                Content="{x:Static local:OwnTVIcons.VolumeHigh}"
+                                                Click="OnMute" ToolTip="{Binding [Player.Mute], Source={x:Static loc:TranslationSource.Instance}}" />
+                                        <Button x:Name="SubtitleButton" Style="{StaticResource PlayerIconButton}"
+                                                Content="{x:Static local:OwnTVIcons.Subtitles}"
+                                                Click="OnSubtitles" ToolTip="{Binding [Player.Subtitles], Source={x:Static loc:TranslationSource.Instance}}" />
+                                        <Button x:Name="AudioButton" Style="{StaticResource PlayerIconButton}"
+                                                Content="{x:Static local:OwnTVIcons.Audio}"
+                                                Click="OnAudioTracks" ToolTip="{Binding [Player.AudioTracks], Source={x:Static loc:TranslationSource.Instance}}" />
+                                        <Button x:Name="FavoriteButton" Style="{StaticResource PlayerIconButton}"
+                                                Content="{x:Static local:OwnTVIcons.FavoriteOutline}"
+                                                Click="OnFavorite" ToolTip="{Binding [Player.Favorite], Source={x:Static loc:TranslationSource.Instance}}" />
+                                        <Button x:Name="SourcesButton" Style="{StaticResource PlayerIconButton}"
+                                                Content="{x:Static local:OwnTVIcons.Playlist}"
+                                                Click="OnSources" ToolTip="{Binding [Player.Sources], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center"
+                                                VerticalAlignment="Center" IsHitTestVisible="False">
+                                        <Border Padding="12,3" CornerRadius="12" Background="#21FFFFFF" Margin="0,0,8,0">
+                                            <TextBlock Text="1.0×" Foreground="White" FontWeight="SemiBold"
+                                                       FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.041}" />
+                                        </Border>
+                                        <Border Padding="12,3" CornerRadius="12" Background="#21FFFFFF">
+                                            <TextBlock Text="AUTO" Foreground="White" FontWeight="SemiBold"
+                                                       FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.041}" />
+                                        </Border>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right"
+                                                VerticalAlignment="Center">
+                                        <Button x:Name="GoLiveButton" Content="GO LIVE" Click="OnGoLive"
+                                                Padding="18,4" Margin="0,0,6,0" Cursor="Hand"
+                                                ToolTip="{Binding [Player.GoLive], Source={x:Static loc:TranslationSource.Instance}}"
+                                                AutomationProperties.Name="{Binding [Player.GoLive], Source={x:Static loc:TranslationSource.Instance}}"
+                                                Foreground="White" FontWeight="SemiBold" BorderThickness="0"
+                                                Background="#D9DC3232"
+                                                FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.041}">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="{x:Type Button}">
+                                                    <Border Background="{TemplateBinding Background}" CornerRadius="12"
+                                                            Padding="{TemplateBinding Padding}">
+                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                        <Button Style="{StaticResource PlayerIconButton}"
+                                                Content="{x:Static local:OwnTVIcons.Pip}" IsEnabled="False" />
+                                        <Button Style="{StaticResource PlayerIconButton}"
+                                                Content="{x:Static local:OwnTVIcons.Catchup}" IsEnabled="False" />
+                                        <Button x:Name="AspectButton" Style="{StaticResource PlayerIconButton}"
+                                                Content="{x:Static local:OwnTVIcons.Aspect}"
+                                                Click="OnAspect" ToolTip="{Binding [Player.Aspect], Source={x:Static loc:TranslationSource.Instance}}" />
+                                        <Button x:Name="InfoButton" Style="{StaticResource PlayerIconButton}"
+                                                Content="{x:Static local:OwnTVIcons.Info}"
+                                                Click="OnStreamInfo" ToolTip="{Binding [Player.Info], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    </StackPanel>
+                                </Grid>
                             </Grid>
                         </Border>
                     </Grid>
