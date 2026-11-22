@@ -81,7 +81,7 @@ public sealed class AppServices : IAsyncDisposable
         _stalkerPortal = new StalkerPortalSource(StalkerEpgOptions.From(epgSettings));
         StalkerPortal = _stalkerPortal;
         StalkerImporter = new StalkerCatalogImporter(database, StalkerPortal);
-        PlaybackResolver = new StalkerPlaybackUrlResolver(StalkerPortal);
+        PlaybackResolver = new StalkerPlaybackUrlResolver(Sources, epgSettings);
 
         DeviceIdentity = new SqliteDeviceIdentity(database);
         SyncSettingsStore = new SqliteSyncSettings(database);
@@ -386,7 +386,8 @@ public sealed class AppServices : IAsyncDisposable
         _stalkerPortal = next;
         StalkerPortal = next;
         StalkerImporter = new StalkerCatalogImporter(Database, next);
-        PlaybackResolver = new StalkerPlaybackUrlResolver(next);
+        (PlaybackResolver as IDisposable)?.Dispose();
+        PlaybackResolver = new StalkerPlaybackUrlResolver(Sources, settings);
         previous?.Dispose();
     }
 
@@ -628,6 +629,7 @@ public sealed class AppServices : IAsyncDisposable
         await Discovery.DisposeAsync().ConfigureAwait(false);
         await SyncServer.DisposeAsync().ConfigureAwait(false);
         _stalkerPortal?.Dispose();
+        (PlaybackResolver as IDisposable)?.Dispose();
         _playlistClient.Dispose();
         _updateSource.Dispose();
         _lifetime.Dispose();
