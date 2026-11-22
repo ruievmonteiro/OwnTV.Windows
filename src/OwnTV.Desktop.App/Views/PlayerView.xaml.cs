@@ -59,6 +59,7 @@ public partial class PlayerView : UserControl
     {
         _services = services;
         InitializeComponent();
+        Visibility = Visibility.Collapsed;
         _metrics = (ShellMetrics)FindResource("PlayerMetrics");
 
         _host = new MpvHost(_player);
@@ -150,6 +151,7 @@ public partial class PlayerView : UserControl
     {
         _hostReady = true;
         _host.SetVisible(_active);
+        Dispatcher.BeginInvoke(() => _host.SetVisible(_active));
         if (_active && !_started && !_starting)
         {
             StartPlaybackAsync().FireAndForget();
@@ -172,6 +174,10 @@ public partial class PlayerView : UserControl
 
         UpdateMetrics();
         PositionOverlay();
+        if (!_active)
+        {
+            _host.SetVisible(false);
+        }
 
         if (_active && _hostReady && !_started && !_starting)
         {
