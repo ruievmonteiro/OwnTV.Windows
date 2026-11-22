@@ -31,13 +31,14 @@
             <Setter Property="Foreground" Value="White" />
         </Style>
 
-        <!-- Three-button transport: thin white glyphs inside a near-transparent pill. -->
+        <!-- Three-button transport: 24x24 outline-only glyph buttons with a 38 px gap. -->
         <Style x:Key="PlayerTransportButton" TargetType="{x:Type Button}" BasedOn="{StaticResource CircleGeometryButton}">
-            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0407}" />
-            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0407}" />
+            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0222}" />
+            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0222}" />
             <Setter Property="Margin" Value="0,0,38,0" />
-            <Setter Property="Padding" Value="10" />
-            <Setter Property="Background" Value="#08FFFFFF" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Foreground" Value="White" />
             <Setter Property="Template">
@@ -47,13 +48,14 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="999"
+                                CornerRadius="0"
                                 Padding="{TemplateBinding Padding}">
                             <Path Data="{TemplateBinding Content}"
+                                  Width="20" Height="20"
                                   Stretch="Uniform"
-                                  Fill="{TemplateBinding Foreground}"
+                                  Fill="Transparent"
                                   Stroke="{TemplateBinding Foreground}"
-                                  StrokeThickness="1.8"
+                                  StrokeThickness="1.75"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   StrokeLineJoin="Round"
                                   HorizontalAlignment="Center"
@@ -311,12 +313,14 @@
                         </Border>
                     </Grid>
 
-                    <!-- Center transport: 240x96 pill, three thin-stroke buttons with 38 px gaps. -->
+                    <!-- Center transport: 240x96 pill, 48 px radius, rgba(255,255,255,0.02) fill,
+                         rgba(255,255,255,0.08) 1 px border, 36 px horizontal padding. -->
                     <Grid Grid.Row="3">
                         <Border HorizontalAlignment="Center" VerticalAlignment="Center"
                                 Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.125}"
                                 Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0889}"
-                                CornerRadius="48" Background="#0D000000" BorderBrush="#1A3A3A3A" BorderThickness="1">
+                                CornerRadius="48" Padding="36,0,36,0"
+                                Background="#05FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Button x:Name="PreviousButton" Style="{StaticResource PlayerTransportButton}"
                                         Content="{x:Static local:OwnTVIcons.Previous}" Click="OnPrevious"
