@@ -73,6 +73,7 @@ public partial class PlayerView : UserControl
 
         _host = new MpvHost(_player);
         _host.HostCreated += OnHostCreated;
+        PlayerOverlay.Opened += OnOverlayOpened;
         VideoHost.Child = _host;
         _subscription = _player.State.Subscribe(OnPlaybackState);
 
@@ -136,8 +137,8 @@ public partial class PlayerView : UserControl
         _host.SetVisible(true);
         PlayerOverlay.IsOpen = true;
         UpdateMetrics();
-        PositionOverlay();
         ShowOverlay();
+        _ = Dispatcher.BeginInvoke(PositionOverlay);
         LoadEpgAsync(_epgLoad.Token).FireAndForget();
         _startTimer.Start();
 
@@ -238,7 +239,7 @@ public partial class PlayerView : UserControl
         _metrics.Height = ActualHeight;
     }
 
-    /// <summary>Relative placement keeps the popup aligned with the target on open, move and resize.</summary>
+    /// <summary>Absolute placement is recalculated from the host screen origin on every move/resize.</summary>
     private void PositionOverlay()
     {
         if (!PlayerOverlay.IsOpen || !IsLoaded || ActualWidth <= 0 || ActualHeight <= 0)
@@ -246,8 +247,9 @@ public partial class PlayerView : UserControl
             return;
         }
 
-        PlayerOverlay.HorizontalOffset = 0;
-        PlayerOverlay.VerticalOffset = 0;
+        var origin = PointToScreen(new Point(0, 0));
+        PlayerOverlay.HorizontalOffset = origin.X;
+        PlayerOverlay.VerticalOffset = origin.Y;
         PlayerOverlay.UpdateLayout();
     }
 
@@ -264,6 +266,9 @@ public partial class PlayerView : UserControl
     }
 
     private void OnHostActivated(object? sender, EventArgs e) => ShowOverlay();
+
+    /// <summary>The popup HWND only exists after Opened, so align it once it is realized.</summary>
+    private void OnOverlayOpened(object? sender, EventArgs e) => Dispatcher.BeginInvoke(PositionOverlay);
 
     /// <summary>mpv owns the video HWND, so WPF never sees mouse input over the stream.</summary>
     private IntPtr OnMouseActivity(int code, IntPtr wParam, IntPtr lParam)
@@ -303,7 +308,7 @@ public partial class PlayerView : UserControl
         {
             _host.SetVisible(true);
             PlayerOverlay.IsOpen = true;
-            PositionOverlay();
+            Dispatcher.BeginInvoke(PositionOverlay);
         }
     }
 
@@ -541,6 +546,7 @@ public partial class PlayerView : UserControl
             PlayerOverlay.Child = OverlayRoot;
             PlayerOverlay.IsOpen = true;
             PositionOverlay();
+            Dispatcher.BeginInvoke(PositionOverlay);
             OverlayRoot.InvalidateVisual();
         }
 
@@ -627,9 +633,8 @@ public partial class PlayerView : UserControl
         }
 
         _host.SetVisible(true);
-        PlayerOverlay.IsOpen = true;
-        PositionOverlay();
         ShowOverlay();
+        Dispatcher.BeginInvoke(PositionOverlay);
         if (_stopped)
         {
             StartPlaybackAsync().FireAndForget();
@@ -887,6 +892,7 @@ public partial class PlayerView : UserControl
 
         T.LanguageChanged -= OnLanguageChanged;
         _host.HostCreated -= OnHostCreated;
+        PlayerOverlay.Opened -= OnOverlayOpened;
         if (_mouseHook != IntPtr.Zero)
         {
             NativeMethods.UnhookWindowsHookEx(_mouseHook);

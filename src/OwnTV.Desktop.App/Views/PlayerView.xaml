@@ -46,7 +46,7 @@
     <Grid x:Name="Root" Background="Black">
         <Border x:Name="VideoHost" Background="Black" />
 
-        <Popup x:Name="PlayerOverlay" Placement="Relative" PlacementTarget="{Binding ElementName=Root}"
+        <Popup x:Name="PlayerOverlay" Placement="Absolute"
                StaysOpen="True" AllowsTransparency="True" Focusable="False" IsOpen="False">
             <Grid x:Name="OverlayRoot" Background="Transparent"
                   Width="{Binding Width, Source={StaticResource PlayerMetrics}}"
