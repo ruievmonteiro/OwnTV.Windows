@@ -31,24 +31,50 @@
             <Setter Property="Foreground" Value="White" />
         </Style>
 
-        <Style x:Key="PlayerTransportButton" TargetType="{x:Type Button}" BasedOn="{StaticResource FilledCircleGeometryButton}">
-            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0259}" />
-            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0259}" />
-            <Setter Property="Margin" Value="1,0" />
-            <Setter Property="Padding" Value="5" />
-            <Setter Property="Background" Value="#12FFFFFF" />
+        <!-- Three-button transport: thin white glyphs inside a near-transparent pill. -->
+        <Style x:Key="PlayerTransportButton" TargetType="{x:Type Button}" BasedOn="{StaticResource CircleGeometryButton}">
+            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0407}" />
+            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0407}" />
+            <Setter Property="Margin" Value="0,0,38,0" />
+            <Setter Property="Padding" Value="10" />
+            <Setter Property="Background" Value="#08FFFFFF" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Foreground" Value="White" />
-        </Style>
-
-        <Style x:Key="PlayerTransportPrimary" TargetType="{x:Type Button}" BasedOn="{StaticResource FilledCircleGeometryButton}">
-            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0315}" />
-            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0315}" />
-            <Setter Property="Margin" Value="2,0" />
-            <Setter Property="Padding" Value="7" />
-            <Setter Property="Background" Value="#24FFFFFF" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="999"
+                                Padding="{TemplateBinding Padding}">
+                            <Path Data="{TemplateBinding Content}"
+                                  Stretch="Uniform"
+                                  Fill="{TemplateBinding Foreground}"
+                                  Stroke="{TemplateBinding Foreground}"
+                                  StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="{StaticResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="#04140F" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="PlayerPanelClose" TargetType="{x:Type Button}" BasedOn="{StaticResource FilledCircleGeometryButton}">
@@ -285,31 +311,24 @@
                         </Border>
                     </Grid>
 
-                    <!-- Center transport: 168x52 px capsule, 28/34 px controls. -->
+                    <!-- Center transport: 240x96 pill, three thin-stroke buttons with 38 px gaps. -->
                     <Grid Grid.Row="3">
                         <Border HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0875}"
-                                Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0481}"
-                                CornerRadius="14" Background="#99000000" BorderBrush="#14FFFFFF" BorderThickness="1">
+                                Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.125}"
+                                Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0889}"
+                                CornerRadius="48" Background="#0D000000" BorderBrush="#1A3A3A3A" BorderThickness="1">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Button x:Name="PreviousButton" Style="{StaticResource PlayerTransportButton}"
                                         Content="{x:Static local:OwnTVIcons.Previous}" Click="OnPrevious"
                                         ToolTip="{Binding [Player.Previous], Source={x:Static loc:TranslationSource.Instance}}"
                                         AutomationProperties.Name="{Binding [Player.Previous], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <Button x:Name="RewindButton" Style="{StaticResource PlayerTransportButton}"
-                                        Content="{x:Static local:OwnTVIcons.Rewind}" Click="OnRewind"
-                                        ToolTip="{Binding [Player.Rewind], Source={x:Static loc:TranslationSource.Instance}}"
-                                        AutomationProperties.Name="{Binding [Player.Rewind], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <Button x:Name="PlayPauseButton" Style="{StaticResource PlayerTransportPrimary}"
+                                <Button x:Name="PlayPauseButton" Style="{StaticResource PlayerTransportButton}"
                                         Content="{x:Static local:OwnTVIcons.Pause}" Click="OnPlayPause"
                                         ToolTip="{Binding [Player.Pause], Source={x:Static loc:TranslationSource.Instance}}"
                                         AutomationProperties.Name="{Binding [Player.Pause], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <Button x:Name="ForwardButton" Style="{StaticResource PlayerTransportButton}"
-                                        Content="{x:Static local:OwnTVIcons.Forward}" Click="OnForward"
-                                        ToolTip="{Binding [Player.Forward], Source={x:Static loc:TranslationSource.Instance}}"
-                                        AutomationProperties.Name="{Binding [Player.Forward], Source={x:Static loc:TranslationSource.Instance}}" />
                                 <Button x:Name="NextButton" Style="{StaticResource PlayerTransportButton}"
                                         Content="{x:Static local:OwnTVIcons.Next}" Click="OnNext"
+                                        Margin="0"
                                         ToolTip="{Binding [Player.Next], Source={x:Static loc:TranslationSource.Instance}}"
                                         AutomationProperties.Name="{Binding [Player.Next], Source={x:Static loc:TranslationSource.Instance}}" />
                             </StackPanel>
