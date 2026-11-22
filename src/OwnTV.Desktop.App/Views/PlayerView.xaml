@@ -53,9 +53,9 @@
                   Height="{Binding Height, Source={StaticResource PlayerMetrics}}"
                   PreviewMouseMove="OnOverlayActivity" PreviewMouseDown="OnOverlayActivity">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="0.02*" />
+                    <RowDefinition Height="0" />
                     <RowDefinition Height="0.14*" />
-                    <RowDefinition Height="0.29*" />
+                    <RowDefinition Height="0.31*" />
                     <RowDefinition Height="0.10*" />
                     <RowDefinition Height="0.36*" />
                     <RowDefinition Height="0.07*" />
@@ -64,9 +64,9 @@
 
                 <Grid x:Name="OverlayContent" Grid.RowSpan="7">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="0.02*" />
+                        <RowDefinition Height="0" />
                         <RowDefinition Height="0.14*" />
-                        <RowDefinition Height="0.29*" />
+                        <RowDefinition Height="0.31*" />
                         <RowDefinition Height="0.10*" />
                         <RowDefinition Height="0.36*" />
                         <RowDefinition Height="0.07*" />
@@ -92,6 +92,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
                                 <Button x:Name="BackButton" Style="{StaticResource PlayerIconButton}"
@@ -144,6 +145,9 @@
                                                    TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </StackPanel>
+
+                                <Button x:Name="FullscreenButton" Grid.Column="3" Style="{StaticResource PlayerIconButton}"
+                                        Content="⛶" Margin="0,0,4,0" Click="OnToggleFullscreen" />
                             </Grid>
                         </Border>
                     </Grid>

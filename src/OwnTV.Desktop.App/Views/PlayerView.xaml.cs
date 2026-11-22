@@ -4,6 +4,8 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using OwnTV.Application;
 using OwnTV.Application.Ports;
@@ -30,6 +32,17 @@ public partial class PlayerView : UserControl
     private const int WmLButtonDown = 0x0201;
     private const int WmRButtonDown = 0x0204;
     private const int WmMouseWheel = 0x020A;
+    private const int GwlStyle = -16;
+    private const int WsCaption = 0x00C00000;
+    private const int WsThickFrame = 0x00040000;
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoZOrder = 0x0004;
+    private const uint SwpNoActivate = 0x0010;
+    private const uint SwpFrameChanged = 0x0020;
+    private const uint SwpShowWindow = 0x0040;
+    private const uint FrameChangedFlags = SwpNoSize | SwpNoMove | SwpNoZOrder |
+                                           SwpNoActivate | SwpFrameChanged | SwpShowWindow;
 
     private readonly AppServices _services;
     private readonly MpvPlayer _player = new();
@@ -63,6 +76,9 @@ public partial class PlayerView : UserControl
     private string _aspect = "fit";
     private double _videoWidth;
     private double _videoHeight;
+    private bool _fullscreen;
+    private int _previousWindowStyle;
+    private WindowState _previousWindowState;
 
     public PlayerView(AppServices services)
     {
@@ -92,6 +108,7 @@ public partial class PlayerView : UserControl
         SizeChanged += OnSizeChanged;
         T.LanguageChanged += OnLanguageChanged;
         SelectAspect("fit");
+        UpdateFullscreenButton();
     }
 
     public bool IsActive => _active;
@@ -226,6 +243,11 @@ public partial class PlayerView : UserControl
     {
         UpdateMetrics();
         PositionOverlay();
+        if (_active && PlayerOverlay.IsOpen)
+        {
+            Dispatcher.BeginInvoke(RefreshOverlayLayout);
+        }
+
         TryStartPlayback();
         if (_active && _started)
         {
@@ -251,6 +273,31 @@ public partial class PlayerView : UserControl
         PlayerOverlay.HorizontalOffset = origin.X;
         PlayerOverlay.VerticalOffset = origin.Y;
         PlayerOverlay.UpdateLayout();
+    }
+
+    /// <summary>Popup caps itself at 75% of the screen; size its root to the full player area.</summary>
+    private void RefreshOverlayLayout()
+    {
+        if (!_active || !PlayerOverlay.IsOpen)
+        {
+            return;
+        }
+
+        PlayerOverlay.UpdateLayout();
+        PositionOverlay();
+        var parent = VisualTreeHelper.GetParent(OverlayRoot);
+        while (parent is not null)
+        {
+            if (parent is FrameworkElement root && root.GetType().Name == "PopupRoot")
+            {
+                root.Width = ActualWidth;
+                root.Height = ActualHeight;
+                root.UpdateLayout();
+                break;
+            }
+
+            parent = VisualTreeHelper.GetParent(parent);
+        }
     }
 
     /// <summary>Detach the overlay on focus loss so it never covers other system windows.</summary>
@@ -309,7 +356,7 @@ public partial class PlayerView : UserControl
         {
             _host.SetVisible(true);
             PlayerOverlay.IsOpen = true;
-            Dispatcher.BeginInvoke(PositionOverlay);
+            Dispatcher.BeginInvoke(RefreshOverlayLayout);
         }
     }
 
@@ -586,6 +633,59 @@ public partial class PlayerView : UserControl
     private bool AnyPanelOpen => PanelLayer.Children.OfType<UIElement>()
         .Any(panel => panel.Visibility == Visibility.Visible);
 
+    private void OnToggleFullscreen(object sender, RoutedEventArgs e)
+    {
+        if (_hostWindow is null)
+        {
+            return;
+        }
+
+        if (_fullscreen)
+        {
+            RestoreWindowMode();
+        }
+        else
+        {
+            var handle = new WindowInteropHelper(_hostWindow).Handle;
+            _previousWindowStyle = NativeMethods.GetWindowLong(handle, GwlStyle);
+            _previousWindowState = _hostWindow.WindowState;
+            NativeMethods.SetWindowLong(handle, GwlStyle, _previousWindowStyle & ~(WsCaption | WsThickFrame));
+            _hostWindow.WindowState = WindowState.Normal;
+            _hostWindow.WindowState = WindowState.Maximized;
+            NativeMethods.SetWindowPos(handle, IntPtr.Zero, 0, 0, 0, 0, FrameChangedFlags);
+            _fullscreen = true;
+        }
+
+        UpdateFullscreenButton();
+        ShowOverlay();
+        Dispatcher.BeginInvoke(RefreshOverlayLayout);
+    }
+
+    /// <summary>Restores the native frame without recreating the WPF HWND (which hosts mpv).</summary>
+    private void RestoreWindowMode()
+    {
+        if (!_fullscreen || _hostWindow is null)
+        {
+            return;
+        }
+
+        var handle = new WindowInteropHelper(_hostWindow).Handle;
+        _hostWindow.WindowState = _previousWindowState;
+        NativeMethods.SetWindowLong(handle, GwlStyle, _previousWindowStyle);
+        NativeMethods.SetWindowPos(handle, IntPtr.Zero, 0, 0, 0, 0, FrameChangedFlags);
+        _fullscreen = false;
+        UpdateFullscreenButton();
+        Dispatcher.BeginInvoke(RefreshOverlayLayout);
+    }
+
+    private void UpdateFullscreenButton()
+    {
+        var label = T.Get(_fullscreen ? "Player.WindowMode" : "Player.Fullscreen");
+        FullscreenButton.Content = _fullscreen ? "❐" : "⛶";
+        FullscreenButton.ToolTip = label;
+        AutomationProperties.SetName(FullscreenButton, label);
+    }
+
     private void OpenPanel(Border panel)
     {
         ClosePanels();
@@ -597,6 +697,7 @@ public partial class PlayerView : UserControl
 
     private void Back()
     {
+        RestoreWindowMode();
         _epgLoad?.Cancel();
         _ = StopAsync();
         _active = false;
@@ -872,6 +973,7 @@ public partial class PlayerView : UserControl
 
         ApplyMetadata();
         SelectAspect(_aspect);
+        UpdateFullscreenButton();
         ShowOverlay();
     });
 
