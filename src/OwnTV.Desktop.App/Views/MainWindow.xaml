@@ -16,47 +16,44 @@
         <local:ShellMetrics x:Key="ShellMetrics" />
         <local:FractionConverter x:Key="FractionConverter" />
 
-        <Style x:Key="NavButton" TargetType="{x:Type Button}">
-            <Setter Property="Width" Value="48" />
-            <Setter Property="Height" Value="44" />
-            <Setter Property="Margin" Value="0,2" />
+        <Style x:Key="NavButton" TargetType="{x:Type Button}" BasedOn="{StaticResource GeometryButton}">
+            <Setter Property="Width" Value="52" />
+            <Setter Property="Height" Value="52" />
+            <Setter Property="Margin" Value="0,3" />
+            <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type Button}">
-                        <Border x:Name="NavBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="Transparent"
-                                BorderThickness="1"
-                                CornerRadius="10"
-                                Padding="6">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="NavBorder" Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
-                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="NavBorder" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Opacity" Value="0.4" />
-                </Trigger>
-            </Style.Triggers>
         </Style>
 
         <Style x:Key="NavButtonActive" TargetType="{x:Type Button}" BasedOn="{StaticResource NavButton}">
             <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
             <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+        </Style>
+
+        <Style x:Key="WindowButton" TargetType="{x:Type Button}" BasedOn="{StaticResource GeometryButton}">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+        </Style>
+
+        <Style x:Key="HeroIconButton" TargetType="{x:Type Button}" BasedOn="{StaticResource GeometryButton}">
+            <Setter Property="Width" Value="38" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="Background" Value="#33242B33" />
+            <Setter Property="BorderBrush" Value="#66FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+
+        <Style x:Key="HeroFavoriteButton" TargetType="{x:Type Button}" BasedOn="{StaticResource FilledGeometryButton}">
+            <Setter Property="Width" Value="38" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="Background" Value="#33242B33" />
+            <Setter Property="BorderBrush" Value="#66FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="White" />
         </Style>
 
         <Style x:Key="NavButtonSoon" TargetType="{x:Type Button}" BasedOn="{StaticResource NavButton}">
@@ -98,7 +95,8 @@
         <HierarchicalDataTemplate DataType="{x:Type local:ProviderNode}" ItemsSource="{Binding Categories}">
             <Border Padding="4,3" AutomationProperties.Name="{Binding Name}">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="▦" Margin="0,0,8,0" Foreground="{StaticResource AccentBrush}" />
+                    <Path Data="{x:Static local:OwnTVIcons.Guide}" Stroke="{StaticResource AccentBrush}"
+                          Fill="Transparent" Stretch="Uniform" Width="14" Height="14" Margin="0,0,8,0" />
                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding ChannelCount, StringFormat=' ({0})'}"
                                Foreground="{StaticResource MutedTextBrush}" />
@@ -132,12 +130,13 @@
     <Viewbox x:Name="ShellViewbox" Stretch="Uniform" StretchDirection="Both">
         <Grid x:Name="ShellSurface" Width="1280" Height="800" Background="{StaticResource AppBackgroundBrush}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="0.05*" MinWidth="56" />
-                <ColumnDefinition Width="0.95*" />
+                <ColumnDefinition Width="0.07*" MinWidth="84" />
+                <ColumnDefinition Width="0.93*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Background="{StaticResource SidebarBrush}"
-                    BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="0,0,1,0">
+            <Border Grid.Column="0" Margin="10,12,0,12" Padding="0,12"
+                    Background="#F00E1513" CornerRadius="18"
+                    BorderBrush="#1FFFFFFF" BorderThickness="1">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -145,96 +144,59 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <Border Height="52" HorizontalAlignment="Center">
-                        <TextBlock Text="OT" Foreground="{StaticResource AccentBrush}"
-                                   FontSize="17" FontWeight="Bold"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <StackPanel HorizontalAlignment="Center" Margin="0,0,0,10">
+                        <Border Width="34" Height="34" CornerRadius="10"
+                                Background="#33004F46" HorizontalAlignment="Center">
+                            <Path Data="{x:Static local:OwnTVIcons.BrandPlay}" Fill="{StaticResource AccentBrush}"
+                                  Stretch="Uniform" Margin="8" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
+                            <TextBlock Text="own" Foreground="#FFFFF6EE" FontSize="12" FontWeight="Bold" />
+                            <TextBlock Text="tv" Foreground="{StaticResource AccentBrush}" FontSize="12" FontWeight="Bold" />
+                        </StackPanel>
+                    </StackPanel>
 
                     <StackPanel Grid.RowSpan="3" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Button x:Name="NavSearch" Style="{StaticResource NavButton}" Click="OnNavigateSearch"
+                                Content="{x:Static local:OwnTVIcons.Search}"
                                 ToolTip="{Binding [Nav.Search], Source={x:Static loc:TranslationSource.Instance}}"
-                                AutomationProperties.Name="{Binding [Nav.Search], Source={x:Static loc:TranslationSource.Instance}}">
-                            <Path Width="20" Height="20" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="2" Fill="Transparent"
-                                  Data="M10,2 A8,8 0 1 0 10,18 A8,8 0 1 0 10,2 M16,16 L22,22" />
-                        </Button>
+                                AutomationProperties.Name="{Binding [Nav.Search], Source={x:Static loc:TranslationSource.Instance}}" />
 
                         <Button x:Name="NavHome" Style="{StaticResource NavButtonActive}" Click="OnNavigateHome"
+                                Content="{x:Static local:OwnTVIcons.Home}"
                                 ToolTip="{Binding [Nav.Home], Source={x:Static loc:TranslationSource.Instance}}"
-                                AutomationProperties.Name="{Binding [Nav.Home], Source={x:Static loc:TranslationSource.Instance}}">
-                            <Path Width="20" Height="20" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="2" Fill="Transparent"
-                                  Data="M2,11 L12,2 L22,11 M5,10 V22 H19 V10 M10,22 V14 H14 V22" />
-                        </Button>
+                                AutomationProperties.Name="{Binding [Nav.Home], Source={x:Static loc:TranslationSource.Instance}}" />
 
                         <Button x:Name="NavLive" Style="{StaticResource NavButton}" Click="OnNavigateLive"
+                                Content="{x:Static local:OwnTVIcons.LiveTv}"
                                 ToolTip="{Binding [Nav.Live], Source={x:Static loc:TranslationSource.Instance}}"
-                                AutomationProperties.Name="{Binding [Nav.Live], Source={x:Static loc:TranslationSource.Instance}}">
-                            <Path Width="20" Height="20" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="2" Fill="Transparent"
-                                  Data="M4,7 A2,2 0 0 1 6,5 H18 A2,2 0 0 1 20,7 V19 H4 Z M9,10 L16,13 L9,16 Z" />
-                        </Button>
+                                AutomationProperties.Name="{Binding [Nav.Live], Source={x:Static loc:TranslationSource.Instance}}" />
 
                         <Button Style="{StaticResource NavButtonSoon}"
-                                ToolTip="{Binding [Nav.Sports], Source={x:Static loc:TranslationSource.Instance}}">
-                            <StackPanel>
-                                <Path Width="20" Height="20" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      StrokeThickness="2" Fill="Transparent"
-                                      Data="M7,2 H17 A3,3 0 0 1 20,5 V19 A3,3 0 0 1 17,22 H7 A3,3 0 0 1 4,19 V5 A3,3 0 0 1 7,2 Z M9,7 H15 M9,11 H15 M9,15 H12" />
-                                <TextBlock Text="{Binding [Nav.SoonShort], Source={x:Static loc:TranslationSource.Instance}}"
-                                           FontSize="7" HorizontalAlignment="Center" Margin="0,1,0,0" />
-                            </StackPanel>
-                        </Button>
+                                Content="{x:Static local:OwnTVIcons.Star}"
+                                ToolTip="{Binding [Nav.Sports], Source={x:Static loc:TranslationSource.Instance}}" />
 
                         <Button x:Name="NavGuide" Style="{StaticResource NavButton}" Click="OnNavigateGuide"
+                                Content="{x:Static local:OwnTVIcons.Guide}"
                                 ToolTip="{Binding [Nav.Guide], Source={x:Static loc:TranslationSource.Instance}}"
-                                AutomationProperties.Name="{Binding [Nav.Guide], Source={x:Static loc:TranslationSource.Instance}}">
-                            <Path Width="20" Height="20" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="2" Fill="Transparent"
-                                  Data="M4,5 H20 V20 H4 Z M4,9 H20 M9,5 V20 M14,5 V20 M4,14 H20" />
-                        </Button>
+                                AutomationProperties.Name="{Binding [Nav.Guide], Source={x:Static loc:TranslationSource.Instance}}" />
 
                         <Button Style="{StaticResource NavButtonSoon}"
-                                ToolTip="{Binding [Nav.Movies], Source={x:Static loc:TranslationSource.Instance}}">
-                            <StackPanel>
-                                <Path Width="20" Height="20" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      StrokeThickness="2" Fill="Transparent"
-                                      Data="M3,6 L12,2 L21,6 V18 L12,22 L3,18 Z M3,6 L12,10 L21,6 M12,10 V22" />
-                                <TextBlock Text="{Binding [Nav.SoonShort], Source={x:Static loc:TranslationSource.Instance}}"
-                                           FontSize="7" HorizontalAlignment="Center" Margin="0,1,0,0" />
-                            </StackPanel>
-                        </Button>
+                                Content="{x:Static local:OwnTVIcons.Movies}"
+                                ToolTip="{Binding [Nav.Movies], Source={x:Static loc:TranslationSource.Instance}}" />
 
                         <Button Style="{StaticResource NavButtonSoon}"
-                                ToolTip="{Binding [Nav.Series], Source={x:Static loc:TranslationSource.Instance}}">
-                            <StackPanel>
-                                <Path Width="20" Height="20" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      StrokeThickness="2" Fill="Transparent"
-                                      Data="M4,4 H20 V20 H4 Z M8,9 H16 M8,13 H16 M8,17 H13" />
-                                <TextBlock Text="{Binding [Nav.SoonShort], Source={x:Static loc:TranslationSource.Instance}}"
-                                           FontSize="7" HorizontalAlignment="Center" Margin="0,1,0,0" />
-                            </StackPanel>
-                        </Button>
+                                Content="{x:Static local:OwnTVIcons.Series}"
+                                ToolTip="{Binding [Nav.Series], Source={x:Static loc:TranslationSource.Instance}}" />
 
                         <Button Style="{StaticResource NavButtonSoon}"
-                                ToolTip="{Binding [Nav.Downloads], Source={x:Static loc:TranslationSource.Instance}}">
-                            <StackPanel>
-                                <Path Width="20" Height="20" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      StrokeThickness="2" Fill="Transparent"
-                                      Data="M12,3 V15 M7,11 L12,16 L17,11 M4,20 H20" />
-                                <TextBlock Text="{Binding [Nav.SoonShort], Source={x:Static loc:TranslationSource.Instance}}"
-                                           FontSize="7" HorizontalAlignment="Center" Margin="0,1,0,0" />
-                            </StackPanel>
-                        </Button>
+                                Content="{x:Static local:OwnTVIcons.Downloads}"
+                                ToolTip="{Binding [Nav.Downloads], Source={x:Static loc:TranslationSource.Instance}}" />
 
                         <Button x:Name="NavSettings" Style="{StaticResource NavButton}" Click="OnNavigateSettings"
+                                Content="{x:Static local:OwnTVIcons.Settings}"
                                 ToolTip="{Binding [Nav.Settings], Source={x:Static loc:TranslationSource.Instance}}"
-                                AutomationProperties.Name="{Binding [Nav.Settings], Source={x:Static loc:TranslationSource.Instance}}">
-                            <Path Width="20" Height="20" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="2" Fill="Transparent"
-                                  Data="M12,8 A4,4 0 1 0 12,16 A4,4 0 1 0 12,8 M19,13 L22,15 L20,18 L17,17 L15,19 L15,22 H9 L9,19 L7,17 L4,18 L2,15 L5,13 L5,11 L2,9 L4,6 L7,7 L9,5 V2 H15 V5 L17,7 L20,6 L22,9 L19,11 Z" />
-                        </Button>
+                                AutomationProperties.Name="{Binding [Nav.Settings], Source={x:Static loc:TranslationSource.Instance}}" />
                     </StackPanel>
 
                     <Button Grid.Row="2" Width="40" Height="40" Margin="0,0,0,64"
@@ -246,8 +208,10 @@
                                 <Grid>
                                     <Ellipse x:Name="ProfileEllipse" Fill="{StaticResource AccentSoftBrush}"
                                              Stroke="{StaticResource AccentBrush}" StrokeThickness="2" />
-                                    <TextBlock Text="O" Foreground="{StaticResource AccentBrush}" FontSize="16"
-                                               FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Path Data="{x:Static local:OwnTVIcons.Profile}"
+                                          Stroke="{StaticResource AccentBrush}" StrokeThickness="1.6"
+                                          Fill="Transparent" Stretch="Uniform" Margin="9"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Grid>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsKeyboardFocused" Value="True">
@@ -266,31 +230,39 @@
                     <RowDefinition Height="0.95*" />
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Background="{StaticResource SurfaceBrush}"
+                <Border Grid.Row="0" Background="#E6081210"
                         BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="0,0,0,1"
                         Padding="24,0" MouseLeftButtonDown="OnTitleBarMouseDown">
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <TextBlock x:Name="ClockText" Text="--:--" FontSize="20" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
-                        <TextBlock x:Name="StatusText" Grid.Column="1" Margin="16,0,0,0"
+                        <TextBlock x:Name="StatusText" Grid.Column="0" Margin="0,0,16,0"
                                    Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis"
                                    Text="{Binding [Common.Ready], Source={x:Static loc:TranslationSource.Instance}}" />
-                        <TextBlock x:Name="TimingText" Grid.Column="2" Margin="12,0"
+                        <TextBlock x:Name="TimingText" Grid.Column="1" Margin="0,0,12,0"
                                    Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" />
 
+                        <Border Grid.Column="2" Padding="10,4" Margin="0,0,12,0" CornerRadius="10"
+                                Background="#331B211F" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{x:Static local:OwnTVIcons.Clock}" Stroke="{StaticResource AccentBrush}"
+                                      StrokeThickness="1.6" Fill="Transparent" Stretch="Uniform"
+                                      Width="16" Height="16" Margin="0,0,8,0" />
+                                <TextBlock x:Name="ClockText" Text="--:--" FontSize="20" FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
                         <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="MoreButton" Width="34" Height="34"
-                                Content="⋯" Foreground="{StaticResource MutedTextBrush}"
-                                Background="Transparent" BorderThickness="0" Cursor="Hand"
-                                FontSize="20" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                        <Button x:Name="MoreButton" Style="{StaticResource WindowButton}"
+                                Content="{x:Static local:OwnTVIcons.More}"
+                                ToolTip="{Binding [Menu.Title], Source={x:Static loc:TranslationSource.Instance}}">
                             <Button.ContextMenu>
                                 <ContextMenu>
                                     <MenuItem Header="{Binding [Menu.ImportStalker], Source={x:Static loc:TranslationSource.Instance}}"
@@ -323,19 +295,16 @@
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>
-                        <Button x:Name="MinimizeButton" Width="34" Height="34" Content="─" FontSize="16"
-                                Foreground="{StaticResource MutedTextBrush}" Background="Transparent"
-                                BorderThickness="0" Cursor="Hand" Click="OnMinimize"
+                        <Button x:Name="MinimizeButton" Style="{StaticResource WindowButton}"
+                                Content="{x:Static local:OwnTVIcons.WindowMinimize}" Click="OnMinimize"
                                 ToolTip="{Binding [Common.Minimize], Source={x:Static loc:TranslationSource.Instance}}"
                                 AutomationProperties.Name="{Binding [Common.Minimize], Source={x:Static loc:TranslationSource.Instance}}" />
-                        <Button x:Name="MaximizeButton" Width="34" Height="34" Content="□" FontSize="15"
-                                Foreground="{StaticResource MutedTextBrush}" Background="Transparent"
-                                BorderThickness="0" Cursor="Hand" Click="OnToggleMaximize"
+                        <Button x:Name="MaximizeButton" Style="{StaticResource WindowButton}"
+                                Content="{x:Static local:OwnTVIcons.WindowMaximize}" Click="OnToggleMaximize"
                                 ToolTip="{Binding [Common.Maximize], Source={x:Static loc:TranslationSource.Instance}}"
                                 AutomationProperties.Name="{Binding [Common.Maximize], Source={x:Static loc:TranslationSource.Instance}}" />
-                        <Button x:Name="CloseButton" Width="34" Height="34" Content="✕" FontSize="16"
-                                Foreground="{StaticResource MutedTextBrush}" Background="Transparent"
-                                BorderThickness="0" Cursor="Hand" Click="OnCloseWindow"
+                        <Button x:Name="CloseButton" Style="{StaticResource WindowButton}"
+                                Content="{x:Static local:OwnTVIcons.WindowClose}" Click="OnCloseWindow"
                                 ToolTip="{Binding [Common.Close], Source={x:Static loc:TranslationSource.Instance}}"
                                 AutomationProperties.Name="{Binding [Common.Close], Source={x:Static loc:TranslationSource.Instance}}" />
                         </StackPanel>
@@ -352,17 +321,17 @@
                         <Grid ClipToBounds="True">
                             <Grid.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Color="#121C21" Offset="0" />
-                                    <GradientStop Color="#0E1519" Offset="0.48" />
-                                    <GradientStop Color="#0B0E11" Offset="1" />
+                                    <GradientStop Color="#0E211E" Offset="0" />
+                                    <GradientStop Color="#081A16" Offset="0.48" />
+                                    <GradientStop Color="#040E0B" Offset="1" />
                                 </LinearGradientBrush>
                             </Grid.Background>
 
                             <Border>
                                 <Border.Background>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                        <GradientStop Color="#000B0E11" Offset="0.42" />
-                                        <GradientStop Color="#FF0B0E11" Offset="1" />
+                                        <GradientStop Color="#00040E0B" Offset="0.28" />
+                                        <GradientStop Color="#FF040E0B" Offset="1" />
                                     </LinearGradientBrush>
                                 </Border.Background>
                             </Border>
@@ -372,18 +341,18 @@
                                 <Border>
                                     <Border.Background>
                                         <RadialGradientBrush Center="0.5,0.45" RadiusX="0.55" RadiusY="0.55">
-                                            <GradientStop Color="#331FB6A6" Offset="0" />
-                                            <GradientStop Color="#001FB6A6" Offset="1" />
+                                            <GradientStop Color="#3352DBC8" Offset="0" />
+                                            <GradientStop Color="#0052DBC8" Offset="1" />
                                         </RadialGradientBrush>
                                     </Border.Background>
                                 </Border>
-                                <Ellipse Width="232" Height="232" Stroke="#2A3F45" StrokeThickness="1"
+                                <Ellipse Width="232" Height="232" Stroke="#2B4A45" StrokeThickness="1"
                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                <Ellipse Width="168" Height="168" Stroke="#1E3337" StrokeThickness="1"
+                                <Ellipse Width="168" Height="168" Stroke="#1B3732" StrokeThickness="1"
                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                <Image x:Name="HeroLogo" Width="132" Height="132"
+                                <Image x:Name="HeroLogo" Width="160" Height="160"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Stretch="Uniform" Opacity="0.4"
+                                       Stretch="Uniform" Opacity="0.28"
                                        RenderOptions.BitmapScalingMode="HighQuality" />
                             </Grid>
 
@@ -396,8 +365,12 @@
                                 </StackPanel>
                                 <TextBlock x:Name="HeroTitle" Margin="0,10,0,0" FontSize="44" FontWeight="Bold"
                                            TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
-                                <TextBlock x:Name="HeroMetadata" Margin="0,8,0,0" FontSize="13"
-                                           Foreground="{StaticResource SoftTextBrush}" />
+                                <Border Margin="0,12,0,0" Padding="10,4" HorizontalAlignment="Left"
+                                        CornerRadius="999" Background="#331B211F"
+                                        BorderBrush="#3352DBC8" BorderThickness="1">
+                                    <TextBlock x:Name="HeroMetadata" FontSize="13"
+                                               Foreground="{StaticResource SoftTextBrush}" />
+                                </Border>
                                 <TextBlock x:Name="HeroSynopsis" Margin="0,10,0,0" FontSize="14" MaxHeight="44"
                                            TextWrapping="Wrap" TextTrimming="WordEllipsis"
                                            Foreground="{StaticResource SoftTextBrush}" />
@@ -410,11 +383,17 @@
                                             Margin="10,0,0,0" Padding="20,9" IsEnabled="False"
                                             Content="{Binding [Home.Trailer], Source={x:Static loc:TranslationSource.Instance}}"
                                             ToolTip="{Binding [Home.TrailerHint], Source={x:Static loc:TranslationSource.Instance}}" />
-                                    <Button Width="38" Height="38" Margin="10,0,0,0" Content="i"
-                                            Style="{StaticResource OverlayButton}" Padding="0" Click="OnHeroInfo" />
+                                    <Button Width="38" Height="38" Margin="10,0,0,0"
+                                            Style="{StaticResource HeroIconButton}"
+                                            Content="{x:Static local:OwnTVIcons.Info}" Click="OnHeroInfo"
+                                            ToolTip="{Binding [Home.DetailsTitle], Source={x:Static loc:TranslationSource.Instance}}"
+                                            AutomationProperties.Name="{Binding [Home.DetailsTitle], Source={x:Static loc:TranslationSource.Instance}}" />
                                     <Button x:Name="HeroFavorite" Width="38" Height="38" Margin="8,0,0,0"
-                                            Content="♡" Style="{StaticResource OverlayButton}" Padding="0"
-                                            Click="OnHeroFavorite" />
+                                            Style="{StaticResource HeroFavoriteButton}"
+                                            Content="{x:Static local:OwnTVIcons.FavoriteOutline}"
+                                            Click="OnHeroFavorite"
+                                            ToolTip="{Binding [Player.Favorite], Source={x:Static loc:TranslationSource.Instance}}"
+                                            AutomationProperties.Name="{Binding [Player.Favorite], Source={x:Static loc:TranslationSource.Instance}}" />
                                 </StackPanel>
                                 <StackPanel x:Name="HeroDots" Orientation="Horizontal" Margin="0,16,0,0">
                                     <Button Style="{StaticResource DotButtonActive}" Tag="0" Click="OnHeroDot" />
@@ -450,23 +429,52 @@
                                                                 VirtualizationMode="Recycling" />
                                     </ItemsPanelTemplate>
                                 </ListBox.ItemsPanel>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                        <Setter Property="Padding" Value="0" />
+                                        <Setter Property="Margin" Value="0" />
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                        <Setter Property="BorderThickness" Value="2" />
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.16}"
                                                     Margin="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.015}">
                                             <Border Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.16}"
-                                                    Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.15}"
-                                                    CornerRadius="10"
+                                                    Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.17}"
+                                                    CornerRadius="12"
                                                     Background="{StaticResource SurfaceBrush}"
                                                     BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="1"
                                                     ClipToBounds="True">
                                                 <Grid>
-                                                    <Image Width="80" Height="80" HorizontalAlignment="Center"
+                                                    <Image Width="96" Height="96" HorizontalAlignment="Center"
                                                            VerticalAlignment="Center" Stretch="Uniform"
                                                            RenderOptions.BitmapScalingMode="HighQuality"
                                                            local:ChannelLogo.Request="{Binding Logo}" />
-                                                    <Border VerticalAlignment="Bottom" Height="2"
-                                                            Background="{StaticResource AccentSoftBrush}" />
+                                                    <Border VerticalAlignment="Bottom" Height="34">
+                                                        <Border.Background>
+                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                                <GradientStop Color="#00040E0B" Offset="0" />
+                                                                <GradientStop Color="#EE040E0B" Offset="1" />
+                                                            </LinearGradientBrush>
+                                                        </Border.Background>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Category}" Margin="10,0,0,10"
+                                                               VerticalAlignment="Bottom" FontSize="11"
+                                                               Foreground="{StaticResource SoftTextBrush}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <Border VerticalAlignment="Bottom" Height="3"
+                                                            HorizontalAlignment="Left"
+                                                            Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.08}"
+                                                            Background="{StaticResource AccentBrush}" />
                                                 </Grid>
                                             </Border>
                                             <TextBlock Margin="2,7,0,0" Text="{Binding Name}" FontWeight="SemiBold"

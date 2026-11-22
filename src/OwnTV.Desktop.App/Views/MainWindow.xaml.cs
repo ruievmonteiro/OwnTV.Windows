@@ -295,7 +295,7 @@ public partial class MainWindow : Window
     private void OnShellStateChanged(object? sender, EventArgs e)
     {
         var maximized = WindowState == WindowState.Maximized;
-        MaximizeButton.Content = maximized ? "❐" : "□";
+        MaximizeButton.Content = maximized ? OwnTVIcons.WindowRestore : OwnTVIcons.WindowMaximize;
         var label = T.Get(maximized ? "Common.Restore" : "Common.Maximize");
         MaximizeButton.ToolTip = label;
         AutomationProperties.SetName(MaximizeButton, label);
@@ -550,8 +550,8 @@ public partial class MainWindow : Window
         HeroPlay.IsEnabled = hero.Channel is not null;
         ChannelLogo.SetRequest(HeroLogo, hero.Logo);
         HeroFavorite.Content = string.Equals(_favoriteKey, hero.Channel is null ? null : WatchKey(hero.Channel), StringComparison.Ordinal)
-            ? "♥"
-            : "♡";
+            ? OwnTVIcons.FavoriteFilled
+            : OwnTVIcons.FavoriteOutline;
 
         for (var i = 0; i < HeroDots.Children.Count; i++)
         {

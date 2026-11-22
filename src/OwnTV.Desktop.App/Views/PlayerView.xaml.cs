@@ -627,7 +627,7 @@ public partial class PlayerView : UserControl
 
     private void UpdateTransportButton()
     {
-        PlayPauseButton.Content = _stopped || _paused ? "▶" : "⏸";
+        PlayPauseButton.Content = _stopped || _paused ? OwnTVIcons.Play : OwnTVIcons.Pause;
         var label = _stopped
             ? T.Get("Player.Play")
             : _paused
@@ -639,7 +639,7 @@ public partial class PlayerView : UserControl
 
     private void UpdateMuteButton()
     {
-        MuteButton.Content = _muted ? "🔇" : "🔊";
+        MuteButton.Content = _muted ? OwnTVIcons.VolumeMute : OwnTVIcons.VolumeHigh;
         var label = T.Get(_muted ? "Player.Unmute" : "Player.Mute");
         MuteButton.ToolTip = label;
         AutomationProperties.SetName(MuteButton, label);
@@ -653,7 +653,8 @@ public partial class PlayerView : UserControl
 
     private void UpdateFavoriteButton()
     {
-        FavoriteButton.Content = _favorite ? "♥" : "♡";
+        FavoriteButton.Style = (Style)FindResource(_favorite ? "PlayerFilledIconButton" : "PlayerIconButton");
+        FavoriteButton.Content = _favorite ? OwnTVIcons.FavoriteFilled : OwnTVIcons.FavoriteOutline;
         FavoriteButton.ToolTip = T.Get("Player.Favorite");
     }
 
@@ -760,7 +761,7 @@ public partial class PlayerView : UserControl
     private void UpdateFullscreenButton()
     {
         var label = T.Get(_fullscreen ? "Player.WindowMode" : "Player.Fullscreen");
-        FullscreenButton.Content = _fullscreen ? "❐" : "⛶";
+        FullscreenButton.Content = _fullscreen ? OwnTVIcons.WindowRestore : OwnTVIcons.Fullscreen;
         FullscreenButton.ToolTip = label;
         AutomationProperties.SetName(FullscreenButton, label);
     }
