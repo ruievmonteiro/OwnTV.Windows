@@ -9,11 +9,13 @@ using OwnTV.Application;
 using OwnTV.Application.Ports;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
+using OwnTV.Desktop.App.Interop;
 using OwnTV.Desktop.App.Localization;
 using OwnTV.Player.Mpv;
 using EpgGuideRequest = OwnTV.Core.Ports.GuideWindow;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
+using Point = System.Windows.Point;
 using UserControl = System.Windows.Controls.UserControl;
 
 namespace OwnTV.Desktop.App.Views;
@@ -23,6 +25,11 @@ namespace OwnTV.Desktop.App.Views;
 public partial class PlayerView : UserControl
 {
     private static readonly TimeSpan OverlayIdleDelay = TimeSpan.FromSeconds(4);
+    private const int WhMouseLl = 14;
+    private const int WmMouseMove = 0x0200;
+    private const int WmLButtonDown = 0x0201;
+    private const int WmRButtonDown = 0x0204;
+    private const int WmMouseWheel = 0x020A;
 
     private readonly AppServices _services;
     private readonly MpvPlayer _player = new();
@@ -31,6 +38,8 @@ public partial class PlayerView : UserControl
     private readonly DispatcherTimer _idleTimer = new();
     private readonly DispatcherTimer _startTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly ShellMetrics _metrics;
+    private NativeMethods.LowLevelMouseProc? _mouseProc;
+    private IntPtr _mouseHook;
     private Window? _hostWindow;
     private ResolvedPlayback _playback = new(string.Empty, null, null);
     private Channel? _channel;
@@ -70,6 +79,13 @@ public partial class PlayerView : UserControl
         _idleTimer.Interval = OverlayIdleDelay;
         _idleTimer.Tick += (_, _) => HideOverlayIfIdle();
         _startTimer.Tick += (_, _) => TryStartPlayback();
+
+        _mouseProc = OnMouseActivity;
+        _mouseHook = NativeMethods.SetWindowsHookEx(
+            WhMouseLl,
+            _mouseProc,
+            NativeMethods.GetModuleHandle(null),
+            0);
 
         Loaded += OnLoaded;
         SizeChanged += OnSizeChanged;
@@ -190,6 +206,8 @@ public partial class PlayerView : UserControl
                 _hostWindow.LocationChanged += OnHostMoved;
                 _hostWindow.SizeChanged += OnHostMoved;
                 _hostWindow.StateChanged += OnHostStateChanged;
+                _hostWindow.Deactivated += OnHostDeactivated;
+                _hostWindow.Activated += OnHostActivated;
             }
         }
 
@@ -231,6 +249,46 @@ public partial class PlayerView : UserControl
         PlayerOverlay.HorizontalOffset = 0;
         PlayerOverlay.VerticalOffset = 0;
         PlayerOverlay.UpdateLayout();
+    }
+
+    /// <summary>Detach the overlay on focus loss so it never covers other system windows.</summary>
+    private void OnHostDeactivated(object? sender, EventArgs e)
+    {
+        if (!_active)
+        {
+            return;
+        }
+
+        PlayerOverlay.IsOpen = false;
+        _idleTimer.Stop();
+    }
+
+    private void OnHostActivated(object? sender, EventArgs e) => ShowOverlay();
+
+    /// <summary>mpv owns the video HWND, so WPF never sees mouse input over the stream.</summary>
+    private IntPtr OnMouseActivity(int code, IntPtr wParam, IntPtr lParam)
+    {
+        if (code >= 0 &&
+            _active &&
+            IsPointerInPlayer() &&
+            wParam.ToInt32() is WmMouseMove or WmLButtonDown or WmRButtonDown or WmMouseWheel)
+        {
+            Dispatcher.BeginInvoke(ShowOverlay);
+        }
+
+        return NativeMethods.CallNextHookEx(_mouseHook, code, wParam, lParam);
+    }
+
+    private bool IsPointerInPlayer()
+    {
+        if (!NativeMethods.GetCursorPos(out var point) || ActualWidth <= 0 || ActualHeight <= 0)
+        {
+            return false;
+        }
+
+        var origin = PointToScreen(new Point(0, 0));
+        return point.X >= origin.X && point.X <= origin.X + ActualWidth &&
+               point.Y >= origin.Y && point.Y <= origin.Y + ActualHeight;
     }
 
     private void OnHostMoved(object? sender, EventArgs e) => PositionOverlay();
@@ -476,6 +534,16 @@ public partial class PlayerView : UserControl
             return;
         }
 
+        if (!PlayerOverlay.IsOpen)
+        {
+            // Re-attaching the child forces WPF to repaint after the popup HWND is recreated.
+            PlayerOverlay.Child = null;
+            PlayerOverlay.Child = OverlayRoot;
+            PlayerOverlay.IsOpen = true;
+            PositionOverlay();
+            OverlayRoot.InvalidateVisual();
+        }
+
         OverlayContent.Visibility = Visibility.Visible;
         _idleTimer.Stop();
         _idleTimer.Start();
@@ -490,7 +558,7 @@ public partial class PlayerView : UserControl
             return;
         }
 
-        OverlayContent.Visibility = Visibility.Collapsed;
+        PlayerOverlay.IsOpen = false;
         _idleTimer.Stop();
     }
 
@@ -813,10 +881,19 @@ public partial class PlayerView : UserControl
             _hostWindow.LocationChanged -= OnHostMoved;
             _hostWindow.SizeChanged -= OnHostMoved;
             _hostWindow.StateChanged -= OnHostStateChanged;
+            _hostWindow.Deactivated -= OnHostDeactivated;
+            _hostWindow.Activated -= OnHostActivated;
         }
 
         T.LanguageChanged -= OnLanguageChanged;
         _host.HostCreated -= OnHostCreated;
+        if (_mouseHook != IntPtr.Zero)
+        {
+            NativeMethods.UnhookWindowsHookEx(_mouseHook);
+            _mouseHook = IntPtr.Zero;
+        }
+
+        _mouseProc = null;
         _subscription.Dispose();
         _player.Dispose();
     }
