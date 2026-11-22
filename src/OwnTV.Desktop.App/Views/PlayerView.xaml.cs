@@ -14,7 +14,6 @@ using OwnTV.Player.Mpv;
 using EpgGuideRequest = OwnTV.Core.Ports.GuideWindow;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
-using Point = System.Windows.Point;
 using UserControl = System.Windows.Controls.UserControl;
 
 namespace OwnTV.Desktop.App.Views;
@@ -221,6 +220,7 @@ public partial class PlayerView : UserControl
         _metrics.Height = ActualHeight;
     }
 
+    /// <summary>Relative placement keeps the popup aligned with the target on open, move and resize.</summary>
     private void PositionOverlay()
     {
         if (!PlayerOverlay.IsOpen || !IsLoaded || ActualWidth <= 0 || ActualHeight <= 0)
@@ -228,9 +228,9 @@ public partial class PlayerView : UserControl
             return;
         }
 
-        var origin = PointToScreen(new Point(0, 0));
-        PlayerOverlay.HorizontalOffset = origin.X;
-        PlayerOverlay.VerticalOffset = origin.Y;
+        PlayerOverlay.HorizontalOffset = 0;
+        PlayerOverlay.VerticalOffset = 0;
+        PlayerOverlay.UpdateLayout();
     }
 
     private void OnHostMoved(object? sender, EventArgs e) => PositionOverlay();
