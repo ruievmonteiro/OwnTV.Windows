@@ -16,13 +16,18 @@ public sealed class StalkerPlaybackUrlResolver : IPlaybackUrlResolver, IDisposab
 
     private readonly ISourceRepository _sources;
     private readonly EpgSettings _settings;
+    private readonly Func<string, string?>? _macForPortal;
     private readonly Dictionary<string, IStalkerPortalSource> _portals = new(StringComparer.OrdinalIgnoreCase);
     private bool _disposed;
 
-    public StalkerPlaybackUrlResolver(ISourceRepository sources, EpgSettings settings)
+    public StalkerPlaybackUrlResolver(
+        ISourceRepository sources,
+        EpgSettings settings,
+        Func<string, string?>? macForPortal = null)
     {
         _sources = sources;
         _settings = settings;
+        _macForPortal = macForPortal;
     }
 
     public async Task<ResolvedPlayback> ResolveAsync(
@@ -80,7 +85,7 @@ public sealed class StalkerPlaybackUrlResolver : IPlaybackUrlResolver, IDisposab
                     _settings.Token,
                     _settings.ChannelMap,
                     _settings.StreamTemplate,
-                    _settings.Mac));
+                    _macForPortal?.Invoke(url!) ?? _settings.Mac));
                 _portals.Add(url!, portal);
             }
 

@@ -45,6 +45,12 @@ public interface IEpgSettingsStore
 {
     Task<EpgSettings> LoadAsync(CancellationToken ct = default);
     Task SaveAsync(EpgSettings settings, CancellationToken ct = default);
+
+    /// <summary>MACs remembered per Stalker portal, keyed by normalized portal URL.</summary>
+    Task<IReadOnlyDictionary<string, string>> LoadStalkerMacsAsync(CancellationToken ct = default);
+
+    /// <summary>Remembers the MAC accepted by one portal, independently of the active EPG portal.</summary>
+    Task SaveStalkerMacAsync(string portalUrl, string mac, CancellationToken ct = default);
 }
 
 /// <summary>One live channel advertised by a Stalker portal.</summary>

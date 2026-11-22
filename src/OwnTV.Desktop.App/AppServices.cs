@@ -50,6 +50,7 @@ public sealed class AppServices : IAsyncDisposable
     private readonly GitHubReleaseSource _updateSource = new();
     private readonly UpdateDownloader _updateDownloader = new();
     private StalkerPortalSource? _stalkerPortal;
+    private readonly Dictionary<string, string> _stalkerMacs = new(StringComparer.Ordinal);
     private bool _syncStarted;
     private bool _epgRefreshStarted;
 
@@ -78,10 +79,15 @@ public sealed class AppServices : IAsyncDisposable
         UpdateSettings = UpdateSettingsStore.LoadAsync().GetAwaiter().GetResult();
 
         var epgSettings = EpgSettingsStore.LoadAsync().GetAwaiter().GetResult();
+        foreach (var (portal, mac) in EpgSettingsStore.LoadStalkerMacsAsync().GetAwaiter().GetResult())
+        {
+            _stalkerMacs[portal] = mac;
+        }
+
         _stalkerPortal = new StalkerPortalSource(StalkerEpgOptions.From(epgSettings));
         StalkerPortal = _stalkerPortal;
         StalkerImporter = new StalkerCatalogImporter(database, StalkerPortal);
-        PlaybackResolver = new StalkerPlaybackUrlResolver(Sources, epgSettings);
+        PlaybackResolver = CreatePlaybackResolver(epgSettings);
 
         DeviceIdentity = new SqliteDeviceIdentity(database);
         SyncSettingsStore = new SqliteSyncSettings(database);
@@ -377,9 +383,26 @@ public sealed class AppServices : IAsyncDisposable
         return await RefreshEpgAsync(now, now.AddDays(2), ct: ct).ConfigureAwait(false);
     }
 
+    private IPlaybackUrlResolver CreatePlaybackResolver(EpgSettings settings) =>
+        new StalkerPlaybackUrlResolver(
+            Sources,
+            settings,
+            portal => _stalkerMacs.GetValueOrDefault(PortalKey(portal)));
+
+    private static string PortalKey(string portalUrl) =>
+        portalUrl.Trim().TrimEnd('/').ToLowerInvariant();
+
     public async Task SaveEpgSettingsAsync(EpgSettings settings, CancellationToken ct = default)
     {
         await EpgSettingsStore.SaveAsync(settings, ct).ConfigureAwait(false);
+
+        if (!string.IsNullOrWhiteSpace(settings.PortalUrl) && !string.IsNullOrWhiteSpace(settings.Mac))
+        {
+            await EpgSettingsStore
+                .SaveStalkerMacAsync(settings.PortalUrl, settings.Mac, ct)
+                .ConfigureAwait(false);
+            _stalkerMacs[PortalKey(settings.PortalUrl)] = settings.Mac.Trim();
+        }
 
         var previous = _stalkerPortal;
         var next = new StalkerPortalSource(StalkerEpgOptions.From(settings));
@@ -387,7 +410,7 @@ public sealed class AppServices : IAsyncDisposable
         StalkerPortal = next;
         StalkerImporter = new StalkerCatalogImporter(Database, next);
         (PlaybackResolver as IDisposable)?.Dispose();
-        PlaybackResolver = new StalkerPlaybackUrlResolver(Sources, settings);
+        PlaybackResolver = CreatePlaybackResolver(settings);
         previous?.Dispose();
     }
 

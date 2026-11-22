@@ -11,6 +11,7 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
     private const string ChannelMapKey = "epg.channelMap";
     private const string StreamTemplateKey = "epg.streamTemplate";
     private const string MacKey = "epg.mac";
+    private const string StalkerMacPrefix = "stalker.mac.";
     private const string RefreshHoursKey = "epg.refreshHours";
     private const int DefaultRefreshHours = 6;
     private const int MinRefreshHours = 1;
@@ -108,4 +109,43 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
 
         await transaction.CommitAsync(ct).ConfigureAwait(false);
     }
+
+    public async Task<IReadOnlyDictionary<string, string>> LoadStalkerMacsAsync(CancellationToken ct = default)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT key, value FROM settings WHERE key LIKE 'stalker.mac.%';";
+
+        var macs = new Dictionary<string, string>(StringComparer.Ordinal);
+        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            macs[reader.GetString(0)[StalkerMacPrefix.Length..]] = reader.GetString(1);
+        }
+
+        return macs;
+    }
+
+    public async Task SaveStalkerMacAsync(
+        string portalUrl,
+        string mac,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(portalUrl);
+        ArgumentException.ThrowIfNullOrWhiteSpace(mac);
+
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO settings (key, value) VALUES ($key, $value)
+            ON CONFLICT (key) DO UPDATE SET value = excluded.value;
+            """;
+        command.Parameters.AddWithValue("$key", StalkerMacKey(portalUrl));
+        command.Parameters.AddWithValue("$value", mac.Trim());
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Portal keys ignore trailing slashes and case, matching source URLs from imports.</summary>
+    private static string StalkerMacKey(string portalUrl) =>
+        StalkerMacPrefix + portalUrl.Trim().TrimEnd('/').ToLowerInvariant();
 }
