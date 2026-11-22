@@ -7,6 +7,9 @@
   <data name="Common.Save" xml:space="preserve"><value>Save</value></data>
   <data name="Common.Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Common.Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Common.Minimize" xml:space="preserve"><value>Minimize</value></data>
+  <data name="Common.Maximize" xml:space="preserve"><value>Maximize</value></data>
+  <data name="Common.Restore" xml:space="preserve"><value>Restore</value></data>
   <data name="Common.Import" xml:space="preserve"><value>Import</value></data>
   <data name="Common.Ready" xml:space="preserve"><value>Ready.</value></data>
   <data name="Common.Cancelling" xml:space="preserve"><value>Cancelling…</value></data>
@@ -242,6 +245,7 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Player.Pause" xml:space="preserve"><value>Pause</value></data>
   <data name="Player.Stop" xml:space="preserve"><value>Stop</value></data>
   <data name="Player.Fullscreen" xml:space="preserve"><value>Fullscreen</value></data>
+  <data name="Player.WindowMode" xml:space="preserve"><value>Window mode</value></data>
   <data name="Player.ExitFullscreen" xml:space="preserve"><value>Exit fullscreen</value></data>
   <data name="Player.Volume" xml:space="preserve"><value>Volume</value></data>
   <data name="Player.Close" xml:space="preserve"><value>Close</value></data>
@@ -252,8 +256,6 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Player.Play" xml:space="preserve"><value>Play</value></data>
   <data name="Player.Resume" xml:space="preserve"><value>Resume</value></data>
   <data name="Player.Back" xml:space="preserve"><value>Back</value></data>
-  <data name="Player.Fullscreen" xml:space="preserve"><value>Fullscreen</value></data>
-  <data name="Player.WindowMode" xml:space="preserve"><value>Window mode</value></data>
   <data name="Player.LiveNow" xml:space="preserve"><value>LIVE NOW</value></data>
   <data name="Player.LiveNext" xml:space="preserve"><value>LIVE NEXT</value></data>
   <data name="Player.NoProgramme" xml:space="preserve"><value>No programme information</value></data>

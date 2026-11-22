@@ -63,6 +63,9 @@ public partial class PlayerView : UserControl
     private PlaybackState _state = new(false, false, TimeSpan.Zero, TimeSpan.Zero, 0, 0, null);
     private string? _reportedError;
     private bool _hostReady;
+    private bool _fullscreen;
+    private int _previousWindowStyle;
+    private WindowState _previousWindowState;
     private bool _loadedWired;
     private bool _active;
     private bool _started;
@@ -76,9 +79,6 @@ public partial class PlayerView : UserControl
     private string _aspect = "fit";
     private double _videoWidth;
     private double _videoHeight;
-    private bool _fullscreen;
-    private int _previousWindowStyle;
-    private WindowState _previousWindowState;
 
     public PlayerView(AppServices services)
     {

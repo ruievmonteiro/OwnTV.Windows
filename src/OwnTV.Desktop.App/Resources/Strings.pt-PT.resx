@@ -7,6 +7,9 @@
   <data name="Common.Save" xml:space="preserve"><value>Guardar</value></data>
   <data name="Common.Cancel" xml:space="preserve"><value>Cancelar</value></data>
   <data name="Common.Close" xml:space="preserve"><value>Fechar</value></data>
+  <data name="Common.Minimize" xml:space="preserve"><value>Minimizar</value></data>
+  <data name="Common.Maximize" xml:space="preserve"><value>Maximizar</value></data>
+  <data name="Common.Restore" xml:space="preserve"><value>Restaurar</value></data>
   <data name="Common.Import" xml:space="preserve"><value>Importar</value></data>
   <data name="Common.Ready" xml:space="preserve"><value>Pronto.</value></data>
   <data name="Common.Cancelling" xml:space="preserve"><value>A cancelar…</value></data>
@@ -242,6 +245,7 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Player.Pause" xml:space="preserve"><value>Pausa</value></data>
   <data name="Player.Stop" xml:space="preserve"><value>Parar</value></data>
   <data name="Player.Fullscreen" xml:space="preserve"><value>Ecrã inteiro</value></data>
+  <data name="Player.WindowMode" xml:space="preserve"><value>Modo janela</value></data>
   <data name="Player.ExitFullscreen" xml:space="preserve"><value>Sair do ecrã inteiro</value></data>
   <data name="Player.Volume" xml:space="preserve"><value>Volume</value></data>
   <data name="Player.Close" xml:space="preserve"><value>Fechar</value></data>

@@ -39,6 +39,15 @@ internal static class NativeMethods
         IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 
     [StructLayout(LayoutKind.Sequential)]
+    internal struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     internal struct POINT
     {
         public int X;

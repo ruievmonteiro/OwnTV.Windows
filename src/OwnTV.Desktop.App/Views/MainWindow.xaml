@@ -4,6 +4,9 @@
         xmlns:local="clr-namespace:OwnTV.Desktop.App.Views"
         xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization"
         Title="OwnTV"
+        Background="{StaticResource AppBackgroundBrush}"
+        WindowStyle="None"
+        ResizeMode="NoResize"
         Width="1280"
         Height="800"
         MinWidth="900"
@@ -265,7 +268,7 @@
 
                 <Border Grid.Row="0" Background="{StaticResource SurfaceBrush}"
                         BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="0,0,0,1"
-                        Padding="24,0">
+                        Padding="24,0" MouseLeftButtonDown="OnTitleBarMouseDown">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -283,7 +286,8 @@
                         <TextBlock x:Name="TimingText" Grid.Column="2" Margin="12,0"
                                    Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" />
 
-                        <Button x:Name="MoreButton" Grid.Column="3" Width="34" Height="34"
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="MoreButton" Width="34" Height="34"
                                 Content="⋯" Foreground="{StaticResource MutedTextBrush}"
                                 Background="Transparent" BorderThickness="0" Cursor="Hand"
                                 FontSize="20" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
@@ -319,6 +323,22 @@
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>
+                        <Button x:Name="MinimizeButton" Width="34" Height="34" Content="─" FontSize="16"
+                                Foreground="{StaticResource MutedTextBrush}" Background="Transparent"
+                                BorderThickness="0" Cursor="Hand" Click="OnMinimize"
+                                ToolTip="{Binding [Common.Minimize], Source={x:Static loc:TranslationSource.Instance}}"
+                                AutomationProperties.Name="{Binding [Common.Minimize], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <Button x:Name="MaximizeButton" Width="34" Height="34" Content="□" FontSize="15"
+                                Foreground="{StaticResource MutedTextBrush}" Background="Transparent"
+                                BorderThickness="0" Cursor="Hand" Click="OnToggleMaximize"
+                                ToolTip="{Binding [Common.Maximize], Source={x:Static loc:TranslationSource.Instance}}"
+                                AutomationProperties.Name="{Binding [Common.Maximize], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <Button x:Name="CloseButton" Width="34" Height="34" Content="✕" FontSize="16"
+                                Foreground="{StaticResource MutedTextBrush}" Background="Transparent"
+                                BorderThickness="0" Cursor="Hand" Click="OnCloseWindow"
+                                ToolTip="{Binding [Common.Close], Source={x:Static loc:TranslationSource.Instance}}"
+                                AutomationProperties.Name="{Binding [Common.Close], Source={x:Static loc:TranslationSource.Instance}}" />
+                        </StackPanel>
                     </Grid>
                 </Border>
 

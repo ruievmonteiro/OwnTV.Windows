@@ -1,16 +1,19 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Windows.Automation;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.Windows.Interop;
 using Microsoft.Win32;
 using OwnTV.Application.Ports;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
+using OwnTV.Desktop.App.Interop;
 using EpgGuideRequest = OwnTV.Core.Ports.GuideWindow;
 using Button = System.Windows.Controls.Button;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
@@ -77,6 +80,8 @@ public partial class MainWindow : Window
         Loaded += OnLoaded;
         IsVisibleChanged += OnVisibleChanged;
         SizeChanged += OnShellSized;
+        StateChanged += OnShellStateChanged;
+        SourceInitialized += OnSourceInitialized;
         Closing += OnClosing;
         Closed += OnClosed;
         T.LanguageChanged += OnLanguageChanged;
@@ -105,6 +110,83 @@ public partial class MainWindow : Window
         {
             _playerView.Resume();
         }
+    }
+
+    private void OnTitleBarMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source && FindAncestor<Button>(source) is not null)
+        {
+            return;
+        }
+
+        if (e.ClickCount == 2)
+        {
+            ToggleMaximize();
+        }
+        else if (e.LeftButton == MouseButtonState.Pressed)
+        {
+            DragMove();
+        }
+    }
+
+    private static T? FindAncestor<T>(DependencyObject element) where T : DependencyObject
+    {
+        var current = element;
+        while (current is not null)
+        {
+            if (current is T match)
+            {
+                return match;
+            }
+
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        return null;
+    }
+
+    private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnToggleMaximize(object sender, RoutedEventArgs e) => ToggleMaximize();
+
+    private void OnCloseWindow(object sender, RoutedEventArgs e) => Close();
+
+    private void ToggleMaximize() => WindowState = WindowState == WindowState.Maximized
+        ? WindowState.Normal
+        : WindowState.Maximized;
+
+    private void OnSourceInitialized(object? sender, EventArgs e)
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(handle)?.AddHook(OnWindowMessage);
+    }
+
+    private IntPtr OnWindowMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == 0x0018 && wParam != IntPtr.Zero)
+        {
+            _playerView.Resume();
+        }
+
+        if (msg != 0x0083 || lParam == IntPtr.Zero)
+        {
+            return IntPtr.Zero;
+        }
+
+        if (WindowState != WindowState.Maximized)
+        {
+            return IntPtr.Zero;
+        }
+
+        var clientRect = System.Runtime.InteropServices.Marshal.PtrToStructure<NativeMethods.RECT>(lParam);
+        var work = System.Windows.Forms.Screen.FromHandle(hwnd).Bounds;
+        clientRect.Left = work.Left;
+        clientRect.Top = work.Top;
+        clientRect.Right = work.Right;
+        clientRect.Bottom = work.Bottom;
+        System.Runtime.InteropServices.Marshal.StructureToPtr(clientRect, lParam, false);
+        handled = true;
+        return IntPtr.Zero;
     }
 
     private enum ShellView
@@ -185,8 +267,8 @@ public partial class MainWindow : Window
         var scale = preferences.Scale <= 0 ? 1 : preferences.Scale;
         const double baseWidth = 1280;
         const double baseHeight = 800;
-        var aspect = ActualWidth > 0 && ActualHeight > 0
-            ? ActualWidth / ActualHeight
+        var aspect = WindowRoot.ActualWidth > 0 && WindowRoot.ActualHeight > 0
+            ? WindowRoot.ActualWidth / WindowRoot.ActualHeight
             : baseWidth / baseHeight;
 
         double width;
@@ -209,6 +291,15 @@ public partial class MainWindow : Window
     }
 
     private void OnShellSized(object? sender, SizeChangedEventArgs e) => ApplyScale(_services.UiPreferences);
+
+    private void OnShellStateChanged(object? sender, EventArgs e)
+    {
+        var maximized = WindowState == WindowState.Maximized;
+        MaximizeButton.Content = maximized ? "❐" : "□";
+        var label = T.Get(maximized ? "Common.Restore" : "Common.Maximize");
+        MaximizeButton.ToolTip = label;
+        AutomationProperties.SetName(MaximizeButton, label);
+    }
 
     private void OnUiPreferencesChanged(object? sender, UiPreferences preferences) =>
         OnUiThread(() => ApplyScale(preferences));
