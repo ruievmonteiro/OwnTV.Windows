@@ -275,6 +275,7 @@ public partial class PlayerView : UserControl
     {
         if (code >= 0 &&
             _active &&
+            _hostWindow is { IsActive: true } &&
             IsPointerInPlayer() &&
             wParam.ToInt32() is WmMouseMove or WmLButtonDown or WmRButtonDown or WmMouseWheel)
         {
