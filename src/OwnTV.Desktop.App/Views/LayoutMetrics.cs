@@ -61,3 +61,42 @@ public sealed class FractionConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         System.Windows.Data.Binding.DoNothing;
 }
+
+/// <summary>Builds a Thickness where horizontal sides use width and vertical sides use height.</summary>
+public sealed class RatioMarginConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (values.Length < 2 || values[0] is not double width || values[1] is not double height)
+        {
+            return new Thickness(0);
+        }
+
+        double left = 0, top = 0, right = 0, bottom = 0;
+        var text = parameter as string ?? string.Empty;
+        foreach (var part in text.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = part.Split(':', 2);
+            if (pair.Length != 2 ||
+                !double.TryParse(pair[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var fraction))
+            {
+                continue;
+            }
+
+            var horizontal = Math.Max(0, width * fraction);
+            var vertical = Math.Max(0, height * fraction);
+            switch (pair[0].Trim().ToLowerInvariant())
+            {
+                case "left": left = horizontal; break;
+                case "right": right = horizontal; break;
+                case "top": top = vertical; break;
+                case "bottom": bottom = vertical; break;
+            }
+        }
+
+        return new Thickness(left, top, right, bottom);
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+        [System.Windows.Data.Binding.DoNothing, System.Windows.Data.Binding.DoNothing];
+}

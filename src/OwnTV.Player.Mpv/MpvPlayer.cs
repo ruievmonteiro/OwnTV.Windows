@@ -1,9 +1,13 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using OwnTV.Application.Ports;
 using OwnTV.Player.Mpv.Native;
 
 namespace OwnTV.Player.Mpv;
+
+/// <summary>An audio track exposed by the current stream.</summary>
+public sealed record AudioTrackInfo(string Id, string Label);
 
 /// <summary>
 /// M0 spike implementation: creates libmpv, binds it to the HWND supplied by the WPF host,
@@ -116,6 +120,127 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         var value = Math.Clamp(volume, 0, 200).ToString("0.##", CultureInfo.InvariantCulture);
         return Task.Run(() => SetProperty("volume", value), ct);
     }
+
+    public Task SetMutedAsync(bool muted, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return Task.Run(() => SetProperty("mute", muted ? "yes" : "no"), ct);
+    }
+
+    public Task SetSubtitlesAsync(bool visible, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return Task.Run(() => TrySetProperty("sub-visibility", visible ? "yes" : "no"), ct);
+    }
+
+    public Task SetAudioTrackAsync(string id, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return Task.Run(() => TrySetProperty("aid", id), ct);
+    }
+
+    /// <summary>Applies a framing mode; unsupported mpv options are ignored per property.</summary>
+    public Task SetAspectAsync(string mode, double zoom, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var zoomText = zoom.ToString("0.###", CultureInfo.InvariantCulture);
+        return Task.Run(() =>
+        {
+            switch (mode)
+            {
+                case "fill":
+                    TrySetProperty("video-unscaled", "no");
+                    TrySetProperty("keepaspect", "yes");
+                    TrySetProperty("aspect", "no");
+                    TrySetProperty("video-zoom", zoomText);
+                    break;
+                case "stretch":
+                    TrySetProperty("video-unscaled", "no");
+                    TrySetProperty("keepaspect", "no");
+                    TrySetProperty("aspect", "no");
+                    TrySetProperty("video-zoom", "0");
+                    break;
+                case "original":
+                    TrySetProperty("video-zoom", "0");
+                    TrySetProperty("aspect", "no");
+                    TrySetProperty("keepaspect", "yes");
+                    TrySetProperty("video-unscaled", "yes");
+                    break;
+                case "16:9":
+                case "4:3":
+                    TrySetProperty("video-unscaled", "no");
+                    TrySetProperty("keepaspect", "yes");
+                    TrySetProperty("video-zoom", "0");
+                    TrySetProperty("aspect", mode.Replace(':', '/'));
+                    break;
+                default:
+                    TrySetProperty("video-unscaled", "no");
+                    TrySetProperty("keepaspect", "yes");
+                    TrySetProperty("video-zoom", "0");
+                    TrySetProperty("aspect", "no");
+                    break;
+            }
+        }, ct);
+    }
+
+    public Task<IReadOnlyList<AudioTrackInfo>> GetAudioTracksAsync(CancellationToken ct) =>
+        Task.Run(() =>
+        {
+            if (!_initialized || _handle is null || _handle.IsClosed)
+            {
+                return (IReadOnlyList<AudioTrackInfo>)Array.Empty<AudioTrackInfo>();
+            }
+
+            var pointer = MpvNative.GetPropertyString(_handle.DangerousGetHandle(), "track-list");
+            if (pointer == IntPtr.Zero)
+            {
+                return Array.Empty<AudioTrackInfo>();
+            }
+
+            try
+            {
+                var json = Marshal.PtrToStringUTF8(pointer);
+                if (string.IsNullOrWhiteSpace(json))
+                {
+                    return Array.Empty<AudioTrackInfo>();
+                }
+
+                using var document = JsonDocument.Parse(json);
+                var tracks = new List<AudioTrackInfo>();
+                foreach (var element in document.RootElement.EnumerateArray())
+                {
+                    if (!element.TryGetProperty("type", out var type) || type.GetString() != "audio")
+                    {
+                        continue;
+                    }
+
+                    var id = element.TryGetProperty("id", out var idValue)
+                        ? idValue.GetInt64().ToString(CultureInfo.InvariantCulture)
+                        : "1";
+                    var label = element.TryGetProperty("lang", out var lang) ? lang.GetString() : null;
+                    if (element.TryGetProperty("title", out var title) && !string.IsNullOrWhiteSpace(title.GetString()))
+                    {
+                        label = title.GetString();
+                    }
+
+                    tracks.Add(new AudioTrackInfo(
+                        id,
+                        string.IsNullOrWhiteSpace(label) ? $"{TTrack} {id}" : label!));
+                }
+
+                return tracks;
+            }
+            catch (JsonException)
+            {
+                return Array.Empty<AudioTrackInfo>();
+            }
+            finally
+            {
+                MpvNative.Free(pointer);
+            }
+        }, ct);
+
+    private const string TTrack = "Track";
 
     public void Dispose()
     {
@@ -308,6 +433,23 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
 
     private void SetProperty(string name, string value) =>
         Check(MpvNative.SetPropertyString(_handle!.DangerousGetHandle(), name, value), $"set {name}");
+
+    private void TrySetProperty(string name, string value)
+    {
+        if (!_initialized || _handle is null || _handle.IsClosed || _handle.IsInvalid)
+        {
+            return;
+        }
+
+        try
+        {
+            SetProperty(name, value);
+        }
+        catch (InvalidOperationException)
+        {
+            // Optional framing/subtitle properties are not available in every mpv build.
+        }
+    }
 
     private static void Check(int result, string operation)
     {

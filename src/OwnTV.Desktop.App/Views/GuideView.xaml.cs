@@ -19,6 +19,9 @@ public partial class GuideView : UserControl
 
     private static TranslationSource T => TranslationSource.Instance;
 
+    /// <summary>Raised when a catch-up programme should play inside the main window.</summary>
+    public event EventHandler<(string Url, string Title)>? CatchupRequested;
+
     public GuideView(AppServices services)
     {
         _services = services;
@@ -260,14 +263,7 @@ public partial class GuideView : UserControl
             return;
         }
 
-        var player = new PlayerWindow(
-            item.Programme.CatchupUrl,
-            $"{item.Title} · {item.TimeRange}",
-            _services.OverlaySettings)
-        {
-            Owner = Window.GetWindow(this)
-        };
-        player.ShowForeground();
+        CatchupRequested?.Invoke(this, (item.Programme.CatchupUrl, $"{item.Title} · {item.TimeRange}"));
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)

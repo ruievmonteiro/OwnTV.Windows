@@ -1,0 +1,811 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using OwnTV.Application;
+using OwnTV.Application.Ports;
+using OwnTV.Core.Domain;
+using OwnTV.Core.Ports;
+using OwnTV.Desktop.App.Localization;
+using OwnTV.Player.Mpv;
+using EpgGuideRequest = OwnTV.Core.Ports.GuideWindow;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
+using MouseEventArgs = System.Windows.Input.MouseEventArgs;
+using Point = System.Windows.Point;
+using UserControl = System.Windows.Controls.UserControl;
+
+namespace OwnTV.Desktop.App.Views;
+
+/// <summary>In-window player. The video fills the host window; the overlay is a transparent popup
+/// placed exactly over it so WPF controls stay composited above the mpv HWND.</summary>
+public partial class PlayerView : UserControl
+{
+    private static readonly TimeSpan OverlayIdleDelay = TimeSpan.FromSeconds(4);
+
+    private readonly AppServices _services;
+    private readonly MpvPlayer _player = new();
+    private readonly MpvHost _host;
+    private readonly IDisposable _subscription;
+    private readonly DispatcherTimer _idleTimer = new();
+    private readonly ShellMetrics _metrics;
+    private Window? _hostWindow;
+    private ResolvedPlayback _playback = new(string.Empty, null, null);
+    private Channel? _channel;
+    private string _title = string.Empty;
+    private string? _logoUrl;
+    private Func<CancellationToken, Task<ResolvedPlayback>>? _refresh;
+    private CancellationTokenSource? _epgLoad;
+    private PlaybackState _state = new(false, false, TimeSpan.Zero, TimeSpan.Zero, 0, 0, null);
+    private string? _reportedError;
+    private bool _hostReady;
+    private bool _loadedWired;
+    private bool _active;
+    private bool _started;
+    private bool _starting;
+    private bool _stopped;
+    private bool _paused;
+    private bool _needsFresh;
+    private bool _muted;
+    private bool _subtitles = true;
+    private bool _favorite;
+    private string _aspect = "fit";
+    private double _videoWidth;
+    private double _videoHeight;
+
+    public PlayerView(AppServices services)
+    {
+        _services = services;
+        InitializeComponent();
+        _metrics = (ShellMetrics)FindResource("PlayerMetrics");
+
+        _host = new MpvHost(_player);
+        _host.HostCreated += OnHostCreated;
+        VideoHost.Child = _host;
+        _subscription = _player.State.Subscribe(OnPlaybackState);
+
+        _idleTimer.Interval = OverlayIdleDelay;
+        _idleTimer.Tick += (_, _) => HideOverlayIfIdle();
+
+        Loaded += OnLoaded;
+        SizeChanged += OnSizeChanged;
+        T.LanguageChanged += OnLanguageChanged;
+        SelectAspect("fit");
+    }
+
+    public bool IsActive => _active;
+
+    public event EventHandler? BackRequested;
+
+    /// <summary>Finds the neighbour channel for the transport Previous/Next buttons.</summary>
+    public Func<int, Channel?>? ChannelNeighbour { get; set; }
+
+    /// <summary>Opens a channel selected with the transport Previous/Next buttons.</summary>
+    public Action<Channel>? ChannelRequested { get; set; }
+
+    public Func<Channel, bool>? IsFavorite { get; set; }
+
+    public Action<Channel, bool>? FavoriteChanged { get; set; }
+
+    private static TranslationSource T => TranslationSource.Instance;
+
+    public async Task PlayAsync(
+        ResolvedPlayback playback,
+        string title,
+        string? logoUrl,
+        Channel? channel,
+        Func<CancellationToken, Task<ResolvedPlayback>>? refresh)
+    {
+        _epgLoad?.Cancel();
+        _epgLoad = new CancellationTokenSource();
+
+        _playback = playback;
+        _title = title;
+        _logoUrl = logoUrl;
+        _channel = channel;
+        _refresh = refresh;
+        _needsFresh = false;
+        _stopped = false;
+        _reportedError = null;
+        _started = false;
+
+        ApplyMetadata();
+        _active = true;
+        Visibility = Visibility.Visible;
+        UpdateLayout();
+        _host.SetVisible(true);
+        PlayerOverlay.IsOpen = true;
+        UpdateMetrics();
+        PositionOverlay();
+        ShowOverlay();
+        LoadEpgAsync(_epgLoad.Token).FireAndForget();
+
+        if (_hostReady)
+        {
+            await StartPlaybackAsync();
+        }
+    }
+
+    private async Task StartPlaybackAsync()
+    {
+        if (_starting)
+        {
+            return;
+        }
+
+        _starting = true;
+        try
+        {
+            await StartPlaybackCoreAsync();
+        }
+        finally
+        {
+            _starting = false;
+        }
+    }
+
+    private void OnHostCreated(object? sender, EventArgs e)
+    {
+        _hostReady = true;
+        _host.SetVisible(_active);
+        if (_active && !_started && !_starting)
+        {
+            StartPlaybackAsync().FireAndForget();
+        }
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!_loadedWired)
+        {
+            _loadedWired = true;
+            _hostWindow = Window.GetWindow(this);
+            if (_hostWindow is not null)
+            {
+                _hostWindow.LocationChanged += OnHostMoved;
+                _hostWindow.SizeChanged += OnHostMoved;
+                _hostWindow.StateChanged += OnHostStateChanged;
+            }
+        }
+
+        UpdateMetrics();
+        PositionOverlay();
+
+        if (_active && _hostReady && !_started && !_starting)
+        {
+            StartPlaybackAsync().FireAndForget();
+        }
+    }
+
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateMetrics();
+        PositionOverlay();
+        if (_active && _started)
+        {
+            UpdateFraming().FireAndForget();
+        }
+    }
+
+    private void UpdateMetrics()
+    {
+        _metrics.Width = ActualWidth;
+        _metrics.Height = ActualHeight;
+    }
+
+    private void PositionOverlay()
+    {
+        if (!PlayerOverlay.IsOpen || !IsLoaded || ActualWidth <= 0 || ActualHeight <= 0)
+        {
+            return;
+        }
+
+        var origin = PointToScreen(new Point(0, 0));
+        PlayerOverlay.HorizontalOffset = origin.X;
+        PlayerOverlay.VerticalOffset = origin.Y;
+    }
+
+    private void OnHostMoved(object? sender, EventArgs e) => PositionOverlay();
+
+    private void OnHostStateChanged(object? sender, EventArgs e)
+    {
+        if (_hostWindow?.WindowState == WindowState.Minimized)
+        {
+            PlayerOverlay.IsOpen = false;
+        }
+        else if (_active)
+        {
+            _host.SetVisible(true);
+            PlayerOverlay.IsOpen = true;
+            PositionOverlay();
+        }
+    }
+
+    private void ApplyMetadata()
+    {
+        ChannelNameText.Text = _title;
+        ChannelNumberText.Text = _channel is null
+            ? string.Empty
+            : _channel.Id.NativeId.Split('#')[0];
+        ChannelLogo.SetRequest(ChannelLogoImage, new LogoRequest(_logoUrl, _title));
+        NowTitleText.Text = T.Get("Player.NoProgramme");
+        NextTitleText.Text = T.Get("Player.NoProgramme");
+        NowProgress.Value = 0;
+
+        _favorite = _channel is not null && (IsFavorite?.Invoke(_channel) ?? false);
+        UpdateFavoriteButton();
+        UpdateMuteButton();
+        UpdateSubtitleButton();
+        UpdateTransportButton();
+        UpdateFraming();
+
+        SourcesCurrentText.Text = string.IsNullOrWhiteSpace(_title)
+            ? string.Empty
+            : T.Get("Player.SourcesCurrent", _title);
+        InfoVideoText.Text = _state.Width > 0 && _state.Height > 0
+            ? $"{_state.Width} × {_state.Height}"
+            : T.Get("Player.InfoPending");
+        ErrorPanel.Visibility = Visibility.Collapsed;
+    }
+
+    private async Task StartPlaybackCoreAsync()
+    {
+        _stopped = false;
+        _reportedError = null;
+        ErrorPanel.Visibility = Visibility.Collapsed;
+        UpdateTransportButton();
+        SetConnecting();
+
+        try
+        {
+            if (_needsFresh && _refresh is not null)
+            {
+                _playback = await _refresh(CancellationToken.None);
+            }
+
+            await _player.OpenAsync(
+                new PlaybackRequest(_playback.Url, _playback.UserAgent, _playback.Referer, null, _title),
+                CancellationToken.None);
+            _needsFresh = false;
+            _started = true;
+            await _player.SetMutedAsync(_muted, CancellationToken.None);
+            await _player.SetSubtitlesAsync(_subtitles, CancellationToken.None);
+            UpdateFraming().FireAndForget();
+        }
+        catch (Exception ex)
+        {
+            _stopped = true;
+            AppLogger.Log("Failed to start playback", ex);
+            ShowError(T.Get("Common.Error", ex.Message));
+            UpdateTransportButton();
+        }
+    }
+
+    private void SetConnecting() => PlayPauseButton.ToolTip = T.Get("Player.Connecting");
+
+    private async Task StopAsync()
+    {
+        try
+        {
+            await _player.StopAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to stop playback", ex);
+        }
+
+        _stopped = true;
+        _needsFresh = true;
+        _paused = false;
+    }
+
+    private void ShowError(string message)
+    {
+        ErrorText.Text = message;
+        ErrorPanel.Visibility = Visibility.Visible;
+        PanelLayer.IsHitTestVisible = true;
+        ShowOverlay();
+    }
+
+    private async Task LoadEpgAsync(CancellationToken ct)
+    {
+        if (_channel is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var key = _channel.Id.NativeId.Split('#')[0];
+            var from = DateTimeOffset.UtcNow.AddMinutes(-10);
+            var programmes = new List<Programme>();
+            await foreach (var programme in _services.Programmes.StreamAsync(
+                               new EpgGuideRequest([key], from, from.AddHours(3)), ct))
+            {
+                programmes.Add(programme);
+            }
+
+            ct.ThrowIfCancellationRequested();
+            var now = DateTimeOffset.UtcNow;
+            var current = programmes.FirstOrDefault(p => p.StartUtc <= now && p.EndUtc > now);
+            var next = programmes.Where(p => p.StartUtc > now).OrderBy(p => p.StartUtc).FirstOrDefault();
+            var progress = current is null
+                ? 0d
+                : (now - current.StartUtc).TotalMinutes /
+                  Math.Max(1d, (current.EndUtc - current.StartUtc).TotalMinutes);
+
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (!_active)
+                {
+                    return;
+                }
+
+                NowTitleText.Text = current?.Title ?? T.Get("Player.NoProgramme");
+                NextTitleText.Text = next is null
+                    ? T.Get("Player.NoProgramme")
+                    : $"{next.StartUtc.LocalDateTime:HH:mm} · {next.Title}";
+                NowProgress.Value = Math.Clamp(progress * 100, 0, 100);
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer channel replaced this request.
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to load player EPG preview", ex);
+        }
+    }
+
+    private void OnPlaybackState(PlaybackState state)
+    {
+        _state = state;
+        Dispatcher.Invoke(() =>
+        {
+            if (state.Width > 0 && state.Height > 0)
+            {
+                _videoWidth = state.Width;
+                _videoHeight = state.Height;
+                InfoVideoText.Text = $"{state.Width} × {state.Height}";
+            }
+
+            LiveBadge.Visibility = state.Duration <= TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
+
+            if (state.Error is not null)
+            {
+                if (!string.Equals(state.Error, _reportedError, StringComparison.Ordinal))
+                {
+                    _reportedError = state.Error;
+                    AppLogger.Log(state.Error);
+                }
+
+                ShowError(T.Get("Common.Error", LocalizePlaybackError(state.Error)));
+            }
+
+            if (_paused != state.IsPaused)
+            {
+                _paused = state.IsPaused;
+                UpdateTransportButton();
+            }
+        });
+    }
+
+    private static string LocalizePlaybackError(string? error) => error switch
+    {
+        null => string.Empty,
+        MpvPlaybackError.NoVideo => T.Get("Error.StreamNoVideo"),
+        MpvPlaybackError.Open => T.Get("Error.StreamOpen"),
+        MpvPlaybackError.Read => T.Get("Error.StreamRead"),
+        MpvPlaybackError.Format => T.Get("Error.StreamFormat"),
+        MpvPlaybackError.Load => T.Get("Error.StreamLoad"),
+        MpvPlaybackError.NoData => T.Get("Error.StreamNoData"),
+        MpvPlaybackError.Unsupported => T.Get("Error.StreamUnsupported"),
+        MpvPlaybackError.Network => T.Get("Error.StreamNetwork"),
+        _ when error.StartsWith(MpvPlaybackError.MpvPrefix, StringComparison.Ordinal) =>
+            T.Get("Error.StreamMpv", error[MpvPlaybackError.MpvPrefix.Length..]),
+        _ => error
+    };
+
+    private void UpdateTransportButton()
+    {
+        PlayPauseButton.Content = _stopped || _paused ? "▶" : "⏸";
+        var label = _stopped
+            ? T.Get("Player.Play")
+            : _paused
+                ? T.Get("Player.Resume")
+                : T.Get("Player.Pause");
+        PlayPauseButton.ToolTip = label;
+        AutomationProperties.SetName(PlayPauseButton, label);
+    }
+
+    private void UpdateMuteButton()
+    {
+        MuteButton.Content = _muted ? "🔇" : "🔊";
+        var label = T.Get(_muted ? "Player.Unmute" : "Player.Mute");
+        MuteButton.ToolTip = label;
+        AutomationProperties.SetName(MuteButton, label);
+    }
+
+    private void UpdateSubtitleButton()
+    {
+        SubtitleButton.Opacity = _subtitles ? 1 : 0.45;
+        SubtitleButton.ToolTip = T.Get("Player.Subtitles");
+    }
+
+    private void UpdateFavoriteButton()
+    {
+        FavoriteButton.Content = _favorite ? "♥" : "♡";
+        FavoriteButton.ToolTip = T.Get("Player.Favorite");
+    }
+
+    private void OnOverlayActivity(object sender, MouseEventArgs e) => ShowOverlay();
+
+    private void ShowOverlay()
+    {
+        if (!_active)
+        {
+            return;
+        }
+
+        OverlayContent.Visibility = Visibility.Visible;
+        _idleTimer.Stop();
+        _idleTimer.Start();
+    }
+
+    private void HideOverlayIfIdle()
+    {
+        if (ErrorPanel.Visibility == Visibility.Visible ||
+            PanelLayer.Children.OfType<UIElement>().Any(panel => panel.Visibility == Visibility.Visible))
+        {
+            ShowOverlay();
+            return;
+        }
+
+        OverlayContent.Visibility = Visibility.Collapsed;
+        _idleTimer.Stop();
+    }
+
+    private void OnClosePanels(object sender, RoutedEventArgs e)
+    {
+        ClosePanels();
+        ShowOverlay();
+    }
+
+    private void ClosePanels()
+    {
+        foreach (var panel in PanelLayer.Children.OfType<UIElement>())
+        {
+            panel.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private bool AnyPanelOpen => PanelLayer.Children.OfType<UIElement>()
+        .Any(panel => panel.Visibility == Visibility.Visible);
+
+    private void OpenPanel(Border panel)
+    {
+        ClosePanels();
+        panel.Visibility = Visibility.Visible;
+        ShowOverlay();
+    }
+
+    private void OnBack(object sender, RoutedEventArgs e) => Back();
+
+    private void Back()
+    {
+        _epgLoad?.Cancel();
+        _ = StopAsync();
+        _active = false;
+        _host.SetVisible(false);
+        ClosePanels();
+        PlayerOverlay.IsOpen = false;
+        Visibility = Visibility.Collapsed;
+        _idleTimer.Stop();
+        BackRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Close() => Back();
+
+    /// <summary>Stops audio and detaches the popup while the shell is hidden by the tray.</summary>
+    public void Suspend()
+    {
+        if (!_active)
+        {
+            return;
+        }
+
+        _ = StopAsync();
+        _host.SetVisible(false);
+        PlayerOverlay.IsOpen = false;
+        _idleTimer.Stop();
+    }
+
+    public void Resume()
+    {
+        if (!_active)
+        {
+            return;
+        }
+
+        _host.SetVisible(true);
+        PlayerOverlay.IsOpen = true;
+        PositionOverlay();
+        ShowOverlay();
+        if (_stopped)
+        {
+            StartPlaybackAsync().FireAndForget();
+        }
+    }
+
+    private async void OnRetry(object sender, RoutedEventArgs e)
+    {
+        _needsFresh = true;
+        await StartPlaybackAsync();
+        ShowOverlay();
+    }
+
+    private async void OnPlayPause(object sender, RoutedEventArgs e)
+    {
+        if (_stopped || !_started)
+        {
+            await StartPlaybackAsync();
+            return;
+        }
+
+        try
+        {
+            var pause = !_paused;
+            await _player.SetPausedAsync(pause, CancellationToken.None);
+            _paused = pause;
+            UpdateTransportButton();
+            ShowOverlay();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to toggle playback", ex);
+            ShowError(T.Get("Common.Error", ex.Message));
+        }
+    }
+
+    private void OnPrevious(object sender, RoutedEventArgs e) => Step(-1);
+
+    private void OnNext(object sender, RoutedEventArgs e) => Step(1);
+
+    private void Step(int direction)
+    {
+        var neighbour = ChannelNeighbour?.Invoke(direction);
+        if (neighbour is not null)
+        {
+            ChannelRequested?.Invoke(neighbour);
+            return;
+        }
+
+        ShowOverlay();
+    }
+
+    private async void OnMute(object sender, RoutedEventArgs e)
+    {
+        _muted = !_muted;
+        try
+        {
+            await _player.SetMutedAsync(_muted, CancellationToken.None);
+            UpdateMuteButton();
+            ShowOverlay();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to toggle mute", ex);
+        }
+    }
+
+    private async void OnSubtitles(object sender, RoutedEventArgs e)
+    {
+        _subtitles = !_subtitles;
+        try
+        {
+            await _player.SetSubtitlesAsync(_subtitles, CancellationToken.None);
+            UpdateSubtitleButton();
+            ShowOverlay();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to toggle subtitles", ex);
+        }
+    }
+
+    private void OnFavorite(object sender, RoutedEventArgs e)
+    {
+        if (_channel is null)
+        {
+            return;
+        }
+
+        _favorite = !_favorite;
+        FavoriteChanged?.Invoke(_channel, _favorite);
+        UpdateFavoriteButton();
+        ShowOverlay();
+    }
+
+    private void OnSources(object sender, RoutedEventArgs e) => OpenPanel(SourcesPanel);
+
+    private void OnStreamInfo(object sender, RoutedEventArgs e) => OpenPanel(StreamInfoPanel);
+
+    private void OnAspect(object sender, RoutedEventArgs e) => OpenPanel(AspectPanel);
+
+    private async void OnAudioTracks(object sender, RoutedEventArgs e)
+    {
+        OpenPanel(AudioPanel);
+        AudioList.Items.Clear();
+        try
+        {
+            var tracks = await _player.GetAudioTracksAsync(CancellationToken.None);
+            foreach (var track in tracks)
+            {
+                AudioList.Items.Add(new ListBoxItem { Tag = track.Id, Content = track.Label });
+            }
+
+            if (AudioList.Items.Count == 0)
+            {
+                AudioList.Items.Add(new ListBoxItem
+                {
+                    IsEnabled = false,
+                    Content = T.Get("Player.NoAudioTracks")
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to load audio tracks", ex);
+        }
+    }
+
+    private async void OnAudioSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (AudioList.SelectedItem is not ListBoxItem { Tag: string id })
+        {
+            return;
+        }
+
+        try
+        {
+            await _player.SetAudioTrackAsync(id, CancellationToken.None);
+            ShowOverlay();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to select audio track", ex);
+        }
+    }
+
+    private void SelectAspect(string mode)
+    {
+        _aspect = mode;
+        foreach (var item in AspectList.Items.OfType<ListBoxItem>())
+        {
+            if (string.Equals(item.Tag as string, mode, StringComparison.Ordinal))
+            {
+                AspectList.SelectedItem = item;
+            }
+        }
+    }
+
+    private void OnAspectSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (AspectList.SelectedItem is not ListBoxItem { Tag: string mode } ||
+            string.Equals(mode, _aspect, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        SelectAspect(mode);
+        UpdateFraming().FireAndForget();
+        ShowOverlay();
+    }
+
+    private Task UpdateFraming()
+    {
+        var width = Math.Max(1, VideoHost.ActualWidth);
+        var height = Math.Max(1, VideoHost.ActualHeight);
+        var zoom = Math.Log2(Math.Max(
+            width / Math.Max(1, _videoWidth > 0 ? _videoWidth : width),
+            height / Math.Max(1, _videoHeight > 0 ? _videoHeight : height)));
+        return _player.SetAspectAsync(_aspect, zoom, CancellationToken.None);
+    }
+
+    public void HandleKeyDown(KeyEventArgs e)
+    {
+        if (!_active)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            if (AnyPanelOpen)
+            {
+                ClosePanels();
+                ShowOverlay();
+            }
+            else
+            {
+                Back();
+            }
+
+            return;
+        }
+
+        ShowOverlay();
+        if (e.Key is Key.Space or Key.P)
+        {
+            e.Handled = true;
+            OnPlayPause(this, new RoutedEventArgs());
+        }
+        else if (e.Key == Key.Left && !AnyPanelOpen)
+        {
+            e.Handled = true;
+            Step(-1);
+        }
+        else if (e.Key == Key.Right && !AnyPanelOpen)
+        {
+            e.Handled = true;
+            Step(1);
+        }
+        else if (e.Key == Key.M)
+        {
+            e.Handled = true;
+            OnMute(this, new RoutedEventArgs());
+        }
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        if (!_active)
+        {
+            return;
+        }
+
+        ApplyMetadata();
+        SelectAspect(_aspect);
+        ShowOverlay();
+    }
+
+    public void Dispose()
+    {
+        _epgLoad?.Cancel();
+        _epgLoad?.Dispose();
+        _epgLoad = null;
+        _idleTimer.Stop();
+        if (_hostWindow is not null)
+        {
+            _hostWindow.LocationChanged -= OnHostMoved;
+            _hostWindow.SizeChanged -= OnHostMoved;
+            _hostWindow.StateChanged -= OnHostStateChanged;
+        }
+
+        T.LanguageChanged -= OnLanguageChanged;
+        _host.HostCreated -= OnHostCreated;
+        _subscription.Dispose();
+        _player.Dispose();
+    }
+}
+
+internal static class FireAndForgetExtensions
+{
+    public static void FireAndForget(this Task task) => _ = Observe(task);
+
+    private static async Task Observe(Task task)
+    {
+        try
+        {
+            await task;
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Background player task failed", ex);
+        }
+    }
+}

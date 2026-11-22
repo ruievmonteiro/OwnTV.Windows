@@ -60,6 +60,11 @@ internal static class MpvNative
         [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
 
+    [DllImport(MpvLibrary.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "mpv_get_property_string")]
+    internal static extern IntPtr GetPropertyString(
+        IntPtr ctx,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+
     [DllImport(MpvLibrary.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "mpv_command")]
     internal static extern int Command(IntPtr ctx, [In] IntPtr[] args);
 

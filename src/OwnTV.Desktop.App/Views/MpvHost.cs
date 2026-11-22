@@ -17,11 +17,26 @@ public sealed class MpvHost : HwndHost
     private const int WsClipSiblings = 0x04000000;
     private const int WsClipChildren = 0x02000000;
 
+    private const int SwHide = 0;
+    private const int SwShow = 5;
+
     private readonly IPlaybackService _playback;
+    private nint _hwnd;
+
+    public event EventHandler? HostCreated;
 
     public MpvHost(IPlaybackService playback)
     {
         _playback = playback;
+    }
+
+    /// <summary>Keeps the native child from painting over WPF content when the player is closed.</summary>
+    public void SetVisible(bool visible)
+    {
+        if (_hwnd != 0)
+        {
+            NativeMethods.ShowWindow(_hwnd, visible ? SwShow : SwHide);
+        }
     }
 
     protected override HandleRef BuildWindowCore(HandleRef hwndParent)
@@ -45,12 +60,15 @@ public sealed class MpvHost : HwndHost
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not create the mpv host window");
         }
 
+        _hwnd = hwnd;
         _playback.HostHandle = hwnd;
+        HostCreated?.Invoke(this, EventArgs.Empty);
         return new HandleRef(this, hwnd);
     }
 
     protected override void DestroyWindowCore(HandleRef hwnd)
     {
+        _hwnd = 0;
         _playback.HostHandle = 0;
         NativeMethods.DestroyWindow(hwnd.Handle);
     }

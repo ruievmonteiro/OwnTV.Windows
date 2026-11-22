@@ -125,6 +125,7 @@
         </DataTemplate>
     </Window.Resources>
 
+    <Grid x:Name="WindowRoot">
     <Viewbox x:Name="ShellViewbox" Stretch="Uniform" StretchDirection="Both">
         <Grid x:Name="ShellSurface" Width="1280" Height="800" Background="{StaticResource AppBackgroundBrush}">
             <Grid.ColumnDefinitions>
@@ -530,4 +531,5 @@
             </Grid>
         </Grid>
     </Viewbox>
+    </Grid>
 </Window>

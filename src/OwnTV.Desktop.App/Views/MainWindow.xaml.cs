@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using OwnTV.Application.Ports;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
@@ -24,6 +25,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _searchTimer;
     private readonly GuideView _guideView;
     private readonly SettingsView _settingsView;
+    private readonly PlayerView _playerView;
     private readonly List<HomeHero> _heroes = [];
     private List<ChannelNode> _channels = [];
     private Dictionary<string, ChannelNode> _channelsByKey = new(StringComparer.Ordinal);
@@ -31,6 +33,10 @@ public partial class MainWindow : Window
     private bool _loadedOnce;
     private int _heroIndex;
     private string? _favoriteKey;
+    private ShellView _view = ShellView.Home;
+    private ShellView _returnView = ShellView.Home;
+    private Channel? _currentChannel;
+    private bool _navigatingFromPlayer;
 
     private static TranslationSource T => TranslationSource.Instance;
 
@@ -44,6 +50,19 @@ public partial class MainWindow : Window
         GuidePanel.Children.Add(_guideView);
         _settingsView = new SettingsView(services);
         SettingsPanel.Children.Add(_settingsView);
+        _playerView = new PlayerView(services);
+        WindowRoot.Children.Add(_playerView);
+        _playerView.ChannelNeighbour = FindChannelNeighbour;
+        _playerView.ChannelRequested = channel => _ = OpenChannelAsync(channel, GetCategory(channel));
+        _playerView.IsFavorite = channel => string.Equals(_favoriteKey, WatchKey(channel), StringComparison.Ordinal);
+        _playerView.FavoriteChanged = (channel, favorite) =>
+        {
+            _favoriteKey = favorite ? WatchKey(channel) : null;
+            StatusText.Text = T.Get(favorite ? "Home.FavoriteOn" : "Home.FavoriteOff");
+            ShowHero();
+        };
+        _playerView.BackRequested += OnPlayerBack;
+        _guideView.CatchupRequested += OnGuideCatchup;
 
         CountText.Text = T.Get("Main.ChannelsCount", 0);
         ApplyScale(services.UiPreferences);
@@ -56,6 +75,7 @@ public partial class MainWindow : Window
         UpdateClock();
 
         Loaded += OnLoaded;
+        IsVisibleChanged += OnVisibleChanged;
         SizeChanged += OnShellSized;
         Closing += OnClosing;
         Closed += OnClosed;
@@ -79,6 +99,14 @@ public partial class MainWindow : Window
         await ReloadAsync();
     }
 
+    private void OnVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (IsVisible)
+        {
+            _playerView.Resume();
+        }
+    }
+
     private enum ShellView
     {
         Home,
@@ -88,11 +116,17 @@ public partial class MainWindow : Window
         Settings
     }
 
-    private ShellView _view = ShellView.Home;
-
     private void Navigate(ShellView view)
     {
+        if (_playerView.IsActive)
+        {
+            _navigatingFromPlayer = true;
+            _playerView.Close();
+            _navigatingFromPlayer = false;
+        }
+
         _view = view;
+        ShellViewbox.Visibility = Visibility.Visible;
         HomePanel.Visibility = view == ShellView.Home ? Visibility.Visible : Visibility.Collapsed;
         CatalogPanel.Visibility = view is ShellView.Live or ShellView.Search
             ? Visibility.Visible
@@ -711,20 +745,16 @@ public partial class MainWindow : Window
         {
             var playback = await Task.Run(
                 () => _services.PlaybackResolver.ResolveAsync(channel, CancellationToken.None));
+            _currentChannel = channel;
             await _services.RecordWatchAsync(channel, category, CancellationToken.None);
             await RefreshHomeAsync(CancellationToken.None);
 
-            var player = new PlayerWindow(
+            await ShowPlayerAsync(
                 playback,
                 $"{channel.Name} · {category}",
                 channel.LogoUrl,
-                _services.OverlaySettings,
-                ct => _services.PlaybackResolver.ResolveAsync(channel, ct))
-            {
-                Owner = this
-            };
-
-            player.ShowForeground();
+                channel,
+                ct => _services.PlaybackResolver.ResolveAsync(channel, ct));
         }
         catch (Exception ex)
         {
@@ -739,6 +769,53 @@ public partial class MainWindow : Window
                 MessageBoxImage.Error);
         }
     }
+
+    private async Task ShowPlayerAsync(
+        ResolvedPlayback playback,
+        string title,
+        string? logoUrl,
+        Channel? channel,
+        Func<CancellationToken, Task<ResolvedPlayback>>? refresh)
+    {
+        if (!_playerView.IsActive)
+        {
+            _returnView = _view;
+        }
+
+        ShellViewbox.Visibility = Visibility.Collapsed;
+        ProgressToast.Visibility = Visibility.Collapsed;
+        await _playerView.PlayAsync(playback, title, logoUrl, channel, refresh);
+    }
+
+    private async void OnGuideCatchup(object? sender, (string Url, string Title) request)
+    {
+        _currentChannel = null;
+        await ShowPlayerAsync(new ResolvedPlayback(request.Url, null, null), request.Title, null, null, null);
+    }
+
+    private void OnPlayerBack(object? sender, EventArgs e)
+    {
+        if (!_navigatingFromPlayer)
+        {
+            Navigate(_returnView);
+        }
+    }
+
+    private Channel? FindChannelNeighbour(int direction)
+    {
+        if (_currentChannel is null || _channels.Count == 0)
+        {
+            return null;
+        }
+
+        var key = WatchKey(_currentChannel);
+        var index = _channels.FindIndex(node => string.Equals(WatchKey(node.Channel), key, StringComparison.Ordinal));
+        var target = index < 0 ? -1 : index + direction;
+        return target >= 0 && target < _channels.Count ? _channels[target].Channel : null;
+    }
+
+    private string? GetCategory(Channel channel) =>
+        _channelsByKey.GetValueOrDefault(WatchKey(channel))?.Category;
 
     private void OnRecentMouseWheel(object sender, MouseWheelEventArgs e)
     {
@@ -847,6 +924,15 @@ public partial class MainWindow : Window
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (_playerView.IsActive)
+        {
+            _playerView.HandleKeyDown(e);
+            if (e.Handled)
+            {
+                return;
+            }
+        }
+
         if (e.Key == Key.F5)
         {
             _ = ReloadAsync();
@@ -876,6 +962,7 @@ public partial class MainWindow : Window
 
         // The tray keeps the process alive so auto-sync survives window close.
         e.Cancel = true;
+        _playerView.Suspend();
         Hide();
     }
 
@@ -895,6 +982,8 @@ public partial class MainWindow : Window
         _services.CatalogChanged -= OnCatalogChanged;
         _services.ProgressChanged -= OnProgressChanged;
         _services.UiPreferencesChanged -= OnUiPreferencesChanged;
+        _guideView.CatchupRequested -= OnGuideCatchup;
+        _playerView.Dispose();
         _clockTimer.Stop();
         _searchTimer.Stop();
         _reload?.Cancel();
