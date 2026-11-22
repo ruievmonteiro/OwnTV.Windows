@@ -30,6 +30,7 @@ public partial class PlayerView : UserControl
     private const int WhMouseLl = 14;
     private const int WmMouseMove = 0x0200;
     private const int WmLButtonDown = 0x0201;
+    private const int WmLButtonUp = 0x0202;
     private const int WmRButtonDown = 0x0204;
     private const int WmMouseWheel = 0x020A;
     private const int GwlStyle = -16;
@@ -63,6 +64,10 @@ public partial class PlayerView : UserControl
     private PlaybackState _state = new(false, false, TimeSpan.Zero, TimeSpan.Zero, 0, 0, null);
     private string? _reportedError;
     private bool _hostReady;
+    private bool _windowDragActive;
+    private NativeMethods.POINT _windowDragOrigin;
+    private NativeMethods.POINT _windowDragLast;
+    private NativeMethods.RECT _windowDragRect;
     private bool _fullscreen;
     private int _previousWindowStyle;
     private WindowState _previousWindowState;
@@ -314,12 +319,67 @@ public partial class PlayerView : UserControl
 
     private void OnHostActivated(object? sender, EventArgs e) => ShowOverlay();
 
+    private static T? FindAncestor<T>(DependencyObject element) where T : DependencyObject
+    {
+        var current = element;
+        while (current is not null)
+        {
+            if (current is T match)
+            {
+                return match;
+            }
+
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        return null;
+    }
+
     /// <summary>The popup HWND only exists after Opened, so align it once it is realized.</summary>
     private void OnOverlayOpened(object? sender, EventArgs e) => Dispatcher.BeginInvoke(PositionOverlay);
 
     /// <summary>mpv owns the video HWND, so WPF never sees mouse input over the stream.</summary>
     private IntPtr OnMouseActivity(int code, IntPtr wParam, IntPtr lParam)
     {
+        if (code >= 0 && _active && _hostWindow is { IsActive: true } host && !_fullscreen)
+        {
+            var message = wParam.ToInt32();
+            var handle = new WindowInteropHelper(host).Handle;
+            var data = System.Runtime.InteropServices.Marshal
+                .PtrToStructure<NativeMethods.MSLLHOOKSTRUCT>(lParam);
+
+            if (message == WmLButtonDown && IsPointerInHeader(data.Point.X, data.Point.Y) &&
+                NativeMethods.GetWindowRect(handle, out var windowRect))
+            {
+                _windowDragOrigin = data.Point;
+                _windowDragLast = data.Point;
+                _windowDragRect = windowRect;
+                _windowDragActive = true;
+                return IntPtr.Zero;
+            }
+
+            if (_windowDragActive && message == WmMouseMove &&
+                (data.Point.X != _windowDragLast.X || data.Point.Y != _windowDragLast.Y))
+            {
+                _windowDragLast = data.Point;
+                NativeMethods.SetWindowPos(
+                    handle,
+                    IntPtr.Zero,
+                    _windowDragRect.Left + data.Point.X - _windowDragOrigin.X,
+                    _windowDragRect.Top + data.Point.Y - _windowDragOrigin.Y,
+                    _windowDragRect.Right - _windowDragRect.Left,
+                    _windowDragRect.Bottom - _windowDragRect.Top,
+                    0x0014);
+                return IntPtr.Zero;
+            }
+
+            if (_windowDragActive && message == WmLButtonUp)
+            {
+                _windowDragActive = false;
+                return IntPtr.Zero;
+            }
+        }
+
         if (code >= 0 &&
             _active &&
             _hostWindow is { IsActive: true } &&
@@ -330,6 +390,25 @@ public partial class PlayerView : UserControl
         }
 
         return NativeMethods.CallNextHookEx(_mouseHook, code, wParam, lParam);
+    }
+
+    private bool IsPointerInHeader(int x, int y)
+    {
+        if (HeaderBar.ActualHeight <= 0)
+        {
+            return false;
+        }
+
+        var origin = PointToScreen(new Point(0, 0));
+        var header = new System.Windows.Rect(origin.X, origin.Y, ActualWidth, HeaderBar.ActualHeight);
+        if (!header.Contains(x, y))
+        {
+            return false;
+        }
+
+        var local = OverlayRoot.PointFromScreen(new Point(x, y));
+        return OverlayRoot.InputHitTest(local) is not DependencyObject element ||
+               FindAncestor<System.Windows.Controls.Button>(element) is null;
     }
 
     private bool IsPointerInPlayer()
