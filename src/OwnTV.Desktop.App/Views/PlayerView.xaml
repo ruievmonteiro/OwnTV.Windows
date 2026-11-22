@@ -313,14 +313,14 @@
                         </Border>
                     </Grid>
 
-                    <!-- Center transport: 240x96 pill, 48 px radius, rgba(255,255,255,0.02) fill,
-                         rgba(255,255,255,0.08) 1 px border, 36 px horizontal padding. -->
+                    <!-- Center transport: 244x100 px, radius 30 px, left 840 px / top 492 px at 1920x1080. -->
                     <Grid Grid.Row="3">
                         <Border HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.125}"
-                                Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0889}"
-                                CornerRadius="48" Padding="36,0,36,0"
-                                Background="#05FFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1">
+                                Margin="2,2,-2,-2"
+                                Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.1270833}"
+                                Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0925926}"
+                                CornerRadius="30" Padding="36,0,36,0"
+                                Background="#B80A0A0A" BorderBrush="#24FFFFFF" BorderThickness="1">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Button x:Name="PreviousButton" Style="{StaticResource PlayerTransportButton}"
                                         Content="{x:Static local:OwnTVIcons.Previous}" Click="OnPrevious"
