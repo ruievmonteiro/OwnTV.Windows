@@ -496,10 +496,10 @@
                         <Border Grid.Column="1" VerticalAlignment="Bottom" Padding="10,8"
                                 CornerRadius="14" Background="#99000000"
                                 BorderBrush="#14FFFFFF" BorderThickness="1"
-                                Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0778}">
+                                Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.1}">
                             <Border.Margin>
                                 <MultiBinding Converter="{StaticResource RatioMarginConverter}"
-                                              ConverterParameter="left:0.0073,right:0.0073,bottom:0.013">
+                                              ConverterParameter="left:0.0052083,right:0.0052083,bottom:0.0055556">
                                     <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
                                     <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
                                 </MultiBinding>

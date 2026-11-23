@@ -26,9 +26,9 @@
     <rect x="0" y="820" width="1920" height="260" fill="url(#scrimBottom)" />
   </g>
 
-  <!-- barra-inferior: 1892x84 px, inset 14 px, raio 14 px. -->
+  <!-- barra-inferior: 1900x108 px, posição 10/966, raio 14 px. -->
   <g id="barra-inferior">
-    <rect x="14" y="982" width="1892" height="84" rx="14"
+    <rect x="10" y="966" width="1900" height="108" rx="14"
           fill="#000000" fill-opacity="0.60"
           stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1" />
   </g>
