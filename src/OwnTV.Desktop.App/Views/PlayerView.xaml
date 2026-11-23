@@ -6,6 +6,7 @@
     <UserControl.Resources>
         <local:ShellMetrics x:Key="PlayerMetrics" />
         <local:FractionConverter x:Key="FractionConverter" />
+        <local:FractionCornerRadiusConverter x:Key="FractionCornerRadiusConverter" />
         <local:RatioMarginConverter x:Key="RatioMarginConverter" />
 
         <!-- Compact HUD metrics. Fractions are calibrated on 1920x1080: 0.0296 ~= 32 px. -->
@@ -56,9 +57,14 @@
 
         <!-- Three-button transport: 24x24 outline-only glyph buttons with a 38 px gap. -->
         <Style x:Key="PlayerTransportButton" TargetType="{x:Type Button}" BasedOn="{StaticResource CircleGeometryButton}">
-            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0222}" />
-            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0222}" />
-            <Setter Property="Margin" Value="0,0,38,0" />
+            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0222222}" />
+            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0222222}" />
+            <Setter Property="Margin">
+                <Setter.Value>
+                    <Binding Path="Height" Source="{StaticResource PlayerMetrics}"
+                             Converter="{StaticResource FractionConverter}" ConverterParameter="0.035185185185185185" />
+                </Setter.Value>
+            </Setter>
             <Setter Property="Padding" Value="0" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
@@ -74,11 +80,12 @@
                                 CornerRadius="0"
                                 Padding="{TemplateBinding Padding}">
                             <Path Data="{TemplateBinding Content}"
-                                  Width="20" Height="20"
+                                  Width="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0185185}"
+                                  Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0185185}"
                                   Stretch="Uniform"
                                   Fill="Transparent"
                                   Stroke="{TemplateBinding Foreground}"
-                                  StrokeThickness="1.75"
+                                  StrokeThickness="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0016204}"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   StrokeLineJoin="Round"
                                   HorizontalAlignment="Center"
@@ -466,8 +473,16 @@
                                 Margin="2,2,-2,-2"
                                 Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.1270833}"
                                 Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0925926}"
-                                CornerRadius="30" Padding="36,0,36,0"
-                                Background="#B80A0A0A" BorderBrush="#24FFFFFF" BorderThickness="1">
+                                CornerRadius="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionCornerRadiusConverter}, ConverterParameter=0.0277778}"
+                                Background="#B80A0A0A" BorderBrush="#24FFFFFF"
+                                BorderThickness="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0009259}">
+                            <Border.Padding>
+                                <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                              ConverterParameter="left:0.01875,right:0.01875">
+                                    <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                    <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                </MultiBinding>
+                            </Border.Padding>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Button x:Name="PreviousButton" Style="{StaticResource PlayerTransportButton}"
                                         Content="{x:Static local:OwnTVIcons.Previous}" Click="OnPrevious"

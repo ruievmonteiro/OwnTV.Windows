@@ -62,6 +62,28 @@ public sealed class FractionConverter : IValueConverter
         System.Windows.Data.Binding.DoNothing;
 }
 
+/// <summary>Converts a shell dimension to a proportional CornerRadius.</summary>
+public sealed class FractionCornerRadiusConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (value is not double size)
+        {
+            return new CornerRadius(0);
+        }
+
+        var fraction = parameter is string text &&
+                       double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : 1d;
+
+        return new CornerRadius(Math.Max(0, size * fraction));
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        System.Windows.Data.Binding.DoNothing;
+}
+
 /// <summary>Builds a Thickness where horizontal sides use width and vertical sides use height.</summary>
 public sealed class RatioMarginConverter : IMultiValueConverter
 {
