@@ -52,27 +52,29 @@
     <text x="147" y="43" font-family="Arial, 'Segoe UI', sans-serif" font-size="13" font-weight="600" fill="#FFFFFF">SPORT TV 1 HD &#8226; PT &#183; DESPORTO</text>
   </g>
 
-  <!-- badge-motor: 22x13 px, raio 6 px. -->
-  <g id="badge-motor">
-    <rect x="1770" y="49" width="22" height="13" rx="6" fill="#FFFFFF" fill-opacity="0.08" />
-    <text x="1774" y="59" font-family="Arial, 'Segoe UI', sans-serif" font-size="10.5" fill="#C9D3CF">mpv</text>
-  </g>
-
-  <!-- bloco-live-now: etiqueta AGORA e título do programa atual. -->
+  <!-- bloco-live-now: etiqueta, programa e horário em coluna vertical a x=25. -->
   <g id="bloco-live-now">
-    <text x="124" y="80" font-family="Arial, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#52DBC8">AGORA</text>
-    <text x="181" y="80" font-family="Arial, 'Segoe UI', sans-serif" font-size="12.5" fill="#FFFFFF">Sem programa&#231;&#227;o dispon&#237;vel</text>
+    <text x="25" y="93.5" font-family="Arial, 'Segoe UI', sans-serif" font-size="11.5" font-weight="600" fill="#52DBC8">AGORA</text>
+    <text x="25" y="118" font-family="Arial, 'Segoe UI', sans-serif" font-size="13" fill="#FFFFFF">Sem programa&#231;&#227;o dispon&#237;vel</text>
+    <text x="25" y="134" font-family="Arial, 'Segoe UI', sans-serif" font-size="13" fill="#A7B3AE">--:-- &#8211; --:--</text>
   </g>
 
-  <!-- barra-progresso-epg: track 1674x3 px, raio 1.5 px. -->
+  <!-- barra-progresso-epg: 360x2 px, passado #48C2B1, em falta #2A2A2A. -->
   <g id="barra-progresso-epg">
-    <rect x="124" y="91" width="1674" height="3" rx="1.5" fill="#FFFFFF" fill-opacity="0.17" />
+    <rect x="24" y="142" width="360" height="2" fill="#2A2A2A" />
+    <rect x="24" y="142" width="180" height="2" fill="#48C2B1" />
   </g>
 
-  <!-- bloco-live-next: etiqueta A SEGUIR e título do programa seguinte. -->
+  <!-- separador-programas: linha vertical 1x38 px na cor do bordo. -->
+  <g id="separador-programas">
+    <rect x="400" y="93" width="1" height="38" fill="#FFFFFF" fill-opacity="0.08" />
+  </g>
+
+  <!-- bloco-live-next: mesma estrutura, deslocado para x=420; etiqueta não é azul. -->
   <g id="bloco-live-next">
-    <text x="124" y="109" font-family="Arial, 'Segoe UI', sans-serif" font-size="10.5" font-weight="600" fill="#A7B3AE">A SEGUIR</text>
-    <text x="181" y="109" font-family="Arial, 'Segoe UI', sans-serif" font-size="12.5" fill="#C9D3CF">Sem programa&#231;&#227;o dispon&#237;vel</text>
+    <text x="420" y="93.5" font-family="Arial, 'Segoe UI', sans-serif" font-size="11.5" font-weight="600" fill="#A7B3AE">A SEGUIR</text>
+    <text x="420" y="118" font-family="Arial, 'Segoe UI', sans-serif" font-size="13" fill="#FFFFFF">Sem programa&#231;&#227;o dispon&#237;vel</text>
+    <text x="420" y="134" font-family="Arial, 'Segoe UI', sans-serif" font-size="13" fill="#A7B3AE">--:-- &#8211; --:--</text>
   </g>
 
   <!-- relogio: HH:mm discreto, 53x16 px. -->
@@ -80,12 +82,12 @@
     <text x="1838" y="97" font-family="Arial, 'Segoe UI', sans-serif" font-size="13" fill="#A7B3AE">23:09</text>
   </g>
 
-  <!-- botao-ecra-inteiro: centro 1866/46, 64x64 px, sem fundo em repouso. -->
+  <!-- botao-ecra-inteiro: centro 1866/46, 36x36 px, sem fundo em repouso. -->
   <g id="botao-ecra-inteiro">
-    <circle cx="1866" cy="46" r="32" fill="none"
+    <circle cx="1866" cy="46" r="18" fill="none"
             stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1" />
-    <path d="M 1852.667 41 L 1852.667 39.333 L 1861 39.333 M 1871 39.333 L 1872.667 39.333 L 1872.667 41 M 1872.667 51 L 1872.667 52.667 L 1871 52.667 M 1861 52.667 L 1852.667 52.667 L 1852.667 51"
-          fill="none" stroke="#FFFFFF" stroke-width="3"
+    <path d="M 1858.5 43.1875 L 1858.5 38.5 L 1863.1875 38.5 M 1868.8125 38.5 L 1873.5 38.5 L 1873.5 43.1875 M 1873.5 48.8125 L 1873.5 53.5 L 1868.8125 53.5 M 1863.1875 53.5 L 1858.5 53.5 L 1858.5 48.8125"
+          fill="none" stroke="#FFFFFF" stroke-width="1.75"
           stroke-linecap="round" stroke-linejoin="round" />
   </g>
 </svg>

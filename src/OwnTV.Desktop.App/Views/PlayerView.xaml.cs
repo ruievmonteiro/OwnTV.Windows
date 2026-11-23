@@ -461,6 +461,8 @@ public partial class PlayerView : UserControl
         ChannelLogo.SetRequest(ChannelLogoImage, new LogoRequest(_logoUrl, _title));
         NowTitleText.Text = T.Get("Player.NoProgramme");
         NextTitleText.Text = T.Get("Player.NoProgramme");
+        NowTimeText.Text = string.Empty;
+        NextTimeText.Text = string.Empty;
         NowProgress.Value = 0;
 
         _favorite = _channel is not null && (IsFavorite?.Invoke(_channel) ?? false);
@@ -574,9 +576,13 @@ public partial class PlayerView : UserControl
                 }
 
                 NowTitleText.Text = current?.Title ?? T.Get("Player.NoProgramme");
-                NextTitleText.Text = next is null
-                    ? T.Get("Player.NoProgramme")
-                    : $"{next.StartUtc.LocalDateTime:HH:mm} · {next.Title}";
+                NowTimeText.Text = current is null
+                    ? string.Empty
+                    : $"{current.StartUtc.LocalDateTime:HH:mm} – {current.EndUtc.LocalDateTime:HH:mm}";
+                NextTitleText.Text = next?.Title ?? T.Get("Player.NoProgramme");
+                NextTimeText.Text = next is null
+                    ? string.Empty
+                    : $"{next.StartUtc.LocalDateTime:HH:mm} – {next.EndUtc.LocalDateTime:HH:mm}";
                 NowProgress.Value = Math.Clamp(progress * 100, 0, 100);
             });
         }
