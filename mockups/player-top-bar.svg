@@ -77,9 +77,9 @@
     <text x="420" y="134" font-family="Arial, 'Segoe UI', sans-serif" font-size="13" fill="#A7B3AE">--:-- &#8211; --:--</text>
   </g>
 
-  <!-- relogio: HH:mm discreto, 53x16 px. -->
+  <!-- relogio: HH:mm discreto, 54x16 px em 1840/86. -->
   <g id="relogio">
-    <text x="1838" y="97" font-family="Arial, 'Segoe UI', sans-serif" font-size="13" fill="#A7B3AE">23:09</text>
+    <text x="1840" y="99" font-family="Arial, 'Segoe UI', sans-serif" font-size="13" fill="#A7B3AE">23:09</text>
   </g>
 
   <!-- botao-ecra-inteiro: centro 1866/46, 36x36 px, sem fundo em repouso. -->
