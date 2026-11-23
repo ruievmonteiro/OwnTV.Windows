@@ -17,6 +17,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
 {
     private readonly PlaybackStateObservable _states = new();
     private readonly object _gate = new();
+    private readonly IPlaybackDiagnostics _diagnostics;
     private MpvHandle? _handle;
     private CancellationTokenSource? _events;
     private Task? _eventTask;
@@ -31,6 +32,10 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     private int _height;
     private bool _hasFile;
     private string? _error;
+    private long _lastPositionPublishTicks;
+
+    public MpvPlayer(IPlaybackDiagnostics? diagnostics = null) =>
+        _diagnostics = diagnostics ?? NullPlaybackDiagnostics.Instance;
 
     public nint HostHandle
     {
@@ -44,57 +49,64 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(request);
-
-        lock (_gate)
-        {
-            if (!_initialized)
-            {
-                EnsureCreated();
-                SetOption("wid", _hostHandle.ToString(CultureInfo.InvariantCulture));
-                SetOption("vo", "gpu");
-                SetOption("gpu-context", "d3d11");
-                SetOption("hwdec", "auto-safe");
-                SetOption("force-window", "yes");
-                SetOption("keep-open", "yes");
-                SetOption("idle", "yes");
-                // The WPF overlay owns all interaction; mpv must not act on raw input that
-                // reaches the video HWND while the overlay is hidden (MBTN_LEFT pauses by default).
-                SetOption("input-default-bindings", "no");
-                SetOption("input-vo-keyboard", "no");
-
-                Check(MpvNative.Initialize(_handle!.DangerousGetHandle()), "mpv_initialize");
-                _initialized = true;
-                ObserveProperties();
-                StartEventLoop();
-            }
-            else
-            {
-                SetProperty("wid", _hostHandle.ToString(CultureInfo.InvariantCulture));
-            }
-
-            SetOption("user-agent", string.IsNullOrWhiteSpace(request.UserAgent)
-                ? "OwnTV/1.0"
-                : request.UserAgent);
-            SetOption("referrer", request.Referer ?? string.Empty);
-
-            _hasFile = true;
-            _error = null;
-            _position = TimeSpan.Zero;
-            _duration = TimeSpan.Zero;
-            _width = 0;
-            _height = 0;
-            _paused = false;
-            SetProperty("pause", "no");
-        }
+        _diagnostics.Event("open/begin", request.StartPositionSeconds is { } start
+            ? $"start={start.ToString(CultureInfo.InvariantCulture)}"
+            : "start=none");
 
         return Task.Run(() =>
         {
+            // Initialization runs off the UI thread: the event loop must never hold _gate
+            // while a dispatcher callback waits for the UI thread to become available.
+            lock (_gate)
+            {
+                if (!_initialized)
+                {
+                    EnsureCreated();
+                    SetOption("wid", _hostHandle.ToString(CultureInfo.InvariantCulture));
+                    SetOption("vo", "gpu");
+                    SetOption("gpu-context", "d3d11");
+                    SetOption("hwdec", "auto-safe");
+                    SetOption("force-window", "yes");
+                    SetOption("keep-open", "yes");
+                    SetOption("idle", "yes");
+                    // The WPF overlay owns all interaction; mpv must not act on raw input that
+                    // reaches the video HWND while the overlay is hidden (MBTN_LEFT pauses by default).
+                    SetOption("input-default-bindings", "no");
+                    SetOption("input-vo-keyboard", "no");
+
+                    Check(MpvNative.Initialize(_handle!.DangerousGetHandle()), "mpv_initialize");
+                    _initialized = true;
+                    ObserveProperties();
+                    StartEventLoop();
+                }
+                else
+                {
+                    SetProperty("wid", _hostHandle.ToString(CultureInfo.InvariantCulture));
+                }
+
+                SetOption("user-agent", string.IsNullOrWhiteSpace(request.UserAgent)
+                    ? "OwnTV/1.0"
+                    : request.UserAgent);
+                SetOption("referrer", request.Referer ?? string.Empty);
+
+                _hasFile = true;
+                _error = null;
+                _position = TimeSpan.Zero;
+                _duration = TimeSpan.Zero;
+                _width = 0;
+                _height = 0;
+                _paused = false;
+                _lastPositionPublishTicks = 0;
+                SetProperty("pause", "no");
+            }
+
             var result = request.StartPositionSeconds is > 0
                 ? Command(
                     "loadfile", request.Url, "replace", "-1",
                     "start=" + request.StartPositionSeconds.Value.ToString(CultureInfo.InvariantCulture))
                 : Command("loadfile", request.Url, "replace");
             Check(result, "loadfile");
+            _diagnostics.Event("open/loaded");
             PublishState();
         }, ct);
     }
@@ -156,18 +168,18 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 case "fill":
                     TrySetProperty("video-unscaled", "no");
                     TrySetProperty("keepaspect", "yes");
-                    TrySetProperty("aspect", "no");
+                    TrySetProperty("video-aspect-override", "no");
                     TrySetProperty("video-zoom", zoomText);
                     break;
                 case "stretch":
                     TrySetProperty("video-unscaled", "no");
                     TrySetProperty("keepaspect", "no");
-                    TrySetProperty("aspect", "no");
+                    TrySetProperty("video-aspect-override", "no");
                     TrySetProperty("video-zoom", "0");
                     break;
                 case "original":
                     TrySetProperty("video-zoom", "0");
-                    TrySetProperty("aspect", "no");
+                    TrySetProperty("video-aspect-override", "no");
                     TrySetProperty("keepaspect", "yes");
                     TrySetProperty("video-unscaled", "yes");
                     break;
@@ -176,13 +188,13 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     TrySetProperty("video-unscaled", "no");
                     TrySetProperty("keepaspect", "yes");
                     TrySetProperty("video-zoom", "0");
-                    TrySetProperty("aspect", mode.Replace(':', '/'));
+                    TrySetProperty("video-aspect-override", mode);
                     break;
                 default:
                     TrySetProperty("video-unscaled", "no");
                     TrySetProperty("keepaspect", "yes");
                     TrySetProperty("video-zoom", "0");
-                    TrySetProperty("aspect", "no");
+                    TrySetProperty("video-aspect-override", "no");
                     break;
             }
         }, ct);
@@ -255,6 +267,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         }
 
         _disposed = true;
+        _diagnostics.Event("dispose/begin");
         _events?.Cancel();
         try
         {
@@ -263,10 +276,14 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 Command("quit");
             }
 
-            _eventTask?.Wait(TimeSpan.FromSeconds(2));
+            if (_eventTask is { } eventTask && !eventTask.Wait(TimeSpan.FromSeconds(2)))
+            {
+                _diagnostics.Event("dispose/event-loop-timeout");
+            }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            _diagnostics.Error("dispose", ex);
             // Teardown must never throw from Dispose.
         }
         finally
@@ -315,40 +332,55 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     private void EventLoop(CancellationToken token)
     {
         var handle = _handle!.DangerousGetHandle();
-        while (!token.IsCancellationRequested)
+        try
         {
-            if (_handle.IsInvalid || _handle.IsClosed)
+            _diagnostics.Event("event-loop/begin");
+            while (!token.IsCancellationRequested)
             {
-                return;
-            }
-
-            var ptr = MpvNative.WaitEvent(handle, 0.1);
-            if (ptr == IntPtr.Zero)
-            {
-                continue;
-            }
-
-            var ev = Marshal.PtrToStructure<MpvEvent>(ptr);
-            switch ((MpvEventId)ev.EventId)
-            {
-                case MpvEventId.None:
-                case MpvEventId.Shutdown:
+                if (_handle.IsInvalid || _handle.IsClosed)
+                {
+                    _diagnostics.Event("event-loop/end", "handle-closed");
                     return;
-                case MpvEventId.PropertyChange:
-                    OnPropertyChanged(ev.Data);
-                    break;
-                case MpvEventId.EndFile:
-                    lock (_gate)
-                    {
-                        _hasFile = false;
-                        var reason = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 0);
-                        var error = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 4);
-                        _error = MpvPlaybackError.FromEndFile(reason, error);
-                    }
+                }
 
-                    PublishState();
-                    break;
+                var ptr = MpvNative.WaitEvent(handle, 0.1);
+                if (ptr == IntPtr.Zero)
+                {
+                    continue;
+                }
+
+                var ev = Marshal.PtrToStructure<MpvEvent>(ptr);
+                switch ((MpvEventId)ev.EventId)
+                {
+                    case MpvEventId.None:
+                        break;
+                    case MpvEventId.Shutdown:
+                        _diagnostics.Event("event-loop/end", "mpv-shutdown");
+                        return;
+                    case MpvEventId.PropertyChange:
+                        OnPropertyChanged(ev.Data);
+                        break;
+                    case MpvEventId.EndFile:
+                        lock (_gate)
+                        {
+                            _hasFile = false;
+                            var reason = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 0);
+                            var error = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 4);
+                            _error = MpvPlaybackError.FromEndFile(reason, error);
+                            _diagnostics.Event("end-file",
+                                $"reason={reason} error={error} ({MpvNative.DescribeError(error)}) mapped={_error ?? "none"}");
+                        }
+
+                        PublishState();
+                        break;
+                }
             }
+
+            _diagnostics.Event("event-loop/end", "cancelled");
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.Error("event-loop", ex);
         }
     }
 
@@ -366,12 +398,19 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
             return;
         }
 
+        var publish = true;
         lock (_gate)
         {
             switch (name)
             {
                 case "time-pos" when property.Format == (int)MpvFormat.Double:
                     _position = TimeSpan.FromSeconds(Marshal.PtrToStructure<double>(property.Data));
+                    var now = Environment.TickCount64;
+                    publish = now - _lastPositionPublishTicks >= 100;
+                    if (publish)
+                    {
+                        _lastPositionPublishTicks = now;
+                    }
                     break;
                 case "duration" when property.Format == (int)MpvFormat.Double:
                     _duration = TimeSpan.FromSeconds(Marshal.PtrToStructure<double>(property.Data));
@@ -385,28 +424,40 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 case "video-params/h" when property.Format == (int)MpvFormat.Int64:
                     _height = (int)Marshal.ReadInt64(property.Data);
                     break;
-                case "path":
-                    _hasFile = Marshal.ReadIntPtr(property.Data) != IntPtr.Zero;
+                case "path" when property.Format == (int)MpvFormat.String:
+                    var path = Marshal.ReadIntPtr(property.Data);
+                    _hasFile = path != IntPtr.Zero;
+                    if (path != IntPtr.Zero)
+                    {
+                        MpvNative.Free(path);
+                    }
                     break;
             }
         }
 
-        PublishState();
+        if (publish)
+        {
+            PublishState();
+        }
     }
 
     private void PublishState()
     {
+        PlaybackState snapshot;
         lock (_gate)
         {
-            _states.Publish(new PlaybackState(
+            snapshot = new PlaybackState(
                 _hasFile && !_paused,
                 _paused,
                 _position,
                 _duration,
                 _width,
                 _height,
-                _error));
+                _error);
         }
+
+        // Observers can marshal to the UI thread. Never call them while holding _gate.
+        _states.Publish(snapshot);
     }
 
     private int Command(params string[] args)
@@ -459,11 +510,26 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         }
     }
 
-    private static void Check(int result, string operation)
+    private void Check(int result, string operation)
     {
         if (result < 0)
         {
-            throw new InvalidOperationException($"{operation}: {MpvNative.DescribeError(result)}");
+            var detail = MpvNative.DescribeError(result);
+            _diagnostics.Error("mpv-command", new InvalidOperationException($"{operation}: {detail}"));
+            throw new InvalidOperationException($"{operation}: {detail}");
+        }
+    }
+
+    private sealed class NullPlaybackDiagnostics : IPlaybackDiagnostics
+    {
+        internal static readonly NullPlaybackDiagnostics Instance = new();
+
+        public void Event(string name, string? detail = null)
+        {
+        }
+
+        public void Error(string name, Exception exception)
+        {
         }
     }
 }

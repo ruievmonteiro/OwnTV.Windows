@@ -46,7 +46,7 @@ public partial class PlayerView : UserControl
                                            SwpNoActivate | SwpFrameChanged | SwpShowWindow;
 
     private readonly AppServices _services;
-    private readonly MpvPlayer _player = new();
+    private readonly MpvPlayer _player = new(new PlayerDiagnostics());
     private readonly MpvHost _host;
     private readonly IDisposable _subscription;
     private readonly DispatcherTimer _idleTimer = new();
@@ -64,7 +64,7 @@ public partial class PlayerView : UserControl
     private PlaybackState _state = new(false, false, TimeSpan.Zero, TimeSpan.Zero, 0, 0, null);
     private string? _reportedError;
     private bool _hostReady;
-    private bool _overlayWakeQueued;
+    private long _lastOverlayWakeTicks;
     private bool _windowDragActive;
     private NativeMethods.POINT _windowDragOrigin;
     private NativeMethods.POINT _windowDragLast;
@@ -348,7 +348,8 @@ public partial class PlayerView : UserControl
         if (code >= 0 && _windowDragActive && wParam.ToInt32() == WmLButtonUp)
         {
             _windowDragActive = false;
-            return IntPtr.Zero;
+            // Let the system see the release so it can end the pending mouse capture.
+            return NativeMethods.CallNextHookEx(_mouseHook, code, wParam, lParam);
         }
 
         if (code >= 0 && _active && _hostWindow is { IsActive: true } host && !_fullscreen)
@@ -388,17 +389,13 @@ public partial class PlayerView : UserControl
             _active &&
             _hostWindow is { IsActive: true } &&
             IsPointerInPlayer() &&
-            wParam.ToInt32() is WmMouseMove or WmLButtonDown or WmRButtonDown or WmMouseWheel &&
-            !_overlayWakeQueued)
+            (wParam.ToInt32() is WmMouseMove or WmLButtonDown or WmRButtonDown or WmMouseWheel) &&
+            Environment.TickCount64 - _lastOverlayWakeTicks >= 100)
         {
-            // Mouse hooks can fire >100 times per second. Coalesce the wake-ups so a hover
-            // cannot flood the dispatcher with full-screen overlay layout passes.
-            _overlayWakeQueued = true;
-            Dispatcher.BeginInvoke(() =>
-            {
-                _overlayWakeQueued = false;
-                ShowOverlay();
-            });
+            // Mouse hooks can fire >100 times per second. Time-based throttling cannot get
+            // stuck with the overlay asleep if a dispatcher callback is delayed.
+            _lastOverlayWakeTicks = Environment.TickCount64;
+            Dispatcher.BeginInvoke(new Action(ShowOverlay));
         }
 
         return NativeMethods.CallNextHookEx(_mouseHook, code, wParam, lParam);
@@ -598,9 +595,9 @@ public partial class PlayerView : UserControl
 
     private void OnPlaybackState(PlaybackState state)
     {
-        _state = state;
-        Dispatcher.Invoke(() =>
+        Dispatcher.BeginInvoke(new Action(() =>
         {
+            _state = state;
             if (state.Width > 0 && state.Height > 0)
             {
                 _videoWidth = state.Width;
@@ -627,7 +624,7 @@ public partial class PlayerView : UserControl
                 _paused = state.IsPaused;
                 UpdateTransportButton();
             }
-        });
+        }));
     }
 
     private static string LocalizePlaybackError(string? error) => error switch
