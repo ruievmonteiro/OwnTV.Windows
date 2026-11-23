@@ -6,7 +6,10 @@ internal enum MpvEventId
 {
     None = 0,
     Shutdown = 1,
+    StartFile = 6,
     EndFile = 7,
+    FileLoaded = 8,
+    PlaybackRestart = 21,
     PropertyChange = 22
 }
 

@@ -14,7 +14,8 @@ public sealed record PlaybackState(
     TimeSpan Duration,
     int Width,
     int Height,
-    string? Error);
+    string? Error,
+    bool EndReached = false);
 
 /// <summary>Application-facing port. Implemented by OwnTV.Player.Mpv.</summary>
 public interface IPlaybackService

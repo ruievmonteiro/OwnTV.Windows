@@ -31,6 +31,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     private int _width;
     private int _height;
     private bool _hasFile;
+    private bool _endReached;
     private string? _error;
     private long _lastPositionPublishTicks;
 
@@ -90,6 +91,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 SetOption("referrer", request.Referer ?? string.Empty);
 
                 _hasFile = true;
+                _endReached = false;
                 _error = null;
                 _position = TimeSpan.Zero;
                 _duration = TimeSpan.Zero;
@@ -106,7 +108,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     "start=" + request.StartPositionSeconds.Value.ToString(CultureInfo.InvariantCulture))
                 : Command("loadfile", request.Url, "replace");
             Check(result, "loadfile");
-            _diagnostics.Event("open/loaded");
+            _diagnostics.Event("open/loaded", $"result={result}");
             PublishState();
         }, ct);
     }
@@ -320,6 +322,8 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         Check(MpvNative.ObserveProperty(handle, 4, "video-params/w", (int)MpvFormat.Int64), "observe video width");
         Check(MpvNative.ObserveProperty(handle, 5, "video-params/h", (int)MpvFormat.Int64), "observe video height");
         Check(MpvNative.ObserveProperty(handle, 6, "path", (int)MpvFormat.String), "observe path");
+        Check(MpvNative.ObserveProperty(handle, 7, "eof-reached", (int)MpvFormat.Flag), "observe eof-reached");
+        Check(MpvNative.ObserveProperty(handle, 8, "core-idle", (int)MpvFormat.Flag), "observe core-idle");
     }
 
     private void StartEventLoop()
@@ -331,13 +335,37 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
 
     private void EventLoop(CancellationToken token)
     {
-        var handle = _handle!.DangerousGetHandle();
+        var owner = _handle!;
+        var added = false;
         try
         {
+            // Keep the SafeHandle alive until the loop exits; Dispose must not release
+            // mpv while WaitEvent is still inside a native call.
+            owner.DangerousAddRef(ref added);
+            var handle = owner.DangerousGetHandle();
+            var lastHeartbeat = Environment.TickCount64;
             _diagnostics.Event("event-loop/begin");
             while (!token.IsCancellationRequested)
             {
-                if (_handle.IsInvalid || _handle.IsClosed)
+                if (Environment.TickCount64 - lastHeartbeat >= 30000)
+                {
+                    lastHeartbeat = Environment.TickCount64;
+                    bool hasFile;
+                    bool paused;
+                    double position;
+                    lock (_gate)
+                    {
+                        hasFile = _hasFile;
+                        paused = _paused;
+                        position = _position.TotalSeconds;
+                    }
+
+                    _diagnostics.Event("event-loop/tick",
+                        $"file={(hasFile ? 1 : 0)} paused={(paused ? 1 : 0)} " +
+                        $"position={position.ToString("F1", CultureInfo.InvariantCulture)}");
+                }
+
+                if (owner.IsInvalid || owner.IsClosed)
                 {
                     _diagnostics.Event("event-loop/end", "handle-closed");
                     return;
@@ -357,6 +385,15 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     case MpvEventId.Shutdown:
                         _diagnostics.Event("event-loop/end", "mpv-shutdown");
                         return;
+                    case MpvEventId.StartFile:
+                        _diagnostics.Event("file/start");
+                        break;
+                    case MpvEventId.FileLoaded:
+                        _diagnostics.Event("file/loaded");
+                        break;
+                    case MpvEventId.PlaybackRestart:
+                        _diagnostics.Event("file/playback-restart");
+                        break;
                     case MpvEventId.PropertyChange:
                         OnPropertyChanged(ev.Data);
                         break;
@@ -364,6 +401,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                         lock (_gate)
                         {
                             _hasFile = false;
+                            _endReached = true;
                             var reason = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 0);
                             var error = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 4);
                             _error = MpvPlaybackError.FromEndFile(reason, error);
@@ -381,6 +419,13 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         catch (Exception ex)
         {
             _diagnostics.Error("event-loop", ex);
+        }
+        finally
+        {
+            if (added)
+            {
+                owner.DangerousRelease();
+            }
         }
     }
 
@@ -417,6 +462,15 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     break;
                 case "pause" when property.Format == (int)MpvFormat.Flag:
                     _paused = Marshal.ReadInt32(property.Data) != 0;
+                    _diagnostics.Event("property/pause", _paused ? "yes" : "no");
+                    break;
+                case "eof-reached" when property.Format == (int)MpvFormat.Flag:
+                    _endReached = Marshal.ReadInt32(property.Data) != 0;
+                    _diagnostics.Event("property/eof-reached", _endReached ? "yes" : "no");
+                    break;
+                case "core-idle" when property.Format == (int)MpvFormat.Flag:
+                    _diagnostics.Event("property/core-idle",
+                        Marshal.ReadInt32(property.Data) != 0 ? "yes" : "no");
                     break;
                 case "video-params/w" when property.Format == (int)MpvFormat.Int64:
                     _width = (int)Marshal.ReadInt64(property.Data);
@@ -425,12 +479,9 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     _height = (int)Marshal.ReadInt64(property.Data);
                     break;
                 case "path" when property.Format == (int)MpvFormat.String:
-                    var path = Marshal.ReadIntPtr(property.Data);
-                    _hasFile = path != IntPtr.Zero;
-                    if (path != IntPtr.Zero)
-                    {
-                        MpvNative.Free(path);
-                    }
+                    // Event property strings are owned by mpv and freed with the next event.
+                    // Calling mpv_free here causes an access violation on channel changes.
+                    _hasFile = Marshal.ReadIntPtr(property.Data) != IntPtr.Zero;
                     break;
             }
         }
@@ -453,7 +504,8 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 _duration,
                 _width,
                 _height,
-                _error);
+                _error,
+                _endReached);
         }
 
         // Observers can marshal to the UI thread. Never call them while holding _gate.

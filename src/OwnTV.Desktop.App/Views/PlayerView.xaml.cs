@@ -27,6 +27,8 @@ namespace OwnTV.Desktop.App.Views;
 public partial class PlayerView : UserControl
 {
     private static readonly TimeSpan OverlayIdleDelay = TimeSpan.FromSeconds(4);
+    private const int MaxAutoReloads = 3;
+    private const long AutoReloadMinIntervalMs = 3000;
     private const int WhMouseLl = 14;
     private const int WmMouseMove = 0x0200;
     private const int WmLButtonDown = 0x0201;
@@ -78,6 +80,10 @@ public partial class PlayerView : UserControl
     private bool _starting;
     private bool _stopped;
     private bool _paused;
+    private bool _userPaused;
+    private int _autoReloads;
+    private long _lastAutoReloadTicks;
+    private long _lastPlaybackStartTicks;
     private bool _needsFresh;
     private bool _muted;
     private bool _subtitles = true;
@@ -152,6 +158,10 @@ public partial class PlayerView : UserControl
         _stopped = false;
         _reportedError = null;
         _started = false;
+        _userPaused = false;
+        _autoReloads = 0;
+        _lastAutoReloadTicks = 0;
+        _lastPlaybackStartTicks = 0;
 
         ApplyMetadata();
         _active = true;
@@ -189,11 +199,17 @@ public partial class PlayerView : UserControl
         StartPlaybackAsync().FireAndForget();
     }
 
-    private async Task StartPlaybackAsync()
+    private async Task StartPlaybackAsync(bool preserveAutoReload = false)
     {
         if (_starting)
         {
             return;
+        }
+
+        if (!preserveAutoReload)
+        {
+            _autoReloads = 0;
+            _lastAutoReloadTicks = 0;
         }
 
         _starting = true;
@@ -205,6 +221,39 @@ public partial class PlayerView : UserControl
         {
             _starting = false;
         }
+    }
+
+    private async Task AutoReloadAsync()
+    {
+        if (_starting || !_active || !_started || _stopped || _userPaused)
+        {
+            return;
+        }
+
+        var now = Environment.TickCount64;
+        if (now - _lastAutoReloadTicks < AutoReloadMinIntervalMs)
+        {
+            return;
+        }
+
+        // A link that played for a while is a normal short-lived portal URL, not a failure.
+        if (_lastPlaybackStartTicks > 0 && now - _lastPlaybackStartTicks >= 10000)
+        {
+            _autoReloads = 0;
+        }
+
+        _lastAutoReloadTicks = now;
+        _autoReloads++;
+        AppLogger.Log($"Stream reached end; auto reload {_autoReloads}/{MaxAutoReloads}");
+        if (_autoReloads > MaxAutoReloads)
+        {
+            ShowError(T.Get("Common.Error", T.Get("Error.StreamFailed", T.Get("Error.StreamNoData"))));
+            return;
+        }
+
+        // Stalker links are single-use: resolve a fresh one before reopening mpv.
+        _needsFresh = true;
+        await StartPlaybackAsync(preserveAutoReload: true);
     }
 
     private void OnHostCreated(object? sender, EventArgs e)
@@ -499,6 +548,7 @@ public partial class PlayerView : UserControl
                 CancellationToken.None);
             _needsFresh = false;
             _started = true;
+            _lastPlaybackStartTicks = Environment.TickCount64;
             await _player.SetMutedAsync(_muted, CancellationToken.None);
             await _player.SetSubtitlesAsync(_subtitles, CancellationToken.None);
             UpdateFraming().FireAndForget();
@@ -528,6 +578,7 @@ public partial class PlayerView : UserControl
         _stopped = true;
         _needsFresh = true;
         _paused = false;
+        _userPaused = false;
     }
 
     private void ShowError(string message)
@@ -623,6 +674,11 @@ public partial class PlayerView : UserControl
             {
                 _paused = state.IsPaused;
                 UpdateTransportButton();
+            }
+
+            if (state.EndReached && !_userPaused)
+            {
+                AutoReloadAsync().FireAndForget();
             }
         }));
     }
@@ -858,6 +914,7 @@ public partial class PlayerView : UserControl
         Dispatcher.BeginInvoke(PositionOverlay);
         if (_stopped)
         {
+            _userPaused = false;
             StartPlaybackAsync().FireAndForget();
         }
     }
@@ -865,6 +922,7 @@ public partial class PlayerView : UserControl
     private async void OnRetry(object sender, RoutedEventArgs e)
     {
         _needsFresh = true;
+        _userPaused = false;
         await StartPlaybackAsync();
         ShowOverlay();
     }
@@ -882,6 +940,7 @@ public partial class PlayerView : UserControl
             var pause = !_paused;
             await _player.SetPausedAsync(pause, CancellationToken.None);
             _paused = pause;
+            _userPaused = pause;
             UpdateTransportButton();
             ShowOverlay();
         }
@@ -916,6 +975,7 @@ public partial class PlayerView : UserControl
     private async void OnGoLive(object sender, RoutedEventArgs e)
     {
         _needsFresh = true;
+        _userPaused = false;
         await StartPlaybackAsync();
         ShowOverlay();
     }
