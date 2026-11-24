@@ -43,7 +43,13 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
         }
     }
 
-    public async Task<IReadOnlyList<string>> ListEpgKeysAsync(CancellationToken ct = default)
+    public Task<IReadOnlyList<string>> ListEpgKeysAsync(CancellationToken ct = default) =>
+        ListEpgKeysCoreAsync(null, ct);
+
+    public Task<IReadOnlyList<string>> ListEpgKeysAsync(long sourceId, CancellationToken ct = default) =>
+        ListEpgKeysCoreAsync(sourceId, ct);
+
+    private async Task<IReadOnlyList<string>> ListEpgKeysCoreAsync(long? sourceId, CancellationToken ct)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         var excluded = await CategoryVisibility.ExcludedIdsAsync(connection, ct).ConfigureAwait(false);
@@ -58,6 +64,12 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
             WHERE deleted = 0
               AND instr(native_id, '#') > 0
             """);
+        if (sourceId is not null)
+        {
+            sql.Append("\n  AND source_id = $source");
+            command.Parameters.AddWithValue("$source", sourceId.Value);
+        }
+
         CategoryVisibility.AppendExclusion(sql, command, excluded);
         sql.Append("\nORDER BY epg_key;");
         command.CommandText = sql.ToString();
@@ -70,6 +82,62 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
         }
 
         return keys;
+    }
+
+    public async Task<IReadOnlyDictionary<string, string>> ListStalkerChannelIdsAsync(
+        long sourceId,
+        CancellationToken ct = default)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        var excluded = await CategoryVisibility.ExcludedIdsAsync(connection, ct).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        var sql = new StringBuilder("""
+            SELECT native_id, stream_url
+            FROM channels
+            WHERE deleted = 0
+              AND source_id = $source
+              AND instr(native_id, '#') > 0
+              AND instr(stream_url, 'stalker:') = 1
+            """);
+        command.Parameters.AddWithValue("$source", sourceId);
+        CategoryVisibility.AppendExclusion(sql, command, excluded);
+        sql.Append(';');
+        command.CommandText = sql.ToString();
+
+        var ids = new Dictionary<string, string>(StringComparer.Ordinal);
+        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            if (reader.IsDBNull(0) || reader.IsDBNull(1))
+            {
+                continue;
+            }
+
+            var nativeId = reader.GetString(0);
+            var marker = nativeId.IndexOf('#');
+            if (marker <= 0)
+            {
+                continue;
+            }
+
+            var streamUrl = reader.GetString(1);
+            var newline = streamUrl.IndexOf('\n');
+            var firstLine = (newline < 0 ? streamUrl : streamUrl[..newline]).Trim();
+            const string prefix = "stalker:";
+            if (!firstLine.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var id = firstLine[prefix.Length..].Trim();
+            if (id.Length > 0)
+            {
+                ids[id] = nativeId[..marker];
+            }
+        }
+
+        return ids;
     }
 
     private async Task<(List<ChannelRow> Rows, Cursor? Next)> ReadPageAsync(

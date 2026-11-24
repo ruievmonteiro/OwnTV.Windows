@@ -32,31 +32,6 @@
                         Width="170" Height="32" Margin="8,0,0,0" Click="OnRefresh" />
             </Grid>
 
-            <Expander Header="{Binding [Guide.PortalConfig], Source={x:Static loc:TranslationSource.Instance}}"
-                      Margin="0,10,0,0">
-                <StackPanel Margin="0,8,0,0" MaxWidth="720">
-                    <TextBlock Text="{Binding [Settings.Stalker.Address], Source={x:Static loc:TranslationSource.Instance}}" />
-                    <TextBox x:Name="PortalBox" Height="28" Margin="0,4,0,0" Style="{StaticResource SoftInput}" />
-                    <TextBlock Margin="0,8,0,0"
-                               Text="{Binding [Settings.Stalker.Token], Source={x:Static loc:TranslationSource.Instance}}" />
-                    <TextBox x:Name="TokenBox" Height="28" Margin="0,4,0,0" Style="{StaticResource SoftInput}" />
-                    <TextBlock Margin="0,8,0,0"
-                               Text="{Binding [Settings.Stalker.Mac], Source={x:Static loc:TranslationSource.Instance}}" />
-                    <TextBox x:Name="MacBox" Height="28" Margin="0,4,0,0" Style="{StaticResource SoftInput}" />
-                    <TextBlock Margin="0,8,0,0"
-                               Text="{Binding [Settings.Stalker.ChannelMap], Source={x:Static loc:TranslationSource.Instance}}" />
-                    <TextBox x:Name="ChannelMapBox" Height="28" Margin="0,4,0,0" Style="{StaticResource SoftInput}" />
-                    <TextBlock Margin="0,8,0,0"
-                               Text="{Binding [Settings.Stalker.StreamTemplate], Source={x:Static loc:TranslationSource.Instance}}" />
-                    <TextBox x:Name="StreamTemplateBox" Height="28" Margin="0,4,0,0" Style="{StaticResource SoftInput}" />
-                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                        <Button Content="{Binding [Common.Save], Source={x:Static loc:TranslationSource.Instance}}"
-                                Width="100" Height="30" Style="{StaticResource BrandButton}" Click="OnSaveSettings" />
-                        <Button Content="{Binding [Guide.ImportChannels], Source={x:Static loc:TranslationSource.Instance}}"
-                                Width="130" Height="30" Margin="8,0,0,0" Click="OnImportChannels" />
-                    </StackPanel>
-                </StackPanel>
-            </Expander>
         </StackPanel>
 
         <ListBox x:Name="ProgrammeList" Grid.Row="1" Margin="24,0"

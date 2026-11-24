@@ -125,7 +125,8 @@ public sealed class StalkerEpgTests
             new EpgRequest(["news", "sports"], from, to),
             CancellationToken.None);
 
-        Assert.Equal(7, handler.Requests.Count); // 1 bulk probe + 2 channels x 3 periods
+        Assert.Equal(3, handler.Requests.Count); // 1 bulk probe + 2 channels x 1 numeric period
+        Assert.Contains(handler.Requests, uri => uri.Query.Contains("period=72", StringComparison.Ordinal));
         Assert.All(handler.Cookies, value =>
             Assert.Contains("mac=00:1A:2B:3C:4D:5E", value));
         Assert.Equal(2, batch.Programmes.Count);
@@ -214,6 +215,72 @@ public sealed class StalkerEpgTests
         Assert.Equal(2, batch.Programmes.Count);
         Assert.Contains(batch.Programmes, p => p.ChannelKey == "news" && p.Title == "Jornal");
         Assert.Contains(batch.Programmes, p => p.ChannelKey == "sports" && p.Title == "Desporto");
+    }
+
+    [Fact]
+    public async Task FetchAsync_TranslatesBulkPortalIdsUsingCatalogMap()
+    {
+        var today = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
+        var from = today.AddHours(12);
+        var to = from.AddHours(2);
+        var json = JsonSerializer.Serialize(new
+        {
+            js = new
+            {
+                data = new Dictionary<string, object>
+                {
+                    ["2710"] = new[] { Program("Joker", from.ToUnixTimeSeconds(), to.ToUnixTimeSeconds()) }
+                }
+            }
+        });
+
+        var handler = new StubHandler(json);
+        using var http = new HttpClient(handler);
+        using var source = new StalkerEpgSource(
+            new StalkerEpgOptions("http://portal", "token", "", "", "00:1A:2B:3C:4D:5E"), http);
+
+        var batch = await source.FetchAsync(
+            new EpgRequest(
+                ["13thstreet.de"],
+                from,
+                to,
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["2710"] = "13thstreet.de" }),
+            CancellationToken.None);
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Contains("action=get_epg_info", request.Query);
+        Assert.DoesNotContain("channel_id", request.Query);
+        var programme = Assert.Single(batch.Programmes);
+        Assert.Equal("13thstreet.de", programme.ChannelKey);
+        Assert.Equal("Joker", programme.Title);
+    }
+
+    [Fact]
+    public async Task FetchAsync_StopsWhenBulkHasDataButNoMatchingChannelIds()
+    {
+        var today = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
+        var from = today.AddHours(12);
+        var to = from.AddHours(2);
+        var json = JsonSerializer.Serialize(new
+        {
+            js = new
+            {
+                data = new Dictionary<string, object>
+                {
+                    ["9999"] = new[] { Program("Desconhecido", from.ToUnixTimeSeconds(), to.ToUnixTimeSeconds()) }
+                }
+            }
+        });
+
+        var handler = new StubHandler(json);
+        using var http = new HttpClient(handler);
+        using var source = new StalkerEpgSource(
+            new StalkerEpgOptions("http://portal", "token", "", "", "00:1A:2B:3C:4D:5E"), http);
+
+        await Assert.ThrowsAsync<StalkerEpgMappingException>(() => source.FetchAsync(
+            new EpgRequest(["news"], from, to), CancellationToken.None));
+
+        Assert.Single(handler.Requests);
     }
 
     private static object Program(string name, long start, long stop) => new

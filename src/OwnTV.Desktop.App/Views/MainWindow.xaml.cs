@@ -14,9 +14,11 @@ using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
 using OwnTV.Desktop.App.Interop;
+using OwnTV.Infrastructure.Storage;
 using EpgGuideRequest = OwnTV.Core.Ports.GuideWindow;
 using Button = System.Windows.Controls.Button;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
+using Path = System.Windows.Shapes.Path;
 
 namespace OwnTV.Desktop.App.Views;
 
@@ -101,7 +103,54 @@ public partial class MainWindow : Window
         _clockTimer.Start();
         AutoSyncMenu.IsChecked = _services.Preferences.AutoSyncEnabled;
         Navigate(ShellView.Home);
+        await LoadProfileAsync();
         await ReloadAsync();
+    }
+
+    private async Task LoadProfileAsync()
+    {
+        try
+        {
+            var profile = await new SqliteProfileRepository(_services.Database).CurrentAsync(CancellationToken.None);
+            var first = profile?.Name?.TrimStart().FirstOrDefault();
+            if (first is { } initial)
+            {
+                SetAvatarInitial(char.ToUpperInvariant(initial).ToString());
+            }
+            else
+            {
+                SetAvatarInitial(null);
+            }
+        }
+        catch (Exception ex)
+        {
+            // The avatar is decorative: keep the silhouette when the profile cannot be read.
+            Debug.WriteLine($"Could not load the shell avatar profile: {ex.Message}");
+            SetAvatarInitial(null);
+        }
+    }
+
+    private void SetAvatarInitial(string? initial)
+    {
+        var template = ProfileButton.Template;
+        if (template?.FindName("ProfileInitial", ProfileButton) is not TextBlock text ||
+            template.FindName("ProfileFallback", ProfileButton) is not Path fallback)
+        {
+            return;
+        }
+
+        if (string.IsNullOrEmpty(initial))
+        {
+            text.Text = string.Empty;
+            text.Visibility = Visibility.Collapsed;
+            fallback.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            text.Text = initial;
+            text.Visibility = Visibility.Visible;
+            fallback.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void OnVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -216,10 +265,11 @@ public partial class MainWindow : Window
         GuidePanel.Visibility = view == ShellView.Guide ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanel.Visibility = view == ShellView.Settings ? Visibility.Visible : Visibility.Collapsed;
 
+        SetActive(NavSearch, view == ShellView.Search);
         SetActive(NavHome, view == ShellView.Home);
-        SetActive(NavLive, view is ShellView.Live or ShellView.Search);
+        SetActive(NavLive, view == ShellView.Live);
         SetActive(NavGuide, view == ShellView.Guide);
-        SetActive(NavSettings, view == ShellView.Settings);
+        SetActive(NavMore, view == ShellView.Settings);
 
         if (view is ShellView.Search or ShellView.Live)
         {
@@ -250,7 +300,7 @@ public partial class MainWindow : Window
 
     private void OnNavigateGuide(object sender, RoutedEventArgs e) => Navigate(ShellView.Guide);
 
-    private void OnNavigateSettings(object sender, RoutedEventArgs e) => Navigate(ShellView.Settings);
+    private void OnNavigateMore(object sender, RoutedEventArgs e) => Navigate(ShellView.Settings);
 
     private void OnProfileClick(object sender, RoutedEventArgs e)
     {
@@ -622,52 +672,10 @@ public partial class MainWindow : Window
         await ReloadAsync();
     }
 
-    private async void OnImportStalkerChannels(object sender, RoutedEventArgs e)
+    private void OnImportStalkerChannels(object sender, RoutedEventArgs e)
     {
-        var credentials = new StalkerCredentialsWindow(_services) { Owner = this };
-        if (credentials.ShowDialog() != true)
-        {
-            return;
-        }
-
-        IsEnabled = false;
-        StatusText.Text = T.Get("Main.ImportingStalker");
-        try
-        {
-            if (credentials.ClearChannels)
-            {
-                StatusText.Text = T.Get("Main.ClearingExisting");
-                await Task.Run(() => _services.ClearChannelsAsync(CancellationToken.None));
-            }
-
-            var provider = string.IsNullOrWhiteSpace(credentials.ProviderName)
-                ? credentials.PortalUrl
-                : credentials.ProviderName;
-
-            var result = await Task.Run(
-                () => _services.ImportStalkerChannelsAsync(provider, CancellationToken.None));
-            await ReloadAsync();
-
-            var counts = await _services.Stats.GetCountsAsync(CancellationToken.None);
-            CountText.Text = T.Get("Main.ChannelsCount", counts.Channels);
-            StatusText.Text = T.Get("Main.StalkerResult", result.Channels, result.Categories);
-        }
-        catch (Exception ex)
-        {
-            var message = T.Get("Main.StalkerImportFailed", ex.Message);
-            AppLogger.Log(message, ex);
-            StatusText.Text = message;
-            MessageBox.Show(
-                this,
-                ex.Message,
-                T.Get("Main.StalkerPortalErrorTitle"),
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
-        }
-        finally
-        {
-            IsEnabled = true;
-        }
+        Navigate(ShellView.Settings);
+        _settingsView.OpenStalkerPortal();
     }
 
     private async void OnClearChannels(object sender, RoutedEventArgs e)

@@ -60,7 +60,8 @@ public partial class App : WpfApplication
 
         // The endpoint never blocks the catalog window; a port conflict only disables pairing.
         _ = services.StartSyncAsync();
-        services.StartEpgBackgroundRefresh();
+        // One-shot refresh at startup only: no polling or background service is started.
+        _ = services.RefreshDueEpgSourcesAsync();
 
         _tray = new TrayController(
             services,

@@ -162,6 +162,39 @@ internal static class Migrations
             ) WITHOUT ROWID;
 
             CREATE INDEX ix_watch_history_recent ON watch_history(watched_at_ms DESC);
+            """),
+
+        new(
+            8,
+            "epg: per-portal sync settings and provenance",
+            """
+            ALTER TABLE sources ADD COLUMN epg_enabled INTEGER NOT NULL DEFAULT 1;
+            ALTER TABLE sources ADD COLUMN epg_refresh_hours INTEGER NOT NULL DEFAULT 6;
+            ALTER TABLE sources ADD COLUMN epg_use_logos INTEGER NOT NULL DEFAULT 1;
+            ALTER TABLE sources ADD COLUMN epg_last_sync_ms INTEGER;
+            ALTER TABLE sources ADD COLUMN epg_status INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE sources ADD COLUMN epg_channels INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE sources ADD COLUMN epg_programmes INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE epg_programmes ADD COLUMN epg_source_id INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE epg_programmes ADD COLUMN fetched_at_ms INTEGER NOT NULL DEFAULT 0;
+
+            UPDATE sources
+               SET epg_refresh_hours = COALESCE(
+                       (SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'epg.refreshHours'), 6)
+             WHERE kind = 'stalker';
+
+            UPDATE sources
+               SET epg_last_sync_ms = (SELECT value FROM settings WHERE key = 'epg.lastUpdatedMs'),
+                   epg_status = 2,
+                   epg_channels = 0,
+                   epg_programmes = 0
+             WHERE kind = 'stalker'
+               AND id = (SELECT MIN(id) FROM sources WHERE kind = 'stalker');
+
+            UPDATE epg_programmes
+               SET epg_source_id = (SELECT MIN(id) FROM sources WHERE kind = 'stalker')
+             WHERE epg_source_id = 0
+               AND EXISTS (SELECT 1 FROM sources WHERE kind = 'stalker');
             """)
     ];
 }

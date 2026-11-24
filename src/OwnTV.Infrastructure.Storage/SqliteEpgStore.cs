@@ -11,7 +11,7 @@ public sealed class SqliteEpgStore(StorageDatabase database) : IEpgStore
 
     private readonly StorageDatabase _database = database;
 
-    public async Task<int> ApplyAsync(EpgBatch batch, CancellationToken ct = default)
+    public async Task<int> ApplyAsync(long sourceId, EpgBatch batch, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(batch);
 
@@ -21,15 +21,23 @@ public sealed class SqliteEpgStore(StorageDatabase database) : IEpgStore
         await using var upsert = connection.CreateCommand();
         upsert.Transaction = (SqliteTransaction)transaction;
         upsert.CommandText = """
-            INSERT INTO epg_programmes (channel_key, start_ms, end_ms, title, description, catchup_url)
-            VALUES ($key, $start, $end, $title, $description, $catchup)
+            INSERT INTO epg_programmes
+                (channel_key, start_ms, end_ms, title, description, catchup_url, epg_source_id, fetched_at_ms)
+            VALUES ($key, $start, $end, $title, $description, $catchup, $source, $fetched)
             ON CONFLICT (channel_key, start_ms) DO UPDATE SET
                 end_ms = excluded.end_ms,
                 title = excluded.title,
                 description = excluded.description,
-                catchup_url = excluded.catchup_url;
+                catchup_url = excluded.catchup_url,
+                epg_source_id = excluded.epg_source_id,
+                fetched_at_ms = excluded.fetched_at_ms
+            WHERE epg_programmes.fetched_at_ms <= excluded.fetched_at_ms;
             """;
 
+        var source = upsert.Parameters.Add("$source", SqliteType.Integer);
+        source.Value = sourceId;
+        var fetched = upsert.Parameters.Add("$fetched", SqliteType.Integer);
+        fetched.Value = batch.FetchedAtUtc.ToUnixTimeMilliseconds();
         var key = upsert.Parameters.Add("$key", SqliteType.Text);
         var start = upsert.Parameters.Add("$start", SqliteType.Integer);
         var end = upsert.Parameters.Add("$end", SqliteType.Integer);
@@ -37,6 +45,7 @@ public sealed class SqliteEpgStore(StorageDatabase database) : IEpgStore
         var description = upsert.Parameters.Add("$description", SqliteType.Text);
         var catchup = upsert.Parameters.Add("$catchup", SqliteType.Text);
 
+        var written = 0;
         foreach (var programme in batch.Programmes)
         {
             key.Value = programme.ChannelKey;
@@ -45,7 +54,7 @@ public sealed class SqliteEpgStore(StorageDatabase database) : IEpgStore
             title.Value = programme.Title;
             description.Value = (object?)programme.Description ?? DBNull.Value;
             catchup.Value = (object?)programme.CatchupUrl ?? DBNull.Value;
-            await upsert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            written += await upsert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
         await using var prune = connection.CreateCommand();
@@ -65,7 +74,7 @@ public sealed class SqliteEpgStore(StorageDatabase database) : IEpgStore
         await stamp.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
         await transaction.CommitAsync(ct).ConfigureAwait(false);
-        return batch.Programmes.Count;
+        return written;
     }
 
     public async Task<DateTimeOffset?> LastUpdatedAsync(CancellationToken ct = default)

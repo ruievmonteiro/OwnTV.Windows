@@ -5,14 +5,18 @@ namespace OwnTV.Infrastructure.Storage;
 
 public sealed class SqliteSourceRepository(StorageDatabase database) : ISourceRepository
 {
+    private const string SelectColumns =
+        "id, name, kind, url, updated_at_ms, import_origin, " +
+        "epg_enabled, epg_refresh_hours, epg_use_logos, epg_last_sync_ms, " +
+        "epg_status, epg_channels, epg_programmes";
+
     private readonly StorageDatabase _database = database;
 
     public async Task<IReadOnlyList<Source>> ListAsync(CancellationToken ct)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
-        command.CommandText =
-            "SELECT id, name, kind, url, updated_at_ms, import_origin FROM sources ORDER BY name, id;";
+        command.CommandText = $"SELECT {SelectColumns} FROM sources ORDER BY name, id;";
 
         var sources = new List<Source>();
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -28,20 +32,148 @@ public sealed class SqliteSourceRepository(StorageDatabase database) : ISourceRe
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
-        command.CommandText =
-            "SELECT id, name, kind, url, updated_at_ms, import_origin FROM sources WHERE id = $id;";
+        command.CommandText = $"SELECT {SelectColumns} FROM sources WHERE id = $id;";
         command.Parameters.AddWithValue("$id", id);
 
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         return await reader.ReadAsync(ct).ConfigureAwait(false) ? Read(reader) : null;
     }
 
-    private static Source Read(Microsoft.Data.Sqlite.SqliteDataReader reader) =>
-        new(
+    public async Task SaveEpgConfigAsync(
+        long id,
+        bool enabled,
+        int refreshHours,
+        bool useLogos,
+        CancellationToken ct = default)
+    {
+        await ExecuteAsync(
+            """
+            UPDATE sources
+               SET epg_enabled = $enabled,
+                   epg_refresh_hours = $hours,
+                   epg_use_logos = $logos
+             WHERE id = $id;
+            """,
+            command =>
+            {
+                command.Parameters.AddWithValue("$id", id);
+                command.Parameters.AddWithValue("$enabled", enabled ? 1 : 0);
+                command.Parameters.AddWithValue("$hours", Math.Clamp(refreshHours, 1, 720));
+                command.Parameters.AddWithValue("$logos", useLogos ? 1 : 0);
+            },
+            ct).ConfigureAwait(false);
+    }
+
+    public async Task SetEpgStatusAsync(long id, EpgSyncStatus status, CancellationToken ct = default)
+    {
+        await ExecuteAsync(
+            "UPDATE sources SET epg_status = $status WHERE id = $id;",
+            command =>
+            {
+                command.Parameters.AddWithValue("$id", id);
+                command.Parameters.AddWithValue("$status", (int)status);
+            },
+            ct).ConfigureAwait(false);
+    }
+
+    public async Task RecordEpgSyncAsync(
+        long id,
+        EpgSyncStatus status,
+        int channels,
+        int programmes,
+        DateTimeOffset? syncedAt,
+        CancellationToken ct = default)
+    {
+        await ExecuteAsync(
+            """
+            UPDATE sources
+               SET epg_status = $status,
+                   epg_channels = $channels,
+                   epg_programmes = $programmes,
+                   epg_last_sync_ms = COALESCE($synced, epg_last_sync_ms)
+             WHERE id = $id;
+            """,
+            command =>
+            {
+                command.Parameters.AddWithValue("$id", id);
+                command.Parameters.AddWithValue("$status", (int)status);
+                command.Parameters.AddWithValue("$channels", Math.Max(0, channels));
+                command.Parameters.AddWithValue("$programmes", Math.Max(0, programmes));
+                command.Parameters.AddWithValue(
+                    "$synced",
+                    syncedAt is null
+                        ? DBNull.Value
+                        : (object)syncedAt.Value.ToUnixTimeMilliseconds());
+            },
+            ct).ConfigureAwait(false);
+    }
+
+    public async Task UpdateEpgLogosAsync(
+        long id,
+        IReadOnlyDictionary<string, string> logosByChannelKey,
+        CancellationToken ct = default)
+    {
+        if (logosByChannelKey.Count == 0)
+        {
+            return;
+        }
+
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var transaction = (Microsoft.Data.Sqlite.SqliteTransaction)
+            await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            UPDATE channels
+               SET logo_url = $logo
+             WHERE source_id = $source
+               AND instr(native_id, '#') > 0
+               AND substr(native_id, 1, instr(native_id, '#') - 1) = $key;
+            """;
+        var source = command.Parameters.Add("$source", Microsoft.Data.Sqlite.SqliteType.Integer);
+        var key = command.Parameters.Add("$key", Microsoft.Data.Sqlite.SqliteType.Text);
+        var logo = command.Parameters.Add("$logo", Microsoft.Data.Sqlite.SqliteType.Text);
+        source.Value = id;
+        foreach (var (channelKey, url) in logosByChannelKey)
+        {
+            key.Value = channelKey;
+            logo.Value = url;
+            await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task ExecuteAsync(
+        string sql,
+        Action<Microsoft.Data.Sqlite.SqliteCommand> configure,
+        CancellationToken ct)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        configure(command);
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    private static Source Read(Microsoft.Data.Sqlite.SqliteDataReader reader)
+    {
+        var status = reader.GetInt32(10);
+        return new Source(
             reader.GetInt64(0),
             reader.GetString(1),
             reader.GetString(2),
             reader.IsDBNull(3) ? null : reader.GetString(3),
             DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(4)),
-            reader.IsDBNull(5) ? null : reader.GetString(5));
+            reader.IsDBNull(5) ? null : reader.GetString(5),
+            reader.GetInt32(6) != 0,
+            Math.Clamp(reader.GetInt32(7), 1, 720),
+            reader.GetInt32(8) != 0,
+            reader.IsDBNull(9)
+                ? null
+                : DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(9)),
+            Enum.IsDefined(typeof(EpgSyncStatus), status) ? (EpgSyncStatus)status : EpgSyncStatus.NotSynced,
+            reader.GetInt32(11),
+            reader.GetInt32(12));
+    }
 }

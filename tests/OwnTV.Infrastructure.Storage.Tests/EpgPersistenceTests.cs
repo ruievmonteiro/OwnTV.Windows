@@ -26,7 +26,7 @@ public sealed class EpgPersistenceTests
             ],
             fetchedAt);
 
-        Assert.Equal(3, await store.ApplyAsync(batch, CancellationToken.None));
+        Assert.Equal(3, await store.ApplyAsync(1, batch, CancellationToken.None));
         Assert.Equal(fetchedAt, await store.LastUpdatedAsync(CancellationToken.None));
 
         var all = await CollectAsync(query, new GuideWindow([], now, now.AddDays(1)));

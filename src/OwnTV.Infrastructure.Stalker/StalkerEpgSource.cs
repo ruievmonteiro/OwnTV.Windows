@@ -1,7 +1,15 @@
+using System.Globalization;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 
 namespace OwnTV.Infrastructure.Stalker;
+
+/// <summary>
+/// Raised when a portal answered the bulk request but none of its channel ids could be
+/// translated to catalog EPG keys. Falling back to per-channel requests would repeat the
+/// same useless payload thousands of times, so the refresh must stop instead.
+/// </summary>
+public sealed class StalkerEpgMappingException(string message) : Exception(message);
 
 /// <summary>
 /// Reads EPG data from a Stalker portal. The whole guide is requested once with a
@@ -67,6 +75,25 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
         var reverseMap = _client.ChannelIds
             .GroupBy(pair => pair.Value, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First().Key, StringComparer.Ordinal);
+        var forwardMap = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (key, id) in _client.ChannelIds)
+        {
+            forwardMap[id] = key;
+        }
+
+        if (request.ChannelIdMap is not null)
+        {
+            foreach (var (id, key) in request.ChannelIdMap)
+            {
+                if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(key))
+                {
+                    continue;
+                }
+
+                reverseMap[id.Trim()] = key.Trim();
+                forwardMap[key.Trim()] = id.Trim();
+            }
+        }
 
         var bulk = await TryFetchBulkAsync(request, progress, ct).ConfigureAwait(false);
         if (bulk is { Count: > 0 })
@@ -76,14 +103,29 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
             {
                 return new EpgBatch(mapped, DateTimeOffset.UtcNow);
             }
+
+            // A portals that answered with data is not a portal without bulk support. If the
+            // keys are known, the requested window simply has no programmes; if none are
+            // known, the mapping is broken and a per-channel fallback would be pointless.
+            var recognised = bulk.Count(programme =>
+                reverseMap.ContainsKey(programme.ChannelKey) || wanted.Contains(programme.ChannelKey));
+            if (recognised > 0)
+            {
+                return new EpgBatch([], DateTimeOffset.UtcNow);
+            }
+
+            throw new StalkerEpgMappingException(
+                $"O portal devolveu {bulk.Count} programa(s), mas nenhum canal corresponde " +
+                $"às {wanted.Count} chave(s) EPG visíveis do catálogo ({reverseMap.Count} mapeamento(s)). " +
+                "Verifique o REGEX de categorias ou reimporte os canais deste portal.");
         }
 
-        var periods = PeriodsFor(request.FromUtc, request.ToUtc);
-        var jobs = (
-            from key in request.ChannelKeys
-            from period in periods
-            select (Key: key, Period: period)
-        ).ToArray();
+        // One numeric period per channel: portals that honour it return the exact window
+        // instead of the today/tomorrow pair, halving the number of fallback requests.
+        var hours = (int)Math.Clamp(
+            Math.Ceiling((request.ToUtc - request.FromUtc).TotalHours), 1, 720);
+        var period = hours.ToString(CultureInfo.InvariantCulture);
+        var jobs = request.ChannelKeys.Select(key => (Key: key, Period: period)).ToArray();
 
         var bodies = new string?[jobs.Length];
         var completed = 0;
@@ -102,7 +144,9 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
                 try
                 {
                     var (key, period) = jobs[index];
-                    var channelId = _client.ChannelIds.TryGetValue(key, out var mapped) ? mapped : key;
+                    var channelId = forwardMap.TryGetValue(key, out var id)
+                        ? id
+                        : _client.ChannelIds.TryGetValue(key, out var mapped) ? mapped : key;
                     var uri = BuildUri(_client.PortalUrl, channelId, period);
                     bodies[index] = await _client.GetStringAsync(uri, token).ConfigureAwait(false);
                 }

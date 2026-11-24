@@ -2,11 +2,16 @@ using OwnTV.Core.Domain;
 
 namespace OwnTV.Core.Ports;
 
-/// <summary>Window and channels requested from an external EPG provider.</summary>
+/// <summary>
+/// Window and channels requested from an external EPG provider.
+/// <paramref name="ChannelIdMap"/> maps Stalker numeric channel ids to the EPG keys
+/// stored in the catalog; it is needed because bulk EPG data is keyed by portal id.
+/// </summary>
 public sealed record EpgRequest(
     IReadOnlyList<string> ChannelKeys,
     DateTimeOffset FromUtc,
-    DateTimeOffset ToUtc);
+    DateTimeOffset ToUtc,
+    IReadOnlyDictionary<string, string>? ChannelIdMap = null);
 
 /// <summary>Programmes fetched in one EPG refresh.</summary>
 public sealed record EpgBatch(
@@ -25,7 +30,7 @@ public interface IEpgSource
 /// <summary>Persistence port for EPG data. Owned by Core, implemented by Infrastructure.Storage.</summary>
 public interface IEpgStore
 {
-    Task<int> ApplyAsync(EpgBatch batch, CancellationToken ct = default);
+    Task<int> ApplyAsync(long sourceId, EpgBatch batch, CancellationToken ct = default);
     Task<DateTimeOffset?> LastUpdatedAsync(CancellationToken ct = default);
 }
 

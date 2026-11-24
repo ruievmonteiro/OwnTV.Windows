@@ -3,8 +3,8 @@ using System.Windows.Media;
 namespace OwnTV.Desktop.App.Views;
 
 /// <summary>
-/// OwnTV's 24x24 glyph set. The reference app draws these on a Canvas; WPF renders the same
-/// normalized paths through <see cref="Path"/>, keeping the icons independent of installed fonts.
+/// OwnTV's 24x24 glyph set. Navigation glyphs are the canonical <see cref="StageGlyph"/> paths
+/// shared with OwnTV Mobile; WPF renders them through <see cref="Path"/>, so no font is required.
 /// </summary>
 public static class OwnTVIcons
 {
@@ -15,15 +15,18 @@ public static class OwnTVIcons
         return geometry;
     }
 
-    public static Geometry Home { get; } = G("M3 11 L12 3 L21 11 M6 10 V21 H18 V10 M10 21 V14 H14 V21");
-    public static Geometry Search { get; } = G("M10.5 3 A7.5 7.5 0 1 0 10.5 18 A7.5 7.5 0 1 0 10.5 3 M16 16 L22 22");
-    public static Geometry LiveTv { get; } = G("M3 6 H21 V18 H3 Z M9 10 L16 12 L9 15 Z");
-    public static Geometry Guide { get; } = G("M3 5 H21 V19 H3 Z M3 9 H21 M9 5 V19 M14 5 V19 M3 14 H21");
-    public static Geometry Movies { get; } = G("M3 6 L12 2 L21 6 V18 L12 22 L3 18 Z M3 6 L12 10 L21 6 M12 10 V22");
-    public static Geometry Series { get; } = G("M4 5 H20 V19 H4 Z M8 9 H16 M8 13 H16 M8 17 H12");
-    public static Geometry Downloads { get; } = G("M12 3 V15 M7 11 L12 16 L17 11 M4 20 H20");
-    public static Geometry Settings { get; } = G("M12 8 A4 4 0 1 0 12 16 A4 4 0 1 0 12 8 M19 13 L22 15 L20 18 L17 17 L15 19 L15 22 H9 L9 19 L7 17 L4 18 L2 15 L5 13 L5 11 L2 9 L4 6 L7 7 L9 5 V2 H15 V5 L17 7 L20 6 L22 9 L19 11 Z");
-    public static Geometry More { get; } = G("M5 12 A1.5 1.5 0 1 0 5 12.01 M12 12 A1.5 1.5 0 1 0 12 12.01 M19 12 A1.5 1.5 0 1 0 19 12.01");
+    public static Geometry Home { get; } = G(StageGlyph.Home);
+    public static Geometry Search { get; } = G(StageGlyph.Search);
+    public static Geometry LiveTv { get; } = G(StageGlyph.LiveTv);
+    public static Geometry Sports { get; } = G(StageGlyph.Sports);
+    public static Geometry Guide { get; } = G(StageGlyph.Epg);
+    public static Geometry Movies { get; } = G(StageGlyph.Movies);
+    public static Geometry Series { get; } = G(StageGlyph.Series);
+    public static Geometry Downloads { get; } = G(StageGlyph.Downloads);
+    public static Geometry Settings { get; } = G(StageGlyph.Settings);
+    public static Geometry More { get; } = G(StageGlyph.More);
+    public static Geometry Tiles { get; } = G(StageGlyph.Tiles);
+    public static Geometry Person { get; } = G(StageGlyph.Person);
     public static Geometry Profile { get; } = G("M12 12 A4 4 0 1 0 12 4 A4 4 0 1 0 12 12 M4 21 C4 16 8 14 12 14 C16 14 20 16 20 21");
 
     public static Geometry Play { get; } = G("M8 5 L19 12 L8 19 Z");
@@ -58,4 +61,28 @@ public static class OwnTVIcons
     public static Geometry WindowClose { get; } = G("M5 5 L19 19 M19 5 L5 19");
     public static Geometry BrandPlay { get; } = G("M8 4 L20 12 L8 20 Z");
     public static Geometry Star { get; } = G("M12 3 L14.8 8.8 L21 9.6 L16.4 14 L17.7 20.2 L12 17 L6.3 20.2 L7.6 14 L3 9.6 L9.2 8.8 Z");
+
+    // Settings' Stage glyphs. The mobile app uses Material icons; these are the same shapes at 24px.
+    public static Geometry Palette { get; } = G("M12 3 A9 9 0 1 0 12 21 A2 2 0 0 0 14 19 A2 2 0 0 0 12 17 H10 A2 2 0 0 1 10 13 H12 A6 6 0 0 0 12 1 M7 11 A1.5 1.5 0 1 0 7 8 A1.5 1.5 0 0 0 7 11 M10 8 A1.5 1.5 0 1 0 10 5 A1.5 1.5 0 0 0 10 8 M15 8 A1.5 1.5 0 1 0 15 5 A1.5 1.5 0 0 0 15 8");
+    public static Geometry Grid { get; } = G("M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z");
+    public static Geometry Folder { get; } = G("M3 6 H9 L11 8 H21 V19 H3 Z");
+    public static Geometry PlayCircle { get; } = G("M12 22 A10 10 0 1 0 12 2 A10 10 0 1 0 12 22 M10 8 L16 12 L10 16 Z");
+    public static Geometry Expand { get; } = G("M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15");
+    public static Geometry Headphones { get; } = G("M4 14 V12 A8 8 0 0 1 20 12 V14 M4 14 H7 V20 H5 A1 1 0 0 1 4 19 Z M20 14 H17 V20 H19 A1 1 0 0 0 20 19 Z");
+    public static Geometry Bell { get; } = G("M12 3 A5 5 0 0 0 7 8 V14 L4 19 H20 L17 14 V8 A5 5 0 0 0 12 3 M10 22 H14");
+    public static Geometry Calendar { get; } = G("M4 6 H20 V20 H4 Z M4 10 H20 M8 3 V7 M16 3 V7");
+    public static Geometry Lock { get; } = G("M6 11 H18 V21 H6 Z M9 11 V8 A3 3 0 0 1 15 8 V11");
+    public static Geometry Refresh { get; } = G("M20 11 A8 8 0 0 0 6 6 L3 9 M3 4 V9 H8 M4 13 A8 8 0 0 0 18 18 L21 15 M21 20 V15 H16");
+    public static Geometry Edit { get; } = G("M4 20 H8 L20 8 L16 4 L4 16 Z M14 6 L18 10");
+    public static Geometry Translate { get; } = G("M4 5 H12 M8 3 V5 M6 9 C6 13 9 16 13 17 M10 13 L13 17 L16 13 M14 20 L18 11 L22 20 M15.5 17 H20.5");
+    public static Geometry Tune { get; } = G("M4 7 H10 M14 7 H20 M4 17 H16 M18 17 H20 M10 4 V10 M16 14 V20");
+    public static Geometry Add { get; } = G("M12 4 V20 M4 12 H20");
+    public static Geometry Close { get; } = G("M5 5 L19 19 M19 5 L5 19");
+    public static Geometry ArrowUp { get; } = G("M12 19 V5 M6 11 L12 5 L18 11");
+    public static Geometry ArrowDown { get; } = G("M12 5 V19 M6 13 L12 19 L18 13");
+    public static Geometry ChevronRight { get; } = G("M9 4 L17 12 L9 20");
+    public static Geometry ChevronDown { get; } = G("M4 9 L12 17 L20 9");
+    public static Geometry Check { get; } = G("M4 12 L9 17 L20 6");
+    public static Geometry Layers { get; } = G("M12 3 L22 9 L12 15 L2 9 Z M2 14 L12 20 L22 14");
+    public static Geometry History { get; } = G("M12 22 A10 10 0 1 0 12 2 A10 10 0 1 0 12 22 M12 7 V12 L16 14");
 }

@@ -48,7 +48,7 @@ public sealed class StalkerCatalogImporter(
                     channel.Name,
                     channel.CategoryName ?? string.Empty,
                     "stalker:" + channel.Id + "\n" + channel.Cmd,
-                    ResolveLogoUrl(channel.LogoUrl),
+                    ResolveLogoUrl(channel.LogoUrl, _source.PortalUrl),
                     channel.IsRadio)))
             {
                 skipped++;
@@ -66,7 +66,7 @@ public sealed class StalkerCatalogImporter(
     }
 
     /// <summary>Portal logos are often relative; make them loadable by the desktop cache.</summary>
-    private string? ResolveLogoUrl(string? logo)
+    public static string? ResolveLogoUrl(string? logo, string portalUrl)
     {
         if (string.IsNullOrWhiteSpace(logo))
         {
@@ -79,7 +79,7 @@ public sealed class StalkerCatalogImporter(
             return value;
         }
 
-        if (!Uri.TryCreate(_source.PortalUrl, UriKind.Absolute, out var portal))
+        if (!Uri.TryCreate(portalUrl, UriKind.Absolute, out var portal))
         {
             return null;
         }

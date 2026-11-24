@@ -13,4 +13,26 @@ public interface ISourceRepository
 {
     Task<IReadOnlyList<Source>> ListAsync(CancellationToken ct);
     Task<Source?> GetAsync(long id, CancellationToken ct);
+
+    Task SaveEpgConfigAsync(
+        long id,
+        bool enabled,
+        int refreshHours,
+        bool useLogos,
+        CancellationToken ct = default);
+
+    Task SetEpgStatusAsync(long id, EpgSyncStatus status, CancellationToken ct = default);
+
+    Task RecordEpgSyncAsync(
+        long id,
+        EpgSyncStatus status,
+        int channels,
+        int programmes,
+        DateTimeOffset? syncedAt,
+        CancellationToken ct = default);
+
+    Task UpdateEpgLogosAsync(
+        long id,
+        IReadOnlyDictionary<string, string> logosByChannelKey,
+        CancellationToken ct = default);
 }

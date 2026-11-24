@@ -13,7 +13,6 @@ public partial class GuideView : UserControl
 {
     private readonly AppServices _services;
     private DateTimeOffset? _lastUpdated;
-    private EpgSettings _settings = new(null, null);
     private CancellationTokenSource? _refreshCts;
     private bool _loadedOnce;
 
@@ -53,14 +52,6 @@ public partial class GuideView : UserControl
 
         _loadedOnce = true;
         DayPicker.SelectedDate = DateTime.Today;
-        var settings = await _services.EpgSettingsStore.LoadAsync();
-        _settings = settings;
-        PortalBox.Text = settings.PortalUrl ?? string.Empty;
-        TokenBox.Text = settings.Token ?? string.Empty;
-        MacBox.Text = settings.Mac ?? string.Empty;
-        ChannelMapBox.Text = settings.ChannelMap ?? string.Empty;
-        StreamTemplateBox.Text = settings.StreamTemplate ?? string.Empty;
-
         var keys = await _services.Channels.ListEpgKeysAsync();
         ChannelCombo.ItemsSource = keys;
         if (keys.Count == 0)
@@ -149,7 +140,7 @@ public partial class GuideView : UserControl
             return;
         }
 
-        var settings = CurrentSettings();
+        var settings = await _services.EpgSettingsStore.LoadAsync();
         if (string.IsNullOrWhiteSpace(settings.PortalUrl))
         {
             StatusText.Text = T.Get("Guide.PortalAddressRequired");
@@ -162,6 +153,17 @@ public partial class GuideView : UserControl
             return;
         }
 
+        var portal = settings.PortalUrl?.Trim().TrimEnd('/');
+        var sources = await _services.Sources.ListAsync(CancellationToken.None);
+        var source = sources.FirstOrDefault(candidate =>
+            string.Equals(candidate.Kind, "stalker", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(candidate.Url?.Trim().TrimEnd('/'), portal, StringComparison.OrdinalIgnoreCase));
+        if (source is null)
+        {
+            StatusText.Text = T.Get("Guide.NoMatchingSource");
+            return;
+        }
+
         using var cts = new CancellationTokenSource();
         _refreshCts = cts;
         RefreshButton.Content = T.Get("Common.Cancel");
@@ -170,7 +172,7 @@ public partial class GuideView : UserControl
         try
         {
             var result = await Task.Run(
-                () => _services.RefreshEpgAsync(Day, Day.AddDays(1), progress, cts.Token),
+                () => _services.RefreshEpgAsync(source.Id, Day, Day.AddDays(1), progress, cts.Token),
                 cts.Token);
             _lastUpdated = await _services.EpgStore.LastUpdatedAsync();
             await LoadProgrammesAsync();
@@ -189,64 +191,6 @@ public partial class GuideView : UserControl
         {
             _refreshCts = null;
             RefreshButton.Content = T.Get("Guide.Refresh");
-        }
-    }
-
-    private EpgSettings CurrentSettings() => _settings with
-    {
-        PortalUrl = PortalBox.Text.Trim(),
-        Token = TokenBox.Text.Trim(),
-        ChannelMap = ChannelMapBox.Text.Trim(),
-        StreamTemplate = StreamTemplateBox.Text.Trim(),
-        Mac = MacBox.Text.Trim()
-    };
-
-    private async void OnSaveSettings(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            await _services.SaveEpgSettingsAsync(CurrentSettings());
-            StatusText.Text = T.Get("Guide.PortalSaved");
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Log("Failed to save portal settings", ex);
-            StatusText.Text = T.Get("Guide.PortalSaveFailed", ex.Message);
-        }
-    }
-
-    private async void OnImportChannels(object sender, RoutedEventArgs e)
-    {
-        var settings = CurrentSettings();
-        if (string.IsNullOrWhiteSpace(settings.PortalUrl))
-        {
-            StatusText.Text = T.Get("Guide.ImportAddressRequired");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(settings.Mac))
-        {
-            StatusText.Text = T.Get("Guide.ImportMacRequired");
-            return;
-        }
-
-        StatusText.Text = T.Get("Guide.Importing");
-        IsEnabled = false;
-        try
-        {
-            await _services.SaveEpgSettingsAsync(CurrentSettings());
-            var result = await Task.Run(
-                () => _services.ImportStalkerChannelsAsync("Stalker", CancellationToken.None));
-            StatusText.Text = T.Get("Guide.Imported", result.Channels, result.Categories);
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Log("Failed to import Stalker channels from the guide", ex);
-            StatusText.Text = T.Get("Guide.ImportFailed", ex.Message);
-        }
-        finally
-        {
-            IsEnabled = true;
         }
     }
 

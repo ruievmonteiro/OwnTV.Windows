@@ -20,7 +20,7 @@ namespace OwnTV.Desktop.App;
 
 public sealed record BackupImportResult(int Facts, int Assets, BackupFormat Format);
 
-public sealed record EpgRefreshResult(int Channels, int Programmes);
+public sealed record EpgRefreshResult(int Channels, int Programmes, long SourceId = 0);
 
 /// <summary>Transient status for the non-blocking shell toast.</summary>
 public sealed record UiProgress(string Title, string Detail = "");
@@ -52,7 +52,6 @@ public sealed class AppServices : IAsyncDisposable
     private StalkerPortalSource? _stalkerPortal;
     private readonly Dictionary<string, string> _stalkerMacs = new(StringComparer.Ordinal);
     private bool _syncStarted;
-    private bool _epgRefreshStarted;
 
     private static TranslationSource T => TranslationSource.Instance;
 
@@ -124,6 +123,9 @@ public sealed class AppServices : IAsyncDisposable
 
     /// <summary>Raised when catalog visibility or provider contents change outside MainWindow.</summary>
     public event EventHandler? CatalogChanged;
+
+    /// <summary>Raised when an EPG source finishes a sync attempt.</summary>
+    public event EventHandler? EpgChanged;
 
     /// <summary>Raised when a background operation starts, ends or changes detail.</summary>
     public event EventHandler<UiProgress?>? ProgressChanged;
@@ -282,29 +284,83 @@ public sealed class AppServices : IAsyncDisposable
     public async Task<SyncReport> RunSyncAsync(CancellationToken ct = default) =>
         await Sync.RunOnceAsync(ct).ConfigureAwait(false);
 
+    /// <summary>One-shot refresh at startup for imported Stalker sources whose interval elapsed.</summary>
+    public async Task RefreshDueEpgSourcesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var sources = await Sources.ListAsync(ct).ConfigureAwait(false);
+            foreach (var source in sources)
+            {
+                if (ct.IsCancellationRequested ||
+                    !string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase) ||
+                    !source.EpgEnabled)
+                {
+                    continue;
+                }
+
+                if (source.EpgStatus == EpgSyncStatus.Connecting)
+                {
+                    await Sources
+                        .SetEpgStatusAsync(source.Id, EpgSyncStatus.NotSynced, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+
+                var interval = TimeSpan.FromHours(Math.Clamp(source.EpgRefreshHours, 1, 720));
+                if (source.EpgLastSyncUtc is { } last && DateTimeOffset.UtcNow - last < interval)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    var now = DateTimeOffset.UtcNow;
+                    await RefreshEpgAsync(source.Id, now, now.AddDays(2), ct: ct).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Log($"Falha no refresh EPG inicial de '{source.Name}'", ex);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Falha no refresh EPG inicial", ex);
+        }
+    }
+
     public async Task<EpgRefreshResult> RefreshEpgAsync(
+        long sourceId,
         DateTimeOffset fromUtc,
         DateTimeOffset toUtc,
         IProgress<EpgFetchProgress>? progress = null,
         CancellationToken ct = default)
     {
-        var settings = await EpgSettingsStore.LoadAsync(ct).ConfigureAwait(false);
-        var options = StalkerEpgOptions.From(settings);
-        if (!options.IsConfigured)
+        var source = await Sources.GetAsync(sourceId, ct).ConfigureAwait(false)
+            ?? throw new InvalidOperationException(T.Get("Error.EpgPortal"));
+        if (!string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase) ||
+            string.IsNullOrWhiteSpace(source.Url))
         {
             throw new InvalidOperationException(T.Get("Error.EpgPortal"));
         }
 
+        await Sources.SetEpgStatusAsync(sourceId, EpgSyncStatus.Connecting, CancellationToken.None)
+            .ConfigureAwait(false);
         ReportProgress(T.Get("Progress.EpgRefresh"), T.Get("Progress.Starting"));
         try
         {
-            var keys = await Channels.ListEpgKeysAsync(ct).ConfigureAwait(false);
+            var options = await OptionsForEpgSourceAsync(source, ct).ConfigureAwait(false);
+            var keys = await Channels.ListEpgKeysAsync(sourceId, ct).ConfigureAwait(false);
+            var channelIds = await Channels.ListStalkerChannelIdsAsync(sourceId, ct).ConfigureAwait(false);
             if (keys.Count == 0)
             {
-                return new EpgRefreshResult(0, 0);
+                await Sources.RecordEpgSyncAsync(
+                    sourceId, EpgSyncStatus.Synced, 0, 0, DateTimeOffset.UtcNow, CancellationToken.None)
+                    .ConfigureAwait(false);
+                return new EpgRefreshResult(0, 0, sourceId);
             }
 
-            using var source = new StalkerEpgSource(options);
+            using var epgSource = new StalkerEpgSource(options);
             var reported = progress is null
                 ? null
                 : new Progress<EpgFetchProgress>(value =>
@@ -314,73 +370,88 @@ public sealed class AppServices : IAsyncDisposable
                         T.Get("Progress.EpgRefresh"),
                         T.Get("Progress.SeasonsChecked", value.Completed, value.Total));
                 });
-            var batch = await source
-                .FetchAsync(new EpgRequest(keys, fromUtc, toUtc), reported, ct)
+            var fetched = await epgSource
+                .FetchAsync(new EpgRequest(keys, fromUtc, toUtc, channelIds), reported, ct)
                 .ConfigureAwait(false);
-            var written = await EpgStore.ApplyAsync(batch, ct).ConfigureAwait(false);
-            return new EpgRefreshResult(keys.Count, written);
+            var allowed = keys.ToHashSet(StringComparer.Ordinal);
+            var accepted = fetched.Programmes
+                .Where(programme => allowed.Contains(programme.ChannelKey))
+                .ToList();
+            if (accepted.Count != fetched.Programmes.Count)
+            {
+                AppLogger.Log(
+                    $"EPG de '{source.Name}': {fetched.Programmes.Count - accepted.Count} programa(s) " +
+                    "de canais filtrados pelo REGEX foram descartados.");
+            }
+
+            var written = await EpgStore
+                .ApplyAsync(sourceId, new EpgBatch(accepted, fetched.FetchedAtUtc), ct)
+                .ConfigureAwait(false);
+
+            if (source.EpgUseLogos)
+            {
+                await ApplyEpgLogosAsync(source, options, ct).ConfigureAwait(false);
+            }
+
+            await Sources.RecordEpgSyncAsync(
+                sourceId, EpgSyncStatus.Synced, keys.Count, written, DateTimeOffset.UtcNow, CancellationToken.None)
+                .ConfigureAwait(false);
+            return new EpgRefreshResult(keys.Count, written, sourceId);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log($"Falha no refresh EPG de '{source.Name}'", ex);
+            await Sources.RecordEpgSyncAsync(
+                sourceId, EpgSyncStatus.Failed, 0, 0, null, CancellationToken.None)
+                .ConfigureAwait(false);
+            throw;
         }
         finally
         {
             ClearProgress();
+            EpgChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
-    /// <summary>Starts the polling loop that keeps Stalker guide data fresh while the app runs.</summary>
-    public void StartEpgBackgroundRefresh()
-    {
-        if (_epgRefreshStarted)
-        {
-            return;
-        }
-
-        _epgRefreshStarted = true;
-        _ = Task.Run(() => EpgRefreshLoopAsync(_lifetime.Token), CancellationToken.None);
-    }
-
-    private async Task EpgRefreshLoopAsync(CancellationToken ct)
-    {
-        var poll = TimeSpan.FromMinutes(15);
-        while (!ct.IsCancellationRequested)
-        {
-            try
-            {
-                await RefreshEpgIfDueAsync(ct).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                AppLogger.Log("Falha na atualização automática do EPG", ex);
-            }
-
-            try
-            {
-                await Task.Delay(poll, ct).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-        }
-    }
-
-    /// <summary>Refreshes when the configured interval has elapsed. Null means not due or not configured.</summary>
-    public async Task<EpgRefreshResult?> RefreshEpgIfDueAsync(CancellationToken ct = default)
+    private async Task<StalkerEpgOptions> OptionsForEpgSourceAsync(Source source, CancellationToken ct)
     {
         var settings = await EpgSettingsStore.LoadAsync(ct).ConfigureAwait(false);
-        if (!StalkerEpgOptions.From(settings).IsConfigured)
-        {
-            return null;
-        }
+        var mac = source.Url is null ? null : _stalkerMacs.GetValueOrDefault(PortalKey(source.Url));
+        return new StalkerEpgOptions(
+            source.Url,
+            settings.Token,
+            settings.ChannelMap,
+            settings.StreamTemplate,
+            mac ?? settings.Mac);
+    }
 
-        var interval = TimeSpan.FromHours(Math.Clamp(settings.RefreshHours, 1, 720));
-        var last = await EpgStore.LastUpdatedAsync(ct).ConfigureAwait(false);
-        if (last is not null && DateTimeOffset.UtcNow - last.Value < interval)
+    private async Task ApplyEpgLogosAsync(Source source, StalkerEpgOptions options, CancellationToken ct)
+    {
+        try
         {
-            return null;
-        }
+            using var portal = new StalkerPortalSource(options);
+            var channels = await portal.ListChannelsAsync(ct).ConfigureAwait(false);
+            var logos = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var channel in channels)
+            {
+                if (string.IsNullOrWhiteSpace(channel.EpgKey))
+                {
+                    continue;
+                }
 
-        var now = DateTimeOffset.UtcNow;
-        return await RefreshEpgAsync(now, now.AddDays(2), ct: ct).ConfigureAwait(false);
+                var url = StalkerCatalogImporter.ResolveLogoUrl(channel.LogoUrl, source.Url ?? string.Empty);
+                if (url is not null)
+                {
+                    logos[channel.EpgKey] = url;
+                }
+            }
+
+            await Sources.UpdateEpgLogosAsync(source.Id, logos, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log($"Falha ao aplicar logos EPG de '{source.Name}'", ex);
+        }
     }
 
     private IPlaybackUrlResolver CreatePlaybackResolver(EpgSettings settings) =>

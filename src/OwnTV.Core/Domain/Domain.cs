@@ -2,13 +2,28 @@ namespace OwnTV.Core.Domain;
 
 public readonly record struct ChannelId(long SourceId, string NativeId);
 
+public enum EpgSyncStatus
+{
+    NotSynced = 0,
+    Connecting = 1,
+    Synced = 2,
+    Failed = 3
+}
+
 public sealed record Source(
     long Id,
     string Name,
     string Kind,
     string? Url,
     DateTimeOffset UpdatedAtUtc,
-    string? ImportOrigin = null);
+    string? ImportOrigin = null,
+    bool EpgEnabled = true,
+    int EpgRefreshHours = 6,
+    bool EpgUseLogos = true,
+    DateTimeOffset? EpgLastSyncUtc = null,
+    EpgSyncStatus EpgStatus = EpgSyncStatus.NotSynced,
+    int EpgChannels = 0,
+    int EpgProgrammes = 0);
 
 public sealed record Category(long Id, long SourceId, string Name);
 

@@ -94,6 +94,33 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Stalker.StreamTemplate" xml:space="preserve"><value>Stream template (optional: {portal}, {id}, {token})</value></data>
   <data name="Settings.Stalker.RefreshTitle" xml:space="preserve"><value>Programme refresh</value></data>
   <data name="Settings.Stalker.RefreshHint" xml:space="preserve"><value>Hours between Stalker EPG refreshes (1–720).</value></data>
+  <data name="Settings.Stalker.SourceName" xml:space="preserve"><value>Source name (optional)</value></data>
+  <data name="Settings.Stalker.Username" xml:space="preserve"><value>Username (optional)</value></data>
+  <data name="Settings.Stalker.Password" xml:space="preserve"><value>Password (optional)</value></data>
+  <data name="Settings.Stalker.AdvancedIdentity" xml:space="preserve"><value>Advanced identity</value></data>
+  <data name="Settings.Stalker.Serial" xml:space="preserve"><value>Serial number (optional)</value></data>
+  <data name="Settings.Stalker.DeviceId" xml:space="preserve"><value>Device ID (optional)</value></data>
+  <data name="Settings.Stalker.DeviceId2" xml:space="preserve"><value>Device ID 2 (optional)</value></data>
+  <data name="Settings.Stalker.Signature" xml:space="preserve"><value>Signature (optional)</value></data>
+  <data name="Settings.Stalker.DeviceModel" xml:space="preserve"><value>Device model</value></data>
+  <data name="Settings.Stalker.DeviceModelValue" xml:space="preserve"><value>MAG 250 (default)</value></data>
+  <data name="Settings.Stalker.Optional" xml:space="preserve"><value>Optional</value></data>
+  <data name="Settings.Stalker.UserAgent" xml:space="preserve"><value>User-Agent (optional)</value></data>
+  <data name="Settings.Stalker.Referer" xml:space="preserve"><value>Referer (optional)</value></data>
+  <data name="Settings.Stalker.AutoRefresh" xml:space="preserve"><value>Auto-refresh</value></data>
+  <data name="Settings.Stalker.Refresh6h" xml:space="preserve"><value>Every 6 hours</value></data>
+  <data name="Settings.Stalker.SyncTitle" xml:space="preserve"><value>What to sync</value></data>
+  <data name="Settings.Stalker.SyncLive" xml:space="preserve"><value>Live TV</value></data>
+  <data name="Settings.Stalker.SyncLiveHint" xml:space="preserve"><value>Channels and categories</value></data>
+  <data name="Settings.Stalker.SyncMovies" xml:space="preserve"><value>Movies</value></data>
+  <data name="Settings.Stalker.SyncMoviesHint" xml:space="preserve"><value>Movie catalogue</value></data>
+  <data name="Settings.Stalker.SyncSeries" xml:space="preserve"><value>Series</value></data>
+  <data name="Settings.Stalker.SyncSeriesHint" xml:space="preserve"><value>Series catalogue</value></data>
+  <data name="Settings.Stalker.SyncNow" xml:space="preserve"><value>Now</value></data>
+  <data name="Settings.Stalker.SyncLater" xml:space="preserve"><value>Later</value></data>
+  <data name="Settings.Stalker.SyncOff" xml:space="preserve"><value>Off</value></data>
+  <data name="Settings.Stalker.StartImport" xml:space="preserve"><value>Start import</value></data>
+  <data name="Settings.Stalker.MacInvalid" xml:space="preserve"><value>Invalid MAC address (e.g. 00:1A:2B:3C:4D:5E).</value></data>
   <data name="Settings.App.VersionData" xml:space="preserve"><value>Version and data</value></data>
   <data name="Settings.App.Version" xml:space="preserve"><value>Version</value></data>
   <data name="Settings.App.DataMode" xml:space="preserve"><value>Data mode</value></data>
@@ -139,6 +166,73 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Sources.Resyncing" xml:space="preserve"><value>Re-syncing &apos;{0}&apos;…</value></data>
   <data name="Settings.Sources.ResyncDone" xml:space="preserve"><value>Source updated: {0} channels, {1} categories.</value></data>
   <data name="Settings.Sources.ResyncFailed" xml:space="preserve"><value>Failed to re-sync source</value></data>
+  <data name="Settings.Playlists.Add" xml:space="preserve"><value>Add source</value></data>
+  <data name="Settings.Playlists.AddHint" xml:space="preserve"><value>Unavailable in this build</value></data>
+  <data name="Settings.Playlists.Count" xml:space="preserve"><value>{0} playlists</value></data>
+  <data name="Settings.Playlists.Synced" xml:space="preserve"><value>Synced {0:dd/MM/yyyy HH:mm}</value></data>
+  <data name="Settings.Playlists.Ok" xml:space="preserve"><value>OK</value></data>
+  <data name="Settings.Playlists.Type.M3u" xml:space="preserve"><value>M3U</value></data>
+  <data name="Settings.Playlists.Type.Stalker" xml:space="preserve"><value>Stalker</value></data>
+  <data name="Settings.Playlists.Type.Xtream" xml:space="preserve"><value>Xtream</value></data>
+  <data name="Settings.Playlists.MenuEyebrow" xml:space="preserve"><value>Playlists</value></data>
+  <data name="Settings.Playlists.ResyncNow" xml:space="preserve"><value>Re-sync now</value></data>
+  <data name="Settings.Playlists.ResyncRemove" xml:space="preserve"><value>Re-sync and remove missing</value></data>
+  <data name="Settings.Playlists.Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Settings.Playlists.CleanNames" xml:space="preserve"><value>Clean channel names</value></data>
+  <data name="Settings.Playlists.Info" xml:space="preserve"><value>Info</value></data>
+  <data name="Settings.Playlists.AutoRefresh" xml:space="preserve"><value>Auto refresh</value></data>
+  <data name="Settings.Playlists.AutoRefreshValue" xml:space="preserve"><value>Manual</value></data>
+  <data name="Settings.Playlists.Default" xml:space="preserve"><value>Default playlist</value></data>
+  <data name="Settings.Playlists.DefaultValue" xml:space="preserve"><value>Off</value></data>
+  <data name="Settings.Playlists.Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Settings.Playlists.CategoryFilter" xml:space="preserve"><value>Category filter</value></data>
+  <data name="Settings.EpgSources.Add" xml:space="preserve"><value>Add EPG feed</value></data>
+  <data name="Settings.EpgSources.AddHint" xml:space="preserve"><value>Unavailable in this build</value></data>
+  <data name="Settings.EpgSources.Empty" xml:space="preserve"><value>No EPG feeds yet.</value></data>
+  <data name="Settings.EpgSources.Count" xml:space="preserve"><value>{0} feeds</value></data>
+  <data name="Settings.EpgSources.Counts" xml:space="preserve"><value>{0} channels · {1} programmes</value></data>
+  <data name="Settings.EpgSources.Priority" xml:space="preserve"><value>Priority {0} of {1}</value></data>
+  <data name="Settings.EpgSources.MenuEyebrow" xml:space="preserve"><value>EPG sources</value></data>
+  <data name="Settings.EpgSources.SyncNow" xml:space="preserve"><value>Sync now</value></data>
+  <data name="Settings.EpgSources.Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Settings.EpgSources.MoveUp" xml:space="preserve"><value>Move up</value></data>
+  <data name="Settings.EpgSources.MoveDown" xml:space="preserve"><value>Move down</value></data>
+  <data name="Settings.EpgSources.UseLogos" xml:space="preserve"><value>Use channel logos</value></data>
+  <data name="Settings.EpgSources.AutoRefresh" xml:space="preserve"><value>Auto refresh</value></data>
+  <data name="Settings.EpgSources.AutoRefreshHint" xml:space="preserve"><value>Choose how often the guide is refreshed.</value></data>
+  <data name="Settings.EpgSources.RefreshValue" xml:space="preserve"><value>Every {0} hours</value></data>
+  <data name="Settings.EpgSources.RefreshOff" xml:space="preserve"><value>Off</value></data>
+  <data name="Settings.EpgSources.ManualDays" xml:space="preserve"><value>Manual days</value></data>
+  <data name="Settings.EpgSources.Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Settings.EpgSources.On" xml:space="preserve"><value>On</value></data>
+  <data name="Settings.EpgSources.Off" xml:space="preserve"><value>Off</value></data>
+  <data name="Settings.EpgSources.Status.Syncing" xml:space="preserve"><value>Syncing</value></data>
+  <data name="Settings.EpgSources.Status.Error" xml:space="preserve"><value>Error</value></data>
+  <data name="Settings.EpgSources.Status.NotSynced" xml:space="preserve"><value>Not synced</value></data>
+  <data name="Settings.EpgSources.LogosSaved" xml:space="preserve"><value>EPG logos: {0}</value></data>
+  <data name="Settings.EpgSources.RefreshSaved" xml:space="preserve"><value>Auto refresh: {0}</value></data>
+  <data name="Settings.EpgSources.AddressesNote" xml:space="preserve"><value>Addresses are hidden because they can contain account credentials.</value></data>
+  <data name="Settings.Sources.Tab.Catalog" xml:space="preserve"><value>Sources and categories</value></data>
+  <data name="Settings.Sources.Tab.Epg" xml:space="preserve"><value>EPG</value></data>
+  <data name="Settings.Sources.Epg.Title" xml:space="preserve"><value>EPG sources</value></data>
+  <data name="Settings.Sources.Epg.NoSources" xml:space="preserve"><value>No Stalker portal imported yet.</value></data>
+  <data name="Settings.Sources.Epg.Connecting" xml:space="preserve"><value>Connecting to Stalker server</value></data>
+  <data name="Settings.Sources.Epg.Synced" xml:space="preserve"><value>Synced</value></data>
+  <data name="Settings.Sources.Epg.NotSynced" xml:space="preserve"><value>Not synced</value></data>
+  <data name="Settings.Sources.Epg.Failed" xml:space="preserve"><value>Sync failed</value></data>
+  <data name="Settings.Sources.Epg.LastSync" xml:space="preserve"><value>Last sync: {0:dd/MM/yyyy HH:mm}</value></data>
+  <data name="Settings.Sources.Epg.Never" xml:space="preserve"><value>Never synced</value></data>
+  <data name="Settings.Sources.Epg.Channels" xml:space="preserve"><value>Channels: {0}</value></data>
+  <data name="Settings.Sources.Epg.Programmes" xml:space="preserve"><value>Programmes: {0}</value></data>
+  <data name="Settings.Sources.Epg.Enable" xml:space="preserve"><value>Enabled</value></data>
+  <data name="Settings.Sources.Epg.RefreshHours" xml:space="preserve"><value>Refresh (hours)</value></data>
+  <data name="Settings.Sources.Epg.UseLogos" xml:space="preserve"><value>Use EPG logos</value></data>
+  <data name="Settings.Sources.Epg.Sync" xml:space="preserve"><value>Sync</value></data>
+  <data name="Settings.Sources.Epg.Syncing" xml:space="preserve"><value>Syncing &apos;{0}&apos;…</value></data>
+  <data name="Settings.Sources.Epg.SyncedNow" xml:space="preserve"><value>Synced: {0} programme(s) from {1} channel(s).</value></data>
+  <data name="Settings.Sources.Epg.SyncFailed" xml:space="preserve"><value>Failed to sync &apos;{0}&apos;: {1}</value></data>
+  <data name="Settings.Sources.Epg.InvalidHours" xml:space="preserve"><value>Refresh interval must be between 1 and 720 hours.</value></data>
+  <data name="Guide.NoMatchingSource" xml:space="preserve"><value>No EPG source matches the entered address.</value></data>
   <data name="Settings.Epg.NoPortal" xml:space="preserve"><value>Enter the portal address and MAC before refreshing.</value></data>
   <data name="Settings.Epg.Refreshing" xml:space="preserve"><value>Refreshing from Stalker… {0:N0}/{1:N0}</value></data>
   <data name="Settings.Epg.Updated" xml:space="preserve"><value>Updated: {0} programme(s) from {1} channel(s).</value></data>
@@ -337,6 +431,7 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Nav.Series" xml:space="preserve"><value>Series</value></data>
   <data name="Nav.Downloads" xml:space="preserve"><value>Downloads</value></data>
   <data name="Nav.Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Nav.More" xml:space="preserve"><value>More</value></data>
   <data name="Nav.Profile" xml:space="preserve"><value>Profile</value></data>
   <data name="Nav.ProfileHint" xml:space="preserve"><value>Profile is available at the bottom of the sidebar.</value></data>
   <data name="Nav.Soon" xml:space="preserve"><value>Coming soon</value></data>
@@ -370,4 +465,11 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.App.UiScale" xml:space="preserve"><value>UI scale</value></data>
   <data name="Settings.App.UiScaleHint" xml:space="preserve"><value>Adjust the size of the whole interface. Saved when you click Save.</value></data>
   <data name="Settings.App.UiScaleValue" xml:space="preserve"><value>{0}%</value></data>
+  <data name="Settings.RootHint" xml:space="preserve"><value>Search every setting or open a group.</value></data>
+  <data name="Settings.SettingCount" xml:space="preserve"><value>{0} settings</value></data>
+  <data name="Settings.LegacyHint" xml:space="preserve"><value>Original form — save with the Save button.</value></data>
+  <data name="Settings.PinHint" xml:space="preserve"><value>Right-click: pin or unpin in Quick</value></data>
+  <data name="Settings.Matches" xml:space="preserve"><value>{0} matches</value></data>
+  <data name="Settings.NoResults" xml:space="preserve"><value>No results for “{0}”</value></data>
+  <data name="Settings.ChooseOption" xml:space="preserve"><value>CHOOSE AN OPTION</value></data>
 </root>

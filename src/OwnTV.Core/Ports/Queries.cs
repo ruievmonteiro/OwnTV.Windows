@@ -23,6 +23,18 @@ public interface IChannelQuery
 
     /// <summary>Distinct EPG keys (tvg-id) present in the catalog, without loading channels.</summary>
     Task<IReadOnlyList<string>> ListEpgKeysAsync(CancellationToken ct = default);
+
+    /// <summary>EPG keys of a single catalog source.</summary>
+    Task<IReadOnlyList<string>> ListEpgKeysAsync(long sourceId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Maps Stalker channel ids to the EPG keys of one catalog source. The importer stores
+    /// the id in <c>stream_url</c> and the EPG key as the <c>native_id</c> prefix, so the
+    /// mapping can be recovered without contacting the portal.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> ListStalkerChannelIdsAsync(
+        long sourceId,
+        CancellationToken ct = default);
 }
 
 public interface IProgrammeQuery
