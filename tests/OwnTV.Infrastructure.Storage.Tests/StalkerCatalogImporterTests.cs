@@ -54,6 +54,31 @@ public sealed class StalkerCatalogImporterTests
     }
 
     [Fact]
+    public async Task Importer_PreservesPortalChannelOrder()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        using var portal = new FakePortal(
+            "http://portal",
+            [
+                new StalkerChannel("3", "zulu", "Zulu", "News", null, false),
+                new StalkerChannel("1", "alfa", "Alfa", "News", null, false),
+                new StalkerChannel("2", "miami", "Miami", "News", null, false)
+            ]);
+
+        var importer = new StalkerCatalogImporter(temp.Database, portal);
+        await importer.ImportAsync(new StalkerImportRequest("Stalker"), CancellationToken.None);
+
+        var names = new List<string>();
+        await foreach (var channel in new SqliteChannelQuery(temp.Database).StreamAsync(
+                           new ChannelFilter(null, null, null, 100), CancellationToken.None))
+        {
+            names.Add(channel.Name);
+        }
+
+        Assert.Equal(new[] { "Zulu", "Alfa", "Miami" }, names);
+    }
+
+    [Fact]
     public async Task Importer_ResolvesRelativePortalLogos()
     {
         using var temp = await TempDatabase.CreateAsync();

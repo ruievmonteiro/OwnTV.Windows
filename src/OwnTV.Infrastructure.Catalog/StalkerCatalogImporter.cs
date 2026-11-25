@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using OwnTV.Core.Ports;
@@ -41,15 +42,17 @@ public sealed class StalkerCatalogImporter(
             .ConfigureAwait(false);
 
         var skipped = 0;
-        foreach (var channel in channels)
+        for (var index = 0; index < channels.Count; index++)
         {
+            var channel = channels[index];
             if (!session.Add(new CatalogChannelDraft(
                     BuildNativeId(channel),
                     channel.Name,
                     channel.CategoryName ?? string.Empty,
                     "stalker:" + channel.Id + "\n" + channel.Cmd,
                     ResolveLogoUrl(channel.LogoUrl, _source.PortalUrl),
-                    channel.IsRadio)))
+                    channel.IsRadio,
+                    index.ToString("D10", CultureInfo.InvariantCulture))))
             {
                 skipped++;
             }

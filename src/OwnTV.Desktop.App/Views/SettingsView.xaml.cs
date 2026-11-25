@@ -1677,7 +1677,7 @@ public partial class SettingsView : UserControl
                 SetStatus(T.Get("Settings.Epg.Refreshing", value.Completed, value.Total)));
             var now = DateTimeOffset.UtcNow;
             var result = await Task.Run(
-                () => _services.RefreshEpgAsync(row.Id, now, now.AddDays(2), progress, CancellationToken.None),
+                () => _services.RefreshEpgAsync(row.Id, now, null, progress, CancellationToken.None),
                 CancellationToken.None);
             await LoadEpgSourcesAsync();
             await LoadInfoAsync();

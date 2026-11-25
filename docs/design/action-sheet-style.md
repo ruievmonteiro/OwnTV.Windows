@@ -137,7 +137,8 @@ Referência: `mockups/epg-channel-source-menu.svg`; implementação:
   `SheetScrollViewer` em `App.xaml`. Track `#FFFFFF` @18 %, thumb
   `#52DBC8`, espessura `5.4 px`, `rx=2.7`, sem setas — mesma receita da
   barra horizontal `barra-scroll-keep-watching` da home, rodada 90°.
-  Só aparece quando `ScrollableHeight > 0`.
+  Só aparece quando `ScrollableHeight > 0`. Na home, `RecentList` usa
+  `VirtualizingPanel.ScrollUnit=Pixel` e cada notch da roda desloca um cartão.
 - Deslocação com roda do rato: `PreviewMouseWheel` marca o evento como
   tratado, define um alvo (36 px por notch) e um `DispatcherTimer` a 16 ms
   aproxima `VerticalOffset` do alvo com fator `0.28` (ease-out). Arrastar

@@ -4,6 +4,7 @@
         xmlns:local="clr-namespace:OwnTV.Desktop.App.Views"
         xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization"
         Title="OwnTV"
+        Icon="/Resources/Brand/owntv_icon.ico"
         Background="{StaticResource AppBackgroundBrush}"
         WindowStyle="None"
         ResizeMode="NoResize"
@@ -378,13 +379,13 @@
                     </Button.Template>
                 </Button>
 
-                <!-- Home: hero 96,54 1824x595.1 and keep-watching block. -->
-                <Canvas x:Name="HomePanel" Canvas.Left="0" Canvas.Top="0"
+                <!-- Home: hero 0,54 1920x595.1 and keep-watching block. -->
+                <Canvas x:Name="HomePanel" Canvas.Left="0" Canvas.Top="0" Panel.ZIndex="-1"
                         Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
                         Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}">
-                    <Rectangle Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
+                    <Rectangle Canvas.Left="0"
                                Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
-                               Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}"
+                               Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
                                Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.551019}">
                         <Rectangle.Fill>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
@@ -394,9 +395,9 @@
                             </LinearGradientBrush>
                         </Rectangle.Fill>
                     </Rectangle>
-                    <Rectangle Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
+                    <Rectangle Canvas.Left="0"
                                Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
-                               Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}"
+                               Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
                                Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.551019}">
                         <Rectangle.Fill>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -418,16 +419,6 @@
                             </RadialGradientBrush>
                         </Ellipse.Fill>
                     </Ellipse>
-                    <Ellipse Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.765781}"
-                             Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.180463}"
-                             Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.163125}"
-                             Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.29}"
-                             Stroke="#2B4A45" StrokeThickness="1" />
-                    <Ellipse Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.788281}"
-                             Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.220185}"
-                             Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.118125}"
-                             Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.21}"
-                             Stroke="#1B3732" StrokeThickness="1" />
                     <Image x:Name="HeroLogo"
                            Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.790938}"
                            Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.225463}"
@@ -543,6 +534,7 @@
                              Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.9375}"
                              Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.185185}"
                              Background="Transparent" BorderThickness="0"
+                             ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel"
                              ScrollViewer.HorizontalScrollBarVisibility="Auto"
                              ScrollViewer.VerticalScrollBarVisibility="Disabled"
                              PreviewMouseWheel="OnRecentMouseWheel"
@@ -707,6 +699,20 @@
                     </Border>
                 </Grid>
 
+                <Grid x:Name="LivePanel" Visibility="Collapsed"
+                      Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
+                      Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
+                      Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}"
+                      Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}">
+                    <Border CornerRadius="11.85" BorderBrush="#0FFFFFFF" BorderThickness="0.74">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#0C1215" Offset="0" />
+                                <GradientStop Color="#080D10" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                </Grid>
                 <Grid x:Name="GuidePanel" Visibility="Collapsed"
                       Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
                       Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"

@@ -14,7 +14,8 @@ public sealed record CatalogChannelDraft(
     string CategoryName,
     string StreamUrl,
     string? LogoUrl,
-    bool IsRadio);
+    bool IsRadio,
+    string? SortKey = null);
 
 /// <summary>
 /// Write side of the catalog. The importer owns parsing; this type owns SQL,

@@ -41,7 +41,7 @@ public static class StalkerUris
     public static string BuildEpgUri(
         string portalUrl,
         string channelId,
-        string period,
+        string? period,
         string? token = null) =>
         BuildLoadUri(portalUrl, "itv", "get_epg_info",
             ("channel_id", channelId), ("period", period), ("token", token));
@@ -49,13 +49,14 @@ public static class StalkerUris
     /// <summary>
     /// Requests the whole guide in one call. Stalker's <c>period</c> is a number of hours;
     /// the response is keyed by channel id. Classic portals ignore <c>channel_id</c> here.
+    /// When <paramref name="hours"/> is null, the period is omitted so the portal decides.
     /// </summary>
     public static string BuildBulkEpgUri(
         string portalUrl,
-        int hours,
+        int? hours,
         string? token = null) =>
         BuildLoadUri(portalUrl, "itv", "get_epg_info",
-            ("period", hours.ToString(CultureInfo.InvariantCulture)), ("token", token));
+            ("period", hours?.ToString(CultureInfo.InvariantCulture)), ("token", token));
 
     public static string BuildStreamUri(string portalUrl, string cmd) =>
         BuildLoadUri(portalUrl, "itv", "create_link", ("cmd", cmd));

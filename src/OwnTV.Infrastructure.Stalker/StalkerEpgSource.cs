@@ -31,11 +31,11 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
     public static string BuildUri(
         string portalUrl,
         string channelId,
-        string period,
+        string? period,
         string? token = null) =>
         StalkerUris.BuildEpgUri(portalUrl, channelId, period, token);
 
-    public static string[] PeriodsFor(DateTimeOffset fromUtc, DateTimeOffset toUtc)
+    public static string[] PeriodsFor(DateTimeOffset fromUtc, DateTimeOffset? toUtc)
     {
         var today = DateTimeOffset.UtcNow.Date;
         var periods = new List<string>(3);
@@ -46,7 +46,7 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
 
         periods.Add("today");
         // An exclusive end at tomorrow's midnight does not need tomorrow's data.
-        if (toUtc.UtcDateTime > today.AddDays(1))
+        if (toUtc is null || toUtc.Value.UtcDateTime > today.AddDays(1))
         {
             periods.Add("tomorrow");
         }
@@ -122,9 +122,11 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
 
         // One numeric period per channel: portals that honour it return the exact window
         // instead of the today/tomorrow pair, halving the number of fallback requests.
-        var hours = (int)Math.Clamp(
-            Math.Ceiling((request.ToUtc - request.FromUtc).TotalHours), 1, 720);
-        var period = hours.ToString(CultureInfo.InvariantCulture);
+        // When no horizon is requested, omit period and let the portal decide.
+        var period = request.ToUtc is { } toUtc
+            ? ((int)Math.Clamp(Math.Ceiling((toUtc - request.FromUtc).TotalHours), 1, 720))
+                .ToString(CultureInfo.InvariantCulture)
+            : null;
         var jobs = request.ChannelKeys.Select(key => (Key: key, Period: period)).ToArray();
 
         var bodies = new string?[jobs.Length];
@@ -190,8 +192,9 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
         IProgress<EpgFetchProgress>? progress,
         CancellationToken ct)
     {
-        var hours = (int)Math.Clamp(
-            Math.Ceiling((request.ToUtc - request.FromUtc).TotalHours), 1, 720);
+        int? hours = request.ToUtc is { } toUtc
+            ? (int)Math.Clamp(Math.Ceiling((toUtc - request.FromUtc).TotalHours), 1, 720)
+            : null;
         progress?.Report(new EpgFetchProgress(0, 1));
         try
         {
@@ -227,7 +230,7 @@ public sealed class StalkerEpgSource : IEpgSource, IDisposable
             var canonical = reverseMap.GetValueOrDefault(programme.ChannelKey, programme.ChannelKey);
             if (!wanted.Contains(canonical) ||
                 programme.EndUtc <= request.FromUtc ||
-                programme.StartUtc >= request.ToUtc)
+                (request.ToUtc is { } toUtc && programme.StartUtc >= toUtc))
             {
                 continue;
             }

@@ -7,7 +7,7 @@ namespace OwnTV.Infrastructure.Storage;
 public sealed class SqliteEpgStore(StorageDatabase database) : IEpgStore
 {
     private const string LastUpdatedKey = "epg.lastUpdatedMs";
-    private const long RetentionMs = 30L * 24 * 60 * 60 * 1000;
+    private const long RetentionMs = 7L * 24 * 60 * 60 * 1000;
 
     private readonly StorageDatabase _database = database;
 

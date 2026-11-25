@@ -101,8 +101,7 @@ public sealed partial class ChannelChoiceWindow : Window
                          .OrderBy(group => group.Key, StringComparer.CurrentCultureIgnoreCase))
             {
                 CreateBranch(categories, category.Key, category.Count(), depth: 1, out var channels);
-                foreach (var channel in category
-                             .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+                foreach (var channel in category)
                 {
                     AddChannelRow(channels, channel);
                 }

@@ -6,11 +6,12 @@ namespace OwnTV.Core.Ports;
 /// Window and channels requested from an external EPG provider.
 /// <paramref name="ChannelIdMap"/> maps Stalker numeric channel ids to the EPG keys
 /// stored in the catalog; it is needed because bulk EPG data is keyed by portal id.
+/// A null <paramref name="ToUtc"/> requests no upper horizon, letting the provider decide.
 /// </summary>
 public sealed record EpgRequest(
     IReadOnlyList<string> ChannelKeys,
     DateTimeOffset FromUtc,
-    DateTimeOffset ToUtc,
+    DateTimeOffset? ToUtc,
     IReadOnlyDictionary<string, string>? ChannelIdMap = null);
 
 /// <summary>Programmes fetched in one EPG refresh.</summary>

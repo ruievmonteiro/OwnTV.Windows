@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _clockTimer;
     private readonly DispatcherTimer _searchTimer;
     private readonly GuideView _guideView;
+    private readonly LiveView _liveView;
     private readonly SettingsView _settingsView;
     private readonly PlayerView _playerView;
     private readonly List<HomeHero> _heroes = [];
@@ -53,6 +54,9 @@ public partial class MainWindow : Window
 
         _guideView = new GuideView(services);
         GuidePanel.Children.Add(_guideView);
+        _liveView = new LiveView();
+        LivePanel.Children.Add(_liveView);
+        _liveView.ChannelRequested += OnLiveChannelRequested;
         _settingsView = new SettingsView(services);
         SettingsPanel.Children.Add(_settingsView);
         _playerView = new PlayerView(services);
@@ -260,9 +264,8 @@ public partial class MainWindow : Window
         _view = view;
         ShellViewbox.Visibility = Visibility.Visible;
         HomePanel.Visibility = view == ShellView.Home ? Visibility.Visible : Visibility.Collapsed;
-        CatalogPanel.Visibility = view is ShellView.Live or ShellView.Search
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        CatalogPanel.Visibility = view == ShellView.Search ? Visibility.Visible : Visibility.Collapsed;
+        LivePanel.Visibility = view == ShellView.Live ? Visibility.Visible : Visibility.Collapsed;
         GuidePanel.Visibility = view == ShellView.Guide ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanel.Visibility = view == ShellView.Settings ? Visibility.Visible : Visibility.Collapsed;
 
@@ -272,7 +275,7 @@ public partial class MainWindow : Window
         SetActive(NavGuide, view == ShellView.Guide);
         SetActive(NavMore, view == ShellView.Settings);
 
-        if (view is ShellView.Search or ShellView.Live)
+        if (view == ShellView.Search)
         {
             Dispatcher.BeginInvoke(new Action(() => SearchBox.Focus()));
         }
@@ -296,6 +299,9 @@ public partial class MainWindow : Window
     private void OnNavigateHome(object sender, RoutedEventArgs e) => Navigate(ShellView.Home);
 
     private void OnNavigateLive(object sender, RoutedEventArgs e) => Navigate(ShellView.Live);
+
+    private void OnLiveChannelRequested(object? sender, Channel channel) =>
+        _ = OpenChannelAsync(channel, GetCategory(channel));
 
     private void OnNavigateSearch(object sender, RoutedEventArgs e) => Navigate(ShellView.Search);
 
@@ -467,6 +473,7 @@ public partial class MainWindow : Window
             stopwatch.Stop();
 
             CatalogTree.ItemsSource = providers;
+            _liveView.SetProviders(providers);
             _channels = channels;
             _channelsByKey = channels.ToDictionary(node => WatchKey(node.Channel), StringComparer.Ordinal);
             CountText.Text = T.Get("Main.ChannelsCount", count);
@@ -936,13 +943,35 @@ public partial class MainWindow : Window
     private void OnRecentMouseWheel(object sender, MouseWheelEventArgs e)
     {
         var scroll = FindVisualChild<ScrollViewer>(RecentList);
-        if (scroll is null)
+        if (scroll is null || e.Delta == 0)
         {
             return;
         }
 
-        scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset - e.Delta);
+        // Each notch moves exactly one card; pixel scroll units keep the offset in pixels.
+        var step = RecentCardStep();
+        var direction = e.Delta < 0 ? 1 : -1;
+        var target = scroll.HorizontalOffset + direction * step;
+        scroll.ScrollToHorizontalOffset(Math.Clamp(target, 0, scroll.ScrollableWidth));
         e.Handled = true;
+    }
+
+    private double RecentCardStep()
+    {
+        var panel = FindVisualChild<VirtualizingStackPanel>(RecentList);
+        if (panel is not null)
+        {
+            foreach (var child in panel.Children)
+            {
+                if (child is ListBoxItem item && item.DesiredSize.Width > 0)
+                {
+                    return item.DesiredSize.Width;
+                }
+            }
+        }
+
+        // Card width (0.119792) plus its right margin (0.00625) in MainWindow.xaml.
+        return _shellMetrics.Width * 0.126042;
     }
 
     private void OnRecentKeyDown(object sender, KeyEventArgs e)

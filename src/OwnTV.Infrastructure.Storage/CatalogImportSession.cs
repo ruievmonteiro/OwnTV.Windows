@@ -96,7 +96,7 @@ public sealed class CatalogImportSession : IDisposable
         parameters["$native"].Value = draft.NativeId;
         parameters["$name"].Value = draft.Name;
         parameters["$search"].Value = CatalogText.Fold(draft.Name);
-        parameters["$sort"].Value = CatalogText.Fold(draft.Name);
+        parameters["$sort"].Value = draft.SortKey ?? CatalogText.Fold(draft.Name);
         parameters["$category"].Value = categoryId;
         parameters["$url"].Value = draft.StreamUrl;
         parameters["$logo"].Value = (object?)draft.LogoUrl ?? DBNull.Value;

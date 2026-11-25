@@ -314,7 +314,7 @@ public sealed class AppServices : IAsyncDisposable
                 try
                 {
                     var now = DateTimeOffset.UtcNow;
-                    await RefreshEpgAsync(source.Id, now, now.AddDays(2), ct: ct).ConfigureAwait(false);
+                    await RefreshEpgAsync(source.Id, now, null, ct: ct).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -331,7 +331,7 @@ public sealed class AppServices : IAsyncDisposable
     public async Task<EpgRefreshResult> RefreshEpgAsync(
         long sourceId,
         DateTimeOffset fromUtc,
-        DateTimeOffset toUtc,
+        DateTimeOffset? toUtc,
         IProgress<EpgFetchProgress>? progress = null,
         CancellationToken ct = default)
     {
@@ -533,7 +533,16 @@ public sealed class AppServices : IAsyncDisposable
 
         if (string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase))
         {
-            var result = await ImportStalkerChannelsAsync(source.Name, ct).ConfigureAwait(false);
+            var options = await OptionsForEpgSourceAsync(source, ct).ConfigureAwait(false);
+            if (!options.IsConfigured)
+            {
+                throw new InvalidOperationException(T.Get("Error.StalkerImportPortal"));
+            }
+
+            using var portal = new StalkerPortalSource(options);
+            var result = await new StalkerCatalogImporter(Database, portal)
+                .ImportAsync(new StalkerImportRequest(source.Name), ct)
+                .ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
             return result;
         }

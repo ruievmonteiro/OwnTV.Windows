@@ -125,7 +125,8 @@ public partial class App : WpfApplication
 
     /// <summary>
     /// Headless switches used to seed and measure the catalog without clicking:
-    /// <c>--seed-synthetic [count]</c>, <c>--stats</c>, <c>--query-bench</c>.
+    /// <c>--seed-synthetic [count]</c>, <c>--stats</c>, <c>--query-bench</c>,
+    /// <c>--reimport-stalker</c>.
     /// </summary>
     private static int RunCli(AppServices services, string[] args)
     {
@@ -148,6 +149,37 @@ public partial class App : WpfApplication
                 var counts = services.Stats.GetCountsAsync(CancellationToken.None).GetAwaiter().GetResult();
                 Console.WriteLine($"sources={counts.Sources} categories={counts.Categories} channels={counts.Channels}");
                 return 0;
+            }
+
+            case "--reimport-stalker":
+            {
+                var sources = services.Sources
+                    .ListAsync(CancellationToken.None).GetAwaiter().GetResult()
+                    .Where(source => string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                if (sources.Length == 0)
+                {
+                    Console.WriteLine("no stalker sources");
+                    return 1;
+                }
+
+                var failed = false;
+                foreach (var source in sources)
+                {
+                    try
+                    {
+                        var result = services.ResyncSourceAsync(source.Id).GetAwaiter().GetResult();
+                        Console.WriteLine(
+                            $"reimported={source.Name} channels={result.Channels} categories={result.Categories} elapsedMs={result.Duration.TotalMilliseconds:0}");
+                    }
+                    catch (Exception ex)
+                    {
+                        failed = true;
+                        Console.WriteLine($"failed={source.Name} error={ex.Message}");
+                    }
+                }
+
+                return failed ? 1 : 0;
             }
 
             case "--query-bench":
