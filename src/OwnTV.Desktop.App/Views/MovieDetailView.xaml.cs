@@ -1,0 +1,176 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using OwnTV.Application.Vod;
+using OwnTV.Core.Domain;
+using OwnTV.Desktop.App.Localization;
+using UserControl = System.Windows.Controls.UserControl;
+
+namespace OwnTV.Desktop.App.Views;
+
+/// <summary>Detail page for one movie or series, mirroring the mobile MoviePage.</summary>
+public sealed partial class MovieDetailView : UserControl
+{
+    private readonly AppServices _services;
+    private readonly VodTitle _title;
+    private readonly Func<VodTitle, VodEpisode?, long, Task> _play;
+    private readonly Func<VodTitle, Task> _trailer;
+    private readonly Func<VodTitle, bool, Task> _favoriteChanged;
+    private readonly Func<VodTitle, Task> _download;
+    private readonly Func<VodTitle, Task> _metadata;
+    private readonly Action _close;
+    private readonly Action _back;
+    private readonly Action<VodTitle> _more;
+    private bool _favorite;
+
+    private static TranslationSource T => TranslationSource.Instance;
+
+    public MovieDetailView(
+        AppServices services,
+        VodTitle title,
+        Func<VodTitle, VodEpisode?, long, Task> play,
+        Func<VodTitle, Task> trailer,
+        Func<VodTitle, bool, Task> favoriteChanged,
+        Func<VodTitle, Task> download,
+        Func<VodTitle, Task> metadata,
+        Action close,
+        Action back,
+        Action<VodTitle> more)
+    {
+        _services = services;
+        _title = title;
+        _play = play;
+        _trailer = trailer;
+        _favoriteChanged = favoriteChanged;
+        _download = download;
+        _metadata = metadata;
+        _close = close;
+        _back = back;
+        _more = more;
+        InitializeComponent();
+
+        VodArtwork.SetUrl(BackdropImage, title.BackdropUrl);
+        KickerText.Text = string.Format(
+            CultureInfo.CurrentCulture,
+            "{0} · {1}",
+            T.Get(title.Kind == VodKind.Movie ? "Movies.Title" : "Series.Title"),
+            title.CategoryName);
+        TitleText.Text = title.Name;
+        MetaText.Text = BuildMeta(title);
+        PlotText.Text = string.IsNullOrWhiteSpace(title.Plot) ? T.Get("Movies.NoPlot") : title.Plot;
+
+        TrailerButton.Visibility = Visibility.Visible;
+        _ = LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _favorite = await _services.VodLibrary.IsFavoriteAsync(_title.Key);
+        UpdateFavoriteButton();
+
+        var progress = await _services.VodLibraryStore.GetProgressAsync(_services.VodLibrary.ProfileId, _title.Key.Value);
+        if (progress is { DurationMs: > 0 } && progress.PositionMs < progress.DurationMs * 0.95)
+        {
+            ResumeButton.Content = string.Format(
+                CultureInfo.CurrentCulture,
+                "{0} · {1}",
+                T.Get("Movies.Resume"),
+                TimeSpan.FromMilliseconds(progress.PositionMs).ToString(@"mm\:ss"));
+        }
+        else
+        {
+            ResumeButton.Content = T.Get("Movies.StartOver");
+        }
+
+        var metadata = await _services.VodLibraryStore.GetMetadataAsync(_title.Key.Value);
+        var cast = VodCard.ParseCast(metadata?.CastJson);
+        if (cast.Count > 0)
+        {
+            CastTitle.Visibility = Visibility.Visible;
+            CastText.Visibility = Visibility.Visible;
+            CastTitle.Text = T.Get("Movies.Cast");
+            CastText.Text = string.Join(", ", cast);
+        }
+
+        if (_title.Kind == VodKind.Series)
+        {
+            var episodes = await _services.VodLibrary.ListEpisodesAsync(_title.Key);
+            EpisodeItems.ItemsSource = episodes;
+            EpisodeTitle.Visibility = episodes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            EpisodeItems.Visibility = episodes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            EpisodeTitle.Text = T.Get("Movies.Episodes");
+        }
+
+        var more = await _services.VodLibrary.MoreInCategoryAsync(_title, _title.Key);
+        MoreItems.ItemsSource = more.Select(item => new VodCard(item, false, null)).ToArray();
+        MoreTitle.Text = string.Format(CultureInfo.CurrentCulture, T.Get("Movies.MoreIn"), _title.CategoryName);
+        MoreTitle.Visibility = more.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static string BuildMeta(VodTitle title)
+    {
+        var parts = new List<string>();
+        if (title.Year is { } year)
+        {
+            parts.Add(year.ToString(CultureInfo.CurrentCulture));
+        }
+
+        var genres = VodCard.ParseGenres(title.GenresJson);
+        if (genres.Count > 0)
+        {
+            parts.Add(string.Join(", ", genres.Take(3)));
+        }
+
+        if (title.DurationSecs is { } seconds && seconds > 0)
+        {
+            parts.Add(TimeSpan.FromSeconds(seconds).ToString(@"mm\:ss"));
+        }
+
+        if (title.Rating is { } rating && rating > 0)
+        {
+            parts.Add("★ " + rating.ToString("0.0", CultureInfo.CurrentCulture));
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private void UpdateFavoriteButton()
+    {
+        FavoriteButton.Content = T.Get(_favorite ? "Movies.RemoveFavorite" : "Movies.Favorite");
+    }
+
+    private async void OnPlay(object sender, RoutedEventArgs e) => await _play(_title, null, -1);
+
+    private async void OnResume(object sender, RoutedEventArgs e) => await _play(_title, null, 0);
+
+    private async void OnTrailer(object sender, RoutedEventArgs e) => await _trailer(_title);
+
+    private async void OnFavorite(object sender, RoutedEventArgs e)
+    {
+        _favorite = !_favorite;
+        UpdateFavoriteButton();
+        await _favoriteChanged(_title, _favorite);
+    }
+
+    private async void OnDownload(object sender, RoutedEventArgs e) => await _download(_title);
+
+    private async void OnMetadata(object sender, RoutedEventArgs e) => await _metadata(_title);
+
+    private void OnBack(object sender, RoutedEventArgs e) => _back();
+
+    private void OnMoreClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is VodCard card)
+        {
+            _more(card.Title);
+        }
+    }
+
+    private async void OnEpisodeClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is VodEpisode episode)
+        {
+            await _play(_title, episode, 0);
+        }
+    }
+}

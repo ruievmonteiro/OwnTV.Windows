@@ -195,6 +195,120 @@ internal static class Migrations
                SET epg_source_id = (SELECT MIN(id) FROM sources WHERE kind = 'stalker')
              WHERE epg_source_id = 0
                AND EXISTS (SELECT 1 FROM sources WHERE kind = 'stalker');
+            """),
+
+        new(
+            9,
+            "vod: movies, series, episodes, resume, favourites and downloads",
+            """
+            CREATE TABLE vod_titles (
+                source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+                native_id TEXT NOT NULL,
+                kind INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                name_search TEXT NOT NULL,
+                sort_key TEXT NOT NULL,
+                category_name TEXT NOT NULL,
+                stream_url TEXT NOT NULL,
+                poster_url TEXT,
+                backdrop_url TEXT,
+                year INTEGER,
+                rating REAL,
+                duration_secs INTEGER,
+                plot TEXT,
+                genres_json TEXT,
+                added_at_ms INTEGER NOT NULL DEFAULT 0,
+                provider_name TEXT NOT NULL DEFAULT '',
+                PRIMARY KEY (source_id, native_id)
+            ) WITHOUT ROWID;
+
+            CREATE INDEX ix_vod_titles_list ON vod_titles(kind, category_name, sort_key, source_id, native_id);
+            CREATE INDEX ix_vod_titles_search ON vod_titles(kind, name_search);
+            CREATE INDEX ix_vod_titles_source ON vod_titles(source_id);
+
+            CREATE TABLE vod_episodes (
+                source_id INTEGER NOT NULL,
+                series_native_id TEXT NOT NULL,
+                native_id TEXT NOT NULL,
+                season_number INTEGER NOT NULL DEFAULT 0,
+                episode_number INTEGER NOT NULL DEFAULT 0,
+                name TEXT NOT NULL,
+                name_search TEXT NOT NULL,
+                stream_url TEXT NOT NULL,
+                still_url TEXT,
+                plot TEXT,
+                duration_secs INTEGER,
+                air_date TEXT,
+                sort_key TEXT NOT NULL,
+                PRIMARY KEY (source_id, series_native_id, native_id)
+            ) WITHOUT ROWID;
+
+            CREATE INDEX ix_vod_episodes_series ON vod_episodes(source_id, series_native_id, season_number, episode_number);
+
+            CREATE TABLE vod_favorites (
+                profile_id INTEGER NOT NULL,
+                kind INTEGER NOT NULL,
+                item_key TEXT NOT NULL,
+                added_at_ms INTEGER NOT NULL,
+                PRIMARY KEY (profile_id, item_key)
+            ) WITHOUT ROWID;
+
+            CREATE TABLE vod_history (
+                profile_id INTEGER NOT NULL,
+                kind INTEGER NOT NULL,
+                item_key TEXT NOT NULL,
+                watched_at_ms INTEGER NOT NULL,
+                PRIMARY KEY (profile_id, item_key)
+            ) WITHOUT ROWID;
+
+            CREATE INDEX ix_vod_history_recent ON vod_history(profile_id, watched_at_ms DESC);
+
+            CREATE TABLE vod_hidden (
+                profile_id INTEGER NOT NULL,
+                item_key TEXT NOT NULL,
+                PRIMARY KEY (profile_id, item_key)
+            ) WITHOUT ROWID;
+
+            CREATE TABLE vod_progress (
+                profile_id INTEGER NOT NULL,
+                item_key TEXT NOT NULL,
+                position_ms INTEGER NOT NULL,
+                duration_ms INTEGER NOT NULL,
+                updated_at_ms INTEGER NOT NULL,
+                PRIMARY KEY (profile_id, item_key)
+            ) WITHOUT ROWID;
+
+            CREATE TABLE vod_metadata (
+                item_key TEXT PRIMARY KEY,
+                tmdb_id TEXT,
+                title_art_url TEXT,
+                backdrop_url TEXT,
+                overview TEXT,
+                genres_json TEXT,
+                cast_json TEXT,
+                trailer_key TEXT,
+                rating REAL,
+                year INTEGER,
+                fetched_at_ms INTEGER NOT NULL DEFAULT 0
+            ) WITHOUT ROWID;
+
+            CREATE TABLE vod_downloads (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                item_key TEXT NOT NULL,
+                title TEXT NOT NULL,
+                url TEXT NOT NULL,
+                target_path TEXT NOT NULL,
+                state INTEGER NOT NULL DEFAULT 0,
+                error TEXT,
+                bytes_done INTEGER NOT NULL DEFAULT 0,
+                bytes_total INTEGER,
+                added_at_ms INTEGER NOT NULL
+            );
+
+            CREATE TABLE vod_locked_categories (
+                category_name TEXT PRIMARY KEY,
+                locked INTEGER NOT NULL DEFAULT 1
+            ) WITHOUT ROWID;
             """)
     ];
 }

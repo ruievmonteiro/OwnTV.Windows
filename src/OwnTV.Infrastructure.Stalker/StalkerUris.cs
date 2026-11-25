@@ -61,6 +61,22 @@ public static class StalkerUris
     public static string BuildStreamUri(string portalUrl, string cmd) =>
         BuildLoadUri(portalUrl, "itv", "create_link", ("cmd", cmd));
 
+    public static string BuildVodCategoriesUri(string portalUrl, bool series) =>
+        BuildLoadUri(portalUrl, VodType(series), series ? "get_series_categories" : "get_categories");
+
+    public static string BuildVodListUri(string portalUrl, bool series, string categoryId) =>
+        BuildLoadUri(portalUrl, VodType(series), series ? "get_series" : "get_vod",
+            ("category_id", categoryId));
+
+    public static string BuildVodInfoUri(string portalUrl, bool series, string id) =>
+        BuildLoadUri(portalUrl, VodType(series), series ? "get_series_info" : "get_vod_info",
+            (series ? "series_id" : "vod_id", id));
+
+    public static string BuildVodStreamUri(string portalUrl, bool series, string cmd) =>
+        BuildLoadUri(portalUrl, VodType(series), "create_link", ("cmd", cmd));
+
+    private static string VodType(bool series) => series ? "series" : "vod";
+
     private static string BuildLoadUri(
         string portalUrl,
         string type,

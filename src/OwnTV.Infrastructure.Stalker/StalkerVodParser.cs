@@ -1,0 +1,360 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using OwnTV.Core.Domain;
+
+namespace OwnTV.Infrastructure.Stalker;
+
+/// <summary>
+/// Tolerant parser for Stalker VOD/series responses. Portals disagree on field names and
+/// on whether episodes are an array or a season-keyed object, so every accessor has fallbacks.
+/// </summary>
+public static class StalkerVodParser
+{
+    public static IReadOnlyList<(string Id, string Title)> ParseCategories(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        using var document = JsonDocument.Parse(json);
+        var result = new List<(string, string)>();
+        foreach (var item in Items(Data(document.RootElement)))
+        {
+            var id = Text(item, "id", "category_id");
+            var title = Text(item, "title", "name", "category_name");
+            if (!string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(title))
+            {
+                result.Add((id.Trim(), title.Trim()));
+            }
+        }
+
+        return result;
+    }
+
+    public static IReadOnlyList<VodTitle> ParseList(
+        string json,
+        VodKind kind,
+        string category,
+        long sourceId,
+        string providerName,
+        string portalUrl)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        using var document = JsonDocument.Parse(json);
+        var series = kind == VodKind.Series;
+        var prefix = series ? "s:" : "m:";
+        var result = new List<VodTitle>();
+
+        foreach (var item in Items(Data(document.RootElement)))
+        {
+            var id = Text(item, "id", "vod_id", "series_id");
+            var name = Text(item, "name", "title");
+            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+
+            var added = Int64(item, "last_modified", "added", "created") ?? 0;
+            result.Add(new VodTitle(
+                new VodKey(sourceId, prefix + id.Trim()),
+                kind,
+                name.Trim(),
+                category,
+                "stalkervod:" + FallbackCmd(series, id.Trim(), string.Empty),
+                StalkerArt.ResolveUrl(Text(item, "poster", "poster_url", "cover", "img", "thumbnail"), portalUrl),
+                StalkerArt.ResolveUrl(Text(item, "backdrop", "background", "fanart"), portalUrl),
+                Int(item, "year"),
+                Double(item, "rating", "rating_imdb", "imdb_rating"),
+                Int(item, "length", "duration", "runtime"),
+                Text(item, "description", "plot", "overview"),
+                GenresJson(Text(item, "genre", "genres", "cat_genre")),
+                added > 10_000_000_000 ? added : added * 1000,
+                providerName));
+        }
+
+        return result;
+    }
+
+    /// <summary>Enriches one title from get_vod_info / get_series_info and returns its episodes.</summary>
+    public static (VodTitle Title, IReadOnlyList<VodEpisode> Episodes) ParseInfo(
+        string json,
+        VodTitle title,
+        string portalUrl)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return (title, []);
+        }
+
+        using var document = JsonDocument.Parse(json);
+        var data = Data(document.RootElement);
+        var info = Object(data, "info") ?? data;
+        var movieData = Object(info, "movie_data") ?? info;
+        var rawId = title.Key.NativeId[2..];
+        var series = title.Kind == VodKind.Series;
+
+        var poster = FirstUrl(
+            portalUrl,
+            Text(data, "movie_image", "poster", "cover", "image"),
+            Text(info, "movie_image", "poster", "cover", "image"),
+            Text(movieData, "movie_image", "poster", "cover", "image"));
+
+        var backdrop = FirstUrl(
+            portalUrl,
+            Text(data, "backdrop", "background", "fanart"),
+            Text(info, "backdrop", "background", "fanart"));
+
+        var enriched = title with
+        {
+            PosterUrl = poster ?? title.PosterUrl,
+            BackdropUrl = backdrop ?? title.BackdropUrl,
+            Name = Text(movieData, "name", "title") ?? Text(info, "name", "title") ?? title.Name,
+            Year = Int(movieData, "year") ?? Int(info, "year") ?? title.Year,
+            Rating = Double(movieData, "rating_imdb", "rating", "imdb_rating") ??
+                     Double(info, "rating_imdb", "rating", "imdb_rating") ?? title.Rating,
+            DurationSecs = Int(movieData, "length", "duration", "runtime") ??
+                           Int(info, "length", "duration", "runtime") ?? title.DurationSecs,
+            Plot = Text(movieData, "description", "plot", "overview") ??
+                   Text(info, "description", "plot", "overview") ?? title.Plot,
+            GenresJson = GenresJson(Text(movieData, "genre", "genres") ?? Text(info, "genre", "genres")) ?? title.GenresJson
+        };
+
+        var episodes = new List<VodEpisode>();
+        if (!series)
+        {
+            var file = string.Empty;
+            foreach (var video in Items(Object(data, "videos") ?? Object(info, "videos") ?? default))
+            {
+                file = Text(video, "file", "cmd", "link", "url") ?? file;
+            }
+
+            if (!string.IsNullOrWhiteSpace(file))
+            {
+                enriched = enriched with { StreamUrl = "stalkervod:" + CmdCandidates(false, rawId, file) };
+            }
+
+            return (enriched, episodes);
+        }
+
+        var episodeNodes = new List<(int Season, JsonElement Node)>();
+        var episodesNode = Object(data, "episodes") ?? Object(info, "episodes") ?? default;
+        if (episodesNode.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var node in episodesNode.EnumerateArray())
+            {
+                episodeNodes.Add((Int(node, "season", "season_number") ?? 1, node));
+            }
+        }
+        else if (episodesNode.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var property in episodesNode.EnumerateObject())
+            {
+                var season = int.TryParse(property.Name, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+                    ? parsed
+                    : 1;
+                if (property.Value.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var node in property.Value.EnumerateArray())
+                    {
+                        episodeNodes.Add((season, node));
+                    }
+                }
+            }
+        }
+
+        var order = 0;
+        foreach (var (season, node) in episodeNodes)
+        {
+            var file = Text(node, "file", "cmd", "link", "url");
+            if (string.IsNullOrWhiteSpace(file))
+            {
+                continue;
+            }
+
+            var episode = Int(node, "episode", "episode_number", "number") ?? ++order;
+            var episodeName = Text(node, "title", "name") ?? $"Episode {episode}";
+            var fingerprint = Convert.ToHexStringLower(
+                SHA256.HashData(Encoding.UTF8.GetBytes(file)).AsSpan(0, 6));
+            episodes.Add(new VodEpisode(
+                $"e:{rawId}:{season}:{episode}:{fingerprint}",
+                title.Key,
+                season,
+                episode,
+                episodeName,
+                "stalkervod:" + CmdCandidates(true, rawId, file),
+                StalkerArt.ResolveUrl(Text(node, "movie_image", "image", "still"), portalUrl),
+                Text(node, "plot", "description"),
+                Int(node, "length", "duration"),
+                Text(node, "air_date", "aired", "date")));
+        }
+
+        return (enriched, episodes);
+    }
+
+    /// <summary>Resolves a create_link response into a playable URL, trying every candidate cmd.</summary>
+    public static string? ResolveStream(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        var js = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("js", out var node) ? node : root;
+        var error = Text(js, "error");
+        var cmd = Text(js, "cmd", "link", "url");
+        if (string.IsNullOrWhiteSpace(cmd) ||
+            (!string.IsNullOrWhiteSpace(error) &&
+             !error.Equals("ok", StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        var index = cmd.IndexOf("ffmpeg ", StringComparison.OrdinalIgnoreCase);
+        return (index >= 0 ? cmd[(index + 7)..] : cmd).Trim();
+    }
+
+    private static JsonElement Data(JsonElement root)
+    {
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("js", out var js))
+        {
+            root = js;
+        }
+
+        return root.ValueKind == JsonValueKind.Object && root.TryGetProperty("data", out var data)
+            ? data
+            : root;
+    }
+
+    private static IEnumerable<JsonElement> Items(JsonElement node)
+    {
+        if (node.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in node.EnumerateArray())
+            {
+                yield return item;
+            }
+        }
+        else if (node.ValueKind == JsonValueKind.Object)
+        {
+            // Some portals return a map keyed by id instead of an array.
+            foreach (var property in node.EnumerateObject())
+            {
+                if (property.Value.ValueKind == JsonValueKind.Object)
+                {
+                    yield return property.Value;
+                }
+            }
+        }
+    }
+
+    private static JsonElement? Object(JsonElement node, string name) =>
+        node.ValueKind == JsonValueKind.Object && node.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.Object
+            ? value
+            : null;
+
+    private static string? Text(JsonElement node, params string[] names)
+    {
+        if (node.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        foreach (var name in names)
+        {
+            if (!node.TryGetProperty(name, out var value))
+            {
+                continue;
+            }
+
+            var text = value.ValueKind switch
+            {
+                JsonValueKind.String => value.GetString(),
+                JsonValueKind.Number => value.GetRawText(),
+                _ => null
+            };
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                return text.Trim();
+            }
+        }
+
+        return null;
+    }
+
+    private static int? Int(JsonElement node, params string[] names)
+    {
+        var text = Text(node, names);
+        return int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
+    }
+
+    private static long? Int64(JsonElement node, params string[] names)
+    {
+        var text = Text(node, names);
+        return long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
+    }
+
+    private static double? Double(JsonElement node, params string[] names)
+    {
+        var text = Text(node, names)?.Replace(',', '.');
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : null;
+    }
+
+    private static string? GenresJson(string? genres)
+    {
+        if (string.IsNullOrWhiteSpace(genres))
+        {
+            return null;
+        }
+
+        var values = genres.Split([';', '|', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return values.Length == 0
+            ? null
+            : JsonSerializer.Serialize(values);
+    }
+
+    private static string? FirstUrl(string portalUrl, params string?[] values)
+    {
+        foreach (var value in values)
+        {
+            var resolved = StalkerArt.ResolveUrl(value, portalUrl);
+            if (!string.IsNullOrWhiteSpace(resolved))
+            {
+                return resolved;
+            }
+        }
+
+        return null;
+    }
+
+    private static string FallbackCmd(bool series, string id, string file) =>
+        series
+            ? "series " + id + " " + file + " filename:none"
+            : "vod_id " + id + " filename:" + (string.IsNullOrWhiteSpace(file) ? "none" : file);
+
+    private static string CmdCandidates(bool series, string id, string file)
+    {
+        var candidates = new List<string>();
+        if (file.StartsWith("vod_id ", StringComparison.OrdinalIgnoreCase) ||
+            file.StartsWith("series ", StringComparison.OrdinalIgnoreCase))
+        {
+            candidates.Add(file);
+        }
+        else
+        {
+            candidates.Add(file);
+            candidates.Add(FallbackCmd(series, id, System.IO.Path.GetFileName(file)));
+        }
+
+        return string.Join("\n", candidates);
+    }
+}

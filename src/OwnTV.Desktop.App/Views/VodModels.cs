@@ -1,0 +1,106 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Windows;
+using OwnTV.Core.Domain;
+using OwnTV.Application.Ports;
+using OwnTV.Application.Vod;
+
+namespace OwnTV.Desktop.App.Views;
+
+/// <summary>Handed to the shell to open the shared player for a movie or episode.</summary>
+public sealed record VodPlaybackRequest(
+    ResolvedPlayback Playback,
+    string Title,
+    string ItemKey,
+    long StartSeconds,
+    Action<VodPlaybackSnapshot> Progress,
+    Func<CancellationToken, Task<ResolvedPlayback>>? Refresh);
+
+/// <summary>Binding-friendly card for the Movies/Series grid and list.</summary>
+public sealed class VodCard
+{
+    public VodCard(VodTitle title, bool favorite, VodProgress? progress)
+    {
+        Title = title;
+        var ratio = progress is { DurationMs: > 0 } && progress.PositionMs < progress.DurationMs * 0.95
+            ? (double)progress.PositionMs / progress.DurationMs
+            : 0;
+        Progress = Math.Clamp(ratio * 100, 0, 100);
+        ProgressVisible = Progress > 0.5 ? Visibility.Visible : Visibility.Collapsed;
+        RatingText = title.Rating is { } rating && rating > 0
+            ? rating.ToString("0.0", CultureInfo.CurrentCulture)
+            : string.Empty;
+        RatingVisible = string.IsNullOrEmpty(RatingText) ? Visibility.Collapsed : Visibility.Visible;
+        FavoriteVisible = favorite ? Visibility.Visible : Visibility.Collapsed;
+        Meta = BuildMeta(title);
+    }
+
+    public VodTitle Title { get; }
+    public string Name => Title.Name;
+    public string? PosterUrl => Title.PosterUrl;
+    public string Category => Title.CategoryName;
+    public string Meta { get; }
+    public double Progress { get; }
+    public Visibility ProgressVisible { get; }
+    public string RatingText { get; }
+    public Visibility RatingVisible { get; }
+    public Visibility FavoriteVisible { get; }
+
+    private static string BuildMeta(VodTitle title)
+    {
+        var parts = new List<string>();
+        if (title.Year is { } year)
+        {
+            parts.Add(year.ToString(CultureInfo.CurrentCulture));
+        }
+
+        if (title.DurationSecs is { } seconds && seconds > 0)
+        {
+            parts.Add(TimeSpan.FromSeconds(seconds).ToString(@"mm\:ss"));
+        }
+
+        var genres = ParseGenres(title.GenresJson);
+        if (genres.Count > 0)
+        {
+            parts.Add(string.Join(" · ", genres.Take(2)));
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    public static IReadOnlyList<string> ParseGenres(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        try
+        {
+            var values = JsonSerializer.Deserialize<string[]>(json);
+            return values is null ? [] : values.Where(v => !string.IsNullOrWhiteSpace(v)).ToArray();
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    public static IReadOnlyList<string> ParseCast(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        try
+        {
+            var values = JsonSerializer.Deserialize<string[]>(json);
+            return values is null ? [] : values.Where(v => !string.IsNullOrWhiteSpace(v)).ToArray();
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+}

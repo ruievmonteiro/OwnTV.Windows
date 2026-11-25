@@ -1,0 +1,247 @@
+using OwnTV.Core.Domain;
+using OwnTV.Core.Ports;
+
+namespace OwnTV.Application.Vod;
+
+public sealed record VodLibrarySnapshot(
+    IReadOnlyList<VodTitle> Titles,
+    IReadOnlyList<VodCategoryInfo> Categories,
+    IReadOnlySet<string> Favorites,
+    IReadOnlyDictionary<string, VodProgress> Progress,
+    int Total,
+    bool HasPin,
+    IReadOnlySet<string> UnlockedCategories);
+
+/// <summary>
+/// Application-level library state: merges catalog rows with per-profile state,
+/// applies the category PIN gate and caches TMDB metadata onto the displayed titles.
+/// </summary>
+public sealed class VodLibraryService(
+    IVodQuery query,
+    IVodLibraryStore store,
+    ITmdbVodClient? tmdb = null)
+{
+    private readonly IVodQuery _query = query;
+    private readonly IVodLibraryStore _store = store;
+    private readonly ITmdbVodClient? _tmdb = tmdb;
+    private readonly HashSet<string> _unlocked = new(StringComparer.Ordinal);
+    private long _profileId = 1;
+    private bool _loaded;
+
+    public long ProfileId
+    {
+        get => _profileId;
+        set
+        {
+            _profileId = Math.Max(1, value);
+            _unlocked.Clear();
+            _loaded = false;
+        }
+    }
+
+    public bool HasPin => !string.IsNullOrEmpty(_pin);
+    private string? _pin;
+
+    public async Task EnsureLoadedAsync(CancellationToken ct = default)
+    {
+        if (_loaded)
+        {
+            return;
+        }
+
+        _pin = await _store.GetSettingAsync("pin", ct).ConfigureAwait(false);
+        _loaded = true;
+    }
+
+    public async Task<VodLibrarySnapshot> LoadAsync(
+        VodKind kind,
+        string category,
+        string search,
+        VodSort sort,
+        CancellationToken ct = default)
+    {
+        await EnsureLoadedAsync(ct).ConfigureAwait(false);
+
+        var filter = new VodFilter(
+            kind,
+            category,
+            search,
+            sort,
+            _profileId,
+            0,
+            240,
+            _unlocked);
+        var titles = await _query.ListAsync(filter, ct).ConfigureAwait(false);
+        var categories = await _query.ListCategoriesAsync(kind, ct).ConfigureAwait(false);
+        var favorites = await _store.ListFavoritesAsync(_profileId, kind, ct).ConfigureAwait(false);
+        var progress = await _store.ListProgressAsync(_profileId, ct).ConfigureAwait(false);
+
+        var merged = new List<VodTitle>(titles.Count);
+        foreach (var title in titles)
+        {
+            var metadata = await _store.GetMetadataAsync(title.Key.Value, ct).ConfigureAwait(false);
+            merged.Add(ApplyMetadata(title, metadata));
+        }
+
+        var total = await _query.CountAsync(
+            kind,
+            category,
+            search,
+            ct).ConfigureAwait(false);
+
+        return new VodLibrarySnapshot(
+            merged,
+            categories,
+            favorites,
+            progress,
+            total,
+            HasPin,
+            _unlocked);
+    }
+
+    public async Task<VodTitle?> GetAsync(VodKey key, CancellationToken ct = default)
+    {
+        var title = await _query.GetAsync(key, ct).ConfigureAwait(false);
+        if (title is null)
+        {
+            return null;
+        }
+
+        return ApplyMetadata(title, await _store.GetMetadataAsync(key.Value, ct).ConfigureAwait(false));
+    }
+
+    public async Task<IReadOnlyList<VodTitle>> MoreInCategoryAsync(
+        VodTitle title,
+        VodKey exclude,
+        CancellationToken ct = default)
+    {
+        var filter = new VodFilter(title.Kind, title.CategoryName, string.Empty, VodSort.Name, _profileId, 0, 60, _unlocked);
+        var titles = await _query.ListAsync(filter, ct).ConfigureAwait(false);
+        var result = new List<VodTitle>();
+        foreach (var item in titles)
+        {
+            if (item.Key == exclude || result.Count >= 8)
+            {
+                continue;
+            }
+
+            result.Add(ApplyMetadata(item, await _store.GetMetadataAsync(item.Key.Value, ct).ConfigureAwait(false)));
+        }
+
+        return result;
+    }
+
+    public Task<IReadOnlyList<VodEpisode>> ListEpisodesAsync(VodKey seriesKey, CancellationToken ct = default) =>
+        _query.ListEpisodesAsync(seriesKey, ct);
+
+    public async Task<bool> IsFavoriteAsync(VodKey key, CancellationToken ct = default)
+    {
+        var favorites = await _store.ListFavoritesAsync(_profileId, key.Kind(), ct).ConfigureAwait(false);
+        return favorites.Contains(key.Value);
+    }
+
+    public Task SetFavoriteAsync(VodTitle title, bool favorite, CancellationToken ct = default) =>
+        _store.SetFavoriteAsync(_profileId, title.Kind, title.Key.Value, favorite, ct);
+
+    public Task SetHiddenAsync(VodTitle title, bool hidden, CancellationToken ct = default) =>
+        _store.SetHiddenAsync(_profileId, title.Key.Value, hidden, ct);
+
+    public Task RecordHistoryAsync(VodTitle title, CancellationToken ct = default) =>
+        _store.RecordHistoryAsync(_profileId, title.Kind, title.Key.Value, ct);
+
+    public async Task<long> GetResumeSecondsAsync(string itemKey, CancellationToken ct = default)
+    {
+        var progress = await _store.GetProgressAsync(_profileId, itemKey, ct).ConfigureAwait(false);
+        return progress is null || progress.DurationMs <= 0 || progress.PositionMs < 10_000
+            ? 0
+            : progress.PositionMs / 1000;
+    }
+
+    public Task SaveProgressAsync(string itemKey, long positionMs, long durationMs, CancellationToken ct = default)
+    {
+        if (durationMs <= 0 || positionMs < 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        return _store.SaveProgressAsync(
+            new VodProgress(_profileId, itemKey, positionMs, durationMs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()),
+            ct);
+    }
+
+    public Task ClearProgressAsync(string itemKey, CancellationToken ct = default) =>
+        _store.ClearProgressAsync(_profileId, itemKey, ct);
+
+    public Task<IReadOnlyList<string>> ListHistoryAsync(VodKind kind, CancellationToken ct = default) =>
+        _store.ListHistoryAsync(_profileId, kind, 100, ct);
+
+    public Task SetCategoryLockedAsync(string category, bool locked, CancellationToken ct = default) =>
+        _store.SetCategoryLockedAsync(category, locked, ct);
+
+    public Task<IReadOnlySet<string>> ListLockedCategoriesAsync(CancellationToken ct = default) =>
+        _store.ListLockedCategoriesAsync(ct);
+
+    public async Task<bool> SetPinAsync(string? pin, CancellationToken ct = default)
+    {
+        await _store.SetSettingAsync("pin", string.IsNullOrWhiteSpace(pin) ? null : pin.Trim(), ct).ConfigureAwait(false);
+        _pin = string.IsNullOrWhiteSpace(pin) ? null : pin.Trim();
+        _unlocked.Clear();
+        return HasPin;
+    }
+
+    public bool TryUnlock(string category, string pin)
+    {
+        if (!HasPin || !string.Equals(pin, _pin, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        _unlocked.Add(category);
+        return true;
+    }
+
+    public void Unlock(string category) => _unlocked.Add(category);
+
+    public bool IsUnlocked(string category) => !HasPin || _unlocked.Contains(category);
+
+    public async Task RefreshMetadataAsync(VodTitle title, CancellationToken ct = default)
+    {
+        if (_tmdb is null)
+        {
+            return;
+        }
+
+        var result = await _tmdb.FindAsync(title.Name, title.Year, title.Kind, ct).ConfigureAwait(false);
+        if (result is null)
+        {
+            return;
+        }
+
+        await _store.SaveMetadataAsync(result with { ItemKey = title.Key.Value }, ct).ConfigureAwait(false);
+    }
+
+    private static VodTitle ApplyMetadata(VodTitle title, VodMetadata? metadata)
+    {
+        if (metadata is null)
+        {
+            return title;
+        }
+
+        return title with
+        {
+            PosterUrl = metadata.TitleArtUrl ?? title.PosterUrl,
+            BackdropUrl = metadata.BackdropUrl ?? title.BackdropUrl,
+            Plot = metadata.Overview ?? title.Plot,
+            GenresJson = metadata.GenresJson ?? title.GenresJson,
+            Rating = metadata.Rating ?? title.Rating,
+            Year = metadata.Year ?? title.Year
+        };
+    }
+}
+
+internal static class VodKeyExtensions
+{
+    internal static VodKind Kind(this VodKey key) => key.NativeId.StartsWith("s:", StringComparison.Ordinal)
+        ? VodKind.Series
+        : VodKind.Movie;
+}

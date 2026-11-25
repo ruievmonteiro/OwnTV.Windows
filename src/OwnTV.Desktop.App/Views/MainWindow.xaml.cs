@@ -30,6 +30,8 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _searchTimer;
     private readonly GuideView _guideView;
     private readonly LiveView _liveView;
+    private readonly MoviesView _moviesView;
+    private readonly MoviesView _seriesView;
     private readonly SettingsView _settingsView;
     private readonly PlayerView _playerView;
     private readonly List<HomeHero> _heroes = [];
@@ -57,6 +59,14 @@ public partial class MainWindow : Window
         _liveView = new LiveView();
         LivePanel.Children.Add(_liveView);
         _liveView.ChannelRequested += OnLiveChannelRequested;
+        _moviesView = new MoviesView(services, VodKind.Movie);
+        MoviesPanel.Children.Add(_moviesView);
+        _moviesView.PlaybackRequested += OnVodPlaybackRequested;
+        _moviesView.StatusMessage += OnVodStatus;
+        _seriesView = new MoviesView(services, VodKind.Series);
+        SeriesPanel.Children.Add(_seriesView);
+        _seriesView.PlaybackRequested += OnVodPlaybackRequested;
+        _seriesView.StatusMessage += OnVodStatus;
         _settingsView = new SettingsView(services);
         SettingsPanel.Children.Add(_settingsView);
         _playerView = new PlayerView(services);
@@ -249,6 +259,8 @@ public partial class MainWindow : Window
         Live,
         Search,
         Guide,
+        Movies,
+        Series,
         Settings
     }
 
@@ -267,12 +279,17 @@ public partial class MainWindow : Window
         CatalogPanel.Visibility = view == ShellView.Search ? Visibility.Visible : Visibility.Collapsed;
         LivePanel.Visibility = view == ShellView.Live ? Visibility.Visible : Visibility.Collapsed;
         GuidePanel.Visibility = view == ShellView.Guide ? Visibility.Visible : Visibility.Collapsed;
+        MoviesPanel.Visibility = view == ShellView.Movies ? Visibility.Visible : Visibility.Collapsed;
+        SeriesPanel.Visibility = view == ShellView.Series ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanel.Visibility = view == ShellView.Settings ? Visibility.Visible : Visibility.Collapsed;
 
         SetActive(NavSearch, view == ShellView.Search);
         SetActive(NavHome, view == ShellView.Home);
         SetActive(NavLive, view == ShellView.Live);
         SetActive(NavGuide, view == ShellView.Guide);
+        SetActive(NavMovies, view == ShellView.Movies);
+        SetActive(NavSeries, view == ShellView.Series);
+        SetActive(NavDownloads, view == ShellView.Movies && _moviesView.HasDownloads);
         SetActive(NavMore, view == ShellView.Settings);
 
         if (view == ShellView.Search)
@@ -283,6 +300,16 @@ public partial class MainWindow : Window
         if (view == ShellView.Guide)
         {
             _ = _guideView.RefreshAsync();
+        }
+
+        if (view == ShellView.Movies)
+        {
+            _ = _moviesView.RefreshAsync();
+        }
+
+        if (view == ShellView.Series)
+        {
+            _ = _seriesView.RefreshAsync();
         }
 
         if (view == ShellView.Settings)
@@ -308,6 +335,45 @@ public partial class MainWindow : Window
     private void OnNavigateGuide(object sender, RoutedEventArgs e) => Navigate(ShellView.Guide);
 
     private void OnNavigateMore(object sender, RoutedEventArgs e) => Navigate(ShellView.Settings);
+
+    private void OnNavigateMovies(object sender, RoutedEventArgs e) => Navigate(ShellView.Movies);
+
+    private void OnNavigateSeries(object sender, RoutedEventArgs e) => Navigate(ShellView.Series);
+
+    private void OnNavigateDownloads(object sender, RoutedEventArgs e)
+    {
+        Navigate(ShellView.Movies);
+        _moviesView.ShowDownloads();
+        SetActive(NavDownloads, true);
+    }
+
+    private void OnVodStatus(object? sender, string message) => StatusText.Text = message;
+
+    private async void OnVodPlaybackRequested(object? sender, VodPlaybackRequest request)
+    {
+        try
+        {
+            if (!_playerView.IsActive)
+            {
+                _returnView = _view;
+            }
+
+            ShellViewbox.Visibility = Visibility.Collapsed;
+            ProgressToast.Visibility = Visibility.Collapsed;
+            await _playerView.PlayVodAsync(
+                request.Playback,
+                request.Title,
+                request.ItemKey,
+                request.StartSeconds,
+                request.Progress,
+                request.Refresh);
+        }
+        catch (Exception ex)
+        {
+            ShellViewbox.Visibility = Visibility.Visible;
+            StatusText.Text = T.Get("Common.Error", ex.Message);
+        }
+    }
 
     private void OnProfileClick(object sender, RoutedEventArgs e)
     {

@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Reflection;
 using OwnTV.Application.Ports;
+using OwnTV.Application.Vod;
 using OwnTV.Backup.Own;
 using OwnTV.Core.Ports;
 using OwnTV.Core.Domain;
@@ -88,6 +89,23 @@ public sealed class AppServices : IAsyncDisposable
         StalkerImporter = new StalkerCatalogImporter(database, StalkerPortal);
         PlaybackResolver = CreatePlaybackResolver(epgSettings);
 
+        VodQuery = new SqliteVodQuery(database);
+        VodWriter = new SqliteVodWriter(database);
+        VodLibraryStore = new SqliteVodLibraryStore(database);
+        VodDownloadStore = new SqliteVodDownloadStore(database);
+        StalkerVod = new StalkerVodSource(StalkerEpgOptions.From(epgSettings));
+        StalkerVodImporter = new StalkerVodImporter(database, StalkerVod);
+        M3uVodImporter = new M3uVodImporter(database);
+        TmdbVod = new TmdbVodClient(VodLibraryStore);
+        VodLibrary = new VodLibraryService(VodQuery, VodLibraryStore, TmdbVod);
+        VodPlaybackResolver = new VodPlaybackUrlResolver(StalkerVod, StalkerVod.PortalUrl);
+
+        var downloadRoot = Path.Combine(
+            Path.GetDirectoryName(Database.Path) ?? AppContext.BaseDirectory,
+            "downloads");
+        VodDownload = new VodDownloadService(VodDownloadStore, downloadRoot);
+        VodDownload.InitializeAsync().GetAwaiter().GetResult();
+
         DeviceIdentity = new SqliteDeviceIdentity(database);
         SyncSettingsStore = new SqliteSyncSettings(database);
         SourceFilterStore = new SqliteSourceFilterStore(database);
@@ -153,6 +171,18 @@ public sealed class AppServices : IAsyncDisposable
     public IStalkerPortalSource StalkerPortal { get; private set; }
     public IStalkerCatalogImporter StalkerImporter { get; private set; }
     public IPlaybackUrlResolver PlaybackResolver { get; private set; }
+
+    public IVodQuery VodQuery { get; }
+    public IVodWriter VodWriter { get; }
+    public IVodLibraryStore VodLibraryStore { get; }
+    public IVodDownloadStore VodDownloadStore { get; }
+    public IVodImporter StalkerVodImporter { get; private set; }
+    public IVodImporter M3uVodImporter { get; }
+    public IStalkerVodSource StalkerVod { get; private set; }
+    public ITmdbVodClient TmdbVod { get; }
+    public VodLibraryService VodLibrary { get; }
+    public VodDownloadService VodDownload { get; }
+    public IVodPlaybackResolver VodPlaybackResolver { get; private set; }
 
     public IUpdateSettingsStore UpdateSettingsStore { get; }
     public UpdateSettings UpdateSettings { get; private set; }
@@ -481,6 +511,12 @@ public sealed class AppServices : IAsyncDisposable
         StalkerImporter = new StalkerCatalogImporter(Database, next);
         (PlaybackResolver as IDisposable)?.Dispose();
         PlaybackResolver = CreatePlaybackResolver(settings);
+
+        StalkerVod?.Dispose();
+        var nextVod = new StalkerVodSource(StalkerEpgOptions.From(settings));
+        StalkerVod = nextVod;
+        StalkerVodImporter = new StalkerVodImporter(Database, nextVod);
+        VodPlaybackResolver = new VodPlaybackUrlResolver(nextVod, nextVod.PortalUrl);
         previous?.Dispose();
     }
 
@@ -614,6 +650,37 @@ public sealed class AppServices : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
+    public async Task<VodImportResult> ImportStalkerVodAsync(
+        VodKind kind,
+        string sourceName,
+        IProgress<PlaylistImportProgress>? progress = null,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
+        var settings = await EpgSettingsStore.LoadAsync(ct).ConfigureAwait(false);
+        if (!StalkerEpgOptions.From(settings).IsConfigured)
+        {
+            throw new InvalidOperationException(T.Get("Error.StalkerImportPortal"));
+        }
+
+        return await StalkerVodImporter
+            .ImportAsync(new VodImportRequest(sourceName, kind, true, progress), ct)
+            .ConfigureAwait(false);
+    }
+
+    public Task<VodImportResult> ImportM3uVodAsync(
+        string sourceName,
+        Stream content,
+        IProgress<PlaylistImportProgress>? progress = null,
+        CancellationToken ct = default)
+    {
+        var request = new VodImportRequest(sourceName, VodKind.Movie, true, progress) with
+        {
+            Content = content
+        };
+        return M3uVodImporter.ImportAsync(request, ct);
+    }
+
     public async Task<BackupFormat> ProbeBackupAsync(string path, CancellationToken ct = default)
     {
         var (stream, format) = await OpenBackupAsync(path, ct).ConfigureAwait(false);
@@ -731,6 +798,8 @@ public sealed class AppServices : IAsyncDisposable
         await Discovery.DisposeAsync().ConfigureAwait(false);
         await SyncServer.DisposeAsync().ConfigureAwait(false);
         _stalkerPortal?.Dispose();
+        StalkerVod?.Dispose();
+        await VodDownload.DisposeAsync().ConfigureAwait(false);
         (PlaybackResolver as IDisposable)?.Dispose();
         _playlistClient.Dispose();
         _updateSource.Dispose();

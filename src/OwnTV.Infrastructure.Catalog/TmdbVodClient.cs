@@ -1,0 +1,160 @@
+using System.Globalization;
+using System.Text.Json;
+using OwnTV.Core.Domain;
+using OwnTV.Core.Ports;
+
+namespace OwnTV.Infrastructure.Catalog;
+
+/// <summary>
+/// Optional TMDB enrichment. Disabled when no API key is stored in Settings → VOD.
+/// Failures are deliberately soft: the local catalog always remains usable.
+/// </summary>
+public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = null) : ITmdbVodClient
+{
+    private const string Base = "https://api.themoviedb.org/3";
+    private const string Images = "https://image.tmdb.org/t/p";
+    private readonly IVodLibraryStore _store = store;
+    private readonly HttpClient _http = http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+
+    public async Task<VodMetadata?> FindAsync(
+        string title,
+        int? year,
+        VodKind kind,
+        CancellationToken ct = default)
+    {
+        var key = await _store.GetSettingAsync("tmdbKey", ct).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return null;
+        }
+
+        try
+        {
+            var searchUrl = string.Concat(
+                Base,
+                kind == VodKind.Series ? "/search/tv?api_key=" : "/search/movie?api_key=",
+                Uri.EscapeDataString(key),
+                "&query=", Uri.EscapeDataString(title),
+                year is null ? string.Empty : "&year=" + year.Value.ToString(CultureInfo.InvariantCulture));
+            using var search = JsonDocument.Parse(await _http.GetStringAsync(searchUrl, ct).ConfigureAwait(false));
+            var results = search.RootElement.TryGetProperty("results", out var array) &&
+                          array.ValueKind == JsonValueKind.Array
+                ? array.EnumerateArray().FirstOrDefault()
+                : default;
+            if (results.ValueKind != JsonValueKind.Object ||
+                !results.TryGetProperty("id", out var idElement))
+            {
+                return null;
+            }
+
+            var id = idElement.GetRawText().Trim('"');
+            var detailUrl = string.Concat(
+                Base,
+                kind == VodKind.Series ? "/tv/" : "/movie/",
+                Uri.EscapeDataString(id),
+                "?api_key=", Uri.EscapeDataString(key),
+                "&append_to_response=videos,credits");
+            using var detail = JsonDocument.Parse(await _http.GetStringAsync(detailUrl, ct).ConfigureAwait(false));
+            var root = detail.RootElement;
+
+            return new VodMetadata(
+                string.Empty,
+                id,
+                Image(ImagePath(root, "poster_path"), "w500"),
+                Image(ImagePath(root, "backdrop_path"), "original"),
+                Text(root, "overview"),
+                Genres(root),
+                Cast(root),
+                Trailer(root),
+                Double(root, "vote_average"),
+                Year(root, kind),
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    private static string? ImagePath(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static string? Image(string? path, string size) =>
+        string.IsNullOrWhiteSpace(path) ? null : string.Concat(Images, "/", size, path);
+
+    private static string? Text(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static double? Double(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.Number &&
+        value.TryGetDouble(out var number) &&
+        number > 0
+            ? number
+            : null;
+
+    private static int? Year(JsonElement root, VodKind kind)
+    {
+        var field = kind == VodKind.Series ? "first_air_date" : "release_date";
+        var value = Text(root, field);
+        return value is { Length: >= 4 } && int.TryParse(value.AsSpan(0, 4), NumberStyles.Integer, CultureInfo.InvariantCulture, out var year)
+            ? year
+            : null;
+    }
+
+    private static string? Genres(JsonElement root)
+    {
+        if (!root.TryGetProperty("genres", out var values) || values.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var names = values.EnumerateArray()
+            .Select(item => Text(item, "name"))
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .ToArray();
+        return names.Length == 0 ? null : JsonSerializer.Serialize(names);
+    }
+
+    private static string? Cast(JsonElement root)
+    {
+        if (!root.TryGetProperty("credits", out var credits) ||
+            !credits.TryGetProperty("cast", out var values) ||
+            values.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var names = values.EnumerateArray()
+            .Select(item => Text(item, "name"))
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Take(12)
+            .ToArray();
+        return names.Length == 0 ? null : JsonSerializer.Serialize(names);
+    }
+
+    private static string? Trailer(JsonElement root)
+    {
+        if (!root.TryGetProperty("videos", out var videos) ||
+            !videos.TryGetProperty("results", out var values) ||
+            values.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        foreach (var item in values.EnumerateArray())
+        {
+            if (string.Equals(Text(item, "type"), "Trailer", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(Text(item, "site"), "YouTube", StringComparison.OrdinalIgnoreCase))
+            {
+                return Text(item, "key");
+            }
+        }
+
+        return null;
+    }
+}

@@ -13,3 +13,9 @@ public interface IPlaybackUrlResolver
 {
     Task<ResolvedPlayback> ResolveAsync(Channel channel, CancellationToken ct = default);
 }
+
+/// <summary>Resolves VOD stream references (plain URLs pass through).</summary>
+public interface IVodPlaybackResolver
+{
+    Task<ResolvedPlayback> ResolveAsync(string streamUrl, CancellationToken ct = default);
+}

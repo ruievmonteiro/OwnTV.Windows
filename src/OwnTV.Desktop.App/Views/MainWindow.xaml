@@ -318,21 +318,24 @@
                         Content="{x:Static local:OwnTVIcons.Guide}"
                         ToolTip="{Binding [Nav.Guide], Source={x:Static loc:TranslationSource.Instance}}"
                         AutomationProperties.Name="{Binding [Nav.Guide], Source={x:Static loc:TranslationSource.Instance}}" />
-                <Button Style="{StaticResource NavButtonSoon}"
+                <Button x:Name="NavMovies" Style="{StaticResource NavButton}" Click="OnNavigateMovies"
                         Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0131094}"
                         Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.522694}"
                         Content="{x:Static local:OwnTVIcons.Movies}"
-                        ToolTip="{Binding [Nav.Movies], Source={x:Static loc:TranslationSource.Instance}}" />
-                <Button Style="{StaticResource NavButtonSoon}"
+                        ToolTip="{Binding [Nav.Movies], Source={x:Static loc:TranslationSource.Instance}}"
+                        AutomationProperties.Name="{Binding [Nav.Movies], Source={x:Static loc:TranslationSource.Instance}}" />
+                <Button x:Name="NavSeries" Style="{StaticResource NavButton}" Click="OnNavigateSeries"
                         Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0131094}"
                         Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.572796}"
                         Content="{x:Static local:OwnTVIcons.Series}"
-                        ToolTip="{Binding [Nav.Series], Source={x:Static loc:TranslationSource.Instance}}" />
-                <Button Style="{StaticResource NavButtonSoon}"
+                        ToolTip="{Binding [Nav.Series], Source={x:Static loc:TranslationSource.Instance}}"
+                        AutomationProperties.Name="{Binding [Nav.Series], Source={x:Static loc:TranslationSource.Instance}}" />
+                <Button x:Name="NavDownloads" Style="{StaticResource NavButton}" Click="OnNavigateDownloads"
                         Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0131094}"
                         Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.621963}"
                         Content="{x:Static local:OwnTVIcons.Downloads}"
-                        ToolTip="{Binding [Nav.Downloads], Source={x:Static loc:TranslationSource.Instance}}" />
+                        ToolTip="{Binding [Nav.Downloads], Source={x:Static loc:TranslationSource.Instance}}"
+                        AutomationProperties.Name="{Binding [Nav.Downloads], Source={x:Static loc:TranslationSource.Instance}}" />
                 <Button x:Name="NavMore" Style="{StaticResource NavButton}" Click="OnNavigateMore"
                         Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0131094}"
                         Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.668352}"
@@ -714,6 +717,16 @@
                     </Border>
                 </Grid>
                 <Grid x:Name="GuidePanel" Visibility="Collapsed"
+                      Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
+                      Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
+                      Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}"
+                      Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}" />
+                <Grid x:Name="MoviesPanel" Visibility="Collapsed"
+                      Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
+                      Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
+                      Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}"
+                      Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}" />
+                <Grid x:Name="SeriesPanel" Visibility="Collapsed"
                       Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
                       Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
                       Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}"

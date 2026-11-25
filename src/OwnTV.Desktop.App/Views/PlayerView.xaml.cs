@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using OwnTV.Application;
 using OwnTV.Application.Ports;
+using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Interop;
@@ -87,6 +88,11 @@ public partial class PlayerView : UserControl
     private bool _needsFresh;
     private bool _muted;
     private bool _subtitles = true;
+    private bool _vodMode;
+    private string? _vodItemKey;
+    private long _vodStartSeconds;
+    private Action<VodPlaybackSnapshot>? _vodProgress;
+    private long _lastVodReportMs;
     private bool _favorite;
     private string _aspect = "fit";
     private double _videoWidth;
@@ -139,12 +145,33 @@ public partial class PlayerView : UserControl
 
     private static TranslationSource T => TranslationSource.Instance;
 
-    public async Task PlayAsync(
+    public Task PlayAsync(
         ResolvedPlayback playback,
         string title,
         string? logoUrl,
         Channel? channel,
-        Func<CancellationToken, Task<ResolvedPlayback>>? refresh)
+        Func<CancellationToken, Task<ResolvedPlayback>>? refresh) =>
+        PlayCoreAsync(playback, title, logoUrl, channel, refresh, null, 0, null);
+
+    /// <summary>Opens a movie/episode at its saved position and reports progress back to the library.</summary>
+    public Task PlayVodAsync(
+        ResolvedPlayback playback,
+        string title,
+        string itemKey,
+        long startSeconds,
+        Action<VodPlaybackSnapshot> progress,
+        Func<CancellationToken, Task<ResolvedPlayback>>? refresh = null) =>
+        PlayCoreAsync(playback, title, null, null, refresh, itemKey, startSeconds, progress);
+
+    private async Task PlayCoreAsync(
+        ResolvedPlayback playback,
+        string title,
+        string? logoUrl,
+        Channel? channel,
+        Func<CancellationToken, Task<ResolvedPlayback>>? refresh,
+        string? vodItemKey,
+        long vodStartSeconds,
+        Action<VodPlaybackSnapshot>? vodProgress)
     {
         _epgLoad?.Cancel();
         _epgLoad = new CancellationTokenSource();
@@ -154,6 +181,11 @@ public partial class PlayerView : UserControl
         _logoUrl = logoUrl;
         _channel = channel;
         _refresh = refresh;
+        _vodMode = vodItemKey is not null;
+        _vodItemKey = vodItemKey;
+        _vodStartSeconds = Math.Max(0, vodStartSeconds);
+        _vodProgress = vodProgress;
+        _lastVodReportMs = 0;
         _needsFresh = false;
         _stopped = false;
         _reportedError = null;
@@ -225,6 +257,12 @@ public partial class PlayerView : UserControl
 
     private async Task AutoReloadAsync()
     {
+        if (_vodMode)
+        {
+            ReportVodProgress(force: true);
+            return;
+        }
+
         if (_starting || !_active || !_started || _stopped || _userPaused)
         {
             return;
@@ -543,8 +581,9 @@ public partial class PlayerView : UserControl
                 _playback = await _refresh(CancellationToken.None);
             }
 
+            var start = _vodMode && _vodStartSeconds > 0 ? _vodStartSeconds : (long?)null;
             await _player.OpenAsync(
-                new PlaybackRequest(_playback.Url, _playback.UserAgent, _playback.Referer, null, _title),
+                new PlaybackRequest(_playback.Url, _playback.UserAgent, _playback.Referer, start, _title),
                 CancellationToken.None);
             _needsFresh = false;
             _started = true;
@@ -658,6 +697,10 @@ public partial class PlayerView : UserControl
 
             LiveBadge.Visibility = state.Duration <= TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
             UpdateTimeline();
+            if (_vodMode && state.Duration > TimeSpan.Zero)
+            {
+                ReportVodProgress(force: false);
+            }
 
             if (state.Error is not null)
             {
@@ -698,6 +741,25 @@ public partial class PlayerView : UserControl
             T.Get("Error.StreamMpv", error[MpvPlaybackError.MpvPrefix.Length..]),
         _ => error
     };
+
+    private void ReportVodProgress(bool force)
+    {
+        if (!_vodMode || _vodItemKey is null || _vodProgress is null)
+        {
+            return;
+        }
+
+        var positionMs = (long)Math.Max(0, _state.Position.TotalMilliseconds);
+        var durationMs = (long)Math.Max(0, _state.Duration.TotalMilliseconds);
+        var now = Environment.TickCount64;
+        if (!force && durationMs > 0 && positionMs - _lastVodReportMs < 2000)
+        {
+            return;
+        }
+
+        _lastVodReportMs = positionMs;
+        _vodProgress(new VodPlaybackSnapshot(positionMs, durationMs, _state.EndReached));
+    }
 
     private void UpdateTimeline()
     {
@@ -872,6 +934,7 @@ public partial class PlayerView : UserControl
 
     private void Back()
     {
+        ReportVodProgress(force: true);
         RestoreWindowMode();
         _epgLoad?.Cancel();
         _ = StopAsync();

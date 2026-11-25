@@ -487,4 +487,74 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Settings.Matches" xml:space="preserve"><value>{0} resultados</value></data>
   <data name="Settings.NoResults" xml:space="preserve"><value>Sem resultados para “{0}”</value></data>
   <data name="Settings.ChooseOption" xml:space="preserve"><value>ESCOLHER OPÇÃO</value></data>
+  <data name="Common.Refresh" xml:space="preserve"><value>Atualizar</value></data>
+  <data name="Common.OK" xml:space="preserve"><value>OK</value></data>
+  <data name="Common.Back" xml:space="preserve"><value>Voltar</value></data>
+  <data name="Common.Delete" xml:space="preserve"><value>Eliminar</value></data>
+  <data name="Movies.Title" xml:space="preserve"><value>Filmes</value></data>
+  <data name="Series.Title" xml:space="preserve"><value>Séries</value></data>
+  <data name="Movies.LibraryHint" xml:space="preserve"><value>Biblioteca local · importada de fontes M3U/Stalker</value></data>
+  <data name="Movies.SearchToolTip" xml:space="preserve"><value>Pesquisar títulos</value></data>
+  <data name="Movies.Play" xml:space="preserve"><value>Reproduzir</value></data>
+  <data name="Movies.Trailer" xml:space="preserve"><value>Trailer</value></data>
+  <data name="Movies.Favorite" xml:space="preserve"><value>Favorito</value></data>
+  <data name="Movies.RemoveFavorite" xml:space="preserve"><value>Remover favorito</value></data>
+  <data name="Movies.Download" xml:space="preserve"><value>Descarregar</value></data>
+  <data name="Movies.MarkWatched" xml:space="preserve"><value>Marcar como visto</value></data>
+  <data name="Movies.Hide" xml:space="preserve"><value>Ocultar</value></data>
+  <data name="Movies.LockCategory" xml:space="preserve"><value>Bloquear categoria</value></data>
+  <data name="Movies.RefreshMetadata" xml:space="preserve"><value>Atualizar metadados</value></data>
+  <data name="Movies.Categories" xml:space="preserve"><value>Categorias</value></data>
+  <data name="Movies.Downloads" xml:space="preserve"><value>Descargas</value></data>
+  <data name="Movies.Import" xml:space="preserve"><value>Importar M3U</value></data>
+  <data name="Movies.SortProvider" xml:space="preserve"><value>Ordem do fornecedor</value></data>
+  <data name="Movies.SortName" xml:space="preserve"><value>Nome</value></data>
+  <data name="Movies.SortRating" xml:space="preserve"><value>Avaliação</value></data>
+  <data name="Movies.SortAdded" xml:space="preserve"><value>Adicionados</value></data>
+  <data name="Movies.Grid" xml:space="preserve"><value>Grelha</value></data>
+  <data name="Movies.List" xml:space="preserve"><value>Lista</value></data>
+  <data name="Movies.All" xml:space="preserve"><value>Todos</value></data>
+  <data name="Movies.Favorites" xml:space="preserve"><value>Favoritos</value></data>
+  <data name="Movies.History" xml:space="preserve"><value>Histórico</value></data>
+  <data name="Movies.Count" xml:space="preserve"><value>{0} títulos</value></data>
+  <data name="Movies.Empty" xml:space="preserve"><value>Ainda não há títulos. Importe uma playlist M3U ou sincronize o Stalker.</value></data>
+  <data name="Movies.NoResults" xml:space="preserve"><value>Nenhum título corresponde à pesquisa.</value></data>
+  <data name="Movies.LoadFailed" xml:space="preserve"><value>Não foi possível carregar a biblioteca.</value></data>
+  <data name="Movies.PinTitle" xml:space="preserve"><value>Categoria bloqueada</value></data>
+  <data name="Movies.PinHint" xml:space="preserve"><value>Introduza o PIN para abrir {0}.</value></data>
+  <data name="Movies.PinWrong" xml:space="preserve"><value>PIN incorreto.</value></data>
+  <data name="Movies.FavoriteOn" xml:space="preserve"><value>Adicionado aos favoritos.</value></data>
+  <data name="Movies.FavoriteOff" xml:space="preserve"><value>Removido dos favoritos.</value></data>
+  <data name="Movies.MarkedWatched" xml:space="preserve"><value>Marcado como visto.</value></data>
+  <data name="Movies.Hidden" xml:space="preserve"><value>Título ocultado.</value></data>
+  <data name="Movies.Locked" xml:space="preserve"><value>Categoria bloqueada.</value></data>
+  <data name="Movies.Unlocked" xml:space="preserve"><value>Categoria desbloqueada.</value></data>
+  <data name="Movies.MetadataSearching" xml:space="preserve"><value>A procurar metadados…</value></data>
+  <data name="Movies.Imported" xml:space="preserve"><value>{0} títulos importados.</value></data>
+  <data name="Movies.StartOver" xml:space="preserve"><value>Começar do início</value></data>
+  <data name="Movies.Resume" xml:space="preserve"><value>Continuar</value></data>
+  <data name="Movies.NoPlot" xml:space="preserve"><value>Sinopse não disponível.</value></data>
+  <data name="Movies.Cast" xml:space="preserve"><value>Elenco</value></data>
+  <data name="Movies.Episodes" xml:space="preserve"><value>Episódios</value></data>
+  <data name="Movies.MoreIn" xml:space="preserve"><value>Mais em {0}</value></data>
+  <data name="Movies.NoTrailer" xml:space="preserve"><value>Trailer não disponível. Configure a chave TMDB nas definições.</value></data>
+  <data name="Movies.DownloadUnavailable" xml:space="preserve"><value>Este stream não pode ser descarregado diretamente.</value></data>
+  <data name="Movies.DownloadQueued" xml:space="preserve"><value>Download adicionado à fila.</value></data>
+  <data name="Movies.DownloadQueuedState" xml:space="preserve"><value>Na fila</value></data>
+  <data name="Movies.DownloadingState" xml:space="preserve"><value>A descarregar</value></data>
+  <data name="Movies.DownloadPausedState" xml:space="preserve"><value>Em pausa</value></data>
+  <data name="Movies.DownloadCompletedState" xml:space="preserve"><value>Concluído</value></data>
+  <data name="Movies.DownloadFailedState" xml:space="preserve"><value>Falhou</value></data>
+  <data name="Movies.ResumeDownload" xml:space="preserve"><value>Retomar</value></data>
+  <data name="Movies.PauseDownload" xml:space="preserve"><value>Pausar</value></data>
+  <data name="Movies.ImportStalker" xml:space="preserve"><value>Importar Stalker</value></data>
+  <data name="Movies.StalkerImporting" xml:space="preserve"><value>A importar catálogo do Stalker…</value></data>
+  <data name="Movies.StalkerImported" xml:space="preserve"><value>{0} títulos e {1} episódios importados do Stalker.</value></data>
+  <data name="Movies.PinSetup" xml:space="preserve"><value>PIN da biblioteca</value></data>
+  <data name="Movies.PinSetupHint" xml:space="preserve"><value>Introduza o PIN para proteger categorias. Deixe vazio para desativar.</value></data>
+  <data name="Movies.PinEnabled" xml:space="preserve"><value>PIN ativado.</value></data>
+  <data name="Movies.PinCleared" xml:space="preserve"><value>PIN removido.</value></data>
+  <data name="Movies.TmdbKey" xml:space="preserve"><value>Chave TMDB</value></data>
+  <data name="Movies.TmdbKeyHint" xml:space="preserve"><value>Chave opcional para cartazes, sinopses, elenco e trailers. Deixe vazio para desativar.</value></data>
+  <data name="Movies.TmdbSaved" xml:space="preserve"><value>Chave TMDB guardada.</value></data>
 </root>
