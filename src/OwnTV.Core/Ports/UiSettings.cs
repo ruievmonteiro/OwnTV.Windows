@@ -3,12 +3,12 @@ using OwnTV.Core.Domain;
 namespace OwnTV.Core.Ports;
 
 /// <summary>Desktop shell preferences that do not belong to the player overlay.</summary>
-public sealed record UiPreferences(int ScalePercent)
+public sealed record UiPreferences(int ScalePercent, bool HideGuideChannelsWithoutEpg = true)
 {
     public const int MinScalePercent = 80;
     public const int MaxScalePercent = 150;
 
-    public static UiPreferences Default { get; } = new(100);
+    public static UiPreferences Default { get; } = new(100, true);
 
     public double Scale => ScalePercent / 100d;
 }

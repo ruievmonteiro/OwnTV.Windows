@@ -12,8 +12,9 @@ public sealed class UiSettingsPersistenceTests
         var store = new SqliteUiSettings(temp.Database);
 
         Assert.Equal(UiPreferences.Default, await store.LoadAsync(CancellationToken.None));
+        Assert.True(UiPreferences.Default.HideGuideChannelsWithoutEpg);
 
-        var saved = new UiPreferences(125);
+        var saved = new UiPreferences(125, false);
         await store.SaveAsync(saved, CancellationToken.None);
 
         Assert.Equal(saved, await store.LoadAsync(CancellationToken.None));

@@ -1,0 +1,388 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <!--
+    OwnTV - EPG › selecao de fonte de um canal com varias variantes (proposta visual).
+    1 unidade = 1 px. Autocontido: sem fontes, imagens ou filtros externos.
+    Estilo replicado de mockups/settings-playlist-source-menu.svg
+    (docs/design/action-sheet-style.md). Sem alteracoes de codigo.
+  -->
+  <defs>
+    <linearGradient id="grad-folha" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#162024" />
+      <stop offset="1" stop-color="#10171B" />
+    </linearGradient>
+    <filter id="sombra-folha" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="18" stdDeviation="28" flood-color="#000000" flood-opacity="0.55" />
+    </filter>
+
+    <symbol id="ico-chevron-right" viewBox="0 0 24 24">
+      <path d="M9 5 L16 12 L9 19" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="ico-chevron-down" viewBox="0 0 24 24">
+      <path d="M5 9 L12 16 L19 9" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="ico-chevron-up" viewBox="0 0 24 24">
+      <path d="M5 15 L12 8 L19 15" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="ico-close" viewBox="0 0 24 24">
+      <path d="M5 5 L19 19 M19 5 L5 19" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" />
+    </symbol>
+    <symbol id="ico-search" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 L21 21" />
+      </g>
+    </symbol>
+    <symbol id="ico-home" viewBox="0 0 24 24">
+      <path d="M3 11 L12 3 L21 11 V21 H14.5 V14.5 H9.5 V21 H3 Z" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="ico-live" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2.5" y="4.5" width="19" height="15" rx="2.5" /><path d="M10 8.5 L16 12 L10 15.5 Z" />
+      </g>
+    </symbol>
+    <symbol id="ico-star" viewBox="0 0 24 24">
+      <path d="M12 2.5 L14.9 8.6 L21.5 9.4 L16.7 14 L18 20.5 L12 17.3 L6 20.5 L7.3 14 L2.5 9.4 L9.1 8.6 Z"
+            fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="ico-grid" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9.3 H21 M3 14.6 H21 M9 9.3 V20" />
+      </g>
+    </symbol>
+    <symbol id="ico-edit" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 20 H8 L20 8 L16 4 L4 16 Z M14 6 L18 10" />
+      </g>
+    </symbol>
+    <symbol id="ico-settings" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3.2" />
+        <path d="M12 2.5 V5.2 M12 18.8 V21.5 M2.5 12 H5.2 M18.8 12 H21.5 M5.3 5.3 L7.2 7.2 M16.8 16.8 L18.7 18.7 M18.7 5.3 L16.8 7.2 M7.2 16.8 L5.3 18.7" />
+      </g>
+    </symbol>
+    <symbol id="ico-profile" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8.5" r="3.8" />
+        <path d="M4.5 20.5 C4.5 16.4 7.9 14 12 14 C16.1 14 19.5 16.4 19.5 20.5" />
+      </g>
+    </symbol>
+  </defs>
+
+  <!-- Fundo: grelha EPG por tras do overlay. -->
+  <g id="fundo-frame">
+    <rect x="0" y="0" width="1920" height="1080" fill="#05080A" />
+    <g stroke="#2AFFFFFF" stroke-width="1" opacity="0.03">
+      <path d="M96 0 V1080 M384 0 V1080 M672 0 V1080 M960 0 V1080 M1248 0 V1080 M1536 0 V1080 M1824 0 V1080" />
+      <path d="M0 54 H1920 M0 338 H1920 M0 622 H1920 M0 906 H1920" />
+    </g>
+  </g>
+
+  <!-- Barra lateral: mesma referencia de tons do menu de acoes. -->
+  <g id="barra-lateral-navegacao">
+    <rect x="14" y="248" width="70" height="583" rx="35" fill="#121A1E" fill-opacity="0.94"
+          stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="1.35" />
+    <g id="marca-owntv">
+      <rect x="30.1" y="261.5" width="37.8" height="37.8" rx="5" fill="#52DBC8" opacity="0.85" />
+      <path d="M33.7 274.3 V266.5 L39 271.3 L44.3 266.5 V274.3" fill="none" stroke="#05080A" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" />
+      <text x="49" y="316" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif"
+            font-size="10.8" font-weight="700" letter-spacing="0.6" fill="#F1F5F3">OWNTV</text>
+    </g>
+    <g id="grupo-navegacao">
+      <use href="#ico-search" x="39.17" y="321.37" width="20.53" height="20.53" color="#A7B3AE" />
+      <use href="#ico-home" x="39.17" y="373.40" width="20.53" height="20.53" color="#A7B3AE" />
+      <use href="#ico-live" x="39.17" y="425.44" width="20.53" height="20.53" color="#A7B3AE" />
+      <g opacity="0.4">
+        <use href="#ico-star" x="39.17" y="477.47" width="20.53" height="20.53" color="#A7B3AE" />
+      </g>
+      <g id="botao-guia">
+        <rect x="25.17" y="515.18" width="48" height="49.26" rx="14" fill="#52DBC8" fill-opacity="0.129" />
+        <use href="#ico-grid" x="39.17" y="529.51" width="20.53" height="20.53" color="#52DBC8" />
+      </g>
+      <g opacity="0.4">
+        <use href="#ico-edit" x="39.17" y="581.55" width="20.53" height="20.53" color="#A7B3AE" />
+      </g>
+      <use href="#ico-settings" x="39.17" y="737.65" width="20.53" height="20.53" color="#A7B3AE" />
+    </g>
+    <g id="avatar-perfil">
+      <circle cx="49" cy="798.6" r="19" fill="#52DBC8" fill-opacity="0.129" stroke="#52DBC8" stroke-width="2.7" />
+      <use href="#ico-profile" x="38.3" y="787.9" width="21.4" height="21.4" color="#52DBC8" />
+    </g>
+  </g>
+
+  <!-- Grelha EPG em segundo plano. -->
+  <g id="grelha-epg">
+    <rect x="96" y="54" width="1824" height="1026" fill="#080D10" />
+    <g id="barra-tempo">
+      <rect x="96" y="54" width="1824" height="56" fill="#121A1E" />
+      <line x1="96" y1="109" x2="1920" y2="109" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1" />
+      <text x="352" y="87" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#A7B3AE">20:00</text>
+      <text x="742" y="87" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#A7B3AE">20:30</text>
+      <text x="1132" y="87" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#A7B3AE">21:00</text>
+      <text x="1522" y="87" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#A7B3AE">21:30</text>
+    </g>
+    <g stroke="#FFFFFF" stroke-opacity="0.05" stroke-width="1">
+      <path d="M336 110 V1080 M726 110 V1080 M1116 110 V1080 M1506 110 V1080" />
+    </g>
+
+    <g id="linha-canal-1">
+      <rect x="104" y="122" width="20" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.06" />
+      <text x="114" y="136" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#A7B3AE">1</text>
+      <text x="134" y="146" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#C9D3CF">RTP 1</text>
+      <g fill="#121A1E" stroke="#FFFFFF" stroke-opacity="0.06">
+        <rect x="344" y="118" width="382" height="54" rx="8" /><rect x="734" y="118" width="382" height="54" rx="8" />
+        <rect x="1124" y="118" width="382" height="54" rx="8" /><rect x="1514" y="118" width="382" height="54" rx="8" />
+      </g>
+      <g font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#C9D3CF">
+        <text x="356" y="150">Jornal da Tarde</text><text x="746" y="150">Portugal em Direto</text>
+        <text x="1136" y="150">Telejornal</text><text x="1526" y="150">Doc. Especial</text>
+      </g>
+    </g>
+
+    <g id="linha-canal-2">
+      <rect x="104" y="198" width="20" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.06" />
+      <text x="114" y="212" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#A7B3AE">2</text>
+      <text x="134" y="222" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#C9D3CF">SIC</text>
+      <g fill="#121A1E" stroke="#FFFFFF" stroke-opacity="0.06">
+        <rect x="344" y="194" width="382" height="54" rx="8" /><rect x="734" y="194" width="382" height="54" rx="8" />
+        <rect x="1124" y="194" width="382" height="54" rx="8" /><rect x="1514" y="194" width="382" height="54" rx="8" />
+      </g>
+      <g font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#C9D3CF">
+        <text x="356" y="226">Notícias</text><text x="746" y="226">Casados à Primeira Vista</text>
+        <text x="1136" y="226">Jornal Nacional</text><text x="1526" y="226">Novela</text>
+      </g>
+    </g>
+
+    <g id="linha-canal-selecionado">
+      <rect x="96" y="262" width="1824" height="70" fill="#52DBC8" fill-opacity="0.08" />
+      <rect x="96" y="262" width="4" height="70" fill="#52DBC8" />
+      <rect x="104" y="286" width="20" height="20" rx="6" fill="#52DBC8" fill-opacity="0.129" />
+      <text x="114" y="300" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#52DBC8">3</text>
+      <text x="134" y="302" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#52DBC8">Casa e Cozinha HD PT</text>
+      <rect x="280" y="287" width="32" height="20" rx="7" fill="#52DBC8" fill-opacity="0.129" stroke="#52DBC8" stroke-opacity="0.5" />
+      <text x="296" y="301" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700" fill="#52DBC8">×4</text>
+      <g fill="#121A1E" stroke="#52DBC8" stroke-opacity="0.22">
+        <rect x="344" y="270" width="382" height="54" rx="8" /><rect x="734" y="270" width="382" height="54" rx="8" />
+        <rect x="1124" y="270" width="382" height="54" rx="8" /><rect x="1514" y="270" width="382" height="54" rx="8" />
+      </g>
+      <g font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#F1F5F3">
+        <text x="356" y="302">Cozinha Prática</text><text x="746" y="302">Receitas da Chef</text>
+        <text x="1136" y="302">Sabores de Portugal</text><text x="1526" y="302">Doce Tentação</text>
+      </g>
+    </g>
+
+    <g id="linha-canal-4">
+      <rect x="104" y="350" width="20" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.06" />
+      <text x="114" y="364" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#A7B3AE">4</text>
+      <text x="134" y="374" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#C9D3CF">Disney Junior PT</text>
+      <g fill="#121A1E" stroke="#FFFFFF" stroke-opacity="0.06">
+        <rect x="344" y="346" width="382" height="54" rx="8" /><rect x="734" y="346" width="382" height="54" rx="8" />
+        <rect x="1124" y="346" width="382" height="54" rx="8" /><rect x="1514" y="346" width="382" height="54" rx="8" />
+      </g>
+      <g font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#C9D3CF">
+        <text x="356" y="378">Bluey</text><text x="746" y="378">Peppa Pig</text>
+        <text x="1136" y="378">Mickey Mouse</text><text x="1526" y="378">Bluey</text>
+      </g>
+    </g>
+
+    <g id="linha-canal-5">
+      <rect x="104" y="426" width="20" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.06" />
+      <text x="114" y="440" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#A7B3AE">5</text>
+      <text x="134" y="450" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#C9D3CF">Nick Jr. PT</text>
+      <g fill="#121A1E" stroke="#FFFFFF" stroke-opacity="0.06">
+        <rect x="344" y="422" width="382" height="54" rx="8" /><rect x="734" y="422" width="382" height="54" rx="8" />
+        <rect x="1124" y="422" width="382" height="54" rx="8" /><rect x="1514" y="422" width="382" height="54" rx="8" />
+      </g>
+      <g font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#C9D3CF">
+        <text x="356" y="454">As Pistas da Blue</text><text x="746" y="454">Dora</text>
+        <text x="1136" y="454">Paw Patrol</text><text x="1526" y="454">Bubble Guppies</text>
+      </g>
+    </g>
+
+    <g id="linha-canal-6">
+      <rect x="104" y="502" width="20" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.06" />
+      <text x="114" y="516" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#A7B3AE">6</text>
+      <text x="134" y="526" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#C9D3CF">CNN Portugal</text>
+      <g fill="#121A1E" stroke="#FFFFFF" stroke-opacity="0.06">
+        <rect x="344" y="498" width="382" height="54" rx="8" /><rect x="734" y="498" width="382" height="54" rx="8" />
+        <rect x="1124" y="498" width="382" height="54" rx="8" /><rect x="1514" y="498" width="382" height="54" rx="8" />
+      </g>
+      <g font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#C9D3CF">
+        <text x="356" y="530">Jornal</text><text x="746" y="530">Entrevista</text>
+        <text x="1136" y="530">Debate</text><text x="1526" y="530">Notícias</text>
+      </g>
+    </g>
+
+    <g id="linha-canal-7">
+      <rect x="104" y="578" width="20" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.06" />
+      <text x="114" y="592" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#A7B3AE">7</text>
+      <text x="134" y="602" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#C9D3CF">Eurosport</text>
+      <g fill="#121A1E" stroke="#FFFFFF" stroke-opacity="0.06">
+        <rect x="344" y="574" width="382" height="54" rx="8" /><rect x="734" y="574" width="382" height="54" rx="8" />
+        <rect x="1124" y="574" width="382" height="54" rx="8" /><rect x="1514" y="574" width="382" height="54" rx="8" />
+      </g>
+      <g font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#C9D3CF">
+        <text x="356" y="606">Ténis</text><text x="746" y="606">Ciclismo</text>
+        <text x="1136" y="606">Futebol</text><text x="1526" y="606">Documentário</text>
+      </g>
+    </g>
+
+    <g id="linha-canal-8">
+      <rect x="104" y="654" width="20" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.06" />
+      <text x="114" y="668" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#A7B3AE">8</text>
+      <text x="134" y="678" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#C9D3CF">National Geographic</text>
+      <g fill="#121A1E" stroke="#FFFFFF" stroke-opacity="0.06">
+        <rect x="344" y="650" width="382" height="54" rx="8" /><rect x="734" y="650" width="382" height="54" rx="8" />
+        <rect x="1124" y="650" width="382" height="54" rx="8" /><rect x="1514" y="650" width="382" height="54" rx="8" />
+      </g>
+      <g font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#C9D3CF">
+        <text x="356" y="682">Oceanos</text><text x="746" y="682">Vida Selvagem</text>
+        <text x="1136" y="682">Planeta</text><text x="1526" y="682">Ciência</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- Veu sobre a grelha; a barra lateral permanece legivel. -->
+  <g id="veu-escurecedor">
+    <rect x="96" y="54" width="1824" height="1026" fill="#000000" fill-opacity="0.66" />
+  </g>
+
+  <!-- Folha de selecao de fonte. -->
+  <g id="folha-selecao-fonte">
+    <rect x="768" y="307" width="480" height="520" rx="24" fill="url(#grad-folha)"
+          stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1" filter="url(#sombra-folha)" />
+
+    <g id="cabecalho-folha">
+      <text x="792" y="340" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700"
+            letter-spacing="1.4" fill="#52DBC8">GUIA · ESCOLHER FONTE</text>
+      <text x="792" y="371" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="600"
+            fill="#F1F5F3">Casa e Cozinha HD PT</text>
+      <text x="792" y="393" font-family="Segoe UI, Arial, sans-serif" font-size="12"
+            fill="#A7B3AE">4 variantes em 2 fontes · árvore expandida</text>
+      <line x1="792" y1="409" x2="1224" y2="409" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1" />
+      <g id="botao-fechar">
+        <rect x="1188" y="328" width="36" height="36" rx="18" fill="#52DBC8" fill-opacity="0.129"
+              stroke="#52DBC8" stroke-opacity="0.30" stroke-width="1" />
+        <use href="#ico-close" x="1199" y="339" width="14" height="14" color="#52DBC8" />
+      </g>
+    </g>
+
+    <!-- Arvore expandida: cada no tem chevron para recolher; canais executam acao ao clicar. -->
+    <g id="arvore-fontes">
+      <g id="cabecalho-arvore">
+        <text x="792" y="441" font-family="Segoe UI, Arial, sans-serif" font-size="11"
+              font-weight="700" letter-spacing="1" fill="#6D7A75">FONTE › CATEGORIA › CANAL</text>
+        <g id="recolher-tudo">
+          <use href="#ico-chevron-up" x="1138" y="433" width="12" height="12" color="#6D7A75" />
+          <text x="1224" y="442" text-anchor="end" font-family="Segoe UI, Arial, sans-serif"
+                font-size="11" fill="#6D7A75">Recolher tudo</text>
+        </g>
+      </g>
+
+      <!-- Guias de indentacao da arvore. -->
+      <g id="guias-arvore" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1" fill="none">
+        <path d="M816 480 V612 M816 645 V778" />
+        <path d="M838 500 V533 M838 566 V599 M838 665 V698 M838 731 V764" />
+        <path d="M816 500 H822 M816 566 H822 M816 632 H822 M816 665 H822 M816 731 H822" />
+        <path d="M838 533 H846 M838 599 H846 M838 698 H846 M838 764 H846" />
+      </g>
+
+      <!-- Fonte 1: elite41iptv.streamtv.to (aberta). -->
+      <g id="no-fonte-elite41">
+        <rect x="792" y="450" width="418" height="33" rx="10" fill="#FFFFFF" fill-opacity="0.03" />
+        <use href="#ico-chevron-down" x="802" y="460" width="12" height="12" color="#52DBC8" />
+        <text x="826" y="470" font-family="Segoe UI, Arial, sans-serif" font-size="13"
+              font-weight="600" fill="#F1F5F3">elite41iptv.streamtv.to</text>
+        <text x="1200" y="469" text-anchor="end" font-family="Segoe UI, Arial, sans-serif"
+              font-size="11" fill="#6D7A75">2</text>
+      </g>
+      <g id="no-categoria-portugal-1">
+        <use href="#ico-chevron-down" x="822" y="493" width="12" height="12" color="#6D7A75" />
+        <text x="846" y="503" font-family="Segoe UI, Arial, sans-serif" font-size="12"
+              fill="#A7B3AE">Portugal</text>
+      </g>
+      <g id="no-canal-fhd-1-em-foco">
+        <rect x="792" y="516" width="418" height="33" rx="10" fill="#52DBC8" fill-opacity="0.129"
+              stroke="#52DBC8" stroke-opacity="0.28" stroke-width="1" />
+        <g id="logo-canal-fhd-1">
+          <rect x="822" y="525" width="22" height="16" rx="4" fill="#52DBC8" fill-opacity="0.129"
+                stroke="#52DBC8" stroke-opacity="0.45" />
+          <text x="833" y="536" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif"
+                font-size="8.5" font-weight="700" fill="#52DBC8">CC</text>
+        </g>
+        <text x="854" y="536" font-family="Segoe UI, Arial, sans-serif" font-size="12"
+              font-weight="600" fill="#F1F5F3">Casa e Cozinha FHD PT</text>
+        <use href="#ico-chevron-right" x="1186" y="526" width="12" height="12" color="#52DBC8" />
+      </g>
+      <g id="no-categoria-portugal-hevc-1">
+        <use href="#ico-chevron-down" x="822" y="559" width="12" height="12" color="#6D7A75" />
+        <text x="846" y="569" font-family="Segoe UI, Arial, sans-serif" font-size="12"
+              fill="#A7B3AE">Portugal HEVC</text>
+      </g>
+      <g id="no-canal-hevc-1">
+        <g id="logo-canal-hevc-1">
+          <rect x="822" y="591" width="22" height="16" rx="4" fill="#6D7A75" fill-opacity="0.12"
+                stroke="#6D7A75" stroke-opacity="0.35" />
+          <text x="833" y="602" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif"
+                font-size="8.5" font-weight="700" fill="#A7B3AE">CC</text>
+        </g>
+        <text x="854" y="602" font-family="Segoe UI, Arial, sans-serif" font-size="12"
+              fill="#C9D3CF">CASA E COZINHA HEVC PT</text>
+        <use href="#ico-chevron-right" x="1186" y="592" width="12" height="12" color="#6D7A75" />
+      </g>
+
+      <!-- Fonte 2: zerotv.eu (aberta). -->
+      <g id="no-fonte-zerotv">
+        <rect x="792" y="615" width="418" height="33" rx="10" fill="#FFFFFF" fill-opacity="0.03" />
+        <use href="#ico-chevron-down" x="802" y="625" width="12" height="12" color="#52DBC8" />
+        <text x="826" y="635" font-family="Segoe UI, Arial, sans-serif" font-size="13"
+              font-weight="600" fill="#F1F5F3">zerotv.eu</text>
+        <text x="1200" y="634" text-anchor="end" font-family="Segoe UI, Arial, sans-serif"
+              font-size="11" fill="#6D7A75">2</text>
+      </g>
+      <g id="no-categoria-portugal-2">
+        <use href="#ico-chevron-down" x="822" y="658" width="12" height="12" color="#6D7A75" />
+        <text x="846" y="668" font-family="Segoe UI, Arial, sans-serif" font-size="12"
+              fill="#A7B3AE">Portugal</text>
+      </g>
+      <g id="no-canal-fhd-2">
+        <g id="logo-canal-fhd-2">
+          <rect x="822" y="690" width="22" height="16" rx="4" fill="#6D7A75" fill-opacity="0.12"
+                stroke="#6D7A75" stroke-opacity="0.35" />
+          <text x="833" y="701" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif"
+                font-size="8.5" font-weight="700" fill="#A7B3AE">CC</text>
+        </g>
+        <text x="854" y="701" font-family="Segoe UI, Arial, sans-serif" font-size="12"
+              fill="#C9D3CF">Casa e Cozinha FHD PT</text>
+        <use href="#ico-chevron-right" x="1186" y="691" width="12" height="12" color="#6D7A75" />
+      </g>
+      <g id="no-categoria-portugal-hevc-2">
+        <use href="#ico-chevron-down" x="822" y="724" width="12" height="12" color="#6D7A75" />
+        <text x="846" y="734" font-family="Segoe UI, Arial, sans-serif" font-size="12"
+              fill="#A7B3AE">Portugal HEVC</text>
+      </g>
+      <g id="no-canal-hevc-2">
+        <g id="logo-canal-hevc-2">
+          <rect x="822" y="756" width="22" height="16" rx="4" fill="#6D7A75" fill-opacity="0.12"
+                stroke="#6D7A75" stroke-opacity="0.35" />
+          <text x="833" y="767" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif"
+                font-size="8.5" font-weight="700" fill="#A7B3AE">CC</text>
+        </g>
+        <text x="854" y="767" font-family="Segoe UI, Arial, sans-serif" font-size="12"
+              fill="#C9D3CF">CASA E COZINHA HEVC PT</text>
+        <use href="#ico-chevron-right" x="1186" y="757" width="12" height="12" color="#6D7A75" />
+      </g>
+    </g>
+
+    <!-- Scrollbar vertical da arvore: mesma receita da barra horizontal keep watching
+         (track #FFFFFF @18%, thumb #52DBC8, espessura 5.4, rx 2.7), rodada 90 graus. -->
+    <g id="barra-rolagem-arvore">
+      <rect x="1214" y="450" width="5.4" height="330" rx="2.7" fill="#FFFFFF" fill-opacity="0.18" />
+      <rect x="1214" y="450" width="5.4" height="210" rx="2.7" fill="#52DBC8" />
+    </g>
+  </g>
+</svg>

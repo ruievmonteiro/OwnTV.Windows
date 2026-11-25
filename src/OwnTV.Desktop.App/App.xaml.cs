@@ -13,7 +13,6 @@ namespace OwnTV.Desktop.App;
 public partial class App : WpfApplication
 {
     private static AppServices? _services;
-    private static TrayController? _tray;
 
     private static TranslationSource T => TranslationSource.Instance;
 
@@ -63,25 +62,6 @@ public partial class App : WpfApplication
         // One-shot refresh at startup only: no polling or background service is started.
         _ = services.RefreshDueEpgSourcesAsync();
 
-        _tray = new TrayController(
-            services,
-            () =>
-            {
-                window.Show();
-                if (window.WindowState == WindowState.Minimized)
-                {
-                    window.WindowState = WindowState.Normal;
-                }
-
-                window.Activate();
-            },
-            () => new UpdateWindow(services) { Owner = window }.Show(),
-            () =>
-            {
-                services.IsExiting = true;
-                Shutdown();
-            });
-
         _ = CheckUpdatesOnStartupAsync(services);
     }
 
@@ -105,13 +85,8 @@ public partial class App : WpfApplication
                 return;
             }
 
-            var info = await services.GetLatestReleaseAsync().ConfigureAwait(true);
-            if (info is not null && services.IsUpdateAvailable(info))
-            {
-                _tray?.ShowBalloon(
-                    T.Get("Tray.UpdateTitle"),
-                    T.Get("Tray.UpdateBody", info.Version));
-            }
+            // No tray notification: this only refreshes the last-check timestamp.
+            await services.GetLatestReleaseAsync().ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -143,8 +118,6 @@ public partial class App : WpfApplication
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _tray?.Dispose();
-        _tray = null;
         _services?.DisposeAsync().GetAwaiter().GetResult();
         _services = null;
         base.OnExit(e);

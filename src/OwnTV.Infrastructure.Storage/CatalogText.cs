@@ -1,5 +1,5 @@
-using System.Globalization;
 using System.Text;
+using OwnTV.Core;
 
 namespace OwnTV.Infrastructure.Storage;
 
@@ -12,42 +12,7 @@ internal static class CatalogText
     private const char LikeEscape = '\\';
 
     /// <summary>Lowercase, diacritics removed, whitespace collapsed.</summary>
-    internal static string Fold(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return string.Empty;
-        }
-
-        var decomposed = value.Normalize(NormalizationForm.FormD);
-        var builder = new StringBuilder(decomposed.Length);
-        var lastWasSpace = true;
-
-        foreach (var ch in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark)
-            {
-                continue;
-            }
-
-            if (char.IsWhiteSpace(ch))
-            {
-                if (lastWasSpace)
-                {
-                    continue;
-                }
-
-                builder.Append(' ');
-                lastWasSpace = true;
-                continue;
-            }
-
-            builder.Append(char.ToLowerInvariant(ch));
-            lastWasSpace = false;
-        }
-
-        return builder.ToString().Trim();
-    }
+    internal static string Fold(string value) => TextSearch.Fold(value);
 
     /// <summary>Builds a <c>LIKE ... ESCAPE '\'</c> pattern, or null when the term is empty.</summary>
     internal static string? LikePattern(string? search)

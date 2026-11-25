@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Infrastructure.Catalog;
 using OwnTV.Infrastructure.Storage;
@@ -100,6 +101,103 @@ public sealed class CatalogStorageTests
         Assert.Equal(25, all.Count);
         Assert.Equal(25, distinct);
         Assert.Equal(all.Select(c => c.Name).OrderBy(n => n, StringComparer.Ordinal), all.Select(c => c.Name));
+    }
+
+    [Fact]
+    public async Task GuideChannelsDeriveEpgKeyFromNativeId()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        await ImportAsync(temp, Playlist);
+        await SeedAsync(temp,
+            ("a.pt#deadbeef", "Guia A", 1, "a.pt", "logo-a", "https://stream.example/a", false),
+            ("b.pt#cafebabe", "Guia B", 1, "b.pt", null, "https://stream.example/b", false),
+            ("c.pt#feedface", "Guia Rádio", 2, "c.pt", null, "https://stream.example/c", true));
+
+        var query = new SqliteChannelQuery(temp.Database);
+        var rows = await query.ListGuideChannelsAsync(null, "guia", CancellationToken.None);
+
+        Assert.Equal(3, rows.Count);
+        Assert.Equal("a.pt", rows[0].EpgKey);
+        Assert.Equal("a.pt#deadbeef", rows[0].Id.NativeId);
+        Assert.Equal("Guia A", rows[0].Name);
+        Assert.Equal("logo-a", rows[0].LogoUrl);
+        Assert.Equal("Test source", rows[0].ProviderName);
+        Assert.Equal("Notícias", rows[0].CategoryName);
+        Assert.Equal("b.pt", rows[1].EpgKey);
+        Assert.Equal("https://stream.example/b", rows[1].StreamUrl);
+
+        var radios = await query.ListGuideChannelsAsync(2, "guia", CancellationToken.None);
+        Assert.Single(radios);
+        Assert.True(radios[0].IsRadio);
+        Assert.Equal("c.pt", radios[0].EpgKey);
+
+        var filtered = await query.ListGuideChannelsAsync(null, "guia b", CancellationToken.None);
+        Assert.Single(filtered);
+        Assert.Equal("b.pt", filtered[0].EpgKey);
+    }
+
+    [Fact]
+    public async Task GuideChannelsReturnEveryMatchWithoutCap()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        await ImportAsync(temp, BuildPlaylist(450));
+
+        var rows = await new SqliteChannelQuery(temp.Database)
+            .ListGuideChannelsAsync(null, null, CancellationToken.None);
+
+        Assert.Equal(450, rows.Count);
+    }
+
+    [Fact]
+    public async Task ProgrammeQueryHandlesMoreKeysThanSqlVariables()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        await ImportAsync(temp, BuildPlaylist(1000));
+
+        var channels = await new SqliteChannelQuery(temp.Database)
+            .ListGuideChannelsAsync(null, null, CancellationToken.None);
+        Assert.Equal(1000, channels.Count);
+
+        var now = DateTimeOffset.UtcNow;
+        var last = channels[^1];
+        await new SqliteEpgStore(temp.Database).ApplyAsync(
+            1,
+            new EpgBatch(
+                [new Programme(last.EpgKey, now.AddHours(1), now.AddHours(2), "Bluey", null, null)],
+                now),
+            CancellationToken.None);
+
+        var keys = channels.Select(channel => channel.EpgKey).Distinct(StringComparer.Ordinal).ToArray();
+        var programmes = await new SqliteProgrammeQuery(temp.Database).ListAsync(
+            new GuideWindow(keys, now, now.AddDays(1)), CancellationToken.None);
+
+        var programme = Assert.Single(programmes);
+        Assert.Equal("Bluey", programme.Title);
+    }
+
+    private static async Task SeedAsync(
+        TempDatabase temp,
+        params (string NativeId, string Name, long CategoryId, string? EpgKey, string? LogoUrl, string StreamUrl, bool IsRadio)[] channels)
+    {
+        await using var connection = await temp.Database.OpenAsync(CancellationToken.None);
+        foreach (var channel in channels)
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                INSERT INTO channels(source_id, native_id, name, name_search, category_id, logo_url,
+                                     stream_url, is_radio, sort_key, deleted)
+                VALUES (1, $native, $name, $search, $category, $logo, $stream, $radio, $sort, 0);
+                """;
+            command.Parameters.AddWithValue("$native", channel.NativeId);
+            command.Parameters.AddWithValue("$name", channel.Name);
+            command.Parameters.AddWithValue("$search", channel.Name.ToLowerInvariant());
+            command.Parameters.AddWithValue("$category", channel.CategoryId);
+            command.Parameters.AddWithValue("$logo", (object?)channel.LogoUrl ?? DBNull.Value);
+            command.Parameters.AddWithValue("$stream", channel.StreamUrl);
+            command.Parameters.AddWithValue("$radio", channel.IsRadio ? 1 : 0);
+            command.Parameters.AddWithValue("$sort", channel.NativeId);
+            await command.ExecuteNonQueryAsync(CancellationToken.None);
+        }
     }
 
     [Fact]

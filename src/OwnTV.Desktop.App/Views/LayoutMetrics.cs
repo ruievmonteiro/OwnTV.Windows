@@ -122,3 +122,23 @@ public sealed class RatioMarginConverter : IMultiValueConverter
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
         [System.Windows.Data.Binding.DoNothing, System.Windows.Data.Binding.DoNothing];
 }
+
+/// <summary>Positions a fixed-width horizontal scroll thumb along its track.</summary>
+public sealed class ScrollThumbConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (values.Length < 4 || values[0] is not double value || values[1] is not double maximum ||
+            values[2] is not double trackWidth || values[3] is not double thumbWidth || maximum <= 0)
+        {
+            return new Thickness(0);
+        }
+
+        var usable = Math.Max(0, trackWidth - thumbWidth);
+        var offset = Math.Min(usable, Math.Max(0, value / maximum * usable));
+        return new Thickness(offset, 0, 0, 0);
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+        [System.Windows.Data.Binding.DoNothing, System.Windows.Data.Binding.DoNothing];
+}

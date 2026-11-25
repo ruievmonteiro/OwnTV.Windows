@@ -245,6 +245,7 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Guide.Channel" xml:space="preserve"><value>Channel</value></data>
   <data name="Guide.Load" xml:space="preserve"><value>Load</value></data>
   <data name="Guide.Refresh" xml:space="preserve"><value>Refresh from Stalker</value></data>
+  <data name="Guide.RefreshShort" xml:space="preserve"><value>Refresh</value></data>
   <data name="Guide.PortalConfig" xml:space="preserve"><value>Stalker portal settings</value></data>
   <data name="Guide.NoPlaylist" xml:space="preserve"><value>Import a source with tvg-id to view the guide.</value></data>
   <data name="Guide.Catchup" xml:space="preserve"><value>catch-up</value></data>
@@ -269,6 +270,30 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Guide.ImportFailed" xml:space="preserve"><value>Failed to import channels: {0}</value></data>
   <data name="Guide.NoCatchup" xml:space="preserve"><value>This programme has no catch-up URL.</value></data>
   <data name="Guide.ImportChannels" xml:space="preserve"><value>Import channels</value></data>
+  <data name="Guide.Yesterday" xml:space="preserve"><value>Yesterday</value></data>
+  <data name="Guide.Today" xml:space="preserve"><value>Today</value></data>
+  <data name="Guide.Tomorrow" xml:space="preserve"><value>Tomorrow</value></data>
+  <data name="Guide.Now" xml:space="preserve"><value>Now</value></data>
+  <data name="Guide.AllCategories" xml:space="preserve"><value>All categories</value></data>
+  <data name="Guide.Search" xml:space="preserve"><value>Search channels</value></data>
+  <data name="Guide.NoProgramme" xml:space="preserve"><value>No programme at this time</value></data>
+  <data name="Guide.NoGuideRows" xml:space="preserve"><value>No channels with a guide to show · {0}</value></data>
+  <data name="Guide.ChannelsShown" xml:space="preserve"><value>{0} channel(s)</value></data>
+  <data name="Guide.WatchChannel" xml:space="preserve"><value>Watch channel</value></data>
+  <data name="Guide.WatchFromStart" xml:space="preserve"><value>Watch from start</value></data>
+  <data name="Guide.Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Guide.SearchProgramme" xml:space="preserve"><value>Search programmes</value></data>
+  <data name="Guide.HideWithoutEpg" xml:space="preserve"><value>Hide without EPG</value></data>
+  <data name="Guide.ChooseTitle" xml:space="preserve"><value>Choose channel</value></data>
+  <data name="Guide.ChooseProvider" xml:space="preserve"><value>Provider</value></data>
+  <data name="Guide.ChooseCategory" xml:space="preserve"><value>Category</value></data>
+  <data name="Guide.ChooseName" xml:space="preserve"><value>Channel</value></data>
+  <data name="Guide.ChooseOpen" xml:space="preserve"><value>Open</value></data>
+  <data name="Guide.ChooseEyebrow" xml:space="preserve"><value>GUIDE · CHOOSE SOURCE</value></data>
+  <data name="Guide.ChooseSubtitle" xml:space="preserve"><value>{0} variants in {1} sources · tree expanded</value></data>
+  <data name="Guide.ChooseTreeCaption" xml:space="preserve"><value>SOURCE › CATEGORY › CHANNEL</value></data>
+  <data name="Guide.CollapseAll" xml:space="preserve"><value>Collapse all</value></data>
+  <data name="Guide.ExpandAll" xml:space="preserve"><value>Expand all</value></data>
   <data name="Stalker.Title" xml:space="preserve"><value>Stalker portal credentials</value></data>
   <data name="Stalker.Address" xml:space="preserve"><value>Portal address (e.g. http://provider/stalker_portal)</value></data>
   <data name="Stalker.Provider" xml:space="preserve"><value>Provider name (optional: URL or custom name)</value></data>
@@ -387,16 +412,6 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Player.NoAudioTracks" xml:space="preserve"><value>No audio tracks available.</value></data>
   <data name="Player.ErrorTitle" xml:space="preserve"><value>Unable to play this channel</value></data>
   <data name="Player.Retry" xml:space="preserve"><value>Retry</value></data>
-  <data name="Tray.Open" xml:space="preserve"><value>Open OwnTV</value></data>
-  <data name="Tray.SyncNow" xml:space="preserve"><value>Sync now</value></data>
-  <data name="Tray.Pair" xml:space="preserve"><value>Pair…</value></data>
-  <data name="Tray.Releases" xml:space="preserve"><value>Open releases page…</value></data>
-  <data name="Tray.Exit" xml:space="preserve"><value>Exit</value></data>
-  <data name="Tray.SyncDone" xml:space="preserve"><value>Sync completed</value></data>
-  <data name="Tray.SyncFailed" xml:space="preserve"><value>Sync failed</value></data>
-  <data name="Tray.Changes" xml:space="preserve"><value>{0} changes · {1} conflicts</value></data>
-  <data name="Tray.UpdateTitle" xml:space="preserve"><value>Update available</value></data>
-  <data name="Tray.UpdateBody" xml:space="preserve"><value>OwnTV {0} · Help → Check for updates.</value></data>
   <data name="App.DatabaseError" xml:space="preserve"><value>Could not prepare the database:
 
 {0}</value></data>

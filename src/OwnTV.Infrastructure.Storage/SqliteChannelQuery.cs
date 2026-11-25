@@ -84,6 +84,67 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
         return keys;
     }
 
+    public async Task<IReadOnlyList<GuideChannel>> ListGuideChannelsAsync(
+        long? categoryId,
+        string? search,
+        CancellationToken ct = default)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        var excluded = await CategoryVisibility.ExcludedIdsAsync(connection, ct).ConfigureAwait(false);
+
+        await using var command = connection.CreateCommand();
+        var sql = new StringBuilder("""
+            SELECT c.source_id, c.native_id, c.name, c.category_id, c.logo_url, c.stream_url, c.is_radio,
+                   COALESCE(s.name, ''), COALESCE(cat.name, '')
+            FROM channels c
+            LEFT JOIN sources s ON s.id = c.source_id
+            LEFT JOIN categories cat ON cat.id = c.category_id
+            WHERE c.deleted = 0
+              AND instr(c.native_id, '#') > 0
+            """);
+        CategoryVisibility.AppendExclusion(sql, command, excluded, "c");
+
+        if (categoryId is not null)
+        {
+            sql.Append("\n  AND c.category_id = $category");
+            command.Parameters.AddWithValue("$category", categoryId.Value);
+        }
+
+        if (search is not null)
+        {
+            sql.Append("\n  AND c.name_search LIKE $search ESCAPE '\\'");
+            command.Parameters.AddWithValue("$search", CatalogText.LikePattern(search));
+        }
+
+        sql.Append("\nORDER BY c.sort_key, c.source_id, c.native_id;");
+        command.CommandText = sql.ToString();
+
+        var channels = new List<GuideChannel>();
+        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            var nativeId = reader.GetString(1);
+            var marker = nativeId.IndexOf('#');
+            if (marker <= 0)
+            {
+                continue;
+            }
+
+            channels.Add(new GuideChannel(
+                new ChannelId(reader.GetInt64(0), nativeId),
+                reader.GetString(2),
+                nativeId[..marker],
+                reader.GetInt64(3),
+                reader.IsDBNull(4) ? null : reader.GetString(4),
+                reader.GetString(5),
+                reader.GetInt64(6) != 0,
+                reader.GetString(7),
+                reader.GetString(8)));
+        }
+
+        return channels;
+    }
+
     public async Task<IReadOnlyDictionary<string, string>> ListStalkerChannelIdsAsync(
         long sourceId,
         CancellationToken ct = default)

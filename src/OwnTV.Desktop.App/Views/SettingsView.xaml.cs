@@ -680,7 +680,7 @@ public partial class SettingsView : UserControl
 
         try
         {
-            var ui = new UiPreferences(next);
+            var ui = _ui with { ScalePercent = next };
             await _services.SaveUiPreferencesAsync(ui);
             _ui = ui;
             row.Value = next.ToString(CultureInfo.InvariantCulture) + "%";
@@ -1051,61 +1051,126 @@ public partial class SettingsView : UserControl
                          T.Get("Settings.Playlists.Synced", row.UpdatedAtUtc.ToLocalTime());
         SheetChoices.Children.Clear();
 
-        AddPlaylistSheetItem(T.Get("Settings.Playlists.ResyncNow"), row, OnResyncSource);
-        AddPlaylistSheetItem(T.Get("Settings.Playlists.ResyncRemove"), row, null);
-        AddPlaylistSheetItem(T.Get("Settings.Playlists.Edit"), row, null);
-        AddPlaylistSheetItem(T.Get("Settings.Playlists.CleanNames"), row, null);
-        AddPlaylistSheetItem(T.Get("Settings.Playlists.Info"), row, null);
+        AddPlaylistSheetItem(T.Get("Settings.Playlists.ResyncNow"), row, OnResyncSource,
+            icon: OwnTVIcons.Refresh);
+        AddPlaylistSheetItem(T.Get("Settings.Playlists.ResyncRemove"), row, null,
+            icon: OwnTVIcons.RefreshRemove);
+        AddPlaylistSheetItem(T.Get("Settings.Playlists.Edit"), row, null,
+            icon: OwnTVIcons.Edit);
+        AddPlaylistSheetItem(T.Get("Settings.Playlists.CleanNames"), row, null,
+            icon: OwnTVIcons.Clean);
+        AddPlaylistSheetItem(T.Get("Settings.Playlists.Info"), row, null,
+            icon: OwnTVIcons.Info);
         AddPlaylistSheetItem(T.Get("Settings.Playlists.AutoRefresh"), row, null,
-            T.Get("Settings.Playlists.AutoRefreshValue"));
+            T.Get("Settings.Playlists.AutoRefreshValue"), OwnTVIcons.Clock);
         AddPlaylistSheetItem(T.Get("Settings.Playlists.Default"), row, null,
-            T.Get("Settings.Playlists.DefaultValue"));
-        AddPlaylistSheetItem(T.Get("Settings.Playlists.Delete"), row, null);
+            T.Get("Settings.Playlists.DefaultValue"), OwnTVIcons.Star);
+        AddPlaylistSheetItem(T.Get("Settings.Playlists.Delete"), row, null,
+            icon: OwnTVIcons.Delete);
 
         SheetOverlay.Visibility = Visibility.Visible;
     }
 
-    private void AddPlaylistSheetItem(string label, object tag, RoutedEventHandler? handler, string? value = null)
+    private void AddPlaylistSheetItem(
+        string label,
+        object tag,
+        RoutedEventHandler? handler,
+        string? value = null,
+        Geometry? icon = null)
     {
-        var panel = new Grid();
-        panel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        panel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        panel.Children.Add(new TextBlock
+        // 36px row + 4px gutter holding a hairline divider: 8 rows fit the 520px sheet
+        // without a scrollbar, while the flat background keeps the list light.
+        var container = new Grid();
+        container.RowDefinitions.Add(new RowDefinition { Height = new GridLength(36) });
+        container.RowDefinitions.Add(new RowDefinition { Height = new GridLength(4) });
+
+        var content = new Grid();
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        if (icon is not null)
+        {
+            var glyph = new Path
+            {
+                Data = icon,
+                Style = (Style)FindResource("SheetActionIcon"),
+                Stroke = handler is null
+                    ? (Brush)FindResource("DimTextBrush")
+                    : (Brush)FindResource("AccentBrush"),
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+            };
+            content.Children.Add(glyph);
+        }
+
+        var text = new TextBlock
         {
             Text = label,
-            FontSize = 13,
-            VerticalAlignment = VerticalAlignment.Center,
+            Style = (Style)FindResource("SheetActionText"),
             Foreground = handler is null
                 ? (Brush)FindResource("MutedTextBrush")
                 : (Brush)FindResource("TextBrush"),
-        });
+            FontWeight = handler is null ? FontWeights.Normal : FontWeights.SemiBold,
+        };
+        Grid.SetColumn(text, 1);
+        content.Children.Add(text);
+
         if (value is not null)
         {
             var valueText = new TextBlock
             {
                 Text = value,
-                Style = (Style)FindResource("SettingsRowValue"),
-                VerticalAlignment = VerticalAlignment.Center,
+                Style = (Style)FindResource("SheetActionValue"),
             };
-            Grid.SetColumn(valueText, 1);
-            panel.Children.Add(valueText);
+            Grid.SetColumn(valueText, 2);
+            content.Children.Add(valueText);
+        }
+
+        if (handler is not null)
+        {
+            var chevron = new Path
+            {
+                Data = OwnTVIcons.ChevronRight,
+                Style = (Style)FindResource("SheetActionIcon"),
+                Width = 12,
+                Height = 12,
+                Margin = new Thickness(8, 0, 0, 0),
+                Stroke = (Brush)FindResource("AccentBrush"),
+            };
+            Grid.SetColumn(chevron, 3);
+            content.Children.Add(chevron);
         }
 
         var button = new Button
         {
-            Content = panel,
+            Content = content,
             Tag = tag,
-            Height = 38,
-            Margin = new Thickness(0, 0, 0, 4),
+            Height = 36,
             HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Center,
             IsEnabled = handler is not null,
-            Opacity = handler is null ? 0.55 : 1,
+            Style = (Style)FindResource("SheetActionButton"),
         };
         if (handler is not null)
         {
             button.Click += handler;
         }
-        SheetChoices.Children.Add(button);
+
+        Grid.SetRow(button, 0);
+        container.Children.Add(button);
+
+        var divider = new Border
+        {
+            Height = 1,
+            Margin = new Thickness(12, 0, 12, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = (Brush)FindResource("SheetDividerBrush"),
+        };
+        Grid.SetRow(divider, 1);
+        container.Children.Add(divider);
+
+        SheetChoices.Children.Add(container);
     }
 
     private async Task LoadEpgSourcesAsync()

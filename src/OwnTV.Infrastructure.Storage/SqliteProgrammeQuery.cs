@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Text;
 using Microsoft.Data.Sqlite;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
@@ -10,6 +9,19 @@ namespace OwnTV.Infrastructure.Storage;
 public sealed class SqliteProgrammeQuery(StorageDatabase database) : IProgrammeQuery
 {
     private readonly StorageDatabase _database = database;
+
+    public async Task<IReadOnlyList<Programme>> ListAsync(
+        GuideWindow window,
+        CancellationToken ct = default)
+    {
+        var items = new List<Programme>();
+        await foreach (var programme in StreamAsync(window, ct).WithCancellation(ct).ConfigureAwait(false))
+        {
+            items.Add(programme);
+        }
+
+        return items;
+    }
 
     public async IAsyncEnumerable<Programme> StreamAsync(
         GuideWindow window,
@@ -22,37 +34,30 @@ public sealed class SqliteProgrammeQuery(StorageDatabase database) : IProgrammeQ
         command.Parameters.AddWithValue("$from", window.FromUtc.ToUnixTimeMilliseconds());
         command.Parameters.AddWithValue("$to", window.ToUtc.ToUnixTimeMilliseconds());
 
-        var filter = new StringBuilder("WHERE start_ms < $to AND end_ms > $from");
-        if (window.ChannelKeys.Count > 0)
-        {
-            filter.Append(" AND channel_key IN (");
-            for (var index = 0; index < window.ChannelKeys.Count; index++)
-            {
-                if (index > 0)
-                {
-                    filter.Append(", ");
-                }
+        // A HashSet avoids a bound on the number of SQL parameters when the guide loads
+        // more channels than SQLite's variable limit.
+        var keys = window.ChannelKeys.Count > 0
+            ? new HashSet<string>(window.ChannelKeys, StringComparer.Ordinal)
+            : null;
 
-                var parameter = "$key" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                filter.Append(parameter);
-                command.Parameters.AddWithValue(parameter, window.ChannelKeys[index]);
-            }
-
-            filter.Append(')');
-        }
-
-        command.CommandText = $"""
+        command.CommandText = """
             SELECT channel_key, start_ms, end_ms, title, description, catchup_url
             FROM epg_programmes
-            {filter}
+            WHERE start_ms < $to AND end_ms > $from
             ORDER BY channel_key, start_ms;
             """;
 
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
         {
+            var channelKey = reader.GetString(0);
+            if (keys is not null && !keys.Contains(channelKey))
+            {
+                continue;
+            }
+
             yield return new Programme(
-                reader.GetString(0),
+                channelKey,
                 DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(1)),
                 DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(2)),
                 reader.GetString(3),

@@ -1,0 +1,1744 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 1920 1080"
+   width="1920"
+   height="1080"
+   version="1.1"
+   id="svg112"
+   sodipodi:docname="epg-guide-page.svg"
+   inkscape:version="1.4.3 (0d15f75, 2025-12-25)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview112"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="0.74722222"
+     inkscape:cx="667.13755"
+     inkscape:cy="510.55762"
+     inkscape:window-width="1920"
+     inkscape:window-height="1009"
+     inkscape:window-x="-8"
+     inkscape:window-y="108"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg112" />
+  <!--
+    OwnTV - Guia EPG (pagina completa) - proposta visual.
+    1 unidade = 1 px. Autocontido: sem fontes, imagens ou filtros externos.
+    Tokens e acabamentos alinhados com docs/design/action-sheet-style.md
+    e com mockups/epg-channel-source-menu.svg. Sem alteracoes de codigo.
+  -->
+  <defs
+     id="defs18">
+    <linearGradient
+       id="grad-painel"
+       x1="0"
+       y1="0"
+       x2="0"
+       y2="1">
+      <stop
+         offset="0"
+         stop-color="#0B1216"
+         id="stop1" />
+      <stop
+         offset="1"
+         stop-color="#080D10"
+         id="stop2" />
+    </linearGradient>
+    <linearGradient
+       id="grad-fade-lista"
+       x1="0"
+       y1="0"
+       x2="0"
+       y2="1">
+      <stop
+         offset="0"
+         stop-color="#080D10"
+         stop-opacity="0"
+         id="stop3" />
+      <stop
+         offset="1"
+         stop-color="#080D10"
+         stop-opacity="1"
+         id="stop4" />
+    </linearGradient>
+    <clipPath
+       id="clip-lista-canais">
+      <rect
+         x="120"
+         y="176"
+         width="162"
+         height="800"
+         rx="10"
+         id="rect4" />
+    </clipPath>
+    <clipPath
+       id="clip-grelha-programas">
+      <rect
+         x="292"
+         y="176"
+         width="1604"
+         height="800"
+         id="rect5" />
+    </clipPath>
+    <symbol
+       id="ico-search"
+       viewBox="0 0 24 24">
+      <g
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.8"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         id="g5">
+        <circle
+           cx="10.5"
+           cy="10.5"
+           r="6.5"
+           id="circle5" />
+        <path
+           d="M15.5 15.5 L21 21"
+           id="path5" />
+      </g>
+    </symbol>
+    <symbol
+       id="ico-calendar"
+       viewBox="0 0 24 24">
+      <g
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.8"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         id="g6">
+        <rect
+           x="3"
+           y="5"
+           width="18"
+           height="16"
+           rx="3"
+           id="rect6" />
+        <path
+           d="M7 3 V7 M17 3 V7 M3 10 H21"
+           id="path6" />
+      </g>
+    </symbol>
+    <symbol
+       id="ico-chevron-down"
+       viewBox="0 0 24 24">
+      <path
+         d="M5 9 L12 16 L19 9"
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.8"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         id="path7" />
+    </symbol>
+    <symbol
+       id="ico-refresh"
+       viewBox="0 0 24 24">
+      <g
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.8"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         id="g9">
+        <path
+           d="M20 11 A8 8 0 1 0 18 17"
+           id="path8" />
+        <path
+           d="M20 5 V11 H14"
+           id="path9" />
+      </g>
+    </symbol>
+    <symbol
+       id="ico-check"
+       viewBox="0 0 24 24">
+      <path
+         d="M5 12 L10 17 L19 7"
+         fill="none"
+         stroke="currentColor"
+         stroke-width="2.6"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         id="path10" />
+    </symbol>
+    <symbol
+       id="ico-home"
+       viewBox="0 0 24 24">
+      <path
+         d="M3 11 L12 3 L21 11 V21 H14.5 V14.5 H9.5 V21 H3 Z"
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.8"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         id="path11" />
+    </symbol>
+    <symbol
+       id="ico-live"
+       viewBox="0 0 24 24">
+      <g
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.8"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         id="g12">
+        <rect
+           x="2.5"
+           y="4.5"
+           width="19"
+           height="15"
+           rx="2.5"
+           id="rect11" />
+        <path
+           d="M10 8.5 L16 12 L10 15.5 Z"
+           id="path12" />
+      </g>
+    </symbol>
+    <symbol
+       id="ico-star"
+       viewBox="0 0 24 24">
+      <path
+         d="M12 2.5 L14.9 8.6 L21.5 9.4 L16.7 14 L18 20.5 L12 17.3 L6 20.5 L7.3 14 L2.5 9.4 L9.1 8.6 Z"
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.8"
+         stroke-linejoin="round"
+         id="path13" />
+    </symbol>
+    <symbol
+       id="ico-grid"
+       viewBox="0 0 24 24">
+      <g
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.8"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         id="g14">
+        <rect
+           x="3"
+           y="4"
+           width="18"
+           height="16"
+           rx="2"
+           id="rect13" />
+        <path
+           d="M3 9.3 H21 M3 14.6 H21 M9 9.3 V20"
+           id="path14" />
+      </g>
+    </symbol>
+    <symbol
+       id="ico-edit"
+       viewBox="0 0 24 24">
+      <g
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.8"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         id="g15">
+        <path
+           d="M4 20 H8 L20 8 L16 4 L4 16 Z M14 6 L18 10"
+           id="path15" />
+      </g>
+    </symbol>
+    <symbol
+       id="ico-settings"
+       viewBox="0 0 24 24">
+      <g
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.8"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         id="g16">
+        <circle
+           cx="12"
+           cy="12"
+           r="3.2"
+           id="circle15" />
+        <path
+           d="M12 2.5 V5.2 M12 18.8 V21.5 M2.5 12 H5.2 M18.8 12 H21.5 M5.3 5.3 L7.2 7.2 M16.8 16.8 L18.7 18.7 M18.7 5.3 L16.8 7.2 M7.2 16.8 L5.3 18.7"
+           id="path16" />
+      </g>
+    </symbol>
+    <symbol
+       id="ico-profile"
+       viewBox="0 0 24 24">
+      <g
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.8"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         id="g17">
+        <circle
+           cx="12"
+           cy="8.5"
+           r="3.8"
+           id="circle16" />
+        <path
+           d="M4.5 20.5 C4.5 16.4 7.9 14 12 14 C16.1 14 19.5 16.4 19.5 20.5"
+           id="path17" />
+      </g>
+    </symbol>
+    <symbol
+       id="celula-programa"
+       viewBox="0 0 390 50">
+      <rect
+         x="0"
+         y="0"
+         width="390"
+         height="50"
+         rx="8"
+         fill="#121A1E"
+         stroke="#FFFFFF"
+         stroke-opacity="0.06"
+         id="rect17" />
+    </symbol>
+    <symbol
+       id="celula-programa-selecionada"
+       viewBox="0 0 390 50">
+      <rect
+         x="0"
+         y="0"
+         width="390"
+         height="50"
+         rx="8"
+         fill="#2152DBC8"
+         stroke="#52DBC8"
+         stroke-opacity="0.22"
+         id="rect18" />
+    </symbol>
+  </defs>
+  <g
+     id="fundo-frame">
+    <rect
+       x="0"
+       y="0"
+       width="1920"
+       height="1080"
+       fill="#05080A"
+       id="rect19" />
+    <g
+       stroke="#2AFFFFFF"
+       stroke-width="1"
+       opacity="0.03"
+       id="g20">
+      <path
+         d="M96 0 V1080 M384 0 V1080 M672 0 V1080 M960 0 V1080 M1248 0 V1080 M1536 0 V1080 M1824 0 V1080"
+         id="path19" />
+      <path
+         d="M0 54 H1920 M0 338 H1920 M0 622 H1920 M0 906 H1920"
+         id="path20" />
+    </g>
+  </g>
+  <g
+     id="barra-lateral-navegacao">
+    <rect
+       x="14"
+       y="248"
+       width="70"
+       height="583"
+       rx="35"
+       fill="#121A1E"
+       fill-opacity="0.94"
+       stroke="#FFFFFF"
+       stroke-opacity="0.07"
+       stroke-width="1.35"
+       id="rect20" />
+    <g
+       id="marca-owntv">
+      <rect
+         x="30.1"
+         y="261.5"
+         width="37.8"
+         height="37.8"
+         rx="5"
+         fill="#52DBC8"
+         opacity="0.85"
+         id="rect21" />
+      <path
+         d="M33.7 274.3 V266.5 L39 271.3 L44.3 266.5 V274.3"
+         fill="none"
+         stroke="#05080A"
+         stroke-width="1.8"
+         stroke-linecap="round"
+         stroke-linejoin="round"
+         id="path21" />
+      <text
+         x="49"
+         y="316"
+         text-anchor="middle"
+         font-family="Segoe UI, Arial, sans-serif"
+         font-size="10.8"
+         font-weight="700"
+         letter-spacing="0.6"
+         fill="#F1F5F3"
+         id="text21">OWNTV</text>
+    </g>
+    <g
+       id="grupo-navegacao">
+      <use
+         href="#ico-search"
+         x="39.17"
+         y="321.37"
+         width="20.53"
+         height="20.53"
+         color="#A7B3AE"
+         id="use21" />
+      <use
+         href="#ico-home"
+         x="39.17"
+         y="373.40"
+         width="20.53"
+         height="20.53"
+         color="#A7B3AE"
+         id="use22" />
+      <use
+         href="#ico-live"
+         x="39.17"
+         y="425.44"
+         width="20.53"
+         height="20.53"
+         color="#A7B3AE"
+         id="use23" />
+      <g
+         opacity="0.4"
+         id="g24">
+        <use
+           href="#ico-star"
+           x="39.17"
+           y="477.47"
+           width="20.53"
+           height="20.53"
+           color="#A7B3AE"
+           id="use24" />
+      </g>
+      <g
+         id="botao-guia-ativo">
+        <rect
+           x="25.17"
+           y="515.18"
+           width="48"
+           height="49.26"
+           rx="14"
+           fill="#52DBC8"
+           fill-opacity="0.129"
+           id="rect24" />
+        <use
+           href="#ico-grid"
+           x="39.17"
+           y="529.51"
+           width="20.53"
+           height="20.53"
+           color="#52DBC8"
+           id="use25" />
+      </g>
+      <g
+         opacity="0.4"
+         id="g26">
+        <use
+           href="#ico-edit"
+           x="39.17"
+           y="581.55"
+           width="20.53"
+           height="20.53"
+           color="#A7B3AE"
+           id="use26" />
+      </g>
+      <use
+         href="#ico-settings"
+         x="39.17"
+         y="737.65"
+         width="20.53"
+         height="20.53"
+         color="#A7B3AE"
+         id="use27" />
+    </g>
+    <g
+       id="avatar-perfil">
+      <circle
+         cx="49"
+         cy="798.6"
+         r="19"
+         fill="#52DBC8"
+         fill-opacity="0.129"
+         stroke="#52DBC8"
+         stroke-width="2.7"
+         id="circle27" />
+      <use
+         href="#ico-profile"
+         x="38.3"
+         y="787.9"
+         width="21.4"
+         height="21.4"
+         color="#52DBC8"
+         id="use28" />
+    </g>
+  </g>
+  <g
+     id="painel-guia">
+    <rect
+       x="96"
+       y="54"
+       width="1824"
+       height="1026"
+       rx="16"
+       fill="url(#grad-painel)"
+       stroke="#FFFFFF"
+       stroke-opacity="0.06"
+       stroke-width="1"
+       id="rect28" />
+  </g>
+  <g
+     id="cabecalho-guia">
+    <text
+       x="120"
+       y="86"
+       font-family="Segoe UI, Arial, sans-serif"
+       font-size="26"
+       font-weight="600"
+       fill="#F1F5F3"
+       id="text28">Guia TV</text>
+    <circle
+       cx="234"
+       cy="78"
+       r="3"
+       fill="#52DBC8"
+       id="circle28" />
+    <text
+       x="246"
+       y="86"
+       font-family="Segoe UI, Arial, sans-serif"
+       font-size="12"
+       fill="#A7B3AE"
+       id="text29">Atualizado às 20:00 · 124 canais</text>
+    <text
+       x="1896"
+       y="86"
+       text-anchor="end"
+       font-family="Segoe UI, Arial, sans-serif"
+       font-size="11"
+       fill="#6D7A75"
+       id="text30">EPG sincronizado</text>
+  </g>
+  <g
+     id="barra-ferramentas-topo">
+    <g
+       id="botao-ontem">
+      <rect
+         x="120"
+         y="96"
+         width="86"
+         height="32"
+         rx="8"
+         fill="#121A1E"
+         stroke="#FFFFFF"
+         stroke-opacity="0.08"
+         id="rect30" />
+      <text
+         x="163"
+         y="117"
+         text-anchor="middle"
+         font-family="Segoe UI, Arial, sans-serif"
+         font-size="12"
+         fill="#A7B3AE"
+         id="text31">Ontem</text>
+    </g>
+    <g
+       id="botao-hoje">
+      <rect
+         x="210"
+         y="96"
+         width="86"
+         height="32"
+         rx="8"
+         fill="#2152DBC8"
+         stroke="#52DBC8"
+         stroke-opacity="0.30"
+         id="rect31" />
+      <text
+         x="253"
+         y="117"
+         text-anchor="middle"
+         font-family="Segoe UI, Arial, sans-serif"
+         font-size="12"
+         font-weight="600"
+         fill="#52DBC8"
+         id="text32">Hoje</text>
+    </g>
+    <g
+       id="botao-amanha">
+      <rect
+         x="300"
+         y="96"
+         width="86"
+         height="32"
+         rx="8"
+         fill="#121A1E"
+         stroke="#FFFFFF"
+         stroke-opacity="0.08"
+         id="rect32" />
+      <text
+         x="343"
+         y="117"
+         text-anchor="middle"
+         font-family="Segoe UI, Arial, sans-serif"
+         font-size="12"
+         fill="#A7B3AE"
+         id="text33">Amanhã</text>
+    </g>
+    <g
+       id="campo-data">
+      <rect
+         x="396"
+         y="96"
+         width="140"
+         height="32"
+         rx="8"
+         fill="#121A1E"
+         stroke="#FFFFFF"
+         stroke-opacity="0.10"
+         id="rect33" />
+      <use
+         href="#ico-calendar"
+         x="408"
+         y="105"
+         width="14"
+         height="14"
+         color="#6D7A75"
+         id="use33" />
+      <text
+         x="428"
+         y="117"
+         font-family="Segoe UI, Arial, sans-serif"
+         font-size="12"
+         fill="#C9D3CF"
+         id="text34">25/11/2026</text>
+      <use
+         href="#ico-chevron-down"
+         x="518"
+         y="106"
+         width="10"
+         height="10"
+         color="#6D7A75"
+         id="use34" />
+    </g>
+    <g
+       id="botao-agora">
+      <rect
+         x="546"
+         y="96"
+         width="70"
+         height="32"
+         rx="16"
+         fill="#2152DBC8"
+         stroke="#52DBC8"
+         stroke-opacity="0.30"
+         id="rect34" />
+      <circle
+         cx="561"
+         cy="112"
+         r="3"
+         fill="#52DBC8"
+         id="circle34" />
+      <text
+         x="590"
+         y="117"
+         text-anchor="middle"
+         font-family="Segoe UI, Arial, sans-serif"
+         font-size="12"
+         font-weight="600"
+         fill="#52DBC8"
+         id="text35">Agora</text>
+    </g>
+    <g
+       id="campo-categoria">
+      <rect
+         x="626"
+         y="96"
+         width="180"
+         height="32"
+         rx="8"
+         fill="#121A1E"
+         stroke="#FFFFFF"
+         stroke-opacity="0.10"
+         id="rect35" />
+      <text
+         x="640"
+         y="117"
+         font-family="Segoe UI, Arial, sans-serif"
+         font-size="12"
+         fill="#C9D3CF"
+         id="text36">Todas as categorias</text>
+      <use
+         href="#ico-chevron-down"
+         x="788"
+         y="106"
+         width="10"
+         height="10"
+         color="#6D7A75"
+         id="use36" />
+    </g>
+    <g
+       id="campo-pesquisa-canal">
+      <rect
+         x="816"
+         y="96"
+         width="180"
+         height="32"
+         rx="8"
+         fill="#121A1E"
+         stroke="#52DBC8"
+         stroke-opacity="0.55"
+         id="rect36" />
+      <use
+         href="#ico-search"
+         x="828"
+         y="105"
+         width="14"
+         height="14"
+         color="#52DBC8"
+         id="use37" />
+      <text
+         x="848"
+         y="117"
+         font-family="Segoe UI, Arial, sans-serif"
+         font-size="12"
+         fill="#6D7A75"
+         id="text37">Pesquisar canal</text>
+    </g>
+    <g
+       id="campo-pesquisa-programa">
+      <rect
+         x="1006"
+         y="96"
+         width="180"
+         height="32"
+         rx="8"
+         fill="#121A1E"
+         stroke="#FFFFFF"
+         stroke-opacity="0.10"
+         id="rect37" />
+      <use
+         href="#ico-search"
+         x="1018"
+         y="105"
+         width="14"
+         height="14"
+         color="#6D7A75"
+         id="use38" />
+      <text
+         x="1038"
+         y="117"
+         font-family="Segoe UI, Arial, sans-serif"
+         font-size="12"
+         fill="#6D7A75"
+         id="text38">Pesquisar programa</text>
+    </g>
+    <g
+       id="opcao-ocultar-sem-epg">
+      <rect
+         x="1196"
+         y="102"
+         width="16"
+         height="16"
+         rx="4"
+         fill="#52DBC8"
+         id="rect38" />
+      <use
+         href="#ico-check"
+         x="1199"
+         y="105"
+         width="10"
+         height="10"
+         color="#05080A"
+         id="use39" />
+      <text
+         x="1220"
+         y="117"
+         font-family="Segoe UI, Arial, sans-serif"
+         font-size="12"
+         fill="#A7B3AE"
+         id="text39">Ocultar sem EPG</text>
+    </g>
+    <g
+       id="botao-atualizar">
+      <rect
+         x="1806"
+         y="96"
+         width="90"
+         height="32"
+         rx="8"
+         fill="#2152DBC8"
+         stroke="#52DBC8"
+         stroke-opacity="0.3"
+         id="fundo-botao-atualizar" />
+      <use
+         href="#ico-refresh"
+         x="1816"
+         y="105"
+         width="14"
+         height="14"
+         color="#52DBC8"
+         id="glifo-atualizar" />
+      <text
+         x="1836"
+         y="117"
+         font-family="Segoe UI, Arial, sans-serif"
+         font-size="12"
+         font-weight="600"
+         fill="#52DBC8"
+         id="rotulo-atualizar">Atualizar</text>
+    </g>
+  </g>
+  <g
+     id="grelha-epg">
+    <g
+       id="cabecalho-coluna-canais">
+      <rect
+         x="120"
+         y="140"
+         width="172"
+         height="30"
+         rx="8"
+         fill="#121A1E"
+         id="rect40" />
+      <text
+         x="132"
+         y="160"
+         font-family="Segoe UI, Arial, sans-serif"
+         font-size="11"
+         font-weight="700"
+         letter-spacing="1"
+         fill="#6D7A75"
+         id="text41">CANAIS</text>
+    </g>
+    <g
+       id="regua-tempo">
+      <rect
+         x="292"
+         y="140"
+         width="1604"
+         height="30"
+         rx="8"
+         fill="#121A1E"
+         id="rect41" />
+      <g
+         font-family="Segoe UI, Arial, sans-serif"
+         font-size="12"
+         fill="#A7B3AE"
+         id="g45">
+        <text
+           x="300"
+           y="160"
+           id="text42">20:00</text>
+        <text
+           x="700"
+           y="160"
+           id="text43">20:30</text>
+        <text
+           x="1100"
+           y="160"
+           id="text44">21:00</text>
+        <text
+           x="1500"
+           y="160"
+           id="text45">21:30</text>
+      </g>
+      <g
+         stroke="#FFFFFF"
+         stroke-opacity="0.06"
+         stroke-width="1"
+         id="g46">
+        <path
+           d="M300 170 V976 M700 170 V976 M1100 170 V976 M1500 170 V976"
+           id="path45" />
+      </g>
+      <rect
+         x="1074"
+         y="145"
+         width="52"
+         height="20"
+         rx="10"
+         fill="#2152DBC8"
+         stroke="#52DBC8"
+         stroke-opacity="0.30"
+         id="rect46" />
+      <text
+         x="1100"
+         y="159"
+         text-anchor="middle"
+         font-family="Segoe UI, Arial, sans-serif"
+         font-size="10"
+         font-weight="700"
+         fill="#52DBC8"
+         id="text46">AGORA</text>
+      <rect
+         x="1099"
+         y="170"
+         width="2"
+         height="806"
+         fill="#52DBC8"
+         opacity="0.85"
+         id="rect47" />
+    </g>
+    <g
+       id="lista-canais"
+       clip-path="url(#clip-lista-canais)">
+      <g
+         id="linha-canal-rtp1">
+        <rect
+           x="120"
+           y="176"
+           width="156"
+           height="54"
+           rx="8"
+           fill="#FFFFFF"
+           fill-opacity="0.02"
+           id="rect48" />
+        <g
+           id="logo-rtp1">
+          <rect
+             x="128"
+             y="188"
+             width="42"
+             height="30"
+             rx="6"
+             fill="#E8392B"
+             fill-opacity="0.18"
+             stroke="#E8392B"
+             stroke-opacity="0.45"
+             id="rect49" />
+          <text
+             x="149"
+             y="207"
+             text-anchor="middle"
+             font-family="Segoe UI, Arial, sans-serif"
+             font-size="10"
+             font-weight="700"
+             fill="#F1F5F3"
+             id="text49">RTP</text>
+        </g>
+        <text
+           x="180"
+           y="207"
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           fill="#C9D3CF"
+           id="text50">RTP 1</text>
+      </g>
+      <g
+         id="linha-canal-sic">
+        <rect
+           x="120"
+           y="230"
+           width="156"
+           height="54"
+           rx="8"
+           fill="#FFFFFF"
+           fill-opacity="0.02"
+           id="rect50" />
+        <g
+           id="logo-sic">
+          <rect
+             x="128"
+             y="242"
+             width="42"
+             height="30"
+             rx="6"
+             fill="#2F7DE1"
+             fill-opacity="0.18"
+             stroke="#2F7DE1"
+             stroke-opacity="0.45"
+             id="rect51" />
+          <text
+             x="149"
+             y="261"
+             text-anchor="middle"
+             font-family="Segoe UI, Arial, sans-serif"
+             font-size="10"
+             font-weight="700"
+             fill="#F1F5F3"
+             id="text51">SIC</text>
+        </g>
+        <text
+           x="180"
+           y="261"
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           fill="#C9D3CF"
+           id="text52">SIC</text>
+      </g>
+      <g
+         id="linha-canal-casa-e-cozinha">
+        <rect
+           x="120"
+           y="284"
+           width="156"
+           height="54"
+           rx="8"
+           fill="#52DBC8"
+           fill-opacity="0.08"
+           id="fundo-linha-canal-casa-e-cozinha" />
+        <g
+           id="logo-casa-e-cozinha">
+          <rect
+             x="128"
+             y="296"
+             width="42"
+             height="30"
+             rx="6"
+             fill="#52DBC8"
+             fill-opacity="0.129"
+             stroke="#52DBC8"
+             stroke-opacity="0.50"
+             id="rect54" />
+          <text
+             x="149"
+             y="315"
+             text-anchor="middle"
+             font-family="Segoe UI, Arial, sans-serif"
+             font-size="10"
+             font-weight="700"
+             fill="#52DBC8"
+             id="text54">CC</text>
+        </g>
+        <text
+           x="180"
+           y="315"
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           font-weight="600"
+           fill="#52DBC8"
+           id="text55">Casa e Cozinha HD PT</text>
+      </g>
+      <g
+         id="linha-canal-disney-junior">
+        <rect
+           x="120"
+           y="338"
+           width="156"
+           height="54"
+           rx="8"
+           fill="#FFFFFF"
+           fill-opacity="0.02"
+           id="rect55" />
+        <g
+           id="logo-disney-junior">
+          <rect
+             x="128"
+             y="350"
+             width="42"
+             height="30"
+             rx="6"
+             fill="#7B61FF"
+             fill-opacity="0.18"
+             stroke="#7B61FF"
+             stroke-opacity="0.45"
+             id="rect56" />
+          <text
+             x="149"
+             y="369"
+             text-anchor="middle"
+             font-family="Segoe UI, Arial, sans-serif"
+             font-size="10"
+             font-weight="700"
+             fill="#F1F5F3"
+             id="text56">DJ</text>
+        </g>
+        <text
+           x="180"
+           y="369"
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           fill="#C9D3CF"
+           id="text57">Disney Junior PT</text>
+      </g>
+      <g
+         id="linha-canal-nick-jr">
+        <rect
+           x="120"
+           y="392"
+           width="156"
+           height="54"
+           rx="8"
+           fill="#FFFFFF"
+           fill-opacity="0.02"
+           id="rect57" />
+        <g
+           id="logo-nick-jr">
+          <rect
+             x="128"
+             y="404"
+             width="42"
+             height="30"
+             rx="6"
+             fill="#F5A623"
+             fill-opacity="0.18"
+             stroke="#F5A623"
+             stroke-opacity="0.45"
+             id="rect58" />
+          <text
+             x="149"
+             y="423"
+             text-anchor="middle"
+             font-family="Segoe UI, Arial, sans-serif"
+             font-size="10"
+             font-weight="700"
+             fill="#F1F5F3"
+             id="text58">NJ</text>
+        </g>
+        <text
+           x="180"
+           y="423"
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           fill="#C9D3CF"
+           id="text59">Nick Jr. PT</text>
+      </g>
+      <g
+         id="linha-canal-cnn">
+        <rect
+           x="120"
+           y="446"
+           width="156"
+           height="54"
+           rx="8"
+           fill="#FFFFFF"
+           fill-opacity="0.02"
+           id="rect59" />
+        <g
+           id="logo-cnn">
+          <rect
+             x="128"
+             y="458"
+             width="42"
+             height="30"
+             rx="6"
+             fill="#E8392B"
+             fill-opacity="0.18"
+             stroke="#E8392B"
+             stroke-opacity="0.45"
+             id="rect60" />
+          <text
+             x="149"
+             y="477"
+             text-anchor="middle"
+             font-family="Segoe UI, Arial, sans-serif"
+             font-size="10"
+             font-weight="700"
+             fill="#F1F5F3"
+             id="text60">CNN</text>
+        </g>
+        <text
+           x="180"
+           y="477"
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           fill="#C9D3CF"
+           id="text61">CNN Portugal</text>
+      </g>
+      <g
+         id="linha-canal-eurosport">
+        <rect
+           x="120"
+           y="500"
+           width="156"
+           height="54"
+           rx="8"
+           fill="#FFFFFF"
+           fill-opacity="0.02"
+           id="rect61" />
+        <g
+           id="logo-eurosport">
+          <rect
+             x="128"
+             y="512"
+             width="42"
+             height="30"
+             rx="6"
+             fill="#52DBC8"
+             fill-opacity="0.12"
+             stroke="#52DBC8"
+             stroke-opacity="0.35"
+             id="rect62" />
+          <text
+             x="149"
+             y="531"
+             text-anchor="middle"
+             font-family="Segoe UI, Arial, sans-serif"
+             font-size="10"
+             font-weight="700"
+             fill="#F1F5F3"
+             id="text62">EU</text>
+        </g>
+        <text
+           x="180"
+           y="531"
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           fill="#C9D3CF"
+           id="text63">Eurosport</text>
+      </g>
+      <g
+         id="linha-canal-national-geographic">
+        <rect
+           x="120"
+           y="554"
+           width="156"
+           height="54"
+           rx="8"
+           fill="#FFFFFF"
+           fill-opacity="0.02"
+           id="rect63" />
+        <g
+           id="logo-national-geographic">
+          <rect
+             x="128"
+             y="566"
+             width="42"
+             height="30"
+             rx="6"
+             fill="#F5C518"
+             fill-opacity="0.16"
+             stroke="#F5C518"
+             stroke-opacity="0.40"
+             id="rect64" />
+          <text
+             x="149"
+             y="585"
+             text-anchor="middle"
+             font-family="Segoe UI, Arial, sans-serif"
+             font-size="10"
+             font-weight="700"
+             fill="#F1F5F3"
+             id="text64">NG</text>
+        </g>
+        <text
+           x="180"
+           y="585"
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           fill="#C9D3CF"
+           id="text65">National Geographic</text>
+      </g>
+      <g
+         id="linha-canal-sem-logo">
+        <rect
+           x="120"
+           y="608"
+           width="156"
+           height="54"
+           rx="8"
+           fill="#FFFFFF"
+           fill-opacity="0.02"
+           id="rect65" />
+        <g
+           id="fallback-numero-canal">
+          <rect
+             x="132"
+             y="625"
+             width="20"
+             height="20"
+             rx="6"
+             fill="#FFFFFF"
+             fill-opacity="0.06"
+             id="rect66" />
+          <text
+             x="142"
+             y="639"
+             text-anchor="middle"
+             font-family="Segoe UI, Arial, sans-serif"
+             font-size="10"
+             fill="#6D7A75"
+             id="text66">9</text>
+        </g>
+        <text
+           x="180"
+           y="639"
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           fill="#C9D3CF"
+           id="text67">Canal sem logotipo</text>
+      </g>
+      <g
+         id="linha-canal-parcial"
+         opacity="0.35">
+        <rect
+           x="120"
+           y="662"
+           width="156"
+           height="54"
+           rx="8"
+           fill="#FFFFFF"
+           fill-opacity="0.02"
+           id="rect67" />
+        <text
+           x="180"
+           y="693"
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           fill="#C9D3CF"
+           id="text68">Canal 10</text>
+      </g>
+      <rect
+         x="120"
+         y="916"
+         width="162"
+         height="60"
+         fill="url(#grad-fade-lista)"
+         id="rect68" />
+    </g>
+    <g
+       id="grelha-programas"
+       clip-path="url(#clip-grelha-programas)">
+      <g
+         id="celulas-rtp1">
+        <use
+           href="#celula-programa"
+           x="300"
+           y="178"
+           width="390"
+           height="50"
+           id="use68" />
+        <use
+           href="#celula-programa"
+           x="700"
+           y="178"
+           width="390"
+           height="50"
+           id="use69" />
+        <use
+           href="#celula-programa"
+           x="1100"
+           y="178"
+           width="390"
+           height="50"
+           id="use70" />
+        <use
+           href="#celula-programa"
+           x="1500"
+           y="178"
+           width="390"
+           height="50"
+           id="use71" />
+        <text
+           x="316"
+           y="199"
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           fill="#C9D3CF"
+           id="text71">Jornal da Tarde</text>
+        <text
+           x="716"
+           y="199"
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           fill="#C9D3CF"
+           id="text72">Portugal em Direto</text>
+      </g>
+      <g
+         id="celulas-sic">
+        <use
+           href="#celula-programa"
+           x="300"
+           y="232"
+           width="390"
+           height="50"
+           id="use72" />
+        <use
+           href="#celula-programa"
+           x="700"
+           y="232"
+           width="390"
+           height="50"
+           id="use73" />
+        <use
+           href="#celula-programa"
+           x="1100"
+           y="232"
+           width="390"
+           height="50"
+           id="use74" />
+        <use
+           href="#celula-programa"
+           x="1500"
+           y="232"
+           width="390"
+           height="50"
+           id="use75" />
+        <text
+           x="716"
+           y="253"
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           fill="#C9D3CF"
+           id="text75">Casados à Primeira Vista</text>
+      </g>
+      <g
+         id="celulas-casa-e-cozinha">
+        <use
+           href="#celula-programa-selecionada"
+           x="300"
+           y="286"
+           width="390"
+           height="50"
+           id="use76" />
+        <use
+           href="#celula-programa-selecionada"
+           x="700"
+           y="286"
+           width="390"
+           height="50"
+           id="use77" />
+        <use
+           href="#celula-programa"
+           x="1100"
+           y="286"
+           width="390"
+           height="50"
+           id="use78" />
+        <use
+           href="#celula-programa"
+           x="1500"
+           y="286"
+           width="390"
+           height="50"
+           id="use79" />
+        <g
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           fill="#F1F5F3"
+           id="g80">
+          <text
+             x="316"
+             y="307"
+             id="text79">Cozinha Prática</text>
+          <text
+             x="716"
+             y="307"
+             id="text80">Receitas da Chef</text>
+        </g>
+      </g>
+      <g
+         id="celulas-disney-junior">
+        <use
+           href="#celula-programa"
+           x="300"
+           y="340"
+           width="390"
+           height="50"
+           id="use80" />
+        <use
+           href="#celula-programa"
+           x="700"
+           y="340"
+           width="390"
+           height="50"
+           id="use81" />
+        <use
+           href="#celula-programa"
+           x="1100"
+           y="340"
+           width="390"
+           height="50"
+           id="use82" />
+        <use
+           href="#celula-programa"
+           x="1500"
+           y="340"
+           width="390"
+           height="50"
+           id="use83" />
+        <text
+           x="316"
+           y="361"
+           font-family="Segoe UI, Arial, sans-serif"
+           font-size="12"
+           fill="#C9D3CF"
+           id="text83">Bluey</text>
+      </g>
+      <g
+         id="celulas-nick-jr">
+        <use
+           href="#celula-programa"
+           x="300"
+           y="394"
+           width="390"
+           height="50"
+           id="use84" />
+        <use
+           href="#celula-programa"
+           x="700"
+           y="394"
+           width="390"
+           height="50"
+           id="use85" />
+        <use
+           href="#celula-programa"
+           x="1100"
+           y="394"
+           width="390"
+           height="50"
+           id="use86" />
+        <use
+           href="#celula-programa"
+           x="1500"
+           y="394"
+           width="390"
+           height="50"
+           id="use87" />
+      </g>
+      <g
+         id="celulas-cnn">
+        <use
+           href="#celula-programa"
+           x="300"
+           y="448"
+           width="390"
+           height="50"
+           id="use88" />
+        <use
+           href="#celula-programa"
+           x="700"
+           y="448"
+           width="390"
+           height="50"
+           id="use89" />
+        <use
+           href="#celula-programa"
+           x="1100"
+           y="448"
+           width="390"
+           height="50"
+           id="use90" />
+        <use
+           href="#celula-programa"
+           x="1500"
+           y="448"
+           width="390"
+           height="50"
+           id="use91" />
+      </g>
+      <g
+         id="celulas-eurosport">
+        <use
+           href="#celula-programa"
+           x="300"
+           y="502"
+           width="390"
+           height="50"
+           id="use92" />
+        <use
+           href="#celula-programa"
+           x="700"
+           y="502"
+           width="390"
+           height="50"
+           id="use93" />
+        <use
+           href="#celula-programa"
+           x="1100"
+           y="502"
+           width="390"
+           height="50"
+           id="use94" />
+        <use
+           href="#celula-programa"
+           x="1500"
+           y="502"
+           width="390"
+           height="50"
+           id="use95" />
+      </g>
+      <g
+         id="celulas-national-geographic">
+        <use
+           href="#celula-programa"
+           x="300"
+           y="556"
+           width="390"
+           height="50"
+           id="use96" />
+        <use
+           href="#celula-programa"
+           x="700"
+           y="556"
+           width="390"
+           height="50"
+           id="use97" />
+        <use
+           href="#celula-programa"
+           x="1100"
+           y="556"
+           width="390"
+           height="50"
+           id="use98" />
+        <use
+           href="#celula-programa"
+           x="1500"
+           y="556"
+           width="390"
+           height="50"
+           id="use99" />
+      </g>
+      <g
+         id="celulas-sem-logo">
+        <use
+           href="#celula-programa"
+           x="300"
+           y="610"
+           width="390"
+           height="50"
+           id="use100" />
+        <use
+           href="#celula-programa"
+           x="700"
+           y="610"
+           width="390"
+           height="50"
+           id="use101" />
+        <use
+           href="#celula-programa"
+           x="1100"
+           y="610"
+           width="390"
+           height="50"
+           id="use102" />
+        <use
+           href="#celula-programa"
+           x="1500"
+           y="610"
+           width="390"
+           height="50"
+           id="use103" />
+      </g>
+      <g
+         id="celulas-parciais"
+         opacity="0.35">
+        <use
+           href="#celula-programa"
+           x="300"
+           y="664"
+           width="390"
+           height="50"
+           id="use104" />
+        <use
+           href="#celula-programa"
+           x="700"
+           y="664"
+           width="390"
+           height="50"
+           id="use105" />
+        <use
+           href="#celula-programa"
+           x="1100"
+           y="664"
+           width="390"
+           height="50"
+           id="use106" />
+        <use
+           href="#celula-programa"
+           x="1500"
+           y="664"
+           width="390"
+           height="50"
+           id="use107" />
+      </g>
+      <rect
+         x="292"
+         y="916"
+         width="1604"
+         height="60"
+         fill="url(#grad-fade-lista)"
+         id="rect107" />
+    </g>
+    <!-- Scrollbar vertical da pagina: mesma receita da folha, agora na margem direita. -->
+    <g
+       id="scrollbar-vertical-pagina">
+      <rect
+         x="1908"
+         y="182"
+         width="5.4"
+         height="788"
+         rx="2.7"
+         fill="#FFFFFF"
+         fill-opacity="0.18"
+         id="rect108" />
+      <rect
+         x="1908"
+         y="182"
+         width="5.4"
+         height="504"
+         rx="2.7"
+         fill="#52DBC8"
+         id="rect109" />
+    </g>
+    <!-- Scrollbar horizontal da grelha: mesma receita, agora na direcao do tempo. -->
+    <g
+       id="scrollbar-horizontal-tempo">
+      <rect
+         x="292"
+         y="982"
+         width="1604"
+         height="5.4"
+         rx="2.7"
+         fill="#FFFFFF"
+         fill-opacity="0.18"
+         id="rect110" />
+      <rect
+         x="292"
+         y="982"
+         width="1000"
+         height="5.4"
+         rx="2.7"
+         fill="#52DBC8"
+         id="rect111" />
+    </g>
+  </g>
+  <g
+     id="rodape-estado">
+    <path
+       d="M112 1004 H1904 A16 16 0 0 1 1920 1020 V1064 A16 16 0 0 1 1904 1080 H112 A16 16 0 0 1 96 1064 V1020 A16 16 0 0 1 112 1004 Z"
+       fill="#0B1115"
+       id="path111" />
+    <line
+       x1="96"
+       y1="1004"
+       x2="1920"
+       y2="1004"
+       stroke="#FFFFFF"
+       stroke-opacity="0.08"
+       stroke-width="1"
+       id="line111" />
+    <text
+       x="120"
+       y="1040"
+       font-family="Segoe UI, Arial, sans-serif"
+       font-size="12"
+       fill="#A7B3AE"
+       id="text111">A mostrar 10 de 124 canais · 20:00 — 22:00</text>
+    <text
+       x="1896"
+       y="1040"
+       text-anchor="end"
+       font-family="Segoe UI, Arial, sans-serif"
+       font-size="11"
+       fill="#6D7A75"
+       id="text112">Alternar com ← → · Esc para fechar detalhes</text>
+  </g>
+</svg>

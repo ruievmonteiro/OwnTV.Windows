@@ -17,12 +17,36 @@ public sealed record GuideWindow(
 
 public sealed record CatalogCounts(int Sources, int Categories, int Channels);
 
+/// <summary>
+/// A channel row of the programme guide. <paramref name="EpgKey"/> is the EPG identity
+/// stored in the catalog (the part of <c>native_id</c> before the separating '#').
+/// </summary>
+public sealed record GuideChannel(
+    ChannelId Id,
+    string Name,
+    string EpgKey,
+    long CategoryId,
+    string? LogoUrl,
+    string StreamUrl,
+    bool IsRadio,
+    string ProviderName = "",
+    string CategoryName = "");
+
 public interface IChannelQuery
 {
     IAsyncEnumerable<Channel> StreamAsync(ChannelFilter filter, CancellationToken ct);
 
     /// <summary>Distinct EPG keys (tvg-id) present in the catalog, without loading channels.</summary>
     Task<IReadOnlyList<string>> ListEpgKeysAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Channels that can appear in the guide (those carrying an EPG key), optionally narrowed
+    /// to one category or a name search. All matches are returned; the view virtualises rows.
+    /// </summary>
+    Task<IReadOnlyList<GuideChannel>> ListGuideChannelsAsync(
+        long? categoryId,
+        string? search,
+        CancellationToken ct = default);
 
     /// <summary>EPG keys of a single catalog source.</summary>
     Task<IReadOnlyList<string>> ListEpgKeysAsync(long sourceId, CancellationToken ct = default);
@@ -40,6 +64,9 @@ public interface IChannelQuery
 public interface IProgrammeQuery
 {
     IAsyncEnumerable<Programme> StreamAsync(GuideWindow window, CancellationToken ct);
+
+    /// <summary>Materialises a whole guide window (used by the grid's rows).</summary>
+    Task<IReadOnlyList<Programme>> ListAsync(GuideWindow window, CancellationToken ct = default);
 }
 
 public interface ICategoryQuery

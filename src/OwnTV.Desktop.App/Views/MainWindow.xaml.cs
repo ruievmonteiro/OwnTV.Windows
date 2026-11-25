@@ -68,6 +68,7 @@ public partial class MainWindow : Window
         };
         _playerView.BackRequested += OnPlayerBack;
         _guideView.CatchupRequested += OnGuideCatchup;
+        _guideView.ChannelRequested += OnGuideChannelRequested;
 
         CountText.Text = T.Get("Main.ChannelsCount", 0);
         ApplyScale(services.UiPreferences);
@@ -905,6 +906,9 @@ public partial class MainWindow : Window
         await ShowPlayerAsync(new ResolvedPlayback(request.Url, null, null), request.Title, null, null, null);
     }
 
+    private void OnGuideChannelRequested(object? sender, Channel channel) =>
+        _ = OpenChannelAsync(channel, GetCategory(channel));
+
     private void OnPlayerBack(object? sender, EventArgs e)
     {
         if (!_navigatingFromPlayer)
@@ -1028,11 +1032,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnExit(object sender, RoutedEventArgs e)
-    {
-        _services.IsExiting = true;
+    private void OnExit(object sender, RoutedEventArgs e) =>
         System.Windows.Application.Current.Shutdown();
-    }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -1065,18 +1066,7 @@ public partial class MainWindow : Window
         base.OnKeyDown(e);
     }
 
-    private void OnClosing(object? sender, CancelEventArgs e)
-    {
-        if (_services.IsExiting)
-        {
-            return;
-        }
-
-        // The tray keeps the process alive so auto-sync survives window close.
-        e.Cancel = true;
-        _playerView.Suspend();
-        Hide();
-    }
+    private void OnClosing(object? sender, CancelEventArgs e) => _playerView.Suspend();
 
     private void OnCatalogChanged(object? sender, EventArgs e) => OnUiThread(() => _ = ReloadAsync());
 
@@ -1096,6 +1086,7 @@ public partial class MainWindow : Window
         _services.ProgressChanged -= OnProgressChanged;
         _services.UiPreferencesChanged -= OnUiPreferencesChanged;
         _guideView.CatchupRequested -= OnGuideCatchup;
+        _guideView.ChannelRequested -= OnGuideChannelRequested;
         _playerView.Dispose();
         _clockTimer.Stop();
         _searchTimer.Stop();

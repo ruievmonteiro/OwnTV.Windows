@@ -170,7 +170,6 @@ public sealed class AppServices : IAsyncDisposable
 
     public SyncPreferences Preferences { get; private set; }
     public bool IsSyncRunning => SyncServer.IsRunning;
-    public bool IsExiting { get; set; }
 
     /// <summary>Starts the local endpoint and, if enabled, the background sync loop.</summary>
     public async Task StartSyncAsync(CancellationToken ct = default)

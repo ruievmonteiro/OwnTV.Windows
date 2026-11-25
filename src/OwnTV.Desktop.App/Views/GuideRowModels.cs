@@ -1,0 +1,130 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using OwnTV.Core;
+using OwnTV.Core.Domain;
+using OwnTV.Core.Ports;
+
+namespace OwnTV.Desktop.App.Views;
+
+/// <summary>
+/// Channels sharing one EPG key. Raw names stay for search and tooltips; the guide shows the
+/// shortest cleaned variant name and the first variant carrying a logo.
+/// </summary>
+public sealed class GuideGroup
+{
+    private readonly GuideChannel _logoChannel;
+
+    public GuideGroup(IReadOnlyList<GuideChannel> variants)
+    {
+        ArgumentNullException.ThrowIfNull(variants);
+        if (variants.Count == 0)
+        {
+            throw new ArgumentException("A guide group needs at least one channel.", nameof(variants));
+        }
+
+        Variants = variants;
+        _logoChannel = variants.FirstOrDefault(channel => !string.IsNullOrWhiteSpace(channel.LogoUrl))
+            ?? variants[0];
+        DisplayName = ChannelDisplayName.ShortestClean(variants.Select(channel => channel.Name));
+        if (DisplayName.Length == 0)
+        {
+            DisplayName = Representative.Name.Trim();
+        }
+    }
+
+    public IReadOnlyList<GuideChannel> Variants { get; }
+
+    public GuideChannel Representative => Variants[0];
+
+    public string EpgKey => Representative.EpgKey;
+
+    public string Name => Representative.Name;
+
+    public string DisplayName { get; }
+
+    public string? LogoUrl => _logoChannel.LogoUrl;
+
+    public bool IsRadio => Representative.IsRadio;
+
+    public LogoRequest Logo => new(LogoUrl, DisplayName);
+
+    public string VariantCountText => Variants.Count > 1
+        ? string.Concat("×", Variants.Count.ToString(CultureInfo.InvariantCulture))
+        : string.Empty;
+
+    public string ToolTip => Variants.Count == 1
+        ? Name
+        : string.Join(
+            Environment.NewLine,
+            Variants.Select(channel =>
+                $"{ProviderOf(channel)} · {CategoryOf(channel)} · {channel.Name}"));
+
+    internal static string ProviderOf(GuideChannel channel) =>
+        string.IsNullOrWhiteSpace(channel.ProviderName)
+            ? string.Concat("#", channel.Id.SourceId.ToString(CultureInfo.InvariantCulture))
+            : channel.ProviderName.Trim();
+
+    internal static string CategoryOf(GuideChannel channel) =>
+        string.IsNullOrWhiteSpace(channel.CategoryName)
+            ? string.Concat("#", channel.CategoryId.ToString(CultureInfo.InvariantCulture))
+            : channel.CategoryName.Trim();
+}
+
+/// <summary>One drawn cell of a guide row: a programme or an empty stretch of the day.</summary>
+public sealed class GuideCell : INotifyPropertyChanged
+{
+    public required GuideGroup Group { get; init; }
+
+    public double X { get; init; }
+
+    public double Width { get; init; }
+
+    public Programme? Programme { get; init; }
+
+    public bool IsNow { get; init; }
+
+    public bool IsPast { get; init; }
+
+    public bool IsMatch { get; init; }
+
+    private bool _isSelected;
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected == value)
+            {
+                return;
+            }
+
+            _isSelected = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+    public bool IsGap => Programme is null;
+
+    public string? Title => Programme?.Title;
+
+    public string TimeRange => Programme is null
+        ? string.Empty
+        : $"{Programme.StartUtc.ToLocalTime():HH:mm}–{Programme.EndUtc.ToLocalTime():HH:mm}";
+}
+
+/// <summary>A channel group and the cells drawn across the selected window.</summary>
+public sealed class GuideRow
+{
+    public required GuideGroup Group { get; init; }
+
+    public required double CanvasWidth { get; init; }
+
+    public IReadOnlyList<GuideCell> Cells { get; init; } = [];
+}

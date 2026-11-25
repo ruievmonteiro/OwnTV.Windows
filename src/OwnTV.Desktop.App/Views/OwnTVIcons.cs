@@ -82,7 +82,13 @@ public static class OwnTVIcons
     public static Geometry ArrowDown { get; } = G("M12 5 V19 M6 13 L12 19 L18 13");
     public static Geometry ChevronRight { get; } = G("M9 4 L17 12 L9 20");
     public static Geometry ChevronDown { get; } = G("M4 9 L12 17 L20 9");
+    public static Geometry ChevronUp { get; } = G("M4 15 L12 7 L20 15");
     public static Geometry Check { get; } = G("M4 12 L9 17 L20 6");
     public static Geometry Layers { get; } = G("M12 3 L22 9 L12 15 L2 9 Z M2 14 L12 20 L22 14");
     public static Geometry History { get; } = G("M12 22 A10 10 0 1 0 12 2 A10 10 0 1 0 12 22 M12 7 V12 L16 14");
+
+    // Action-sheet glyphs: 24x24, stroke-compatible, matching the SVG specification.
+    public static Geometry RefreshRemove { get; } = G("M5 11 A7 7 0 1 1 8.5 17.2 M5 5 V11 H11 M9 18 H19");
+    public static Geometry Clean { get; } = G("M14 3 L9 12 M6 12 H17 M9 12 L6 20 H15 L12 12 M17 20 H21");
+    public static Geometry Delete { get; } = G("M5 7 H19 M9 7 V4 H15 V7 M7 7 L8 20 H16 L17 7 M10.5 11 V16 M13.5 11 V16");
 }

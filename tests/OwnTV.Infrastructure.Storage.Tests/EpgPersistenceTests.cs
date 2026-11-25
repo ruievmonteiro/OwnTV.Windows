@@ -39,6 +39,9 @@ public sealed class EpgPersistenceTests
         var news = await CollectAsync(query, new GuideWindow(["news"], now, now.AddDays(1)));
         Assert.Single(news);
         Assert.Equal("Jornal", news[0].Title);
+
+        var listed = await query.ListAsync(new GuideWindow([], now, now.AddDays(1)), CancellationToken.None);
+        Assert.Equal(all, listed);
     }
 
     [Fact]

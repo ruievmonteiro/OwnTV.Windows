@@ -8,7 +8,7 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 | --- | --- | --- |
 | M0 | libmpv embedded in a WPF `HwndHost` | done (manual go/no-go) |
 | M1 | SQLite catalog, migrations, M3U import, 50k-channel UI gate | done |
-| M2 | Local Sync (pairing, discovery, merge, auto-sync tray) | done |
+| M2 | Local Sync (pairing, discovery, merge, auto-sync) | done |
 | M3 | `.own` backup codec (encryption, assets, file I/O) | done |
 | M4 | EPG / catch-up (Stalker XMLTV) | done |
 | M4.1 | Stalker live channels + stream resolution | done |
@@ -67,7 +67,7 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 - The ⋯ menu in the top bar holds Stalker import, clear channels, `.own` backup import/export, pairing, paired devices, sync now, auto-sync, updates, about and exit. Stalker import accepts an optional provider name; when empty the portal URL is used and existing channels can be cleared first.
 - The catalog is a **Provider → Category → Channel** tree. Providers are the labels chosen at import; categories come from the playlist groups (`group-title`, or the portal category list). Search filters channel names and keeps the surrounding tree.
 - Double-click a channel leaf, a Home tile or a Keep watching card to resolve its stream and play it inside the main window.
-- Closing the window hides the app in the system tray; auto-sync keeps running there. Use **Sair** in the tray menu to exit.
+- Minimizing sends the window to the taskbar; closing the window exits the app.
 
 ## Source filters (M6)
 
@@ -117,7 +117,7 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 ## Updates (M5)
 
 - Automatic updates are **disabled** in the shipped build: the repository `ruievmonteiro/OwnTV.Windows` is private, so the anonymous `/releases/latest` endpoint returns 404. No HTTP check runs at startup.
-- **Ajuda → Abrir página de versões…** (also in the tray) opens `https://github.com/ruievmonteiro/OwnTV.Windows/releases` in the logged-in browser. The private `v0.2.0` release contains `OwnTV-0.2.0-portable.zip`.
+- **Ajuda → Abrir página de versões…** opens `https://github.com/ruievmonteiro/OwnTV.Windows/releases` in the logged-in browser. The private `v0.2.0` release contains `OwnTV-0.2.0-portable.zip`.
 - The GitHub Releases client, version comparison, secure downloader and tests remain in the codebase. To enable automatic checks, make the repository public and set `UpdateDistribution.UpdatesEnabled` to `true`; the dialog, startup check and `update.*` settings then work unchanged.
 - The portable ZIP is the supported package; it is opened with the shell, so Windows extracts it and the user runs the extracted exe — there is no silent self-update.
 

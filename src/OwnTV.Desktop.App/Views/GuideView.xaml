@@ -1,67 +1,378 @@
 <UserControl x:Class="OwnTV.Desktop.App.Views.GuideView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization">
-    <Grid>
+             xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization"
+             xmlns:local="clr-namespace:OwnTV.Desktop.App.Views">
+    <Grid PreviewMouseWheel="OnPreviewMouseWheel">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="24,18,24,12">
+        <StackPanel Grid.Row="0" Margin="24,18,24,8" Orientation="Horizontal">
             <TextBlock Text="{Binding [Guide.Title], Source={x:Static loc:TranslationSource.Instance}}"
                        FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
-            <Grid Margin="0,14,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding [Guide.Channel], Source={x:Static loc:TranslationSource.Instance}}"
-                           VerticalAlignment="Center" Margin="0,0,8,0" />
-                <ComboBox x:Name="ChannelCombo" Grid.Column="1" Height="32" Style="{StaticResource SoftCombo}" />
-                <DatePicker x:Name="DayPicker" Grid.Column="2" Width="150" Margin="8,0,0,0" />
-                <Button Grid.Column="3"
-                        Content="{Binding [Guide.Load], Source={x:Static loc:TranslationSource.Instance}}"
-                        Width="100" Height="32" Margin="8,0,0,0" Click="OnLoad" />
-                <Button x:Name="RefreshButton" Grid.Column="4"
-                        Content="{Binding [Guide.Refresh], Source={x:Static loc:TranslationSource.Instance}}"
-                        Width="170" Height="32" Margin="8,0,0,0" Click="OnRefresh" />
-            </Grid>
-
+            <TextBlock x:Name="UpdatedText" Margin="16,0,0,0" VerticalAlignment="Bottom"
+                       Padding="0,0,0,4" FontSize="12" Foreground="{StaticResource MutedTextBrush}" />
         </StackPanel>
 
-        <ListBox x:Name="ProgrammeList" Grid.Row="1" Margin="24,0"
-                 BorderThickness="0" Background="Transparent"
-                 MouseDoubleClick="OnProgrammeActivated">
-            <ListBox.ItemTemplate>
-                <DataTemplate>
-                    <Grid Margin="6,5">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="130" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding TimeRange}" FontWeight="SemiBold" VerticalAlignment="Top"
-                                   Foreground="{StaticResource AccentBrush}" />
-                        <StackPanel Grid.Column="1">
-                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding Description}" Foreground="{StaticResource MutedTextBrush}"
-                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="2" Margin="12,0,0,0" Foreground="{StaticResource AccentBrush}"
-                                   Text="{Binding CatchupHint}" VerticalAlignment="Top" />
-                    </Grid>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
+        <Grid Grid.Row="1" Margin="24,4,24,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <WrapPanel Grid.Column="0" Orientation="Horizontal" ItemHeight="32">
+                <StackPanel Orientation="Horizontal" Margin="0,0,10,0">
+                    <Button x:Name="YesterdayButton" Width="86" Margin="0,0,4,0"
+                            Style="{StaticResource GuideToolButton}" Click="OnYesterday"
+                            Content="{Binding [Guide.Yesterday], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <Button x:Name="TodayButton" Width="86" Margin="0,0,4,0"
+                            Style="{StaticResource GuideToolButtonActive}" Click="OnToday"
+                            Content="{Binding [Guide.Today], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <Button x:Name="TomorrowButton" Width="86"
+                            Style="{StaticResource GuideToolButton}" Click="OnTomorrow"
+                            Content="{Binding [Guide.Tomorrow], Source={x:Static loc:TranslationSource.Instance}}" />
+                </StackPanel>
 
-        <Border Grid.Row="2" Padding="24,10" BorderBrush="{StaticResource SubtleBorderBrush}"
+                <Border Width="140" Height="32" Margin="0,0,10,0" CornerRadius="8"
+                        Background="{StaticResource SurfaceBrush}"
+                        BorderBrush="{StaticResource GuideToolBorderBrush}" BorderThickness="1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="30" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Path Grid.Column="0" Width="14" Height="14" Stretch="Uniform"
+                              Data="{x:Static local:OwnTVIcons.Calendar}"
+                              Stroke="{StaticResource DimTextBrush}" StrokeThickness="1.8"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <DatePicker x:Name="DayPicker" Grid.Column="1" Height="30"
+                                    Background="Transparent" BorderThickness="0"
+                                    Foreground="{StaticResource SoftTextBrush}" FontSize="12"
+                                    VerticalContentAlignment="Center" SelectedDateChanged="OnDayChanged" />
+                    </Grid>
+                </Border>
+
+                <Button x:Name="NowButton" Width="70" Margin="0,0,10,0"
+                        Style="{StaticResource GuideToolPillButton}" Click="OnNow"
+                        Content="{Binding [Guide.Now], Source={x:Static loc:TranslationSource.Instance}}" />
+
+                <Border Width="180" Height="32" Margin="0,0,10,0" CornerRadius="8"
+                        Background="{StaticResource SurfaceBrush}"
+                        BorderBrush="{StaticResource GuideToolBorderBrush}" BorderThickness="1">
+                    <ComboBox x:Name="CategoryCombo" Height="30" Padding="8,0,0,0"
+                              Background="Transparent" BorderThickness="0"
+                              Foreground="{StaticResource SoftTextBrush}" FontSize="12"
+                              VerticalContentAlignment="Center" SelectionChanged="OnCategoryChanged" />
+                </Border>
+
+                <Border Width="180" Height="32" Margin="0,0,10,0" CornerRadius="8"
+                        Background="{StaticResource SurfaceBrush}"
+                        BorderBrush="{StaticResource GuideToolBorderBrush}" BorderThickness="1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="30" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Path Grid.Column="0" Width="14" Height="14" Stretch="Uniform"
+                              Data="{x:Static local:OwnTVIcons.Search}"
+                              Stroke="{StaticResource DimTextBrush}" StrokeThickness="1.8"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBox x:Name="SearchBox" Grid.Column="1" Height="30" Padding="0,0,8,0"
+                                 Background="Transparent" BorderThickness="0"
+                                 Foreground="{StaticResource SoftTextBrush}" FontSize="12"
+                                 CaretBrush="{StaticResource AccentBrush}" VerticalContentAlignment="Center"
+                                 ToolTip="{Binding [Guide.Search], Source={x:Static loc:TranslationSource.Instance}}"
+                                 TextChanged="OnSearchChanged" />
+                    </Grid>
+                </Border>
+
+                <Border Width="180" Height="32" Margin="0,0,10,0" CornerRadius="8"
+                        Background="{StaticResource SurfaceBrush}"
+                        BorderBrush="{StaticResource GuideToolBorderBrush}" BorderThickness="1">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="30" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Path Grid.Column="0" Width="14" Height="14" Stretch="Uniform"
+                              Data="{x:Static local:OwnTVIcons.Search}"
+                              Stroke="{StaticResource DimTextBrush}" StrokeThickness="1.8"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBox x:Name="ProgrammeSearchBox" Grid.Column="1" Height="30" Padding="0,0,8,0"
+                                 Background="Transparent" BorderThickness="0"
+                                 Foreground="{StaticResource SoftTextBrush}" FontSize="12"
+                                 CaretBrush="{StaticResource AccentBrush}" VerticalContentAlignment="Center"
+                                 ToolTip="{Binding [Guide.SearchProgramme], Source={x:Static loc:TranslationSource.Instance}}"
+                                 TextChanged="OnSearchChanged" />
+                    </Grid>
+                </Border>
+
+                <CheckBox x:Name="HideWithoutEpgCheck" Height="32" Margin="0,0,10,0"
+                          VerticalContentAlignment="Center" IsChecked="True" FontSize="12"
+                          Foreground="{StaticResource MutedTextBrush}"
+                          Content="{Binding [Guide.HideWithoutEpg], Source={x:Static loc:TranslationSource.Instance}}"
+                          Click="OnHideWithoutEpgChanged" />
+            </WrapPanel>
+
+            <Button x:Name="RefreshButton" Grid.Column="1" Width="90"
+                    Style="{StaticResource GuideToolButtonActive}" Click="OnRefresh">
+                <StackPanel Orientation="Horizontal">
+                    <Path Width="14" Height="14" Stretch="Uniform" SnapsToDevicePixels="True"
+                          Data="{x:Static local:OwnTVIcons.Refresh}"
+                          Stroke="{StaticResource AccentBrush}" StrokeThickness="1.8" />
+                    <TextBlock x:Name="RefreshLabel" Margin="6,0,0,0"
+                               Text="{Binding [Guide.RefreshShort], Source={x:Static loc:TranslationSource.Instance}}" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="24,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="172" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="13.4" />
+            </Grid.ColumnDefinitions>
+
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="30" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Border Height="30" BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="0,0,0,1">
+                    <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"
+                               Foreground="{StaticResource MutedTextBrush}"
+                               Text="{Binding [Guide.Channel], Source={x:Static loc:TranslationSource.Instance}}" />
+                </Border>
+                <ListBox x:Name="ChannelList" Grid.Row="1" BorderThickness="0" Background="Transparent"
+                         ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                         VirtualizingPanel.IsVirtualizing="True">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                            <Setter Property="Height" Value="54" />
+                            <Setter Property="Padding" Value="0" />
+                            <Setter Property="Margin" Value="0" />
+                            <Setter Property="BorderThickness" Value="0" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Style.Triggers>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="4,2,8,2" Cursor="Hand" MouseLeftButtonUp="OnChannelRowClick">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="46" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Image Width="42" Height="30" Stretch="Uniform"
+                                       local:ChannelLogo.Request="{Binding Group.Logo}" />
+                                <TextBlock Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                           FontSize="12" Text="{Binding Group.DisplayName}"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Group.ToolTip}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource SoftTextBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Grid.Column="2" Margin="4,0,2,0" VerticalAlignment="Center"
+                                           FontSize="11" Foreground="{StaticResource AccentBrush}"
+                                           Text="{Binding Group.VariantCountText}"
+                                           ToolTip="{Binding Group.ToolTip}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Group.VariantCountText}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+
+            <ScrollViewer x:Name="TimeScroll" Grid.Column="1"
+                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                <ScrollViewer.Resources>
+                    <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource GuideScrollBarHorizontal}" />
+                </ScrollViewer.Resources>
+                <Grid x:Name="TimeContent" Height="{Binding ViewportHeight, ElementName=TimeScroll}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="30" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Canvas x:Name="Ruler" Grid.Row="0" Height="30" ClipToBounds="True"
+                            Background="Transparent" />
+                    <Border x:Name="NowLine" Grid.RowSpan="2" Width="2" HorizontalAlignment="Left"
+                            Background="{StaticResource AccentBrush}" IsHitTestVisible="False"
+                            Visibility="Collapsed" Panel.ZIndex="4" />
+                    <ListBox x:Name="RowList" Grid.Row="1" BorderThickness="0" Background="Transparent"
+                             ScrollViewer.CanContentScroll="True" VirtualizingPanel.ScrollUnit="Pixel"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             SelectionMode="Single">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Height" Value="54" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="Margin" Value="0" />
+                                <Setter Property="BorderThickness" Value="0" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                                <Setter Property="Background" Value="Transparent" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Canvas Width="{Binding CanvasWidth}" Height="54" Background="Transparent">
+                                    <ItemsControl ItemsSource="{Binding Cells}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <Canvas Height="54" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                                <Setter Property="Canvas.Top" Value="2" />
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Width="{Binding Width}" Height="50" CornerRadius="8"
+                                                        Padding="8,4" Cursor="Hand"
+                                                        MouseLeftButtonUp="OnCellClick">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsGap}" Value="True">
+                                                                    <Setter Property="Background" Value="{StaticResource AppBackgroundBrush}" />
+                                                                    <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderBrush}" />
+                                                                    <Setter Property="BorderThickness" Value="1" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsNow}" Value="True">
+                                                                    <Setter Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsMatch}" Value="True">
+                                                                    <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                                                    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                                                    <Setter Property="BorderThickness" Value="2" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                    <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsPast}" Value="True">
+                                                                    <Setter Property="Opacity" Value="0.5" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <Grid>
+                                                        <TextBlock VerticalAlignment="Center" FontSize="12"
+                                                                   Foreground="{StaticResource DimTextBrush}"
+                                                                   Text="{Binding [Guide.NoProgramme], Source={x:Static loc:TranslationSource.Instance}}"
+                                                                   TextTrimming="CharacterEllipsis">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsGap}" Value="False">
+                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <StackPanel.Style>
+                                                                <Style TargetType="StackPanel">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsGap}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </StackPanel.Style>
+                                                            <TextBlock FontSize="12" FontWeight="SemiBold"
+                                                                       Foreground="{StaticResource TextBrush}"
+                                                                       Text="{Binding Title}"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       ToolTip="{Binding Title}" />
+                                                            <TextBlock Margin="0,2,0,0" FontSize="11"
+                                                                       Foreground="{StaticResource MutedTextBrush}"
+                                                                       Text="{Binding TimeRange}"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Canvas>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </ScrollViewer>
+
+            <ScrollBar x:Name="PageVerticalScrollBar" Grid.Column="2" Orientation="Vertical"
+                       Width="5.4" Margin="4,6,4,6" HorizontalAlignment="Center"
+                       SmallChange="54" LargeChange="540" Visibility="Collapsed"
+                       Style="{StaticResource GuideScrollBarVertical}" />
+
+            <Border x:Name="DetailsPanel" Grid.ColumnSpan="2" Width="420" HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom" Margin="0,0,0,12" Padding="18" CornerRadius="12"
+                    Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource SubtleBorderBrush}"
+                    BorderThickness="1" Visibility="Collapsed" Panel.ZIndex="8">
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="CloseDetailsButton" DockPanel.Dock="Right" Width="28" Height="28"
+                                Click="OnCloseDetails"
+                                Content="{Binding [Guide.Close], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <TextBlock x:Name="DetailTitle" FontSize="18" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <TextBlock x:Name="DetailMeta" Margin="0,6,0,0" FontSize="12"
+                               Foreground="{StaticResource AccentBrush}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="DetailDescription" Margin="0,10,0,0" FontSize="13"
+                               Foreground="{StaticResource SoftTextBrush}" TextWrapping="Wrap"
+                               MaxHeight="140" />
+                    <StackPanel Margin="0,14,0,0" Orientation="Horizontal">
+                        <Button x:Name="WatchButton" MinWidth="130" Margin="0,0,8,0" Click="OnWatchChannel"
+                                Content="{Binding [Guide.WatchChannel], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <Button x:Name="CatchupButton" MinWidth="150" Click="OnWatchCatchup"
+                                Content="{Binding [Guide.WatchFromStart], Source={x:Static loc:TranslationSource.Instance}}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="3" Padding="24,10" BorderBrush="{StaticResource SubtleBorderBrush}"
                 BorderThickness="0,1,0,0">
-            <TextBlock x:Name="StatusText" Foreground="{StaticResource MutedTextBrush}" />
+            <DockPanel>
+                <TextBlock x:Name="CountText" DockPanel.Dock="Right" Foreground="{StaticResource DimTextBrush}" />
+                <TextBlock x:Name="StatusText" Foreground="{StaticResource MutedTextBrush}" />
+            </DockPanel>
         </Border>
     </Grid>
 </UserControl>

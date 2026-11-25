@@ -15,7 +15,9 @@
     <Window.Resources>
         <local:ShellMetrics x:Key="ShellMetrics" />
         <local:FractionConverter x:Key="FractionConverter" />
+        <local:FractionCornerRadiusConverter x:Key="FractionCornerRadiusConverter" />
         <local:RatioMarginConverter x:Key="RatioMarginConverter" />
+        <local:ScrollThumbConverter x:Key="ScrollThumbConverter" />
 
         <!-- All positions/sizes come from the closed 1920x1080 Home specification. -->
         <Style x:Key="NavButton" TargetType="{x:Type Button}" BasedOn="{StaticResource GeometryButton}">
@@ -546,33 +548,42 @@
                              PreviewMouseWheel="OnRecentMouseWheel"
                              MouseDoubleClick="OnRecentActivated" KeyDown="OnRecentKeyDown">
                         <ListBox.Resources>
-                            <!-- Horizontal scrollbar mirrors the hero pagination: thin rounded track, accent thumb. -->
+                            <!-- Horizontal scrollbar matches mockups/home-window-1920.svg:
+                                 track x120 y861 1800x5.4 rx2.7, thumb x120 y861 63.5x5.4 rx2.7. -->
                             <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource {x:Type ScrollBar}}">
                                 <Setter Property="Height" Value="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.005}" />
-                                                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="MinHeight" Value="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.005}" />
+                                <Setter Property="MaxHeight" Value="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.005}" />
+                                <Setter Property="Margin" Value="0" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="Background" Value="Transparent" />
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="{x:Type ScrollBar}">
-                                            <Grid Background="Transparent">
-                                                <Border CornerRadius="999" Background="#2EFFFFFF"
-                                                        Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.005}" />
-                                                <Track x:Name="PART_Track" IsDirectionReversed="False">
-                                                    <Track.Thumb>
-                                                        <Thumb MinWidth="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0330729}">
-                                                            <Thumb.Template>
-                                                                <ControlTemplate TargetType="{x:Type Thumb}">
-                                                                    <Border CornerRadius="999" Background="{StaticResource AccentBrush}" />
-                                                                </ControlTemplate>
-                                                            </Thumb.Template>
-                                                        </Thumb>
-                                                    </Track.Thumb>
-                                                </Track>
+                                            <Grid Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.005}"
+                                                  VerticalAlignment="Bottom" Background="Transparent">
+                                                <Border CornerRadius="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionCornerRadiusConverter}, ConverterParameter=0.0025}"
+                                                        Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.005}"
+                                                        VerticalAlignment="Center" Background="#FFFFFF" Opacity="0.18" />
+                                                <Thumb Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0330729}"
+                                                       Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.005}"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                    <Thumb.Margin>
+                                                        <MultiBinding Converter="{StaticResource ScrollThumbConverter}">
+                                                            <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="Value" />
+                                                            <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="Maximum" />
+                                                            <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="ActualWidth" />
+                                                            <Binding Source="{StaticResource ShellMetrics}" Path="Width" Converter="{StaticResource FractionConverter}" ConverterParameter="0.0330729" />
+                                                        </MultiBinding>
+                                                    </Thumb.Margin>
+                                                    <Thumb.Template>
+                                                        <ControlTemplate TargetType="{x:Type Thumb}">
+                                                            <Border CornerRadius="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionCornerRadiusConverter}, ConverterParameter=0.0025}"
+                                                                    Background="{StaticResource AccentBrush}" />
+                                                        </ControlTemplate>
+                                                    </Thumb.Template>
+                                                </Thumb>
                                             </Grid>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="Orientation" Value="Vertical">
-                                                    <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="True" />
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Setter.Value>
                                 </Setter>

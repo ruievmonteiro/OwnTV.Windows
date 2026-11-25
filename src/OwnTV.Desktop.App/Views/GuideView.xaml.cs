@@ -1,47 +1,84 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
+using Brush = System.Windows.Media.Brush;
 using GuideRequest = OwnTV.Core.Ports.GuideWindow;
+using Panel = System.Windows.Controls.Panel;
+using ScrollBar = System.Windows.Controls.Primitives.ScrollBar;
+using TextSearch = OwnTV.Core.TextSearch;
 using UserControl = System.Windows.Controls.UserControl;
 
 namespace OwnTV.Desktop.App.Views;
 
-/// <summary>EPG guide hosted inside the single main window.</summary>
+/// <summary>
+/// The programme guide: channels down the left, time across the top. The data is the cached
+/// Stalker EPG; the shape follows the mobile guide's grid (ruler, now line, gap cells).
+/// </summary>
 public partial class GuideView : UserControl
 {
+    private static readonly TimeSpan Tick = TimeSpan.FromMinutes(30);
+    private const double WheelRowHeight = 54.0;
+    private const double WheelHorizontalStep = 120.0;
+
     private readonly AppServices _services;
-    private DateTimeOffset? _lastUpdated;
+    private readonly DispatcherTimer _searchTimer;
+    private readonly List<GuideCell> _cells = [];
+    private readonly List<CategoryChoice> _categories = [];
     private CancellationTokenSource? _refreshCts;
+    private CancellationTokenSource? _loadCts;
+    private ScrollViewer? _channelScroller;
+    private ScrollViewer? _rowScroller;
+    private DateTimeOffset _windowStart;
+    private DateTimeOffset _windowEnd;
+    private DateTimeOffset? _lastUpdated;
+    private GuideCell? _selected;
+    private double _minuteWidth = 2.8;
+    private int _dayOffset;
     private bool _loadedOnce;
+    private bool _suppressDayChange;
+    private bool _suppressCategoryChange;
+    private bool _syncing;
+    private bool _scrollHooked;
+    private ScrollBar? _pageScrollBar;
+    private readonly DispatcherTimer _wheelTimer;
+    private double _wheelTarget;
+    private double _horizontalWheelTarget;
+    private bool _wheelHorizontal;
 
     private static TranslationSource T => TranslationSource.Instance;
 
     /// <summary>Raised when a catch-up programme should play inside the main window.</summary>
     public event EventHandler<(string Url, string Title)>? CatchupRequested;
 
+    /// <summary>Raised when the guide asks to watch a catalogue channel live.</summary>
+    public event EventHandler<Channel>? ChannelRequested;
+
+    private sealed record CategoryChoice(long? Id, string Name);
+
     public GuideView(AppServices services)
     {
         _services = services;
         InitializeComponent();
+        HideWithoutEpgCheck.IsChecked = services.UiPreferences.HideGuideChannelsWithoutEpg;
 
-        StatusText.Text = T.Get("Common.Ready");
+        _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _searchTimer.Tick += OnSearchTimerTick;
+        _wheelTimer = new DispatcherTimer(
+            TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, OnWheelTick, Dispatcher)
+        {
+            IsEnabled = false,
+        };
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
-        ChannelCombo.SelectionChanged += async (_, _) => await LoadProgrammesAsync();
+        SizeChanged += OnSizeChanged;
         T.LanguageChanged += OnLanguageChanged;
+        StatusText.Text = T.Get("Common.Ready");
     }
-
-    private sealed record ProgrammeItem(
-        Programme Programme,
-        string TimeRange,
-        string Title,
-        string? Description,
-        string CatchupHint);
-
-    private DateTimeOffset Day => new(
-        DateTime.SpecifyKind(DayPicker.SelectedDate ?? DateTime.Today, DateTimeKind.Local));
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -51,84 +88,519 @@ public partial class GuideView : UserControl
         }
 
         _loadedOnce = true;
+        _suppressDayChange = true;
         DayPicker.SelectedDate = DateTime.Today;
-        var keys = await _services.Channels.ListEpgKeysAsync();
-        ChannelCombo.ItemsSource = keys;
-        if (keys.Count == 0)
-        {
-            StatusText.Text = T.Get("Guide.NoPlaylist");
-            return;
-        }
-
-        _lastUpdated = await _services.EpgStore.LastUpdatedAsync();
-        ChannelCombo.SelectedIndex = 0;
+        _suppressDayChange = false;
+        _ = Dispatcher.BeginInvoke(WireScrollSync);
+        _ = RefreshAsync();
     }
 
+    /// <summary>Reloads categories, the sync stamp and the grid. Called when the shell opens the guide.</summary>
     public async Task RefreshAsync()
     {
-        var keys = await _services.Channels.ListEpgKeysAsync();
-        ChannelCombo.ItemsSource = keys;
-        _lastUpdated = await _services.EpgStore.LastUpdatedAsync();
-        if (keys.Count == 0)
+        try
         {
-            StatusText.Text = T.Get("Guide.NoPlaylist");
-            ProgrammeList.ItemsSource = null;
-            return;
-        }
+            var current = CategoryCombo.SelectedItem as CategoryChoice;
+            var categories = await _services.Categories.ListAsync(null, CancellationToken.None);
+            _categories.Clear();
+            _categories.Add(new CategoryChoice(null, T.Get("Guide.AllCategories")));
+            foreach (var category in categories.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                _categories.Add(new CategoryChoice(category.Id, category.Name));
+            }
 
-        if (ChannelCombo.SelectedIndex < 0)
-        {
-            ChannelCombo.SelectedIndex = 0;
+            CategoryCombo.ItemsSource = _categories.ToList();
+            _suppressCategoryChange = true;
+            CategoryCombo.SelectedItem = current is null
+                ? _categories[0]
+                : _categories.FirstOrDefault(c => c.Id == current.Id) ?? _categories[0];
+            _suppressCategoryChange = false;
+
+            _lastUpdated = await _services.EpgStore.LastUpdatedAsync();
+            UpdateUpdatedText();
+            await LoadAsync();
         }
-        else
+        catch (Exception ex)
         {
-            await LoadProgrammesAsync();
+            AppLogger.Log("Failed to refresh guide", ex);
+            StatusText.Text = T.Get("Guide.LoadFailed", ex.Message);
         }
     }
 
-    private async void OnLoad(object sender, RoutedEventArgs e) => await LoadProgrammesAsync();
-
-    private async Task LoadProgrammesAsync()
+    private async Task LoadAsync()
     {
-        if (!IsLoaded)
-        {
-            return;
-        }
-
-        var key = ChannelCombo.SelectedItem as string;
-        IReadOnlyList<string> keys = string.IsNullOrWhiteSpace(key) ? [] : new[] { key };
-        var from = Day;
-        var to = from.AddDays(1);
-        var items = new List<ProgrammeItem>();
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _loadCts = cts;
 
         try
         {
-            await foreach (var programme in _services.Programmes.StreamAsync(
-                               new GuideRequest(keys, from, to),
-                               CancellationToken.None))
+            ComputeWindow();
+            var categoryId = (CategoryCombo.SelectedItem as CategoryChoice)?.Id;
+            var search = string.IsNullOrWhiteSpace(SearchBox.Text) ? null : SearchBox.Text.Trim();
+            var programmeSearch = string.IsNullOrWhiteSpace(ProgrammeSearchBox.Text)
+                ? null
+                : ProgrammeSearchBox.Text.Trim();
+            var foldedSearch = TextSearch.Fold(programmeSearch);
+            var channels = await _services.Channels.ListGuideChannelsAsync(
+                categoryId, search, cts.Token).ConfigureAwait(true);
+
+            var byKey = new Dictionary<string, List<Programme>>(StringComparer.Ordinal);
+            var matchedKeys = new HashSet<string>(StringComparer.Ordinal);
+            if (channels.Count > 0)
             {
-                items.Add(new ProgrammeItem(
-                    programme,
-                    $"{programme.StartUtc.ToLocalTime():HH:mm}–{programme.EndUtc.ToLocalTime():HH:mm}",
-                    programme.Title,
-                    programme.Description,
-                    programme.CatchupUrl is null ? string.Empty : T.Get("Guide.Catchup")));
+                var keys = channels.Select(c => c.EpgKey).Distinct(StringComparer.Ordinal).ToArray();
+                var programmes = await _services.Programmes.ListAsync(
+                    new GuideRequest(keys, _windowStart, _windowEnd), cts.Token).ConfigureAwait(true);
+                foreach (var programme in programmes)
+                {
+                    if (!byKey.TryGetValue(programme.ChannelKey, out var list))
+                    {
+                        byKey[programme.ChannelKey] = list = [];
+                    }
+
+                    list.Add(programme);
+                    if (foldedSearch.Length > 0 &&
+                        TextSearch.MatchesFolded(foldedSearch, programme.Title, programme.Description))
+                    {
+                        matchedKeys.Add(programme.ChannelKey);
+                    }
+                }
             }
 
-            ProgrammeList.ItemsSource = items;
+            cts.Token.ThrowIfCancellationRequested();
+            var byEpg = new Dictionary<string, List<GuideChannel>>(StringComparer.Ordinal);
+            foreach (var channel in channels)
+            {
+                if (!byEpg.TryGetValue(channel.EpgKey, out var variants))
+                {
+                    byEpg[channel.EpgKey] = variants = [];
+                }
+
+                variants.Add(channel);
+            }
+
+            var width = CanvasWidth;
+            var hideEmpty = HideWithoutEpgCheck.IsChecked == true;
+            var rows = byEpg.Values
+                .Where(variants =>
+                {
+                    var key = variants[0].EpgKey;
+                    return foldedSearch.Length > 0
+                        ? matchedKeys.Contains(key)
+                        : !hideEmpty || byKey.ContainsKey(key);
+                })
+                .Select(variants =>
+                {
+                    var group = new GuideGroup(variants);
+                    return new GuideRow
+                    {
+                        Group = group,
+                        CanvasWidth = width,
+                        Cells = BuildCells(group, byKey.GetValueOrDefault(group.EpgKey), foldedSearch)
+                    };
+                })
+                .ToList();
+
+            _cells.Clear();
+            foreach (var row in rows)
+            {
+                _cells.AddRange(row.Cells);
+            }
+
+            ChannelList.ItemsSource = rows;
+            RowList.ItemsSource = rows;
+            TimeContent.Width = width;
+            Ruler.Width = width;
+            DrawRuler();
+            UpdateNowLine();
+            RestoreSelection();
+            _ = Dispatcher.BeginInvoke(new Action(UpdatePageScrollBar));
+
             var updated = _lastUpdated is null
                 ? T.Get("Guide.NeverUpdated")
                 : T.Get("Guide.UpdatedAt", _lastUpdated.Value.ToLocalTime());
-            var channel = key ?? T.Get("Guide.AllChannels");
-            StatusText.Text = items.Count == 0
-                ? T.Get("Guide.NoProgrammes", channel, from, updated)
-                : T.Get("Guide.Programmes", items.Count, channel, from, updated);
+            StatusText.Text = rows.Count == 0
+                ? T.Get("Guide.NoGuideRows", updated)
+                : T.Get("Guide.Programmes", _cells.Count(c => c.Programme is not null),
+                    T.Get("Guide.AllChannels"), _windowStart.ToLocalTime().DateTime, updated);
+            CountText.Text = T.Get("Guide.ChannelsShown", rows.Count);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer day/category/search selection.
         }
         catch (Exception ex)
         {
             AppLogger.Log("Failed to load guide", ex);
             StatusText.Text = T.Get("Guide.LoadFailed", ex.Message);
         }
+    }
+
+    private double CanvasWidth => Math.Max(
+        240, Math.Ceiling((_windowEnd - _windowStart).TotalMinutes * _minuteWidth));
+
+    private double X(DateTimeOffset instant) =>
+        (instant - _windowStart).TotalMinutes * _minuteWidth;
+
+    private void ComputeWindow()
+    {
+        var day = DateTime.Today.AddDays(_dayOffset);
+        if (_dayOffset == 0)
+        {
+            var recent = DateTime.Now.AddHours(-1);
+            var start = new DateTime(recent.Year, recent.Month, recent.Day, recent.Hour,
+                recent.Minute < 30 ? 0 : 30, 0, DateTimeKind.Local);
+            _windowStart = new DateTimeOffset(start);
+        }
+        else
+        {
+            _windowStart = new DateTimeOffset(day);
+        }
+
+        _windowEnd = new DateTimeOffset(day.AddDays(1));
+    }
+
+    private IReadOnlyList<GuideCell> BuildCells(
+        GuideGroup group,
+        IReadOnlyList<Programme>? programmes,
+        string foldedSearch)
+    {
+        var cells = new List<GuideCell>();
+        var now = DateTimeOffset.Now;
+        var cursor = _windowStart;
+
+        foreach (var programme in (programmes ?? []).OrderBy(p => p.StartUtc))
+        {
+            var start = programme.StartUtc < _windowStart ? _windowStart : programme.StartUtc;
+            var end = programme.EndUtc > _windowEnd ? _windowEnd : programme.EndUtc;
+            if (end <= cursor)
+            {
+                continue;
+            }
+
+            if (start > cursor)
+            {
+                cells.Add(Gap(group, cursor, start));
+            }
+
+            var from = start > cursor ? start : cursor;
+            cells.Add(new GuideCell
+            {
+                Group = group,
+                X = X(from),
+                Width = Math.Max(8, X(end) - X(from)),
+                Programme = programme,
+                IsNow = programme.StartUtc <= now && now < programme.EndUtc,
+                IsPast = programme.EndUtc <= now,
+                IsMatch = foldedSearch.Length > 0 &&
+                    TextSearch.MatchesFolded(foldedSearch, programme.Title, programme.Description)
+            });
+            cursor = end;
+        }
+
+        if (cursor < _windowEnd)
+        {
+            cells.Add(Gap(group, cursor, _windowEnd));
+        }
+
+        return cells;
+    }
+
+    private GuideCell Gap(GuideGroup group, DateTimeOffset from, DateTimeOffset to) => new()
+    {
+        Group = group,
+        X = X(from),
+        Width = Math.Max(8, X(to) - X(from))
+    };
+
+    private void DrawRuler()
+    {
+        Ruler.Children.Clear();
+        for (var instant = Ceil(_windowStart, Tick); instant < _windowEnd; instant += Tick)
+        {
+            var label = new TextBlock
+            {
+                Text = instant.ToLocalTime().ToString("HH:mm"),
+                FontSize = 11,
+                Foreground = FindResource("DimTextBrush") as Brush
+            };
+            Canvas.SetLeft(label, X(instant));
+            Canvas.SetTop(label, 6);
+            Ruler.Children.Add(label);
+        }
+
+        var now = DateTimeOffset.Now;
+        if (now < _windowStart || now >= _windowEnd)
+        {
+            return;
+        }
+
+        var chip = new Border
+        {
+            Background = FindResource("AccentBrush") as Brush,
+            CornerRadius = new CornerRadius(5),
+            Padding = new Thickness(5, 1, 5, 1)
+        };
+        chip.Child = new TextBlock
+        {
+            Text = now.ToLocalTime().ToString("HH:mm"),
+            FontSize = 11,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = FindResource("AppBackgroundBrush") as Brush
+        };
+        Canvas.SetLeft(chip, Math.Max(0, X(now) - 19));
+        Canvas.SetTop(chip, 2);
+        Panel.SetZIndex(chip, 3);
+        Ruler.Children.Add(chip);
+    }
+
+    private static DateTimeOffset Ceil(DateTimeOffset instant, TimeSpan step)
+    {
+        var remainder = instant.TimeOfDay.Ticks % step.Ticks;
+        return remainder == 0 ? instant : instant.AddTicks(step.Ticks - remainder);
+    }
+
+    private void UpdateNowLine()
+    {
+        var now = DateTimeOffset.Now;
+        if (now < _windowStart || now >= _windowEnd)
+        {
+            NowLine.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        NowLine.Visibility = Visibility.Visible;
+        NowLine.Margin = new Thickness(Math.Max(0, X(now) - 1), 0, 0, 0);
+    }
+
+    private void RestoreSelection()
+    {
+        if (_selected?.Programme is not null)
+        {
+            var match = _cells.FirstOrDefault(cell =>
+                cell.Programme is not null &&
+                cell.Group.EpgKey == _selected.Group.EpgKey &&
+                cell.Programme.StartUtc == _selected.Programme.StartUtc);
+            if (match is not null)
+            {
+                _selected = match;
+                match.IsSelected = true;
+                ShowDetails(match);
+                return;
+            }
+        }
+
+        if (_selected is not null)
+        {
+            _selected.IsSelected = false;
+            _selected = null;
+        }
+
+        DetailsPanel.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowDetails(GuideCell cell)
+    {
+        var programme = cell.Programme;
+        if (programme is null)
+        {
+            return;
+        }
+
+        DetailTitle.Text = programme.Title;
+        DetailMeta.Text = $"{cell.TimeRange} · {cell.Group.DisplayName}";
+        DetailDescription.Text = programme.Description ?? string.Empty;
+        CatchupButton.IsEnabled = !string.IsNullOrWhiteSpace(programme.CatchupUrl);
+        DetailsPanel.Visibility = Visibility.Visible;
+    }
+
+    private void UpdateUpdatedText() => UpdatedText.Text = _lastUpdated is null
+        ? T.Get("Guide.NeverUpdated")
+        : T.Get("Guide.UpdatedAt", _lastUpdated.Value.ToLocalTime());
+
+    private void UpdateDayButtons()
+    {
+        var normal = (Style)FindResource("GuideToolButton");
+        var active = (Style)FindResource("GuideToolButtonActive");
+        YesterdayButton.Style = _dayOffset == -1 ? active : normal;
+        TodayButton.Style = _dayOffset == 0 ? active : normal;
+        TomorrowButton.Style = _dayOffset == 1 ? active : normal;
+    }
+
+    private void SetDay(int offset)
+    {
+        _dayOffset = Math.Clamp(offset, -7, 14);
+        _suppressDayChange = true;
+        DayPicker.SelectedDate = DateTime.Today.AddDays(_dayOffset);
+        _suppressDayChange = false;
+        UpdateDayButtons();
+        _ = LoadAsync();
+    }
+
+    private void OnYesterday(object sender, RoutedEventArgs e) => SetDay(-1);
+
+    private void OnToday(object sender, RoutedEventArgs e) => SetDay(0);
+
+    private void OnTomorrow(object sender, RoutedEventArgs e) => SetDay(1);
+
+    private void OnDayChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressDayChange || DayPicker.SelectedDate is not { } date)
+        {
+            return;
+        }
+
+        _dayOffset = Math.Clamp((date.Date - DateTime.Today).Days, -7, 14);
+        UpdateDayButtons();
+        _ = LoadAsync();
+    }
+
+    private void OnNow(object sender, RoutedEventArgs e)
+    {
+        SetDay(0);
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            var now = DateTimeOffset.Now;
+            ComputeWindow();
+            TimeScroll.ScrollToHorizontalOffset(Math.Max(0, X(now) - TimeScroll.ViewportWidth / 2));
+            UpdateNowLine();
+        });
+    }
+
+    private void OnCategoryChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_suppressCategoryChange && _loadedOnce)
+        {
+            _ = LoadAsync();
+        }
+    }
+
+    private void OnSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_loadedOnce)
+        {
+            return;
+        }
+
+        _searchTimer.Stop();
+        _searchTimer.Start();
+    }
+
+    private void OnSearchTimerTick(object? sender, EventArgs e)
+    {
+        _searchTimer.Stop();
+        _ = LoadAsync();
+    }
+
+    private async void OnHideWithoutEpgChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_loadedOnce)
+        {
+            return;
+        }
+
+        try
+        {
+            await _services.SaveUiPreferencesAsync(
+                _services.UiPreferences with
+                {
+                    HideGuideChannelsWithoutEpg = HideWithoutEpgCheck.IsChecked == true
+                });
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to save guide preference", ex);
+            StatusText.Text = T.Get("Guide.LoadFailed", ex.Message);
+        }
+    }
+
+    private void OnCellClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (((Border)sender).DataContext is not GuideCell cell || cell.Programme is null)
+        {
+            return;
+        }
+
+        if (_selected is not null)
+        {
+            _selected.IsSelected = false;
+        }
+
+        _selected = cell;
+        cell.IsSelected = true;
+        ShowDetails(cell);
+    }
+
+    private void OnCloseDetails(object sender, RoutedEventArgs e)
+    {
+        if (_selected is not null)
+        {
+            _selected.IsSelected = false;
+            _selected = null;
+        }
+
+        DetailsPanel.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnWatchChannel(object sender, RoutedEventArgs e)
+    {
+        if (_selected is { Programme: not null } cell)
+        {
+            WatchGroup(cell.Group);
+        }
+    }
+
+    private void OnChannelRowClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is GuideRow row)
+        {
+            WatchGroup(row.Group);
+        }
+    }
+
+    private void WatchGroup(GuideGroup group)
+    {
+        var channel = group.Variants.Count == 1
+            ? group.Representative
+            : ChooseChannel(group);
+        if (channel is null)
+        {
+            return;
+        }
+
+        ChannelRequested?.Invoke(this, new Channel(
+            channel.Id, channel.Name, channel.CategoryId,
+            channel.StreamUrl, channel.LogoUrl, channel.IsRadio));
+    }
+
+    private GuideChannel? ChooseChannel(GuideGroup group)
+    {
+        var dialog = new ChannelChoiceWindow(group.Variants)
+        {
+            Owner = Window.GetWindow(this)
+        };
+        return dialog.ShowDialog() == true ? dialog.SelectedChannel : null;
+    }
+
+    private void OnWatchCatchup(object sender, RoutedEventArgs e)
+    {
+        if (_selected?.Programme is not { } programme)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(programme.CatchupUrl))
+        {
+            StatusText.Text = T.Get("Guide.NoCatchup");
+            return;
+        }
+
+        CatchupRequested?.Invoke(this, (
+            programme.CatchupUrl!,
+            $"{programme.Title} · {_selected.TimeRange}"));
     }
 
     private async void OnRefresh(object sender, RoutedEventArgs e)
@@ -153,7 +625,7 @@ public partial class GuideView : UserControl
             return;
         }
 
-        var portal = settings.PortalUrl?.Trim().TrimEnd('/');
+        var portal = settings.PortalUrl.Trim().TrimEnd('/');
         var sources = await _services.Sources.ListAsync(CancellationToken.None);
         var source = sources.FirstOrDefault(candidate =>
             string.Equals(candidate.Kind, "stalker", StringComparison.OrdinalIgnoreCase) &&
@@ -166,16 +638,18 @@ public partial class GuideView : UserControl
 
         using var cts = new CancellationTokenSource();
         _refreshCts = cts;
-        RefreshButton.Content = T.Get("Common.Cancel");
+        RefreshLabel.Text = T.Get("Common.Cancel");
         var progress = new Progress<EpgFetchProgress>(value =>
             StatusText.Text = T.Get("Guide.Refreshing", value.Completed, value.Total));
         try
         {
+            ComputeWindow();
             var result = await Task.Run(
-                () => _services.RefreshEpgAsync(source.Id, Day, Day.AddDays(1), progress, cts.Token),
+                () => _services.RefreshEpgAsync(source.Id, _windowStart, _windowEnd, progress, cts.Token),
                 cts.Token);
             _lastUpdated = await _services.EpgStore.LastUpdatedAsync();
-            await LoadProgrammesAsync();
+            UpdateUpdatedText();
+            await LoadAsync();
             StatusText.Text = T.Get("Guide.Refreshed", result.Programmes, result.Channels);
         }
         catch (OperationCanceledException)
@@ -190,34 +664,261 @@ public partial class GuideView : UserControl
         finally
         {
             _refreshCts = null;
-            RefreshButton.Content = T.Get("Guide.Refresh");
+            RefreshLabel.Text = T.Get("Guide.RefreshShort");
         }
     }
 
-    private void OnProgrammeActivated(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (ProgrammeList.SelectedItem is not ProgrammeItem item)
+        if (!_loadedOnce || TimeScroll.ViewportWidth <= 0)
         {
             return;
         }
 
-        if (item.Programme.CatchupUrl is null)
+        _ = Dispatcher.BeginInvoke(new Action(UpdatePageScrollBar));
+        var width = Math.Clamp(TimeScroll.ViewportWidth / 120 * 0.55, 2.0, 6.0);
+        if (Math.Abs(width - _minuteWidth) < 0.15)
         {
-            StatusText.Text = T.Get("Guide.NoCatchup");
             return;
         }
 
-        CatchupRequested?.Invoke(this, (item.Programme.CatchupUrl, $"{item.Title} · {item.TimeRange}"));
+        _minuteWidth = width;
+        _ = LoadAsync();
     }
 
-    private void OnLanguageChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
+    private void WireScrollSync()
     {
-        RefreshButton.Content = T.Get(_refreshCts is null ? "Guide.Refresh" : "Common.Cancel");
+        if (_scrollHooked)
+        {
+            return;
+        }
+
+        ChannelList.ApplyTemplate();
+        RowList.ApplyTemplate();
+        _channelScroller = FindScrollViewer(ChannelList);
+        _rowScroller = FindScrollViewer(RowList);
+        if (_channelScroller is null || _rowScroller is null)
+        {
+            return;
+        }
+
+        _channelScroller.ScrollChanged += OnChannelScrolled;
+        _rowScroller.ScrollChanged += OnRowScrolled;
+        _pageScrollBar = PageVerticalScrollBar;
+        _pageScrollBar.ValueChanged += OnPageScrollBarValueChanged;
+        UpdatePageScrollBar();
+        _scrollHooked = true;
+    }
+
+    private void OnChannelScrolled(object sender, ScrollChangedEventArgs e)
+    {
+        if (_syncing || _rowScroller is null || e.VerticalChange == 0)
+        {
+            return;
+        }
+
+        _syncing = true;
+        _rowScroller.ScrollToVerticalOffset(e.VerticalOffset);
+        _syncing = false;
+        UpdatePageScrollBar();
+    }
+
+    private void OnRowScrolled(object sender, ScrollChangedEventArgs e)
+    {
+        if (_syncing || _channelScroller is null || e.VerticalChange == 0)
+        {
+            return;
+        }
+
+        _syncing = true;
+        _channelScroller.ScrollToVerticalOffset(e.VerticalOffset);
+        _syncing = false;
+        UpdatePageScrollBar();
+    }
+
+    private void UpdatePageScrollBar()
+    {
+        if (_pageScrollBar is null || _rowScroller is null)
+        {
+            return;
+        }
+
+        var scrollable = _rowScroller.ScrollableHeight;
+        _pageScrollBar.Visibility = scrollable > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _syncing = true;
+        _pageScrollBar.Maximum = scrollable;
+        _pageScrollBar.ViewportSize = _rowScroller.ViewportHeight;
+        _pageScrollBar.Value = _rowScroller.VerticalOffset;
+        _syncing = false;
+    }
+
+    private void OnPageScrollBarValueChanged(
+        object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_syncing || _pageScrollBar is null)
+        {
+            return;
+        }
+
+        _syncing = true;
+        _channelScroller?.ScrollToVerticalOffset(e.NewValue);
+        _rowScroller?.ScrollToVerticalOffset(e.NewValue);
+        _syncing = false;
+        _wheelTimer.Stop();
+        _wheelTarget = e.NewValue;
+        _wheelHorizontal = false;
+    }
+
+    private void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        var horizontal = (Keyboard.Modifiers & ModifierKeys.Shift) != ModifierKeys.None
+            && TimeScroll.ScrollableWidth > 0;
+        if (!horizontal && (_rowScroller is null || _rowScroller.ScrollableHeight <= 0))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (_wheelHorizontal != horizontal || !_wheelTimer.IsEnabled)
+        {
+            _wheelTimer.Stop();
+        }
+
+        if (horizontal)
+        {
+            var baseOffset = _wheelTimer.IsEnabled
+                ? _horizontalWheelTarget
+                : TimeScroll.HorizontalOffset;
+            _horizontalWheelTarget = Math.Clamp(
+                baseOffset + (e.Delta / 120.0) * WheelHorizontalStep,
+                0,
+                TimeScroll.ScrollableWidth);
+        }
+        else
+        {
+            // Each notch advances exactly one channel row, even during an animation.
+            var baseOffset = _wheelTimer.IsEnabled ? _wheelTarget : _rowScroller!.VerticalOffset;
+            var row = Math.Round(baseOffset / WheelRowHeight, MidpointRounding.AwayFromZero)
+                - Math.Sign(e.Delta);
+            _wheelTarget = Math.Clamp(
+                row * WheelRowHeight,
+                0,
+                _rowScroller!.ScrollableHeight);
+        }
+
+        _wheelHorizontal = horizontal;
+        _wheelTimer.Start();
+    }
+
+    private void OnWheelTick(object? sender, EventArgs e)
+    {
+        if (_wheelHorizontal)
+        {
+            // The ruler width may change while filtering, so re-clamp the target.
+            _horizontalWheelTarget = Math.Clamp(
+                _horizontalWheelTarget, 0, TimeScroll.ScrollableWidth);
+            var currentX = TimeScroll.HorizontalOffset;
+            var nextX = currentX + ((_horizontalWheelTarget - currentX) * 0.28);
+            if (Math.Abs(_horizontalWheelTarget - nextX) < 0.4)
+            {
+                nextX = _horizontalWheelTarget;
+                _wheelTimer.Stop();
+            }
+
+            TimeScroll.ScrollToHorizontalOffset(nextX);
+            return;
+        }
+
+        if (_rowScroller is null)
+        {
+            _wheelTimer.Stop();
+            return;
+        }
+
+        // A filter may shrink the list mid-animation, so re-clamp the target.
+        _wheelTarget = Math.Clamp(_wheelTarget, 0, _rowScroller.ScrollableHeight);
+        var current = _rowScroller.VerticalOffset;
+        var next = current + ((_wheelTarget - current) * 0.28);
+        if (Math.Abs(_wheelTarget - next) < 0.4)
+        {
+            next = _wheelTarget;
+            _wheelTimer.Stop();
+        }
+
+        _rowScroller.ScrollToVerticalOffset(next);
+    }
+
+    private static ScrollViewer? FindScrollViewer(DependencyObject root)
+    {
+        if (root is ScrollViewer viewer)
+        {
+            return viewer;
+        }
+
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var found = FindScrollViewer(VisualTreeHelper.GetChild(root, i));
+            if (found is not null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e) => _ = Dispatcher.BeginInvoke(() =>
+    {
+        RefreshLabel.Text = T.Get(_refreshCts is null ? "Guide.RefreshShort" : "Common.Cancel");
+        YesterdayButton.Content = T.Get("Guide.Yesterday");
+        TodayButton.Content = T.Get("Guide.Today");
+        TomorrowButton.Content = T.Get("Guide.Tomorrow");
+        NowButton.Content = T.Get("Guide.Now");
+        CloseDetailsButton.Content = T.Get("Guide.Close");
+        WatchButton.Content = T.Get("Guide.WatchChannel");
+        CatchupButton.Content = T.Get("Guide.WatchFromStart");
+        if (_categories.Count > 0)
+        {
+            _categories[0] = _categories[0] with { Name = T.Get("Guide.AllCategories") };
+            var selected = CategoryCombo.SelectedItem as CategoryChoice;
+            CategoryCombo.ItemsSource = _categories.ToList();
+            _suppressCategoryChange = true;
+            CategoryCombo.SelectedItem = selected is null
+                ? _categories[0]
+                : _categories.FirstOrDefault(c => c.Id == selected.Id) ?? _categories[0];
+            _suppressCategoryChange = false;
+        }
+
+        UpdateUpdatedText();
         if (IsLoaded)
         {
-            _ = LoadProgrammesAsync();
+            _ = LoadAsync();
         }
     });
 
-    private void OnUnloaded(object sender, RoutedEventArgs e) => _refreshCts?.Cancel();
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        _searchTimer.Stop();
+        _wheelTimer.Stop();
+        _refreshCts?.Cancel();
+        _loadCts?.Cancel();
+        T.LanguageChanged -= OnLanguageChanged;
+        if (_channelScroller is not null)
+        {
+            _channelScroller.ScrollChanged -= OnChannelScrolled;
+        }
+
+        if (_rowScroller is not null)
+        {
+            _rowScroller.ScrollChanged -= OnRowScrolled;
+        }
+
+        if (_pageScrollBar is not null)
+        {
+            _pageScrollBar.ValueChanged -= OnPageScrollBarValueChanged;
+            _pageScrollBar = null;
+        }
+
+        _scrollHooked = false;
+    }
 }
