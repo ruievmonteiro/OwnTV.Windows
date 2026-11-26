@@ -11,6 +11,9 @@ public interface IVodQuery
 
     Task<int> CountAsync(VodKind kind, string category, string search, CancellationToken ct = default);
 
+    /// <summary>Counts VOD categories and titles matching a pattern, ignoring the saved filter.</summary>
+    Task<VodFilterCounts> CountMatchingCategoriesAsync(string? pattern, CancellationToken ct = default);
+
     Task<VodTitle?> GetAsync(VodKey key, CancellationToken ct = default);
 
     Task<IReadOnlyList<VodEpisode>> ListEpisodesAsync(VodKey seriesKey, CancellationToken ct = default);
@@ -39,6 +42,8 @@ public sealed record VodCatalogBatch(
     IReadOnlyList<VodEpisode> Episodes);
 
 public sealed record VodImportResult(int Titles, int Episodes, int Categories);
+
+public sealed record VodFilterCounts(int Categories, int Titles);
 
 public sealed record VodImportRequest(
     string SourceName,

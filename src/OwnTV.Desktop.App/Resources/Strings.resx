@@ -162,6 +162,7 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Settings.Sources.InvalidRegex" xml:space="preserve"><value>Regex inválida.</value></data>
   <data name="Settings.Sources.Matches" xml:space="preserve"><value>{0} categoria(s) serão mantidas.</value></data>
   <data name="Settings.Sources.Visible" xml:space="preserve"><value>{0} categoria(s) visível(eis).</value></data>
+  <data name="Settings.Sources.MatchesVod" xml:space="preserve"><value>{0} categoria(s) VOD, {1} título(s)</value></data>
   <data name="Settings.Sources.ResyncConfirm" xml:space="preserve"><value>Vais substituir os canais da fonte &apos;{0}&apos; pelos dados atuais do provider. Continuar?</value></data>
   <data name="Settings.Sources.ResyncTitle" xml:space="preserve"><value>Re-sincronizar fonte</value></data>
   <data name="Settings.Sources.Resyncing" xml:space="preserve"><value>A re-sincronizar &apos;{0}&apos;…</value></data>

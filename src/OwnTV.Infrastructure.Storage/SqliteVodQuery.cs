@@ -84,6 +84,37 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
         return Convert.ToInt32(await command.ExecuteScalarAsync(ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
     }
 
+    /// <summary>
+    /// Preview counter for the settings regex editor: reads every category, including filtered ones,
+    /// and applies the pattern in memory. Invalid or empty patterns count everything.
+    /// </summary>
+    public async Task<VodFilterCounts> CountMatchingCategoriesAsync(
+        string? pattern,
+        CancellationToken ct = default)
+    {
+        var regex = CategoryNameFilter.Compile(pattern);
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT category_name, COUNT(*) FROM vod_titles GROUP BY category_name;";
+
+        var categories = 0;
+        var titles = 0;
+        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            var name = reader.GetString(0);
+            if (regex is not null && !CategoryNameFilter.IsMatch(name, regex))
+            {
+                continue;
+            }
+
+            categories++;
+            titles += reader.GetInt32(1);
+        }
+
+        return new VodFilterCounts(categories, titles);
+    }
+
     public async Task<VodTitle?> GetAsync(VodKey key, CancellationToken ct = default)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);

@@ -55,6 +55,9 @@ public sealed class VodLibraryLazyEpisodesTests
         public Task<int> CountAsync(VodKind kind, string category, string search, CancellationToken ct = default) =>
             throw new NotSupportedException();
 
+        public Task<VodFilterCounts> CountMatchingCategoriesAsync(string? pattern, CancellationToken ct = default) =>
+            Task.FromResult(new VodFilterCounts(0, 0));
+
         public Task<VodTitle?> GetAsync(VodKey key, CancellationToken ct = default) => throw new NotSupportedException();
 
         public Task<VodEpisode?> GetEpisodeAsync(string nativeId, CancellationToken ct = default) =>

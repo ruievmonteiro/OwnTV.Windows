@@ -58,6 +58,22 @@ public sealed class VodCategoryFilterTests
         Assert.Equal(2, titles.Count);
     }
 
+    [Fact]
+    public async Task CountMatchingCategories_PreviewsVodCountsForTypedRegex()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        await SeedAsync(temp, ct);
+        var query = new SqliteVodQuery(temp.Database);
+
+        Assert.Equal(new VodFilterCounts(1, 1),
+            await query.CountMatchingCategoriesAsync(@"\bAction\b", ct));
+        Assert.Equal(new VodFilterCounts(2, 2),
+            await query.CountMatchingCategoriesAsync(null, ct));
+        Assert.Equal(new VodFilterCounts(2, 2),
+            await query.CountMatchingCategoriesAsync("[", ct));
+    }
+
     private static async Task SeedAsync(TempDatabase temp, CancellationToken ct)
     {
         var source = await new CatalogWriter(temp.Database).EnsureSourceAsync(

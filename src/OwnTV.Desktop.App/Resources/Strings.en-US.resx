@@ -162,6 +162,7 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Sources.InvalidRegex" xml:space="preserve"><value>Invalid regex.</value></data>
   <data name="Settings.Sources.Matches" xml:space="preserve"><value>{0} categories will be kept.</value></data>
   <data name="Settings.Sources.Visible" xml:space="preserve"><value>{0} visible categories.</value></data>
+  <data name="Settings.Sources.MatchesVod" xml:space="preserve"><value>{0} VOD categories, {1} titles</value></data>
   <data name="Settings.Sources.ResyncConfirm" xml:space="preserve"><value>This will replace the channels of source &apos;{0}&apos; with current provider data. Continue?</value></data>
   <data name="Settings.Sources.ResyncTitle" xml:space="preserve"><value>Re-sync source</value></data>
   <data name="Settings.Sources.Resyncing" xml:space="preserve"><value>Re-syncing &apos;{0}&apos;…</value></data>

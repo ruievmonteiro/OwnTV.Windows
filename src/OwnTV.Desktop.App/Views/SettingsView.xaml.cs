@@ -1472,9 +1472,17 @@ public partial class SettingsView : UserControl
             .ListAllAsync(null, CancellationToken.None)
             .GetAwaiter()
             .GetResult();
-        RegexResultText.Text = regex is null
+        var live = regex is null
             ? T.Get("Settings.Sources.Visible", categories.Count)
             : T.Get("Settings.Sources.Matches", categories.Count(category => CategoryNameFilter.IsMatch(category.Name, regex)));
+        var vod = _services.VodQuery
+            .CountMatchingCategoriesAsync(pattern, CancellationToken.None)
+            .GetAwaiter()
+            .GetResult();
+        RegexResultText.Text = string.Concat(
+            live,
+            " · ",
+            T.Get("Settings.Sources.MatchesVod", vod.Categories, vod.Titles));
     }
 
     private async void OnResyncSource(object sender, RoutedEventArgs e)
