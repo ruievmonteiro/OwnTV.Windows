@@ -75,7 +75,7 @@ internal static class CategoryVisibility
         sql.Append(')');
     }
 
-    private static async Task<(string? Pattern, bool ShowAll)> ReadPreferencesAsync(
+    internal static async Task<(string? Pattern, bool ShowAll)> ReadPreferencesAsync(
         SqliteConnection connection,
         CancellationToken ct)
     {

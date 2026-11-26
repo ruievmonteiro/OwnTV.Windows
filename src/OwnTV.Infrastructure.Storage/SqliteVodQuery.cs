@@ -15,6 +15,9 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
     public async Task<IReadOnlyList<VodCategoryInfo>> ListCategoriesAsync(VodKind kind, CancellationToken ct = default)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        var excluded = await VodCategoryVisibility.ExcludedNamesAsync(connection, ct).ConfigureAwait(false);
+        var excludedBindings = new List<(string Name, object Value)>();
+        var exclusion = VodCategoryVisibility.BuildClause(excluded, excludedBindings);
         await using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT t.category_name, t.provider_name, COUNT(*),
@@ -22,10 +25,18 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
             FROM vod_titles t
             LEFT JOIN vod_locked_categories l ON l.category_name = t.category_name
             WHERE t.kind = $kind
+            """;
+        if (exclusion.Length > 0)
+        {
+            command.CommandText += "\n  AND " + exclusion;
+        }
+
+        command.CommandText += """
             GROUP BY t.category_name, t.provider_name, l.locked
             ORDER BY t.provider_name COLLATE NOCASE, t.category_name COLLATE NOCASE;
             """;
         command.Parameters.AddWithValue("$kind", (int)kind);
+        AddParameters(command, excludedBindings);
 
         var result = new List<VodCategoryInfo>();
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -44,8 +55,9 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
     public async Task<IReadOnlyList<VodTitle>> ListAsync(VodFilter filter, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        var (sql, bindings) = BuildListSql(filter, includePaging: true);
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        var excluded = await VodCategoryVisibility.ExcludedNamesAsync(connection, ct).ConfigureAwait(false);
+        var (sql, bindings) = BuildListSql(filter, includePaging: true, excluded);
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
         AddParameters(command, bindings);
@@ -63,8 +75,9 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
     public async Task<int> CountAsync(VodKind kind, string category, string search, CancellationToken ct = default)
     {
         var filter = new VodFilter(kind, category ?? string.Empty, search ?? string.Empty);
-        var (sql, bindings) = BuildListSql(filter, includePaging: false);
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        var excluded = await VodCategoryVisibility.ExcludedNamesAsync(connection, ct).ConfigureAwait(false);
+        var (sql, bindings) = BuildListSql(filter, includePaging: false, excluded);
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT COUNT(*) FROM (" + sql + ");";
         AddParameters(command, bindings);
@@ -156,7 +169,8 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
 
     private static (string Sql, List<(string Name, object Value)> Bindings) BuildListSql(
         VodFilter filter,
-        bool includePaging)
+        bool includePaging,
+        IReadOnlySet<string> excluded)
     {
         var sql = new StringBuilder(SelectColumns);
         var bindings = new List<(string, object)>();
@@ -210,6 +224,12 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
             where.Add(LockedCheck);
         }
 
+        var exclusion = VodCategoryVisibility.BuildClause(excluded, bindings);
+        if (exclusion.Length > 0)
+        {
+            where.Add(exclusion);
+        }
+
         sql.Append(" WHERE ").Append(string.Join(" AND ", where));
 
         var order = filter.Sort switch
@@ -227,11 +247,8 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
             bindings.Add(("$limit", Math.Clamp(filter.Limit, 1, 1000)));
             bindings.Add(("$offset", Math.Max(0, filter.Offset)));
         }
-        else
-        {
-            sql.Append(';');
-        }
 
+        // CountAsync wraps this SQL in a subquery, so no trailing semicolon here.
         return (sql.ToString(), bindings);
     }
 

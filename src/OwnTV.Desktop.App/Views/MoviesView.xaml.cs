@@ -68,6 +68,7 @@ public sealed partial class MoviesView : UserControl
         };
 
         _services.VodDownload.Changed += OnDownloadsChanged;
+        _services.CatalogChanged += OnCatalogChanged;
         T.LanguageChanged += OnLanguageChanged;
     }
 
@@ -400,6 +401,9 @@ public sealed partial class MoviesView : UserControl
     {
         // Progress rows update their own bindings; nothing to do here.
     }
+
+    // Saving the category regex or re-syncing a source changes what this view should show.
+    private void OnCatalogChanged(object? sender, EventArgs e) => _ = RefreshAsync();
 
     private async void OnRefreshClick(object sender, RoutedEventArgs e) => await RefreshAsync();
 
