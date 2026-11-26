@@ -8,6 +8,7 @@ using Microsoft.Win32;
 using OwnTV.Application.Ports;
 using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
+using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
 using Button = System.Windows.Controls.Button;
 using HorizontalAlignment = System.Windows.HorizontalAlignment;
@@ -41,6 +42,9 @@ public sealed partial class MoviesView : UserControl
     private VodSort _sort = VodSort.Provider;
     private bool _grid = true;
     private bool _loading;
+    private string _hiddenMovieCategories = "";
+    private string _hiddenSeriesCategories = "";
+    private string _metadataSource = "provider";
 
     private static TranslationSource T => TranslationSource.Instance;
 
@@ -54,6 +58,19 @@ public sealed partial class MoviesView : UserControl
         _services = services;
         _kind = kind;
         InitializeComponent();
+        SetView(services.GeneralSettings.Get("vod_view") != "list");
+        _hiddenMovieCategories = services.GeneralSettings.Get("customize_hidden_movie");
+        _hiddenSeriesCategories = services.GeneralSettings.Get("customize_hidden_series");
+        _metadataSource = services.GeneralSettings.Get("metadata_source");
+        if (services.GeneralSettings.GetBool("browse_last_category"))
+        {
+            var last = services.GeneralSettings.Get("browse_last_category_value");
+            if (!string.IsNullOrWhiteSpace(last))
+            {
+                _category = last;
+            }
+        }
+        services.GeneralSettingsChanged += OnGeneralSettingsChanged;
 
         TitleText.Text = T.Get(kind == VodKind.Movie ? "Movies.Title" : "Series.Title");
         ImportButton.Visibility = kind == VodKind.Movie ? Visibility.Visible : Visibility.Collapsed;
@@ -83,9 +100,18 @@ public sealed partial class MoviesView : UserControl
         try
         {
             var snapshot = await _services.VodLibrary.LoadAsync(_kind, _category, _search, _sort).ConfigureAwait(true);
+            var filters = await _services.SourceFilterStore.LoadAsync().ConfigureAwait(true);
+            var regex = CategoryNameFilter.Compile(filters.CategoryRegex);
+            var hiddenCategories = HiddenCategoryNames(_kind);
+            bool IsHidden(string category) => hiddenCategories.Contains(category) ||
+                (!filters.ShowHiddenCategories && CategoryNameFilter.IsMatch(category, regex));
+            var titles = snapshot.Titles
+                .Where(title => !IsHidden(title.CategoryName))
+                .ToList();
+
             _cards.Clear();
             _titles.Clear();
-            foreach (var title in snapshot.Titles)
+            foreach (var title in titles)
             {
                 _titles[title.Key] = title;
                 snapshot.Progress.TryGetValue(title.Key.Value, out var progress);
@@ -99,13 +125,15 @@ public sealed partial class MoviesView : UserControl
 
             var categories = new List<CategoryItem>
             {
-                new(VodCategoryKeys.All, T.Get("Movies.All"), snapshot.Titles.Count, false),
+                new(VodCategoryKeys.All, T.Get("Movies.All"), titles.Count, false),
                 new(VodCategoryKeys.Favorites, T.Get("Movies.Favorites"), 0, false),
                 new(VodCategoryKeys.History, T.Get("Movies.History"), 0, false)
             };
 
             var locked = await _services.VodLibrary.ListLockedCategoriesAsync().ConfigureAwait(true);
-            foreach (var category in snapshot.Categories.OrderBy(c => c.ProviderName).ThenBy(c => c.Name))
+            foreach (var category in snapshot.Categories
+                .Where(category => !IsHidden(category.Name))
+                .OrderBy(c => c.ProviderName).ThenBy(c => c.Name))
             {
                 categories.Add(new CategoryItem(
                     category.Name,
@@ -115,16 +143,19 @@ public sealed partial class MoviesView : UserControl
             }
 
             CategoryList.ItemsSource = categories;
-            var selected = categories.FirstOrDefault(c => string.Equals(c.Key, _category, StringComparison.Ordinal));
-            CategoryList.SelectedItem = selected ?? categories[0];
+            var selected = categories.FirstOrDefault(c => string.Equals(c.Key, _category, StringComparison.Ordinal))
+                ?? categories[0];
+            _category = selected.Key;
+            CategoryList.SelectedItem = selected;
+            RestoreLastItem();
 
-            var label = selected?.Name ?? T.Get("Movies.All");
+            var label = selected.Name;
             CrumbText.Text = string.Format(
                 CultureInfo.CurrentCulture,
                 "{0} · {1}",
                 label,
-                T.Get("Movies.Count", snapshot.Total));
-            CountText.Text = T.Get("Movies.Count", snapshot.Total);
+                T.Get("Movies.Count", titles.Count));
+            CountText.Text = T.Get("Movies.Count", titles.Count);
             SubtitleText.Text = string.Format(
                 CultureInfo.CurrentCulture,
                 "{0} · {1}",
@@ -143,6 +174,45 @@ public sealed partial class MoviesView : UserControl
         }
     }
 
+    private void RestoreLastItem()
+    {
+        if (!_services.GeneralSettings.GetBool("browse_last_item"))
+        {
+            return;
+        }
+
+        var key = _services.GeneralSettings.Get("browse_last_item_value");
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return;
+        }
+
+        var card = _cards.FirstOrDefault(candidate =>
+            string.Equals(candidate.Title.Key.Value, key, StringComparison.Ordinal));
+        if (card is null)
+        {
+            return;
+        }
+
+        var items = _grid ? PosterItems : ListItems;
+        Dispatcher.BeginInvoke(() =>
+        {
+            (items.ItemContainerGenerator.ContainerFromItem(card) as FrameworkElement)?.BringIntoView();
+        });
+    }
+
+    private async Task PersistLastItemAsync(string key)
+    {
+        try
+        {
+            await _services.SaveGeneralSettingAsync("browse_last_item_value", key).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to save the last browsed item.", ex);
+        }
+    }
+
     private void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
         _searchTimer.Stop();
@@ -158,6 +228,31 @@ public sealed partial class MoviesView : UserControl
             3 => VodSort.Added,
             _ => VodSort.Provider
         };
+        _ = RefreshAsync();
+    }
+
+    private HashSet<string> HiddenCategoryNames(VodKind kind)
+    {
+        var stored = kind == VodKind.Movie ? _hiddenMovieCategories : _hiddenSeriesCategories;
+        return stored.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    private void OnGeneralSettingsChanged(object? sender, GeneralSettings settings)
+    {
+        SetView(settings.Get("vod_view") != "list");
+        var hiddenMovie = settings.Get("customize_hidden_movie");
+        var hiddenSeries = settings.Get("customize_hidden_series");
+        var metadata = settings.Get("metadata_source");
+        if (hiddenMovie == _hiddenMovieCategories && hiddenSeries == _hiddenSeriesCategories &&
+            metadata == _metadataSource)
+        {
+            return;
+        }
+
+        _hiddenMovieCategories = hiddenMovie;
+        _hiddenSeriesCategories = hiddenSeries;
+        _metadataSource = metadata;
         _ = RefreshAsync();
     }
 
@@ -200,6 +295,10 @@ public sealed partial class MoviesView : UserControl
         }
 
         _category = item.Key;
+        if (_services.GeneralSettings.GetBool("browse_last_category"))
+        {
+            await _services.SaveGeneralSettingAsync("browse_last_category_value", _category);
+        }
         CategoryPanel.Visibility = Visibility.Collapsed;
         await RefreshAsync();
     }
@@ -246,6 +345,37 @@ public sealed partial class MoviesView : UserControl
 
         StatusMessage?.Invoke(this, T.Get("Movies.PinWrong"));
         return false;
+    }
+
+    private void OnCardContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if (sender is not Border { ContextMenu: { } menu })
+        {
+            return;
+        }
+
+        var quick = _services.GeneralSettings.GetBool("menu_quick_actions");
+        var details = _services.GeneralSettings.GetBool("menu_details");
+        if (menu.Items.Count >= 10)
+        {
+            SetMenuVisibility(menu, 1, details);
+            SetMenuVisibility(menu, 3, quick);
+            SetMenuVisibility(menu, 4, quick);
+            SetMenuVisibility(menu, 9, details);
+        }
+        else
+        {
+            SetMenuVisibility(menu, 1, quick);
+            SetMenuVisibility(menu, 2, quick);
+        }
+    }
+
+    private static void SetMenuVisibility(System.Windows.Controls.ContextMenu menu, int index, bool visible)
+    {
+        if (index < menu.Items.Count && menu.Items[index] is UIElement item)
+        {
+            item.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     private void OnPosterClick(object sender, MouseButtonEventArgs e)
@@ -540,6 +670,10 @@ public sealed partial class MoviesView : UserControl
 
     private void ShowDetail(VodTitle title)
     {
+        if (_services.GeneralSettings.GetBool("browse_last_item"))
+        {
+            _ = PersistLastItemAsync(title.Key.Value);
+        }
         _detail = new MovieDetailView(
             _services,
             title,
@@ -615,18 +749,38 @@ public sealed partial class MoviesView : UserControl
                 : await _services.VodLibrary.GetResumeSecondsAsync(itemKey);
             var playback = await _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl);
             await _services.VodLibrary.RecordHistoryAsync(series);
+            var next = await FindNextEpisodeAsync(series, episode);
             PlaybackRequested?.Invoke(this, new VodPlaybackRequest(
                 playback,
                 $"{series.Name} · {episode.Name}",
                 itemKey,
                 resume,
                 snapshot => SaveProgress(itemKey, snapshot),
-                ct => _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl, ct)));
+                ct => _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl, ct),
+                next is null ? null : async _ =>
+                {
+                    await PlayEpisodeAsync(series, next, 0);
+                    return true;
+                }));
         }
         catch (Exception ex)
         {
             StatusMessage?.Invoke(this, ex.Message);
         }
+    }
+
+    private async Task<VodEpisode?> FindNextEpisodeAsync(VodTitle series, VodEpisode episode)
+    {
+        var episodes = await _services.VodLibrary.ListEpisodesAsync(series.Key);
+        for (var i = 0; i < episodes.Count - 1; i++)
+        {
+            if (string.Equals(episodes[i].NativeId, episode.NativeId, StringComparison.Ordinal))
+            {
+                return episodes[i + 1];
+            }
+        }
+
+        return null;
     }
 
     private async Task PlayTrailerAsync(VodTitle title)

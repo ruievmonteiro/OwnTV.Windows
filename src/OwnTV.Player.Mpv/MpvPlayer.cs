@@ -34,6 +34,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     private bool _endReached;
     private string? _error;
     private long _lastPositionPublishTicks;
+    private PlayerSettings _settings = PlayerSettings.Default;
 
     public MpvPlayer(IPlaybackDiagnostics? diagnostics = null) =>
         _diagnostics = diagnostics ?? NullPlaybackDiagnostics.Instance;
@@ -45,6 +46,26 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     }
 
     public IObservable<PlaybackState> State => _states;
+
+    public Task ApplySettingsAsync(PlayerSettings settings, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(settings);
+        return Task.Run(() =>
+        {
+            lock (_gate)
+            {
+                _settings = settings;
+                if (!_initialized)
+                {
+                    return;
+                }
+
+                ApplyStartupSettings();
+                ApplyRuntimeSettings();
+            }
+        }, ct);
+    }
 
     public Task OpenAsync(PlaybackRequest request, CancellationToken ct)
     {
@@ -74,6 +95,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     // reaches the video HWND while the overlay is hidden (MBTN_LEFT pauses by default).
                     SetOption("input-default-bindings", "no");
                     SetOption("input-vo-keyboard", "no");
+                    ApplyStartupSettings();
 
                     Check(MpvNative.Initialize(_handle!.DangerousGetHandle()), "mpv_initialize");
                     _initialized = true;
@@ -83,6 +105,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 else
                 {
                     SetProperty("wid", _hostHandle.ToString(CultureInfo.InvariantCulture));
+                    ApplyStartupSettings();
                 }
 
                 SetOption("user-agent", string.IsNullOrWhiteSpace(request.UserAgent)
@@ -100,6 +123,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 _paused = false;
                 _lastPositionPublishTicks = 0;
                 SetProperty("pause", "no");
+                ApplyRuntimeSettings();
             }
 
             var result = request.StartPositionSeconds is > 0
@@ -162,42 +186,11 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     public Task SetAspectAsync(string mode, double zoom, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var zoomText = zoom.ToString("0.###", CultureInfo.InvariantCulture);
         return Task.Run(() =>
         {
-            switch (mode)
+            lock (_gate)
             {
-                case "fill":
-                    TrySetProperty("video-unscaled", "no");
-                    TrySetProperty("keepaspect", "yes");
-                    TrySetProperty("video-aspect-override", "no");
-                    TrySetProperty("video-zoom", zoomText);
-                    break;
-                case "stretch":
-                    TrySetProperty("video-unscaled", "no");
-                    TrySetProperty("keepaspect", "no");
-                    TrySetProperty("video-aspect-override", "no");
-                    TrySetProperty("video-zoom", "0");
-                    break;
-                case "original":
-                    TrySetProperty("video-zoom", "0");
-                    TrySetProperty("video-aspect-override", "no");
-                    TrySetProperty("keepaspect", "yes");
-                    TrySetProperty("video-unscaled", "yes");
-                    break;
-                case "16:9":
-                case "4:3":
-                    TrySetProperty("video-unscaled", "no");
-                    TrySetProperty("keepaspect", "yes");
-                    TrySetProperty("video-zoom", "0");
-                    TrySetProperty("video-aspect-override", mode);
-                    break;
-                default:
-                    TrySetProperty("video-unscaled", "no");
-                    TrySetProperty("keepaspect", "yes");
-                    TrySetProperty("video-zoom", "0");
-                    TrySetProperty("video-aspect-override", "no");
-                    break;
+                ApplyAspect(mode, zoom);
             }
         }, ct);
     }
@@ -292,6 +285,94 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         {
             _events?.Dispose();
             _handle?.Dispose();
+        }
+    }
+
+    private void ApplyStartupSettings()
+    {
+        var settings = _settings;
+        TrySetOption("tone-mapping", settings.PreferSdr ? "hable" : "auto");
+        TrySetOption("hdr-compute-peak", settings.PreferSdr ? "no" : "yes");
+        TrySetOption("fps", settings.Fps > 0
+            ? settings.Fps.ToString(CultureInfo.InvariantCulture)
+            : "0");
+        TrySetOption("audio-spdif", settings.Passthrough ? "ac3,dts,eac3,truehd,dts-hd" : "");
+        TrySetOption("volume-max", settings.VolumeBoost ? "200" : "130");
+
+        var buffer = settings.LatencyProfile switch
+        {
+            "high" => "4",
+            "medium" => "1.5",
+            _ => "0.2",
+        };
+        TrySetOption("cache", settings.LatencyProfile == "low" ? "no" : "yes");
+        TrySetOption("cache-secs", buffer);
+        TrySetOption("demuxer-readahead-secs", buffer);
+    }
+
+    private void ApplyRuntimeSettings()
+    {
+        var settings = _settings;
+        ApplyAspect(settings.Aspect, (settings.ZoomPercent - 100) / 100d);
+        TrySetProperty("brightness", ((settings.BrightnessPercent - 50) * 2).ToString(CultureInfo.InvariantCulture));
+        TrySetProperty("aid", MapTrack(settings.AudioTrack));
+        TrySetProperty("sid", MapTrack(settings.SubtitleTrack));
+        TrySetProperty("sub-font-size", settings.SubtitleSizePercent.ToString(CultureInfo.InvariantCulture));
+        TrySetProperty("sub-font", string.IsNullOrWhiteSpace(settings.SubtitleFont)
+            ? "sans-serif"
+            : settings.SubtitleFont);
+        TrySetProperty("sub-color", settings.SubtitleColor);
+        TrySetProperty("sub-pos", settings.SubtitlePosition.ToString(CultureInfo.InvariantCulture));
+        TrySetProperty("sub-border-size", (settings.SubtitleBackgroundPercent / 25d).ToString("0.##", CultureInfo.InvariantCulture));
+        TrySetProperty("volume", Math.Clamp(settings.Volume, 0, settings.VolumeBoost ? 200 : 130)
+            .ToString("0.##", CultureInfo.InvariantCulture));
+    }
+
+    private static string MapTrack(string value) => value switch
+    {
+        "off" or "no" => "no",
+        "auto" or "" => "auto",
+        "pt" or "por" => "por",
+        "en" or "eng" => "eng",
+        _ => value,
+    };
+
+    private void ApplyAspect(string mode, double zoom)
+    {
+        var zoomText = zoom.ToString("0.###", CultureInfo.InvariantCulture);
+        switch (mode)
+        {
+            case "fill":
+                TrySetProperty("video-unscaled", "no");
+                TrySetProperty("keepaspect", "yes");
+                TrySetProperty("video-aspect-override", "no");
+                TrySetProperty("video-zoom", zoomText);
+                break;
+            case "stretch":
+                TrySetProperty("video-unscaled", "no");
+                TrySetProperty("keepaspect", "no");
+                TrySetProperty("video-aspect-override", "no");
+                TrySetProperty("video-zoom", "0");
+                break;
+            case "original":
+                TrySetProperty("video-zoom", "0");
+                TrySetProperty("video-aspect-override", "no");
+                TrySetProperty("keepaspect", "yes");
+                TrySetProperty("video-unscaled", "yes");
+                break;
+            case "16:9":
+            case "4:3":
+                TrySetProperty("video-unscaled", "no");
+                TrySetProperty("keepaspect", "yes");
+                TrySetProperty("video-zoom", "0");
+                TrySetProperty("video-aspect-override", mode);
+                break;
+            default:
+                TrySetProperty("video-unscaled", "no");
+                TrySetProperty("keepaspect", "yes");
+                TrySetProperty("video-zoom", zoomText);
+                TrySetProperty("video-aspect-override", "no");
+                break;
         }
     }
 
@@ -541,6 +622,26 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
 
     private void SetProperty(string name, string value) =>
         Check(MpvNative.SetPropertyString(_handle!.DangerousGetHandle(), name, value), $"set {name}");
+
+    private void TrySetOption(string name, string value)
+    {
+        lock (_gate)
+        {
+            if (_disposed || _handle is null || _handle.IsClosed || _handle.IsInvalid)
+            {
+                return;
+            }
+
+            try
+            {
+                SetOption(name, value);
+            }
+            catch (InvalidOperationException)
+            {
+                // Engine-dependent options are skipped when this mpv build lacks them.
+            }
+        }
+    }
 
     private void TrySetProperty(string name, string value)
     {

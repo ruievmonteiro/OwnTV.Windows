@@ -657,4 +657,67 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Movies.TmdbKey" xml:space="preserve"><value>TMDB key</value></data>
   <data name="Movies.TmdbKeyHint" xml:space="preserve"><value>Optional key for posters, plots, cast and trailers. Leave empty to disable.</value></data>
   <data name="Movies.TmdbSaved" xml:space="preserve"><value>TMDB key saved.</value></data>
+  <data name="Settings.Content.Customize.Categories" xml:space="preserve"><value>Visible categories</value></data>
+  <data name="Settings.Content.Customize.CategoriesHint" xml:space="preserve"><value>Choose which categories appear in movies and series. Changes apply immediately.</value></data>
+  <data name="Settings.Content.Customize.ShowRegexHidden" xml:space="preserve"><value>Show categories hidden by the source filter</value></data>
+  <data name="Settings.Content.Customize.NoCategories" xml:space="preserve"><value>No categories have been imported yet.</value></data>
+  <data name="Settings.Content.Customize.HiddenItems" xml:space="preserve"><value>Hidden items</value></data>
+  <data name="Settings.Content.Customize.NoHiddenItems" xml:space="preserve"><value>There are no hidden items.</value></data>
+  <data name="Settings.Content.Customize.Restore" xml:space="preserve"><value>Restore {0}</value></data>
+  <data name="Settings.Content.Metadata.Title" xml:space="preserve"><value>Metadata</value></data>
+  <data name="Settings.Content.Metadata.Hint" xml:space="preserve"><value>"Provider" uses imported data. "TMDB" applies cached TMDB data when an API key is stored.</value></data>
+  <data name="Settings.Content.Metadata.Source" xml:space="preserve"><value>Metadata source</value></data>
+  <data name="Settings.Content.Metadata.Off" xml:space="preserve"><value>Off</value></data>
+  <data name="Settings.Content.Metadata.Provider" xml:space="preserve"><value>Provider</value></data>
+  <data name="Settings.Content.Metadata.Language" xml:space="preserve"><value>Metadata language</value></data>
+  <data name="Settings.Content.Metadata.ApiKey" xml:space="preserve"><value>TMDB API key</value></data>
+  <data name="Settings.Content.Metadata.ApiHint" xml:space="preserve"><value>The same key is used on the movies/series toolbar. Search fails without a valid key.</value></data>
+  <data name="Settings.Content.Subtitles.Title" xml:space="preserve"><value>Subtitles</value></data>
+  <data name="Settings.Content.Subtitles.OnlineNa" xml:space="preserve"><value>OpenSubtitles sign-in and online search are not available on Windows. The search below looks for local files next to downloaded videos.</value></data>
+  <data name="Settings.Content.Subtitles.Language" xml:space="preserve"><value>Preferred subtitle language</value></data>
+  <data name="Settings.Content.Subtitles.Normalize" xml:space="preserve"><value>Normalise titles when searching</value></data>
+  <data name="Settings.Content.Subtitles.LocalSearch" xml:space="preserve"><value>Local search</value></data>
+  <data name="Settings.Content.Subtitles.TitleOverride" xml:space="preserve"><value>Title to search for</value></data>
+  <data name="Settings.Content.Subtitles.Search" xml:space="preserve"><value>Search local files</value></data>
+  <data name="Settings.Content.Subtitles.None" xml:space="preserve"><value>No local subtitles were found.</value></data>
+  <data name="Settings.Content.Subtitles.Found" xml:space="preserve"><value>{0} file(s) found</value></data>
+  <data name="Settings.Content.Delete.Title" xml:space="preserve"><value>Delete subtitles</value></data>
+  <data name="Settings.Content.Delete.Hint" xml:space="preserve"><value>Removes .srt, .vtt, .ass and .ssa files from the downloads folder.</value></data>
+  <data name="Settings.Content.Delete.None" xml:space="preserve"><value>There are no subtitle files to delete.</value></data>
+  <data name="Settings.Content.Delete.Selected" xml:space="preserve"><value>Delete selected</value></data>
+  <data name="Settings.Content.Delete.NoneSelected" xml:space="preserve"><value>Select at least one file.</value></data>
+  <data name="Settings.Content.Delete.Confirm" xml:space="preserve"><value>Delete {0} subtitle file(s)?</value></data>
+  <data name="Settings.Content.Delete.Failed" xml:space="preserve"><value>Failed to process {0}</value></data>
+  <data name="Settings.Content.Delete.Deleted" xml:space="preserve"><value>{0} file(s) deleted</value></data>
+  <data name="Settings.Status.LoadFailed" xml:space="preserve"><value>Could not load this page.</value></data>
+  <data name="Settings.Player.Latency.Title" xml:space="preserve"><value>Live latency</value></data>
+  <data name="Settings.Player.Latency.Hint" xml:space="preserve"><value>Low starts immediately; high increases the buffer for unstable streams.</value></data>
+  <data name="Settings.Player.Latency.Profile" xml:space="preserve"><value>Latency profile</value></data>
+  <data name="Settings.Player.Latency.Low" xml:space="preserve"><value>Low</value></data>
+  <data name="Settings.Player.Latency.Medium" xml:space="preserve"><value>Medium</value></data>
+  <data name="Settings.Player.Latency.High" xml:space="preserve"><value>High</value></data>
+  <data name="Settings.Player.External.Title" xml:space="preserve"><value>External player</value></data>
+  <data name="Settings.Player.External.Hint" xml:space="preserve"><value>When set, the selected formats open in that application instead of the built-in player.</value></data>
+  <data name="Settings.Player.External.Application" xml:space="preserve"><value>Application</value></data>
+  <data name="Settings.Player.External.Pick" xml:space="preserve"><value>Pick application</value></data>
+  <data name="Settings.Player.External.Formats" xml:space="preserve"><value>Formats</value></data>
+  <data name="Settings.Player.External.FormatsHint" xml:space="preserve"><value>Extensions separated by |. Empty opens every stream.</value></data>
+  <data name="Settings.Player.External.None" xml:space="preserve"><value>None</value></data>
+  <data name="Settings.Player.Subtitle.Title" xml:space="preserve"><value>Subtitle appearance</value></data>
+  <data name="Settings.Player.Subtitle.Hint" xml:space="preserve"><value>Values apply to the built-in player and survive a restart.</value></data>
+  <data name="Settings.Player.Subtitle.Size" xml:space="preserve"><value>Size</value></data>
+  <data name="Settings.Player.Subtitle.Font" xml:space="preserve"><value>Font</value></data>
+  <data name="Settings.Player.Subtitle.Colour" xml:space="preserve"><value>Colour</value></data>
+  <data name="Settings.Player.Subtitle.Position" xml:space="preserve"><value>Vertical position</value></data>
+  <data name="Settings.Player.Subtitle.Background" xml:space="preserve"><value>Outline/background</value></data>
+  <data name="Settings.Player.Subtitle.Sans" xml:space="preserve"><value>Sans-serif</value></data>
+  <data name="Settings.Player.Subtitle.Serif" xml:space="preserve"><value>Serif</value></data>
+  <data name="Settings.Player.Subtitle.Mono" xml:space="preserve"><value>Monospace</value></data>
+  <data name="Settings.Player.Subtitle.White" xml:space="preserve"><value>White</value></data>
+  <data name="Settings.Player.Subtitle.Yellow" xml:space="preserve"><value>Yellow</value></data>
+  <data name="Settings.Player.Subtitle.Cyan" xml:space="preserve"><value>Cyan</value></data>
+  <data name="Settings.Player.Subtitle.Green" xml:space="preserve"><value>Green</value></data>
+  <data name="Player.VolumeValue" xml:space="preserve"><value>Volume {0}%</value></data>
+  <data name="Player.BrightnessValue" xml:space="preserve"><value>Brightness {0}%</value></data>
+  <data name="Player.ExternalLaunched" xml:space="preserve"><value>Opened in the external player</value></data>
 </root>

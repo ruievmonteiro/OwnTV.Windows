@@ -67,6 +67,8 @@ public sealed class AppServices : IAsyncDisposable
         T.SetCulture(Language.Culture);
         UiSettingsStore = new SqliteUiSettings(database);
         UiPreferences = UiSettingsStore.LoadAsync().GetAwaiter().GetResult();
+        GeneralSettingsStore = new SqliteGeneralSettings(database);
+        GeneralSettings = GeneralSettingsStore.LoadAsync().GetAwaiter().GetResult();
         PlaylistPreferencesStore = new SqlitePlaylistPreferences(database);
         WatchHistory = new SqliteWatchHistory(database);
         Channels = new SqliteChannelQuery(database);
@@ -128,12 +130,14 @@ public sealed class AppServices : IAsyncDisposable
         M3uVodImporter = new M3uVodImporter(database);
         TmdbVod = new TmdbVodClient(VodLibraryStore);
         VodLibrary = new VodLibraryService(VodQuery, VodLibraryStore, TmdbVod, StalkerVod, VodWriter);
+        VodLibrary.MetadataSource = GeneralSettings.Get("metadata_source");
+        TmdbVod.Language = GeneralSettings.Get("metadata_language");
         VodPlaybackResolver = new VodPlaybackUrlResolver(StalkerVod, StalkerVod.PortalUrl);
 
-        var downloadRoot = Path.Combine(
+        DownloadsDirectory = Path.Combine(
             Path.GetDirectoryName(Database.Path) ?? AppContext.BaseDirectory,
             "downloads");
-        VodDownload = new VodDownloadService(VodDownloadStore, downloadRoot);
+        VodDownload = new VodDownloadService(VodDownloadStore, DownloadsDirectory);
         VodDownload.InitializeAsync().GetAwaiter().GetResult();
 
         DeviceIdentity = new SqliteDeviceIdentity(database);
@@ -181,6 +185,9 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>Raised when the persisted shell scale changes.</summary>
     public event EventHandler<UiPreferences>? UiPreferencesChanged;
 
+    /// <summary>Raised when any catalog-backed setting changes.</summary>
+    public event EventHandler<GeneralSettings>? GeneralSettingsChanged;
+
     public StorageDatabase Database { get; }
     public IChannelQuery Channels { get; }
     public ICategoryQuery Categories { get; }
@@ -193,6 +200,8 @@ public sealed class AppServices : IAsyncDisposable
     public LanguageSettings Language { get; private set; }
     public IUiSettingsStore UiSettingsStore { get; }
     public UiPreferences UiPreferences { get; private set; }
+    public IGeneralSettingsStore GeneralSettingsStore { get; }
+    public GeneralSettings GeneralSettings { get; private set; }
     public IPlaylistPreferencesStore PlaylistPreferencesStore { get; }
     public ISourceConnectionTestStore SourceConnectionTestStore { get; }
     public SourceConnectionTester ConnectionTester { get; }
@@ -213,9 +222,10 @@ public sealed class AppServices : IAsyncDisposable
     public IVodImporter StalkerVodImporter { get; private set; }
     public IVodImporter M3uVodImporter { get; }
     public IStalkerVodSource StalkerVod { get; private set; }
-    public ITmdbVodClient TmdbVod { get; }
+    public TmdbVodClient TmdbVod { get; }
     public VodLibraryService VodLibrary { get; }
     public VodDownloadService VodDownload { get; }
+    public string DownloadsDirectory { get; }
     public IVodPlaybackResolver VodPlaybackResolver { get; private set; }
 
     public IUpdateSettingsStore UpdateSettingsStore { get; }
@@ -618,6 +628,33 @@ public sealed class AppServices : IAsyncDisposable
         UiPreferences = preferences;
         UiPreferencesChanged?.Invoke(this, preferences);
     }
+
+    public async Task SaveGeneralSettingAsync(string key, string value, CancellationToken ct = default)
+    {
+        GeneralSettings = GeneralSettings.With(key, value);
+        await GeneralSettingsStore.SaveAsync(GeneralSettings, ct).ConfigureAwait(false);
+        if (key == "metadata_source")
+        {
+            VodLibrary.MetadataSource = value;
+        }
+        else if (key == "metadata_language")
+        {
+            TmdbVod.Language = value;
+        }
+        GeneralSettingsChanged?.Invoke(this, GeneralSettings);
+    }
+
+    public async Task SetVodHiddenAsync(VodTitle title, bool hidden, CancellationToken ct = default)
+    {
+        await VodLibrary.SetHiddenAsync(title, hidden, ct).ConfigureAwait(false);
+        CatalogChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public Task SaveGeneralSettingAsync(string key, bool value, CancellationToken ct = default) =>
+        SaveGeneralSettingAsync(key, value ? "true" : "false", ct);
+
+    public Task SaveGeneralSettingAsync(string key, int value, CancellationToken ct = default) =>
+        SaveGeneralSettingAsync(key, value.ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
 
     public async Task RecordWatchAsync(Channel channel, string? category, CancellationToken ct = default) =>
         await WatchHistory.RecordAsync(channel, category, DateTimeOffset.UtcNow, ct).ConfigureAwait(false);

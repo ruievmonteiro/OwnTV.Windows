@@ -17,6 +17,30 @@ public sealed record PlaybackState(
     string? Error,
     bool EndReached = false);
 
+/// <summary>Player preferences persisted as general settings and applied to the native engine.</summary>
+public sealed record PlayerSettings(
+    string Aspect,
+    int ZoomPercent,
+    int BrightnessPercent,
+    int Fps,
+    bool PreferSdr,
+    string AudioTrack,
+    bool Passthrough,
+    bool VolumeBoost,
+    string SubtitleTrack,
+    int SubtitleSizePercent,
+    string SubtitleFont,
+    string SubtitleColor,
+    int SubtitlePosition,
+    int SubtitleBackgroundPercent,
+    int Volume,
+    string LatencyProfile)
+{
+    public static PlayerSettings Default { get; } = new(
+        "fit", 100, 50, 0, false, "auto", false, false, "auto",
+        100, "sans-serif", "#FFFFFF", 100, 0, 100, "low");
+}
+
 /// <summary>Application-facing port. Implemented by OwnTV.Player.Mpv.</summary>
 public interface IPlaybackService
 {
@@ -24,6 +48,7 @@ public interface IPlaybackService
     nint HostHandle { get; set; }
 
     IObservable<PlaybackState> State { get; }
+    Task ApplySettingsAsync(PlayerSettings settings, CancellationToken ct);
     Task OpenAsync(PlaybackRequest request, CancellationToken ct);
     Task StopAsync(CancellationToken ct);
     Task SetPausedAsync(bool paused, CancellationToken ct);

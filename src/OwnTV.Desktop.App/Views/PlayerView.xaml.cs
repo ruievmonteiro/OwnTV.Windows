@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -92,11 +94,26 @@ public partial class PlayerView : UserControl
     private string? _vodItemKey;
     private long _vodStartSeconds;
     private Action<VodPlaybackSnapshot>? _vodProgress;
+    private Func<CancellationToken, Task<bool>>? _vodNext;
+    private int _playbackGeneration;
     private long _lastVodReportMs;
     private bool _favorite;
     private string _aspect = "fit";
     private double _videoWidth;
     private double _videoHeight;
+    private GeneralSettings _playerGeneral = new();
+    private PlayerSettings _playerSettings = PlayerSettings.Default;
+    private int _seekStep = 10;
+    private int _volumeStep = 5;
+    private int _volume = 100;
+    private int _brightness = 50;
+    private bool _gestures = true;
+    private bool _pauseSeek;
+    private bool _autoplay = true;
+    private bool _resume = true;
+    private bool _persistChoices = true;
+    private string _subtitleTrack = "auto";
+    private readonly DispatcherTimer _hintTimer = new();
 
     public PlayerView(AppServices services)
     {
@@ -104,6 +121,10 @@ public partial class PlayerView : UserControl
         InitializeComponent();
         Visibility = Visibility.Collapsed;
         _metrics = (ShellMetrics)FindResource("PlayerMetrics");
+        _hintTimer.Interval = TimeSpan.FromSeconds(1.4);
+        _hintTimer.Tick += (_, _) => GestureFeedback.Visibility = Visibility.Collapsed;
+        ReadPlayerSettings();
+        _services.GeneralSettingsChanged += OnGeneralSettingsChanged;
 
         _host = new MpvHost(_player);
         _host.HostCreated += OnHostCreated;
@@ -160,8 +181,9 @@ public partial class PlayerView : UserControl
         string itemKey,
         long startSeconds,
         Action<VodPlaybackSnapshot> progress,
-        Func<CancellationToken, Task<ResolvedPlayback>>? refresh = null) =>
-        PlayCoreAsync(playback, title, null, null, refresh, itemKey, startSeconds, progress);
+        Func<CancellationToken, Task<ResolvedPlayback>>? refresh = null,
+        Func<CancellationToken, Task<bool>>? next = null) =>
+        PlayCoreAsync(playback, title, null, null, refresh, itemKey, startSeconds, progress, next);
 
     private async Task PlayCoreAsync(
         ResolvedPlayback playback,
@@ -171,10 +193,12 @@ public partial class PlayerView : UserControl
         Func<CancellationToken, Task<ResolvedPlayback>>? refresh,
         string? vodItemKey,
         long vodStartSeconds,
-        Action<VodPlaybackSnapshot>? vodProgress)
+        Action<VodPlaybackSnapshot>? vodProgress,
+        Func<CancellationToken, Task<bool>>? vodNext = null)
     {
         _epgLoad?.Cancel();
         _epgLoad = new CancellationTokenSource();
+        _playbackGeneration++;
 
         _playback = playback;
         _title = title;
@@ -185,6 +209,7 @@ public partial class PlayerView : UserControl
         _vodItemKey = vodItemKey;
         _vodStartSeconds = Math.Max(0, vodStartSeconds);
         _vodProgress = vodProgress;
+        _vodNext = vodNext;
         _lastVodReportMs = 0;
         _needsFresh = false;
         _stopped = false;
@@ -257,9 +282,31 @@ public partial class PlayerView : UserControl
 
     private async Task AutoReloadAsync()
     {
+        var generation = _playbackGeneration;
         if (_vodMode)
         {
+            if (generation != _playbackGeneration ||
+                Environment.TickCount64 - _lastAutoReloadTicks < AutoReloadMinIntervalMs)
+            {
+                return;
+            }
+
+            _lastAutoReloadTicks = Environment.TickCount64;
             ReportVodProgress(force: true);
+            if (generation != _playbackGeneration)
+            {
+                return;
+            }
+
+            if (_userPaused || !_autoplay || _vodNext is null ||
+                !await _vodNext(CancellationToken.None))
+            {
+                _stopped = true;
+                UpdateTransportButton();
+                return;
+            }
+
+            // The callback opened the next item through the shell; its PlayVodAsync reset the state.
             return;
         }
 
@@ -472,6 +519,30 @@ public partial class PlayerView : UserControl
             }
         }
 
+        if (code >= 0 && _active && _gestures && !_windowDragActive && _hostWindow is { IsActive: true } &&
+            IsPointerInPlayer() && wParam.ToInt32() == WmMouseWheel)
+        {
+            var data = System.Runtime.InteropServices.Marshal
+                .PtrToStructure<NativeMethods.MSLLHOOKSTRUCT>(lParam);
+            var steps = unchecked((short)((data.MouseData >> 16) & 0xFFFF)) / 120;
+            if (steps != 0)
+            {
+                var brightness = (NativeMethods.GetKeyState(0x10) & 0x8000) != 0;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (brightness)
+                    {
+                        AdjustBrightness(steps * 5);
+                    }
+                    else
+                    {
+                        AdjustVolume(steps * _volumeStep);
+                    }
+                }));
+                return IntPtr.Zero;
+            }
+        }
+
         if (code >= 0 &&
             _active &&
             _hostWindow is { IsActive: true } &&
@@ -581,7 +652,14 @@ public partial class PlayerView : UserControl
                 _playback = await _refresh(CancellationToken.None);
             }
 
-            var start = _vodMode && _vodStartSeconds > 0 ? _vodStartSeconds : (long?)null;
+            if (ShouldUseExternalPlayer(_playback.Url))
+            {
+                LaunchExternalPlayer();
+                return;
+            }
+
+            await _player.ApplySettingsAsync(_playerSettings, CancellationToken.None);
+            var start = _vodMode && _resume && _vodStartSeconds > 0 ? _vodStartSeconds : (long?)null;
             await _player.OpenAsync(
                 new PlaybackRequest(_playback.Url, _playback.UserAgent, _playback.Referer, start, _title),
                 CancellationToken.None);
@@ -590,6 +668,7 @@ public partial class PlayerView : UserControl
             _lastPlaybackStartTicks = Environment.TickCount64;
             await _player.SetMutedAsync(_muted, CancellationToken.None);
             await _player.SetSubtitlesAsync(_subtitles, CancellationToken.None);
+            await _player.SetVolumeAsync(_volume, CancellationToken.None);
             UpdateFraming().FireAndForget();
         }
         catch (Exception ex)
@@ -598,6 +677,176 @@ public partial class PlayerView : UserControl
             AppLogger.Log("Failed to start playback", ex);
             ShowError(T.Get("Common.Error", ex.Message));
             UpdateTransportButton();
+        }
+    }
+
+    // ---------------------------------------------------------------- Persisted player preferences
+
+    private void ReadPlayerSettings()
+    {
+        _playerGeneral = _services.GeneralSettings;
+        _seekStep = Math.Clamp(_playerGeneral.GetInt("seek_step"), 1, 120);
+        _volumeStep = Math.Clamp(_playerGeneral.GetInt("volume_step"), 1, 20);
+        _gestures = _playerGeneral.GetBool("gestures");
+        _pauseSeek = _playerGeneral.GetBool("pause_seek");
+        _autoplay = _playerGeneral.GetBool("autoplay");
+        _resume = _playerGeneral.GetBool("resume");
+        _persistChoices = _playerGeneral.GetBool("persist_choices");
+        _volume = Math.Clamp(_playerGeneral.GetInt("volume"), 0, _playerGeneral.GetBool("volume_boost") ? 200 : 130);
+        _brightness = Math.Clamp(_playerGeneral.GetInt("brightness"), 0, 100);
+        _subtitleTrack = ValueOr(_playerGeneral.Get("subtitle_track"), "auto");
+        var audioTrack = ValueOr(_playerGeneral.Get("audio_track"), "auto");
+        if (_persistChoices && _vodItemKey is not null)
+        {
+            var parts = _playerGeneral.Get("player_choice_" + _vodItemKey)
+                .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (parts.Length > 0)
+            {
+                audioTrack = parts[0];
+            }
+            if (parts.Length > 1)
+            {
+                _subtitleTrack = parts[1];
+            }
+        }
+
+        var aspect = ValueOr(_playerGeneral.Get("aspect"), "fit");
+        _playerSettings = new PlayerSettings(
+            aspect,
+            Math.Clamp(_playerGeneral.GetInt("zoom"), 50, 200),
+            _brightness,
+            Math.Clamp(_playerGeneral.GetInt("fps"), 0, 120),
+            _playerGeneral.GetBool("hdr"),
+            audioTrack,
+            _playerGeneral.GetBool("passthrough"),
+            _playerGeneral.GetBool("volume_boost"),
+            _subtitleTrack,
+            Math.Clamp(_playerGeneral.GetInt("subtitle_size"), 50, 250),
+            ValueOr(_playerGeneral.Get("subtitle_font"), "sans-serif"),
+            ValueOr(_playerGeneral.Get("subtitle_color"), "#FFFFFF"),
+            Math.Clamp(_playerGeneral.GetInt("subtitle_position"), 0, 150),
+            Math.Clamp(_playerGeneral.GetInt("subtitle_background"), 0, 100),
+            _volume,
+            ValueOr(_playerGeneral.Get("latency_profile"), "low"));
+        SelectAspect(aspect);
+    }
+
+    private static string ValueOr(string value, string fallback) =>
+        string.IsNullOrWhiteSpace(value) ? fallback : value;
+
+    private void OnGeneralSettingsChanged(object? sender, GeneralSettings settings)
+    {
+        // Wheel/key adjustments stay local to this playback; a settings save must not reset them.
+        var volume = _volume;
+        var brightness = _brightness;
+        ReadPlayerSettings();
+        _volume = Math.Clamp(volume, 0, _playerGeneral.GetBool("volume_boost") ? 200 : 130);
+        _brightness = Math.Clamp(brightness, 0, 100);
+        _playerSettings = _playerSettings with { Volume = _volume, BrightnessPercent = _brightness };
+        if (_active)
+        {
+            _player.ApplySettingsAsync(_playerSettings, CancellationToken.None).FireAndForget();
+        }
+    }
+
+    private bool ShouldUseExternalPlayer(string url)
+    {
+        var executable = _playerGeneral.Get("external_player_path");
+        if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable))
+        {
+            return false;
+        }
+
+        var formats = _playerGeneral.Get("external_player_formats");
+        if (string.IsNullOrWhiteSpace(formats))
+        {
+            return true;
+        }
+
+        var extension = System.IO.Path.GetExtension(url.Split('?', '#')[0]);
+        return formats.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(format => string.Equals(System.IO.Path.GetExtension("x." + format.TrimStart('.')), extension,
+                StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void LaunchExternalPlayer()
+    {
+        try
+        {
+            var start = new ProcessStartInfo(_playerGeneral.Get("external_player_path"))
+            {
+                UseShellExecute = false,
+            };
+            start.ArgumentList.Add(_playback.Url);
+            Process.Start(start);
+            _started = false;
+            _stopped = true;
+            _host.SetVisible(false);
+            UpdateTransportButton();
+            ShowHint(T.Get("Player.ExternalLaunched"));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to launch external player", ex);
+            ShowError(T.Get("Common.Error", ex.Message));
+        }
+    }
+
+    private void ShowHint(string text)
+    {
+        GestureText.Text = text;
+        GestureFeedback.Visibility = Visibility.Visible;
+        _hintTimer.Stop();
+        _hintTimer.Start();
+        ShowOverlay();
+    }
+
+    private async void AdjustVolume(int delta)
+    {
+        var maximum = _playerGeneral.GetBool("volume_boost") ? 200 : 130;
+        var next = Math.Clamp(_volume + delta, 0, maximum);
+        if (next == _volume)
+        {
+            return;
+        }
+
+        _volume = next;
+        _playerSettings = _playerSettings with { Volume = _volume };
+        try
+        {
+            if (_muted)
+            {
+                _muted = false;
+                await _player.SetMutedAsync(false, CancellationToken.None);
+                UpdateMuteButton();
+            }
+            await _player.SetVolumeAsync(_volume, CancellationToken.None);
+            ShowHint(T.Get("Player.VolumeValue", _volume));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to change volume", ex);
+        }
+    }
+
+    private async void AdjustBrightness(int delta)
+    {
+        var next = Math.Clamp(_brightness + delta, 0, 100);
+        if (next == _brightness)
+        {
+            return;
+        }
+
+        _brightness = next;
+        _playerSettings = _playerSettings with { BrightnessPercent = _brightness };
+        try
+        {
+            await _player.ApplySettingsAsync(_playerSettings, CancellationToken.None);
+            ShowHint(T.Get("Player.BrightnessValue", _brightness));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to change brightness", ex);
         }
     }
 
@@ -685,8 +934,14 @@ public partial class PlayerView : UserControl
 
     private void OnPlaybackState(PlaybackState state)
     {
+        var generation = _playbackGeneration;
         Dispatcher.BeginInvoke(new Action(() =>
         {
+            if (generation != _playbackGeneration)
+            {
+                return;
+            }
+
             _state = state;
             if (state.Width > 0 && state.Height > 0)
             {
@@ -1018,9 +1273,20 @@ public partial class PlayerView : UserControl
 
     private void OnNext(object sender, RoutedEventArgs e) => Step(1);
 
-    private async void OnRewind(object sender, RoutedEventArgs e) => await Seek(-10);
+    private async void OnRewind(object sender, RoutedEventArgs e) => await Seek(-_seekStep);
 
-    private async void OnForward(object sender, RoutedEventArgs e) => await Seek(10);
+    private async void OnForward(object sender, RoutedEventArgs e) => await Seek(_seekStep);
+
+    private void OnTimelineSeekStart(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (!_pauseSeek || !_started || _paused)
+        {
+            return;
+        }
+
+        _player.SetPausedAsync(true, CancellationToken.None).FireAndForget();
+        ShowOverlay();
+    }
 
     private async Task Seek(long seconds)
     {
@@ -1141,6 +1407,12 @@ public partial class PlayerView : UserControl
         try
         {
             await _player.SetAudioTrackAsync(id, CancellationToken.None);
+            if (_persistChoices && _vodItemKey is not null)
+            {
+                await _services.SaveGeneralSettingAsync(
+                    "player_choice_" + _vodItemKey,
+                    id + "|" + _subtitleTrack);
+            }
             ShowOverlay();
         }
         catch (Exception ex)
@@ -1213,15 +1485,23 @@ public partial class PlayerView : UserControl
             e.Handled = true;
             OnPlayPause(this, new RoutedEventArgs());
         }
-        else if (e.Key == Key.Left && !AnyPanelOpen)
+        else if ((e.Key is Key.Left or Key.Right) && !AnyPanelOpen)
         {
             e.Handled = true;
-            Step(-1);
+            var direction = e.Key == Key.Left ? -1 : 1;
+            if (_vodMode)
+            {
+                Seek(direction * _seekStep).FireAndForget();
+            }
+            else
+            {
+                Step(direction);
+            }
         }
-        else if (e.Key == Key.Right && !AnyPanelOpen)
+        else if ((e.Key is Key.Up or Key.Down) && !AnyPanelOpen)
         {
             e.Handled = true;
-            Step(1);
+            AdjustVolume(e.Key == Key.Up ? _volumeStep : -_volumeStep);
         }
         else if (e.Key == Key.M)
         {
@@ -1250,6 +1530,8 @@ public partial class PlayerView : UserControl
         _epgLoad = null;
         _idleTimer.Stop();
         _startTimer.Stop();
+        _hintTimer.Stop();
+        _services.GeneralSettingsChanged -= OnGeneralSettingsChanged;
         if (_hostWindow is not null)
         {
             _hostWindow.LocationChanged -= OnHostMoved;

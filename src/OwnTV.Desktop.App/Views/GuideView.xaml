@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization"
              xmlns:local="clr-namespace:OwnTV.Desktop.App.Views">
-    <Grid PreviewMouseWheel="OnPreviewMouseWheel">
+    <Grid x:Name="Root" PreviewMouseWheel="OnPreviewMouseWheel">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />

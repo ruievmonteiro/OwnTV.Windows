@@ -16,6 +16,9 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
     private readonly IVodLibraryStore _store = store;
     private readonly HttpClient _http = http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
 
+    /// <summary>TMDB language tag used for search and detail requests.</summary>
+    public string Language { get; set; } = "pt-PT";
+
     public async Task<VodMetadata?> FindAsync(
         string title,
         int? year,
@@ -35,7 +38,8 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
                 kind == VodKind.Series ? "/search/tv?api_key=" : "/search/movie?api_key=",
                 Uri.EscapeDataString(key),
                 "&query=", Uri.EscapeDataString(title),
-                year is null ? string.Empty : "&year=" + year.Value.ToString(CultureInfo.InvariantCulture));
+                (year is null ? string.Empty : "&year=" + year.Value.ToString(CultureInfo.InvariantCulture)),
+                "&language=", Uri.EscapeDataString(Language));
             using var search = JsonDocument.Parse(await _http.GetStringAsync(searchUrl, ct).ConfigureAwait(false));
             var results = search.RootElement.TryGetProperty("results", out var array) &&
                           array.ValueKind == JsonValueKind.Array
@@ -53,6 +57,7 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
                 kind == VodKind.Series ? "/tv/" : "/movie/",
                 Uri.EscapeDataString(id),
                 "?api_key=", Uri.EscapeDataString(key),
+                "&language=", Uri.EscapeDataString(Language),
                 "&append_to_response=videos,credits");
             using var detail = JsonDocument.Parse(await _http.GetStringAsync(detailUrl, ct).ConfigureAwait(false));
             var root = detail.RootElement;

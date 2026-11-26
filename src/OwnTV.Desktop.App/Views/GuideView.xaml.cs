@@ -40,6 +40,7 @@ public partial class GuideView : UserControl
     private double _minuteWidth = 2.8;
     private int _dayOffset;
     private bool _loadedOnce;
+    private bool _followApplied;
     private bool _suppressDayChange;
     private bool _suppressCategoryChange;
     private bool _syncing;
@@ -64,6 +65,8 @@ public partial class GuideView : UserControl
     {
         _services = services;
         InitializeComponent();
+        ApplyGuideSize();
+        services.GeneralSettingsChanged += OnGeneralSettingsChanged;
         HideWithoutEpgCheck.IsChecked = services.UiPreferences.HideGuideChannelsWithoutEpg;
 
         _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -215,6 +218,17 @@ public partial class GuideView : UserControl
             Ruler.Width = width;
             DrawRuler();
             UpdateNowLine();
+            if (!_followApplied && _dayOffset == 0 && _services.GeneralSettings.GetBool("browse_guide_follow"))
+            {
+                _followApplied = true;
+                _ = Dispatcher.BeginInvoke(() =>
+                {
+                    var now = DateTimeOffset.Now;
+                    ComputeWindow();
+                    TimeScroll.ScrollToHorizontalOffset(Math.Max(0, X(now) - TimeScroll.ViewportWidth / 2));
+                    UpdateNowLine();
+                });
+            }
             RestoreSelection();
             _ = Dispatcher.BeginInvoke(new Action(UpdatePageScrollBar));
 
@@ -896,6 +910,22 @@ public partial class GuideView : UserControl
         }
     });
 
+    private void OnGeneralSettingsChanged(object? sender, GeneralSettings settings) => ApplyGuideSize();
+
+    private void ApplyGuideSize()
+    {
+        var scale = Math.Clamp(_services.GeneralSettings.GetInt("guide_size"), 80, 150) / 100d;
+        if (Root.LayoutTransform is ScaleTransform transform)
+        {
+            transform.ScaleX = scale;
+            transform.ScaleY = scale;
+        }
+        else
+        {
+            Root.LayoutTransform = new ScaleTransform(scale, scale);
+        }
+    }
+
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _searchTimer.Stop();
@@ -903,6 +933,7 @@ public partial class GuideView : UserControl
         _refreshCts?.Cancel();
         _loadCts?.Cancel();
         T.LanguageChanged -= OnLanguageChanged;
+        _services.GeneralSettingsChanged -= OnGeneralSettingsChanged;
         if (_channelScroller is not null)
         {
             _channelScroller.ScrollChanged -= OnChannelScrolled;

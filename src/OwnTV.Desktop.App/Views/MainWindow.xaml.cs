@@ -45,6 +45,7 @@ public partial class MainWindow : Window
     private ShellView _returnView = ShellView.Home;
     private Channel? _currentChannel;
     private bool _navigatingFromPlayer;
+    private bool _heroHover;
 
     private static TranslationSource T => TranslationSource.Instance;
 
@@ -86,6 +87,7 @@ public partial class MainWindow : Window
 
         CountText.Text = T.Get("Main.ChannelsCount", 0);
         ApplyScale(services.UiPreferences);
+        ApplyHomeSettings();
 
         _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
         _searchTimer.Tick += OnSearchTimerTick;
@@ -105,6 +107,7 @@ public partial class MainWindow : Window
         _services.CatalogChanged += OnCatalogChanged;
         _services.ProgressChanged += OnProgressChanged;
         _services.UiPreferencesChanged += OnUiPreferencesChanged;
+        _services.GeneralSettingsChanged += OnGeneralSettingsChanged;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -325,7 +328,8 @@ public partial class MainWindow : Window
 
     private void OnNavigateHome(object sender, RoutedEventArgs e) => Navigate(ShellView.Home);
 
-    private void OnNavigateLive(object sender, RoutedEventArgs e) => Navigate(ShellView.Live);
+    private void OnNavigateLive(object sender, RoutedEventArgs e) => Navigate(
+        _services.GeneralSettings.Get("live_opens_in") == "guide" ? ShellView.Guide : ShellView.Live);
 
     private void OnLiveChannelRequested(object? sender, Channel channel) =>
         _ = OpenChannelAsync(channel, GetCategory(channel));
@@ -366,7 +370,8 @@ public partial class MainWindow : Window
                 request.ItemKey,
                 request.StartSeconds,
                 request.Progress,
-                request.Refresh);
+                request.Refresh,
+                request.Next);
         }
         catch (Exception ex)
         {
@@ -651,6 +656,58 @@ public partial class MainWindow : Window
             channel,
             category,
             index);
+    }
+
+    private void OnGeneralSettingsChanged(object? sender, GeneralSettings settings) => ApplyHomeSettings();
+
+    private void ApplyHomeSettings()
+    {
+        var general = _services.GeneralSettings;
+        var heroVisibility = general.GetBool("home_trending") ? Visibility.Visible : Visibility.Collapsed;
+        HeroHalo.Visibility = heroVisibility;
+        HeroMark.Visibility = heroVisibility;
+        HeroLogo.Visibility = heroVisibility;
+        HeroEyebrow.Visibility = heroVisibility;
+        HeroTitle.Visibility = heroVisibility;
+        HeroMetadata.Visibility = heroVisibility;
+        HeroPlay.Visibility = heroVisibility;
+        HeroTrailer.Visibility = heroVisibility;
+        HeroInfo.Visibility = heroVisibility;
+        HeroFavorite.Visibility = heroVisibility;
+        HeroDots.Visibility = heroVisibility;
+        HeroTitle.FontSize = general.Get("home_trending_style") == "strip" ? 42 : 68;
+        ApplyHeroPreview();
+
+        var rowVisibility = general.GetBool("home_live_row") ? Visibility.Visible : Visibility.Collapsed;
+        RecentTitle.Visibility = rowVisibility;
+        RecentCount.Visibility = rowVisibility;
+        RecentList.Visibility = rowVisibility;
+    }
+
+    private void OnHeroPreviewEnter(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        _heroHover = true;
+        ApplyHeroPreview();
+    }
+
+    private void OnHeroPreviewLeave(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        _heroHover = false;
+        ApplyHeroPreview();
+    }
+
+    private void ApplyHeroPreview()
+    {
+        var general = _services.GeneralSettings;
+        if (!general.GetBool("home_trending"))
+        {
+            HeroSynopsis.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var strip = general.Get("home_trending_style") == "strip";
+        var preview = general.GetBool("home_hero_preview") && _heroHover;
+        HeroSynopsis.Visibility = !strip || preview ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ShowHero()
@@ -1151,7 +1208,7 @@ public partial class MainWindow : Window
             switch (e.Key)
             {
                 case Key.D1: Navigate(ShellView.Home); e.Handled = true; break;
-                case Key.D2: Navigate(ShellView.Live); e.Handled = true; break;
+                case Key.D2: OnNavigateLive(this, new RoutedEventArgs()); e.Handled = true; break;
                 case Key.D3: Navigate(ShellView.Guide); e.Handled = true; break;
                 case Key.D4: Navigate(ShellView.Settings); e.Handled = true; break;
                 case Key.F: Navigate(ShellView.Search); e.Handled = true; break;
@@ -1180,6 +1237,7 @@ public partial class MainWindow : Window
         _services.CatalogChanged -= OnCatalogChanged;
         _services.ProgressChanged -= OnProgressChanged;
         _services.UiPreferencesChanged -= OnUiPreferencesChanged;
+        _services.GeneralSettingsChanged -= OnGeneralSettingsChanged;
         _guideView.CatchupRequested -= OnGuideCatchup;
         _guideView.ChannelRequested -= OnGuideChannelRequested;
         _playerView.Dispose();

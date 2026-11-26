@@ -134,7 +134,7 @@ public static class SettingsCatalog
             S(L("Perfis", "Profiles"),
                 R("profile_add", L("Adicionar perfil", "Add a profile"), L("Cria um perfil novo", "Create a new profile"), SettingValueKind.Action, L("Adicionar", "Add"), OwnTVIcons.Add),
                 R("profile_one", L("Perfil principal", "Main profile"), L("Em utilização", "In use"), SettingValueKind.Tag, L("EM UTILIZAÇÃO", "IN USE"), OwnTVIcons.Profile),
-                R("profile_lock", L("Bloquear definições", "Lock settings"), L("Pedir PIN ao abrir", "Ask for a PIN on open"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Lock),
+                I(R("profile_lock", L("Bloquear definições", "Lock settings"), L("Pedir PIN ao abrir", "Ask for a PIN on open"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Lock)),
                 R("profile_parental", L("Controlo parental", "Parental controls"), L("Restringe categorias", "Restrict categories"), SettingValueKind.Opens, L("Desativado", "Off"), OwnTVIcons.Lock))));
 
         groups.Add(Group("sources", L("Fontes e guia", "Sources & guide"), L("Playlists, EPG e catch-up", "Playlists, EPG and catch-up"), OwnTVIcons.Playlist,
@@ -151,26 +151,27 @@ public static class SettingsCatalog
 
         groups.Add(Group("appearance", L("Aparência", "Appearance"), L("Tema, cores e transições", "Theme, colours and transitions"), OwnTVIcons.Palette,
             S(null,
-                R("theme", L("Tema", "Theme"), L("Escuro, claro ou sistema", "Dark, light or system"), SettingValueKind.Segmented, L("Escuro", "Dark"), OwnTVIcons.Palette, null,
-                    L("Sistema", "System"), L("Escuro", "Dark"), L("Claro", "Light")),
-                R("accent", L("Cor de destaque", "Accent colour"), L("Cor dos controlos ativos", "Colour of active controls"), SettingValueKind.Choice, L("Turquesa", "Teal"), OwnTVIcons.Palette),
+                I(R("theme", L("Tema", "Theme"), L("Escuro, claro ou sistema", "Dark, light or system"), SettingValueKind.Segmented, L("Escuro", "Dark"), OwnTVIcons.Palette, null,
+                    L("Sistema", "System"), L("Escuro", "Dark"), L("Claro", "Light"))),
+                I(R("accent", L("Cor de destaque", "Accent colour"), L("Cor dos controlos ativos", "Colour of active controls"), SettingValueKind.Choice, L("Turquesa", "Teal"), OwnTVIcons.Palette, null,
+                    L("Turquesa", "Teal"), L("Azul", "Blue"), L("Violeta", "Violet"), L("Laranja", "Orange"))),
                 R("focus_highlight", L("Realce de seleção", "Selection highlight"), L("Cor e espessura do anel", "Ring colour and width"), SettingValueKind.Opens, L("Normal", "Normal"), OwnTVIcons.Star, "leaf:highlight"),
                 R("glass", L("Fundo e transparência", "Background & glass"), L("Imagem, desfoque e opacidade", "Picture, blur and opacity"), SettingValueKind.Opens, L("Simples · 0%", "Plain · 0%"), OwnTVIcons.Layers, "leaf:glass"),
                 R("fonts", L("Fontes", "Fonts"), L("Tamanho e família", "Size and family"), SettingValueKind.Opens, L("Sistema · 100%", "System · 100%"), OwnTVIcons.Edit, "leaf:fonts"),
-                R("popup_size", L("Tamanho dos popups", "Popup size"), L("Escala das janelas flutuantes", "Floating window scale"), SettingValueKind.Stepper, "100%", OwnTVIcons.Expand),
+                I(R("popup_size", L("Tamanho dos popups", "Popup size"), L("Escala das janelas flutuantes", "Floating window scale"), SettingValueKind.Stepper, "100%", OwnTVIcons.Expand)),
                 I(R("ui_scale", L("Escala da interface", "UI scale"), L("Ajusta toda a interface", "Scales the whole interface"), SettingValueKind.Stepper, "100%", OwnTVIcons.Expand)),
-                R("ambient_glow", L("Brilho ambiente", "Ambient glow"), L("Luz suave atrás dos painéis", "Soft light behind panels"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Star),
-                R("animations", L("Animações", "Animations"), L("Transições da interface", "Interface transitions"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Refresh))));
+                I(R("ambient_glow", L("Brilho ambiente", "Ambient glow"), L("Luz suave atrás dos painéis", "Soft light behind panels"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Star)),
+                I(R("animations", L("Animações", "Animations"), L("Transições da interface", "Interface transitions"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Refresh)))));
 
         groups.Add(Group("layout", L("Layout", "Layout"), L("Navegação, Início e listas", "Navigation, Home and lists"), OwnTVIcons.Grid,
             S(null,
                 R("navigation", L("Navegação", "Navigation"), L("Etiquetas e menu", "Labels and menu"), SettingValueKind.Choice, L("Etiquetas · dinâmico", "Labels · dynamic"), OwnTVIcons.More),
-                R("live_opens_in", L("Ao vivo abre em", "Live opens in"), L("Vista de lista ou guia", "List or guide view"), SettingValueKind.Segmented, L("Lista", "List"), OwnTVIcons.LiveTv, null, L("Lista", "List"), L("Guia", "Guide")),
-                R("vod_view", L("Vista de filmes e séries", "VOD view"), L("Grelha ou lista", "Grid or list"), SettingValueKind.Segmented, L("Grelha", "Grid"), OwnTVIcons.Grid, null, L("Lista", "List"), L("Grelha", "Grid")),
+                I(R("live_opens_in", L("Ao vivo abre em", "Live opens in"), L("Vista de lista ou guia", "List or guide view"), SettingValueKind.Segmented, L("Lista", "List"), OwnTVIcons.LiveTv, null, L("Lista", "List"), L("Guia", "Guide"))),
+                I(R("vod_view", L("Vista de filmes e séries", "VOD view"), L("Grelha ou lista", "Grid or list"), SettingValueKind.Segmented, L("Grelha", "Grid"), OwnTVIcons.Grid, null, L("Lista", "List"), L("Grelha", "Grid"))),
                 R("home", L("Ecrã inicial", "Home screen"), L("Linhas visíveis e ordem", "Visible rows and order"), SettingValueKind.Opens, "4", OwnTVIcons.Home, "leaf:home"),
                 R("browsing", L("Listas de navegação", "Browsing lists"), L("Lembrar categoria e item", "Remember category and item"), SettingValueKind.Opens, L("Categorias", "Categories"), OwnTVIcons.History, "leaf:browsing"),
                 R("content_menus", L("Menus de conteúdo", "Content menus"), L("Ações nos cartões", "Actions on cards"), SettingValueKind.Opens, "", OwnTVIcons.More, "leaf:content-menus"),
-                R("guide_size", L("Tamanho do guia", "Guide size"), L("Densidade das linhas", "Row density"), SettingValueKind.Stepper, "100%", OwnTVIcons.Guide))));
+                I(R("guide_size", L("Tamanho do guia", "Guide size"), L("Densidade das linhas", "Row density"), SettingValueKind.Stepper, "100%", OwnTVIcons.Guide)))));
 
         groups.Add(Group("content", L("Conteúdo", "Content"), L("Metadados e legendas", "Metadata and subtitles"), OwnTVIcons.Folder,
             S(null,
@@ -181,58 +182,62 @@ public static class SettingsCatalog
 
         groups.Add(Group("player", L("Reprodutor", "Player"), L("Vídeo, áudio e controlos", "Video, audio and controls"), OwnTVIcons.PlayCircle,
             S(L("Reprodução", "Playback"),
-                R("autoplay", L("Reprodução automática", "Autoplay"), L("Segue o próximo episódio", "Play the next episode"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Play),
-                R("resume", L("Retomar", "Resume"), L("Continuar onde ficou", "Continue where you left off"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.History),
-                R("pause_seek", L("Pausa ao procurar", "Pause on seek"), L("Durante a procura", "While scrubbing"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Pause),
+                I(R("autoplay", L("Reprodução automática", "Autoplay"), L("Continuar após o fim", "Keep playing after the end"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Play)),
+                I(R("resume", L("Retomar", "Resume"), L("Continuar onde ficou", "Continue where you left off"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.History)),
+                I(R("pause_seek", L("Pausa ao procurar", "Pause on seek"), L("Durante a procura", "While scrubbing"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Pause)),
                 R("latency", L("Latência ao vivo", "Live latency"), L("Atraso do fluxo", "Stream delay"), SettingValueKind.Opens, L("Baixa", "Low"), OwnTVIcons.LiveTv, "leaf:latency"),
                 R("external_player", L("Reprodutor externo", "External player"), L("Aplicação para certos formatos", "App for certain formats"), SettingValueKind.Opens, L("Desativado", "Off"), OwnTVIcons.Expand, "leaf:external-player")),
             S(L("Controlos", "Controls"),
-                R("gestures", L("Gestos", "Gestures"), L("Volume e brilho por gesto", "Volume and brightness gestures"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Tune),
-                R("seek_step", L("Passo de procura", "Seek step"), L("Segundos por toque", "Seconds per tap"), SettingValueKind.Stepper, "10 s", OwnTVIcons.Forward),
-                R("volume_step", L("Passo de volume", "Volume step"), L("Incremento de volume", "Volume increment"), SettingValueKind.Stepper, "5", OwnTVIcons.VolumeHigh),
-                R("persist_choices", L("Escolhas guardadas", "Saved choices"), L("Faixas por conteúdo", "Tracks per item"), SettingValueKind.Saved, L("Nada guardado", "None saved"), OwnTVIcons.Settings))));
+                I(R("gestures", L("Gestos", "Gestures"), L("Roda: volume · Shift+roda: brilho", "Wheel: volume · Shift+wheel: brightness"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Tune)),
+                I(R("seek_step", L("Passo de procura", "Seek step"), L("Segundos por toque", "Seconds per tap"), SettingValueKind.Stepper, "10 s", OwnTVIcons.Forward)),
+                I(R("volume_step", L("Passo de volume", "Volume step"), L("Incremento de volume", "Volume increment"), SettingValueKind.Stepper, "5", OwnTVIcons.VolumeHigh)),
+                I(R("persist_choices", L("Escolhas guardadas", "Saved choices"), L("Faixas por conteúdo", "Tracks per item"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Settings)))));
 
         groups.Add(Group("picture", L("Imagem", "Picture"), L("Escala, HDR e aspeto", "Scaling, HDR and aspect"), OwnTVIcons.Expand,
             S(L("Imagem", "Picture"),
-                R("aspect", L("Modo de aspeto", "Aspect mode"), L("Ajustar ou preencher", "Fit or fill"), SettingValueKind.Opens, L("Automático", "Automatic"), OwnTVIcons.Aspect),
-                R("zoom", L("Zoom", "Zoom"), L("Ampliação do vídeo", "Video magnification"), SettingValueKind.Stepper, "100%", OwnTVIcons.Expand),
-                R("hdr", L("HDR", "HDR"), L("Preferir SDR", "Prefer SDR"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Palette),
-                R("fps", L("Taxa de fotogramas", "Frame rate"), L("Limite de reprodução", "Playback limit"), SettingValueKind.Opens, L("Automático", "Automatic"), OwnTVIcons.Refresh),
-                R("brightness", L("Brilho", "Brightness"), L("Ajuste de saída", "Output adjustment"), SettingValueKind.Stepper, "50%", OwnTVIcons.Palette))));
+                I(R("aspect", L("Modo de aspeto", "Aspect mode"), L("Ajustar ou preencher", "Fit or fill"), SettingValueKind.Choice, L("Ajustar", "Fit"), OwnTVIcons.Aspect, null,
+                    L("Ajustar", "Fit"), L("Preencher", "Fill"), L("Esticar", "Stretch"), L("Original", "Original"), "16:9", "4:3")),
+                I(R("zoom", L("Zoom", "Zoom"), L("Ampliação do vídeo", "Video magnification"), SettingValueKind.Stepper, "100%", OwnTVIcons.Expand)),
+                I(R("hdr", L("HDR", "HDR"), L("Preferir SDR", "Prefer SDR"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Palette)),
+                I(R("fps", L("Taxa de fotogramas", "Frame rate"), L("Limite de reprodução", "Playback limit"), SettingValueKind.Choice, L("Automático", "Automatic"), OwnTVIcons.Refresh, null,
+                    L("Automático", "Automatic"), "24", "30", "50", "60")),
+                I(R("brightness", L("Brilho", "Brightness"), L("Ajuste de saída", "Output adjustment"), SettingValueKind.Stepper, "50%", OwnTVIcons.Palette)))));
 
         groups.Add(Group("sound", L("Som e legendas", "Sound & subtitles"), L("Áudio, legendas e aparência", "Audio, subtitles and appearance"), OwnTVIcons.Headphones,
             S(L("Áudio", "Audio"),
-                R("audio_track", L("Faixa de áudio", "Audio track"), L("Idioma preferido", "Preferred language"), SettingValueKind.Opens, L("Predefinição", "Default"), OwnTVIcons.Audio),
-                R("passthrough", L("Passagem direta", "Passthrough"), L("Áudio digital não processado", "Unprocessed digital audio"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Audio),
-                R("volume_boost", L("Reforço de volume", "Volume boost"), L("Ampliar áudio baixo", "Amplify quiet audio"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.VolumeHigh)),
+                I(R("audio_track", L("Faixa de áudio", "Audio track"), L("Idioma preferido", "Preferred language"), SettingValueKind.Choice, L("Automático", "Automatic"), OwnTVIcons.Audio, null,
+                    L("Automático", "Automatic"), L("Desativado", "Off"), L("Português", "Portuguese"), L("Inglês", "English"))),
+                I(R("passthrough", L("Passagem direta", "Passthrough"), L("Áudio digital não processado", "Unprocessed digital audio"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Audio)),
+                I(R("volume_boost", L("Reforço de volume", "Volume boost"), L("Ampliar áudio baixo", "Amplify quiet audio"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.VolumeHigh))),
             S(L("Legendas", "Subtitles"),
-                R("subtitle_track", L("Faixa de legendas", "Subtitle track"), L("Idioma preferido", "Preferred language"), SettingValueKind.Opens, L("Desativado", "Off"), OwnTVIcons.Subtitles),
+                I(R("subtitle_track", L("Faixa de legendas", "Subtitle track"), L("Idioma preferido", "Preferred language"), SettingValueKind.Choice, L("Automático", "Automatic"), OwnTVIcons.Subtitles, null,
+                    L("Automático", "Automatic"), L("Desativado", "Off"), L("Português", "Portuguese"), L("Inglês", "English"))),
                 R("subtitle_appearance", L("Aparência das legendas", "Subtitle appearance"), L("Tamanho, cor e posição", "Size, colour and position"), SettingValueKind.Opens, "100%", OwnTVIcons.Subtitles, "leaf:subtitle-appearance"),
-                R("subtitle_search", L("Pesquisar legendas", "Search subtitles"), L("OpenSubtitles", "OpenSubtitles"), SettingValueKind.Opens, L("Pesquisar", "Search"), OwnTVIcons.Search),
+                R("subtitle_search", L("Pesquisar legendas", "Search subtitles"), L("Ficheiros locais", "Local files"), SettingValueKind.Opens, L("Pesquisar", "Search"), OwnTVIcons.Search, "leaf:open-subtitles"),
                 R("delete_subtitles_row", L("Apagar legendas", "Delete subtitles"), L("Ficheiros descarregados", "Downloaded files"), SettingValueKind.Action, L("Apagar", "Delete"), OwnTVIcons.Close, "leaf:delete-subtitles"))));
 
         groups.Add(Group("live", L("TV ao vivo", "Live TV"), L("Canais, guia e gravações", "Channels, guide and recordings"), OwnTVIcons.LiveTv,
             S(L("Canais", "Channels"),
-                R("channel_numbers", L("Números de canal", "Channel numbers"), L("Mostrar no ecrã", "Show on screen"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.LiveTv),
-                R("channel_logos", L("Logótipos dos canais", "Channel logos"), L("Imagens no guia", "Images in the guide"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Playlist),
-                R("live_preview", L("Pré-visualização ao vivo", "Live preview"), L("Miniatura no guia", "Thumbnail in the guide"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.LiveTv),
-                R("preview_sound", L("Som da pré-visualização", "Preview sound"), L("Áudio na miniatura", "Audio in the thumbnail"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.VolumeLow),
+                I(R("channel_numbers", L("Números de canal", "Channel numbers"), L("Mostrar no ecrã", "Show on screen"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.LiveTv)),
+                I(R("channel_logos", L("Logótipos dos canais", "Channel logos"), L("Imagens no guia", "Images in the guide"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Playlist)),
+                I(R("live_preview", L("Pré-visualização ao vivo", "Live preview"), L("Miniatura no guia", "Thumbnail in the guide"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.LiveTv)),
+                I(R("preview_sound", L("Som da pré-visualização", "Preview sound"), L("Áudio na miniatura", "Audio in the thumbnail"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.VolumeLow)),
                 R("category_order", L("Ordem das categorias", "Category order"), L("Organizar canais", "Organise channels"), SettingValueKind.Opens, "", OwnTVIcons.Playlist)),
             S(L("Guia", "Guide"),
                 R("guide_density", L("Densidade do guia", "Guide density"), L("Tamanho das linhas", "Row size"), SettingValueKind.Stepper, "100%", OwnTVIcons.Guide),
-                R("guide_follow_live", L("Seguir o direto", "Follow live"), L("Manter o programa atual", "Keep the current programme"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.LiveTv),
-                R("guide_catchup", L("Programas passados", "Past programmes"), L("Abrir do início", "Open from the start"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Catchup))));
+                I(R("guide_follow_live", L("Seguir o direto", "Follow live"), L("Manter o programa atual", "Keep the current programme"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.LiveTv)),
+                I(R("guide_catchup", L("Programas passados", "Past programmes"), L("Abrir do início", "Open from the start"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Catchup)))));
 
         groups.Add(Group("watching", L("Ver e gravar", "Watching & recording"), L("Histórico, gravações e lembretes", "History, recordings and reminders"), OwnTVIcons.Rec,
             S(L("Histórico", "History"),
-                R("watch_history", L("Histórico de visualização", "Watch history"), L("Guardar o que viste", "Remember what you watched"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.History),
+                I(R("watch_history", L("Histórico de visualização", "Watch history"), L("Guardar o que viste", "Remember what you watched"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.History)),
                 R("keep_watching", L("Continuar a ver", "Keep watching"), L("Linhas no ecrã inicial", "Rows on the home screen"), SettingValueKind.Opens, "3", OwnTVIcons.Home, "leaf:home"),
                 R("clear_history", L("Limpar histórico", "Clear history"), L("Remove todos os registos", "Remove all entries"), SettingValueKind.Action, L("Limpar", "Clear"), OwnTVIcons.Close)),
             S(L("Gravações", "Recordings"),
                 R("recordings", L("Gravações", "Recordings"), L("Programas gravados", "Recorded programmes"), SettingValueKind.Opens, "0", OwnTVIcons.Rec),
                 R("schedule", L("Agendar gravação", "Schedule recording"), L("A partir do guia", "From the guide"), SettingValueKind.Opens, "", OwnTVIcons.Calendar),
                 R("storage", L("Pasta das transferências", "Download folder"), L("Onde guardar vídeos", "Where videos are saved"), SettingValueKind.Opens, "", OwnTVIcons.Folder, "leaf:app-info"),
-                R("wifi_only", L("Transferir só por Wi-Fi", "Download over Wi-Fi only"), L("Evitar dados móveis", "Avoid mobile data"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Downloads))));
+                I(R("wifi_only", L("Transferir só por Wi-Fi", "Download over Wi-Fi only"), L("Evitar dados móveis", "Avoid mobile data"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Downloads)))));
 
         groups.Add(Group("app", L("Aplicação", "App"), L("Idioma, rede e atualizações", "Language, network and updates"), OwnTVIcons.Info,
             S(L("Aplicação", "Application"),
@@ -244,14 +249,14 @@ public static class SettingsCatalog
                 I(R("clock", L("Relógio do overlay", "Overlay clock"), L("Mostrar relógio digital", "Show a digital clock"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Clock)),
                 R("clock_size", L("Tamanho do relógio", "Clock size"), L("Fonte do relógio no overlay", "Overlay clock font"), SettingValueKind.Opens, "36", OwnTVIcons.Edit, "leaf:clock"),
                 I(R("sync", L("Sincronização local", "Local sync"), L("Transferências entre dispositivos", "Transfers between devices"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Refresh)),
-                R("settings_lock", L("Bloquear definições", "Lock settings"), L("Proteger com PIN", "Protect with a PIN"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Lock),
+                I(R("settings_lock", L("Bloquear definições", "Lock settings"), L("Proteger com PIN", "Protect with a PIN"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Lock)),
                 R("updates", L("Atualizações", "Updates"), L("Verificar e instalar", "Check and install"), SettingValueKind.Opens, "", OwnTVIcons.Refresh, "leaf:updates")),
             S(L("Rede", "Network"),
                 R("proxy", L("Proxy", "Proxy"), L("Servidor HTTP", "HTTP server"), SettingValueKind.Opens, L("Desativado", "Off"), OwnTVIcons.Translate, "leaf:proxy"),
                 R("dns", L("DNS", "DNS"), L("DNS sobre HTTPS", "DNS over HTTPS"), SettingValueKind.Opens, L("Desativado", "Off"), OwnTVIcons.Translate, "leaf:dns")),
             S(L("Diagnóstico", "Diagnostics"),
-                R("measured_stats", L("Estatísticas medidas", "Measured stats"), L("Tempos de reprodução", "Playback timings"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Tune),
-                R("logging", L("Registo detalhado", "Detailed logging"), L("Logs de reprodução", "Playback logs"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Edit)),
+                I(R("measured_stats", L("Estatísticas medidas", "Measured stats"), L("Tempos de reprodução", "Playback timings"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Tune)),
+                I(R("logging", L("Registo detalhado", "Detailed logging"), L("Logs de reprodução", "Playback logs"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Edit))),
             S(L("Avançado", "Advanced"),
                 R("advanced_sources", L("Filtros de catálogo", "Catalog filters"), L("Regex e categorias ocultas", "Regex and hidden categories"), SettingValueKind.Opens, "", OwnTVIcons.Folder, "leaf:source-filters"),
                 R("advanced_app", L("Aplicação e dados", "App & data"), L("Versão e caminhos", "Version and paths"), SettingValueKind.Opens, "", OwnTVIcons.Info, "leaf:app-info"))));
@@ -285,6 +290,14 @@ public static class SettingsCatalog
             leaf.Sections.Add(section);
             leaves.Add(leaf);
         }
+        void LeafRows(string slug, string title, string group, Geometry icon, params SettingRowInfo[] rows)
+        {
+            var leaf = new SettingsLeafInfo { Slug = slug, Title = title, GroupTitle = group, Icon = icon };
+            var section = new SettingSectionInfo { Title = L("Opções", "Options") };
+            section.Rows.AddRange(rows);
+            leaf.Sections.Add(section);
+            leaves.Add(leaf);
+        }
 
         Leaf("playlists", L("Listas de reprodução", "Playlists"), L("Fontes e guia", "Sources & guide"), OwnTVIcons.Layers,
             L("Adicionar lista|Importa M3U ou portal", "Add playlist|Import M3U or portal"),
@@ -306,48 +319,54 @@ public static class SettingsCatalog
             L("Estado|Página de versões", "Status|Releases page"));
         Leaf("app-info", L("Aplicação e dados", "App & data"), L("Aplicação", "App"), OwnTVIcons.Info,
             L("Versão e caminhos|Informação local", "Version and paths|Local information"));
-        Leaf("highlight", L("Realce de seleção", "Selection highlight"), L("Aparência", "Appearance"), OwnTVIcons.Star,
-            L("Espessura|Anel de foco", "Thickness|Focus ring"),
-            L("Cor|Cor do anel", "Colour|Ring colour"));
-        Leaf("glass", L("Fundo e transparência", "Background & glass"), L("Aparência", "Appearance"), OwnTVIcons.Layers,
-            L("Fundo|Imagem ou cor", "Background|Picture or colour"),
-            L("Imagem|Ficheiro de fundo", "Picture|Background file"),
-            L("Aspeto|Nitidez ou desfoque", "Look|Sharp or soft"),
-            L("Escurecer|Escurecimento", "Darken|Dimming"),
-            L("Desfoque|Intensidade", "Blur|Intensity"),
-            L("Opacidade|Transparência dos painéis", "Opacity|Panel transparency"));
-        Leaf("fonts", L("Fontes", "Fonts"), L("Aparência", "Appearance"), OwnTVIcons.Edit,
-            L("Tamanho da fonte|Texto principal", "Font size|Main text"),
-            L("Tamanho da fonte popup|Janelas flutuantes", "Popup font size|Floating windows"),
-            L("Fonte da interface|Família principal", "Main interface font|Primary family"),
-            L("Fonte dos popups|Família secundária", "Popup font|Secondary family"));
-        Leaf("home", L("Ecrã inicial", "Home screen"), L("Layout", "Layout"), OwnTVIcons.Home,
-            L("Em destaque|Linha principal", "Now trending|Hero row"),
-            L("Estilo do destaque|Cartaz ou faixa", "Trending style|Banner or strip"),
-            L("Pré-visualização|Ao passar o cursor", "Hero preview|On hover"),
-            L("Continuar a ver ao vivo|Linha de canais", "Live keep watching|Channel row"),
-            L("Continuar a ver filmes|Linha de filmes", "Movies keep watching|Movie row"),
-            L("Continuar a ver séries|Linha de séries", "Series keep watching|Series row"));
-        Leaf("browsing", L("Listas de navegação", "Browsing lists"), L("Layout", "Layout"), OwnTVIcons.History,
-            L("Última categoria|Relembrar", "Last category|Remember"),
-            L("Guia segue o direto|Sempre aberto", "Guide follows live|Always open"),
-            L("Último item|Relembrar", "Last item|Remember"));
-        Leaf("content-menus", L("Menus de conteúdo", "Content menus"), L("Layout", "Layout"), OwnTVIcons.More,
-            L("Ações rápidas|Favoritos e reprodução", "Quick actions|Favorite and play"),
-            L("Menu de detalhes|Informação", "Details menu|Information"));
-        Leaf("customize", L("Personalizar", "Customize"), L("Conteúdo", "Content"), OwnTVIcons.Edit,
-            L("Categorias ocultas|Por tipo", "Hidden categories|Per type"),
-            L("Itens ocultos|Por tipo", "Hidden items|Per type"));
-        Leaf("metadata", L("Metadados", "Metadata"), L("Conteúdo", "Content"), OwnTVIcons.Info,
-            L("Fonte de metadados|Provedor ou TMDB", "Metadata source|Provider or TMDB"),
-            L("Idioma dos metadados|Idioma preferido", "Metadata language|Preferred language"));
-        Leaf("open-subtitles", L("OpenSubtitles", "OpenSubtitles"), L("Conteúdo", "Content"), OwnTVIcons.Subtitles,
-            L("Idioma de pesquisa|Preferido", "Search language|Preferred"),
-            L("Filtro de título|Normalizar", "Title filter|Normalise"),
-            L("Sessão|Iniciar sessão", "Sign in|Start a session"));
-        Leaf("delete-subtitles", L("Apagar legendas", "Delete subtitles"), L("Conteúdo", "Content"), OwnTVIcons.Close,
-            L("Legendas guardadas|Ficheiros locais", "Saved subtitles|Local files"),
-            L("Apagar tudo|Confirmação", "Delete all|Confirmation"));
+        LeafRows("highlight", L("Realce de seleção", "Selection highlight"), L("Aparência", "Appearance"), OwnTVIcons.Star,
+            I(R("highlight_thickness", L("Espessura", "Thickness"), L("Anel de foco", "Focus ring"), SettingValueKind.Stepper, "3", OwnTVIcons.Star)),
+            I(R("highlight_color", L("Cor", "Colour"), L("Cor do anel", "Ring colour"), SettingValueKind.Segmented, L("Turquesa", "Teal"), OwnTVIcons.Palette, null,
+                L("Turquesa", "Teal"), L("Azul", "Blue"), L("Violeta", "Violet"), L("Laranja", "Orange"))));
+        LeafRows("glass", L("Fundo e transparência", "Background & glass"), L("Aparência", "Appearance"), OwnTVIcons.Layers,
+            I(R("glass_background", L("Fundo", "Background"), L("Imagem ou cor", "Picture or colour"), SettingValueKind.Segmented, L("Simples", "Plain"), OwnTVIcons.Layers, null,
+                L("Simples", "Plain"), L("Imagem", "Picture"))),
+            I(R("glass_picture", L("Imagem", "Picture"), L("Ficheiro de fundo", "Background file"), SettingValueKind.Action, L("Nenhuma", "None"), OwnTVIcons.Folder)),
+            I(R("glass_look", L("Aspeto", "Look"), L("Nitidez ou desfoque", "Sharp or soft"), SettingValueKind.Segmented, L("Suave", "Soft"), OwnTVIcons.Expand, null,
+                L("Nitido", "Sharp"), L("Suave", "Soft"))),
+            I(R("glass_darken", L("Escurecer", "Darken"), L("Escurecimento", "Dimming"), SettingValueKind.Stepper, "0%", OwnTVIcons.Palette)),
+            I(R("glass_blur", L("Desfoque", "Blur"), L("Intensidade", "Intensity"), SettingValueKind.Stepper, "8", OwnTVIcons.Expand)),
+            I(R("glass_opacity", L("Opacidade", "Opacity"), L("Transparência dos painéis", "Panel transparency"), SettingValueKind.Stepper, "85%", OwnTVIcons.Layers)));
+        LeafRows("fonts", L("Fontes", "Fonts"), L("Aparência", "Appearance"), OwnTVIcons.Edit,
+            I(R("font_size", L("Tamanho da fonte", "Font size"), L("Texto principal", "Main text"), SettingValueKind.Stepper, "13", OwnTVIcons.Edit)),
+            I(R("popup_font_size", L("Tamanho da fonte popup", "Popup font size"), L("Janelas flutuantes", "Floating windows"), SettingValueKind.Stepper, "12", OwnTVIcons.Edit)),
+            I(R("ui_font", L("Fonte da interface", "Main interface font"), L("Família principal", "Primary family"), SettingValueKind.Segmented, L("Sistema", "System"), OwnTVIcons.Edit, null,
+                L("Sistema", "System"), L("Jakarta", "Jakarta"), L("Segoe", "Segoe"))),
+            I(R("popup_font", L("Fonte dos popups", "Popup font"), L("Família secundária", "Secondary family"), SettingValueKind.Segmented, L("Sistema", "System"), OwnTVIcons.Edit, null,
+                L("Sistema", "System"), L("Jakarta", "Jakarta"), L("Segoe", "Segoe"))));
+        LeafRows("home", L("Ecrã inicial", "Home screen"), L("Layout", "Layout"), OwnTVIcons.Home,
+            I(R("home_trending", L("Em destaque", "Now trending"), L("Linha principal", "Hero row"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Home)),
+            I(R("home_trending_style", L("Estilo do destaque", "Trending style"), L("Cartaz ou faixa", "Banner or strip"), SettingValueKind.Segmented, L("Cartaz", "Banner"), OwnTVIcons.Aspect, null,
+                L("Cartaz", "Banner"), L("Faixa", "Strip"))),
+            I(R("home_hero_preview", L("Pré-visualização", "Hero preview"), L("Ao passar o cursor", "On hover"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.LiveTv)),
+            I(R("home_live_row", L("Continuar a ver ao vivo", "Live keep watching"), L("Linha de canais", "Channel row"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.LiveTv)),
+            I(R("home_movies_row", L("Continuar a ver filmes", "Movies keep watching"), L("Linha de filmes", "Movie row"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.PlayCircle)),
+            I(R("home_series_row", L("Continuar a ver séries", "Series keep watching"), L("Linha de séries", "Series row"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Grid)));
+        LeafRows("browsing", L("Listas de navegação", "Browsing lists"), L("Layout", "Layout"), OwnTVIcons.History,
+            I(R("browse_last_category", L("Última categoria", "Last category"), L("Relembrar", "Remember"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.History)),
+            I(R("browse_guide_follow", L("Guia segue o direto", "Guide follows live"), L("Sempre aberto", "Always open"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Guide)),
+            I(R("browse_last_item", L("Último item", "Last item"), L("Relembrar", "Remember"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.History)));
+        LeafRows("content-menus", L("Menus de conteúdo", "Content menus"), L("Layout", "Layout"), OwnTVIcons.More,
+            I(R("menu_quick_actions", L("Ações rápidas", "Quick actions"), L("Favoritos e reprodução", "Favorite and play"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Play)),
+            I(R("menu_details", L("Menu de detalhes", "Details menu"), L("Informação", "Information"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Info)));
+        LeafRows("customize", L("Personalizar", "Customize"), L("Conteúdo", "Content"), OwnTVIcons.Edit,
+            R("customize_hidden_movie", L("Categorias ocultas em filmes", "Hidden movie categories"), L("Escolher visíveis", "Pick visible"), SettingValueKind.Opens, "", OwnTVIcons.Edit, "leaf:customize"),
+            R("customize_hidden_series", L("Categorias ocultas em séries", "Hidden series categories"), L("Escolher visíveis", "Pick visible"), SettingValueKind.Opens, "", OwnTVIcons.Edit, "leaf:customize"));
+        LeafRows("metadata", L("Metadados", "Metadata"), L("Conteúdo", "Content"), OwnTVIcons.Info,
+            I(R("metadata_source", L("Fonte de metadados", "Metadata source"), L("Provedor, TMDB ou desativado", "Provider, TMDB or off"), SettingValueKind.Segmented, L("Provedor", "Provider"), OwnTVIcons.Info, null,
+                L("Desativado", "Off"), L("Provedor", "Provider"), "TMDB")),
+            R("metadata_language", L("Idioma dos metadados", "Metadata language"), L("Idioma preferido", "Preferred language"), SettingValueKind.Choice, "pt-PT", OwnTVIcons.Translate, "leaf:metadata"));
+        LeafRows("open-subtitles", L("OpenSubtitles", "OpenSubtitles"), L("Conteúdo", "Content"), OwnTVIcons.Subtitles,
+            R("subtitle_language", L("Idioma de pesquisa", "Search language"), L("Idioma preferido", "Preferred language"), SettingValueKind.Choice, "pt-PT", OwnTVIcons.Translate, "leaf:open-subtitles"),
+            I(R("subtitle_normalize", L("Filtro de título", "Title filter"), L("Normalizar ao procurar", "Normalise when searching"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Edit)),
+            R("subtitle_local_search", L("Pesquisar legendas locais", "Search local subtitles"), L("Junto do vídeo", "Next to the video"), SettingValueKind.Action, L("Pesquisar", "Search"), OwnTVIcons.Search, "leaf:open-subtitles"));
+        LeafRows("delete-subtitles", L("Apagar legendas", "Delete subtitles"), L("Conteúdo", "Content"), OwnTVIcons.Close,
+            R("delete_subtitle_files", L("Legendas guardadas", "Saved subtitles"), L("Ficheiros locais", "Local files"), SettingValueKind.Action, L("Apagar", "Delete"), OwnTVIcons.Close, "leaf:delete-subtitles"));
         Leaf("external-player", L("Reprodutor externo", "External player"), L("Reprodutor", "Player"), OwnTVIcons.Expand,
             L("Aplicação|Selecionar app", "Application|Pick app"),
             L("Formatos|Extensions", "Formats|Extensions"));

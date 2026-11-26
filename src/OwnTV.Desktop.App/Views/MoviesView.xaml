@@ -24,7 +24,7 @@
 
         <DataTemplate x:Key="PosterTemplate">
             <Border Width="152" Margin="5" Background="#0D1417" CornerRadius="7" Cursor="Hand"
-                    MouseLeftButtonUp="OnPosterClick">
+                    MouseLeftButtonUp="OnPosterClick" ContextMenuOpening="OnCardContextMenuOpening">
                 <Border.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="{Binding [Movies.Play], Source={x:Static loc:TranslationSource.Instance}}" Click="OnMenuPlay" />
@@ -81,7 +81,7 @@
 
         <DataTemplate x:Key="ListTemplate">
             <Border Margin="4,2" Padding="7" Background="#0D1417" CornerRadius="6" Cursor="Hand"
-                    MouseLeftButtonUp="OnPosterClick">
+                    MouseLeftButtonUp="OnPosterClick" ContextMenuOpening="OnCardContextMenuOpening">
                 <Border.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="{Binding [Movies.Play], Source={x:Static loc:TranslationSource.Instance}}" Click="OnMenuPlay" />

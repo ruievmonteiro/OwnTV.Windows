@@ -273,6 +273,22 @@
             </ScrollViewer>
         </Grid>
 
+        <!-- Conteúdo › Personalizar, metadados, legendas e limpeza. -->
+        <Grid x:Name="ContentPanel" Grid.Row="1" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12,4,12,20">
+                <StackPanel x:Name="ContentSections" Margin="24,8" Width="680" MaxWidth="680"
+                            HorizontalAlignment="Left" />
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Reprodutor › Latência, reprodutor externo e aparência das legendas. -->
+        <Grid x:Name="PlayerPanel" Grid.Row="1" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12,4,12,20">
+                <StackPanel x:Name="PlayerSections" Margin="24,8" Width="680" MaxWidth="680"
+                            HorizontalAlignment="Left" />
+            </ScrollViewer>
+        </Grid>
+
         <!-- Footer: status for the active settings action. -->
         <Border Grid.Row="2" Padding="24,12" BorderBrush="{StaticResource SubtleBorderBrush}"
                 BorderThickness="0,1,0,0">
@@ -283,7 +299,7 @@
         <!-- Choice sheet, adapted from the mobile bottom sheet to a centred WPF overlay. -->
         <Grid x:Name="SheetOverlay" Grid.Row="0" Grid.RowSpan="3" Visibility="Collapsed">
             <Rectangle Fill="{StaticResource SheetScrimBrush}" MouseDown="OnDismissSheet" />
-            <Border Style="{StaticResource SettingsSheetBorder}" Width="480" Height="520"
+            <Border x:Name="SheetBorder" Style="{StaticResource SettingsSheetBorder}" Width="480" Height="520"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Grid>
                     <Grid.RowDefinitions>

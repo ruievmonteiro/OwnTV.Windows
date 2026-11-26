@@ -411,7 +411,7 @@
                     </Rectangle>
 
                     <!-- Halo and channel mark. -->
-                    <Ellipse Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.71375}"
+                    <Ellipse x:Name="HeroHalo" Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.71375}"
                              Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.087963}"
                              Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.267188}"
                              Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.475}">
@@ -423,6 +423,7 @@
                         </Ellipse.Fill>
                     </Ellipse>
                     <Image x:Name="HeroLogo"
+                           MouseEnter="OnHeroPreviewEnter" MouseLeave="OnHeroPreviewLeave"
                            Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.790938}"
                            Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.225463}"
                            Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.1125}"
@@ -431,7 +432,7 @@
                            RenderOptions.BitmapScalingMode="HighQuality" />
 
                     <!-- Hero copy: x123 after the -81 translation in the spec. -->
-                    <Ellipse Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0640625}"
+                    <Ellipse x:Name="HeroMark" Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0640625}"
                              Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.162963}"
                              Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.005625}"
                              Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.01}"
@@ -444,6 +445,7 @@
                                Foreground="{StaticResource AccentBrush}" />
 
                     <TextBlock x:Name="HeroTitle"
+                               MouseEnter="OnHeroPreviewEnter" MouseLeave="OnHeroPreviewLeave"
                                Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0640625}"
                                Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.194444}"
                                Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.101852}"
@@ -487,7 +489,7 @@
                             IsEnabled="False"
                             Content="{Binding [Home.Trailer], Source={x:Static loc:TranslationSource.Instance}}"
                             ToolTip="{Binding [Home.TrailerHint], Source={x:Static loc:TranslationSource.Instance}}" />
-                    <Button Style="{StaticResource HeroIconButton}"
+                    <Button x:Name="HeroInfo" Style="{StaticResource HeroIconButton}"
                             Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.255208}"
                             Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.486093}"
                             Content="{x:Static local:OwnTVIcons.Info}" Click="OnHeroInfo"
@@ -522,7 +524,7 @@
                     </Canvas>
 
                     <!-- Continuar a ver: title y629 (baseline 647.83), cards at x120/y666. -->
-                    <TextBlock Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0625}"
+                    <TextBlock x:Name="RecentTitle" Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0625}"
                                Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.582407}"
                                FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"
                                Text="{Binding [Home.KeepWatching], Source={x:Static loc:TranslationSource.Instance}}" />
@@ -598,10 +600,10 @@
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                 <Setter Property="Background" Value="Transparent" />
                                 <Setter Property="BorderBrush" Value="Transparent" />
-                                <Setter Property="BorderThickness" Value="2" />
+                                <Setter Property="BorderThickness" Value="{DynamicResource SelectionThickness}" />
                                 <Style.Triggers>
                                     <Trigger Property="IsSelected" Value="True">
-                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource SelectionBrush}" />
                                     </Trigger>
                                 </Style.Triggers>
                             </Style>

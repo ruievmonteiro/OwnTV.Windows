@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
@@ -12,7 +13,9 @@ using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Button = System.Windows.Controls.Button;
 using CheckBox = System.Windows.Controls.CheckBox;
+using ComboBox = System.Windows.Controls.ComboBox;
 using Orientation = System.Windows.Controls.Orientation;
+using Panel = System.Windows.Controls.Panel;
 using Path = System.Windows.Shapes.Path;
 using TextBlock = System.Windows.Controls.TextBlock;
 using TextBox = System.Windows.Controls.TextBox;
@@ -27,12 +30,72 @@ public partial class SettingsView : UserControl
     private EpgSettings _settings = new(null, null);
     private OverlayPreferences _overlay = OverlayPreferences.Default;
     private UiPreferences _ui = UiPreferences.Default;
+    private GeneralSettings _general = new();
     private bool _loadedOnce;
     private string? _route;
     private readonly HashSet<string> _pins = new(StringComparer.Ordinal)
     {
         "live_preview", "preview_sound", "channel_numbers", "hdr", "autoplay", "updates",
     };
+
+    private sealed record StepRange(int Min, int Max, int Step);
+
+    private static readonly HashSet<string> GeneralSwitchKeys = new(StringComparer.Ordinal)
+    {
+        "profile_lock", "ambient_glow", "animations", "autoplay", "resume", "pause_seek",
+        "gestures", "hdr", "passthrough", "volume_boost", "channel_numbers", "channel_logos",
+        "live_preview", "preview_sound", "guide_follow_live", "guide_catchup", "watch_history",
+        "wifi_only", "settings_lock", "measured_stats", "logging", "home_trending",
+        "home_hero_preview", "home_live_row", "home_movies_row", "home_series_row",
+        "browse_last_category", "browse_guide_follow", "browse_last_item", "menu_quick_actions",
+        "menu_details", "subtitle_normalize", "persist_choices",
+    };
+
+    private static readonly Dictionary<string, StepRange> GeneralStepRanges = new(StringComparer.Ordinal)
+    {
+        ["popup_size"] = new(80, 150, 10),
+        ["guide_size"] = new(80, 150, 10),
+        ["highlight_thickness"] = new(1, 6, 1),
+        ["glass_darken"] = new(0, 100, 5),
+        ["glass_blur"] = new(0, 24, 2),
+        ["glass_opacity"] = new(20, 100, 5),
+        ["font_size"] = new(10, 20, 1),
+        ["popup_font_size"] = new(10, 20, 1),
+        ["seek_step"] = new(5, 60, 5),
+        ["volume_step"] = new(1, 20, 1),
+        ["zoom"] = new(50, 200, 10),
+        ["brightness"] = new(0, 100, 5),
+        ["subtitle_size"] = new(50, 250, 10),
+        ["subtitle_position"] = new(0, 150, 5),
+        ["subtitle_background"] = new(0, 100, 10),
+    };
+
+    private static readonly HashSet<string> GeneralStepKeys = new(GeneralStepRanges.Keys, StringComparer.Ordinal);
+
+    private static readonly Dictionary<string, string[]> GeneralChoiceCanonicals = new(StringComparer.Ordinal)
+    {
+        ["theme"] = ["system", "dark", "light"],
+        ["accent"] = ["teal", "blue", "violet", "orange"],
+        ["live_opens_in"] = ["list", "guide"],
+        ["vod_view"] = ["list", "grid"],
+        ["highlight_color"] = ["teal", "blue", "violet", "orange"],
+        ["glass_background"] = ["plain", "picture"],
+        ["glass_look"] = ["sharp", "soft"],
+        ["ui_font"] = ["system", "jakarta", "segoe"],
+        ["popup_font"] = ["system", "jakarta", "segoe"],
+        ["home_trending_style"] = ["banner", "strip"],
+        ["metadata_source"] = ["off", "provider", "tmdb"],
+        ["aspect"] = ["fit", "fill", "stretch", "original", "16:9", "4:3"],
+        ["fps"] = ["0", "24", "30", "50", "60"],
+        ["latency_profile"] = ["low", "medium", "high"],
+        ["audio_track"] = ["auto", "off", "por", "eng"],
+        ["subtitle_track"] = ["auto", "off", "por", "eng"],
+        ["subtitle_font"] = ["sans-serif", "serif", "monospace"],
+        ["subtitle_color"] = ["#FFFFFF", "#FFFF00", "#00FFFF", "#00FF00"],
+    };
+
+    private static readonly HashSet<string> GeneralChoiceKeys = new(GeneralChoiceCanonicals.Keys, StringComparer.Ordinal);
+
     private bool _dataReady;
     private SourceRow? _testRow;
     private SourceTestResult? _testResult;
@@ -114,6 +177,8 @@ public partial class SettingsView : UserControl
 
         _loadedOnce = true;
         _ui = _services.UiPreferences;
+        _general = _services.GeneralSettings;
+        ApplyPopupScale();
 
         _settings = await _services.EpgSettingsStore.LoadAsync();
         PortalBox.Text = _settings.PortalUrl ?? string.Empty;
@@ -157,7 +222,11 @@ public partial class SettingsView : UserControl
     private static IEnumerable<SettingRowInfo> AllRows() => SettingsCatalog.Groups
         .Where(group => group.Slug != "quick")
         .SelectMany(group => group.Sections)
-        .SelectMany(section => section.Rows);
+        .SelectMany(section => section.Rows)
+        .Concat(SettingsCatalog.Leaves
+            .Where(leaf => leaf.Slug != "stalker")
+            .SelectMany(leaf => leaf.Sections)
+            .SelectMany(section => section.Rows));
 
     private SettingRowInfo? FindRow(string key) => AllRows().FirstOrDefault(row => row.Key == key);
 
@@ -182,14 +251,96 @@ public partial class SettingsView : UserControl
         SetValue("epg_sources", sources
             .Count(source => string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase)).ToString());
         _ui = _services.UiPreferences;
+        _general = _services.GeneralSettings;
         _overlay = await _services.OverlaySettingsStore.LoadAsync();
         SetValue("ui_scale", _ui.ScalePercent + "%");
         SetValue("clock", OnOff(_overlay.ClockEnabled));
         SetValue("sync", OnOff(_services.Preferences.AutoSyncEnabled));
         SetValue("language", T.Get("Settings.App.Language" + (IsPt ? "Portuguese" : "English")));
+        SetValue("metadata_source", GeneralChoiceLabel("metadata_source", _general.Get("metadata_source")));
+        SetValue("metadata_language", _general.Get("metadata_language"));
+        SetValue("subtitle_language", _general.Get("subtitle_language"));
+        var latencyLabels = new[]
+        {
+            T.Get("Settings.Player.Latency.Low"),
+            T.Get("Settings.Player.Latency.Medium"),
+            T.Get("Settings.Player.Latency.High"),
+        };
+        var latencyIndex = CanonicalIndex("latency_profile", _general.Get("latency_profile"));
+        SetValue("latency", latencyLabels[Math.Clamp(latencyIndex, 0, latencyLabels.Length - 1)]);
+        SetValue("external_player", OnOff(!string.IsNullOrWhiteSpace(_general.Get("external_player_path"))));
+        SetValue("subtitle_appearance", _general.Get("subtitle_size") + "%");
+
+        foreach (var key in GeneralSwitchKeys)
+        {
+            SetValue(key, OnOff(_general.GetBool(key)));
+        }
+        foreach (var key in GeneralStepKeys)
+        {
+            SetValue(key, FormatStep(key, _general.GetInt(key)));
+        }
+        foreach (var key in GeneralChoiceKeys)
+        {
+            SetValue(key, GeneralChoiceLabel(key, _general.Get(key)));
+        }
+        var picture = _general.Get("glass_picture");
+        SetValue("glass_picture", string.IsNullOrWhiteSpace(picture)
+            ? L("Nenhuma", "None")
+            : System.IO.Path.GetFileName(picture));
+        ApplyPopupScale();
+    }
+
+    private static string FormatStep(string key, int value)
+    {
+        var text = value.ToString(CultureInfo.InvariantCulture);
+        if (key == "seek_step")
+        {
+            return text + " s";
+        }
+        return key is "popup_size" or "guide_size" or "glass_darken" or "glass_opacity"
+            or "zoom" or "brightness" or "subtitle_size" or "subtitle_background"
+            ? text + "%"
+            : text;
+    }
+
+    private void ApplyPopupScale()
+    {
+        var scale = Math.Clamp(_general.GetInt("popup_size"), 80, 150) / 100d;
+        SheetBorder.Width = 480 * scale;
+        SheetBorder.Height = 520 * scale;
+    }
+
+    private static int CanonicalIndex(string key, string canonical) =>
+        GeneralChoiceCanonicals.TryGetValue(key, out var canonicals)
+            ? Array.IndexOf(canonicals, canonical)
+            : -1;
+
+    private string GeneralChoiceLabel(string key, string canonical)
+    {
+        var choices = FindRow(key)?.Choices;
+        var index = CanonicalIndex(key, canonical);
+        return index >= 0 && choices is not null && index < choices.Count ? choices[index] : canonical;
+    }
+
+    private static string GeneralChoiceValue(SettingRowInfo row, string label)
+    {
+        if (!GeneralChoiceCanonicals.TryGetValue(row.Key, out var canonicals) || canonicals.Length == 0)
+        {
+            return label;
+        }
+        for (var i = 0; i < row.Choices.Count; i++)
+        {
+            if (string.Equals(row.Choices[i], label, StringComparison.OrdinalIgnoreCase))
+            {
+                return canonicals[Math.Min(i, canonicals.Length - 1)];
+            }
+        }
+        return canonicals[0];
     }
 
     private static bool IsPt => T.Culture.Name.StartsWith("pt", StringComparison.OrdinalIgnoreCase);
+
+    private static string L(string pt, string en) => IsPt ? pt : en;
 
     private void ShowRoot()
     {
@@ -204,6 +355,8 @@ public partial class SettingsView : UserControl
         ClockPanel.Visibility = Visibility.Collapsed;
         UpdatesPanel.Visibility = Visibility.Collapsed;
         AppInfoPanel.Visibility = Visibility.Collapsed;
+        ContentPanel.Visibility = Visibility.Collapsed;
+        PlayerPanel.Visibility = Visibility.Collapsed;
         BackButton.Visibility = Visibility.Collapsed;
         PageTitle.Text = T.Get("Settings.Title");
         PageHint.Text = T.Get("Settings.RootHint");
@@ -310,6 +463,8 @@ public partial class SettingsView : UserControl
             ClockPanel.Visibility = Visibility.Collapsed;
             UpdatesPanel.Visibility = Visibility.Collapsed;
             AppInfoPanel.Visibility = Visibility.Collapsed;
+            ContentPanel.Visibility = Visibility.Collapsed;
+            PlayerPanel.Visibility = Visibility.Collapsed;
             GroupPanel.Visibility = Visibility.Visible;
             BackButton.Visibility = Visibility.Visible;
             PageTitle.Text = group.Title;
@@ -334,7 +489,9 @@ public partial class SettingsView : UserControl
             Breadcrumb.Text = T.Get("Nav.Settings") + " · " + leaf.GroupTitle;
 
             var dynamic = leaf.Slug is "playlists" or "epg-sources" or "stalker" or "source-filters"
-                or "clock" or "updates" or "app-info";
+                or "clock" or "updates" or "app-info" or "customize" or "metadata"
+                or "open-subtitles" or "delete-subtitles" or "latency" or "external-player"
+                or "subtitle-appearance";
             LeafPanel.Visibility = dynamic ? Visibility.Collapsed : Visibility.Visible;
             PlaylistsPanel.Visibility = leaf.Slug == "playlists" ? Visibility.Visible : Visibility.Collapsed;
             EpgSourcesPanel.Visibility = leaf.Slug == "epg-sources" ? Visibility.Visible : Visibility.Collapsed;
@@ -343,6 +500,12 @@ public partial class SettingsView : UserControl
             ClockPanel.Visibility = leaf.Slug == "clock" ? Visibility.Visible : Visibility.Collapsed;
             UpdatesPanel.Visibility = leaf.Slug == "updates" ? Visibility.Visible : Visibility.Collapsed;
             AppInfoPanel.Visibility = leaf.Slug == "app-info" ? Visibility.Visible : Visibility.Collapsed;
+            ContentPanel.Visibility = leaf.Slug is "customize" or "metadata" or "open-subtitles" or "delete-subtitles"
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            PlayerPanel.Visibility = leaf.Slug is "latency" or "external-player" or "subtitle-appearance"
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             switch (leaf.Slug)
             {
                 case "playlists":
@@ -356,6 +519,17 @@ public partial class SettingsView : UserControl
                     break;
                 case "clock":
                     _ = LoadClockAsync();
+                    break;
+                case "customize":
+                case "metadata":
+                case "open-subtitles":
+                case "delete-subtitles":
+                    _ = LoadContentAsync(leaf.Slug);
+                    break;
+                case "latency":
+                case "external-player":
+                case "subtitle-appearance":
+                    _ = LoadPlayerAsync(leaf.Slug);
                     break;
                 default:
                     if (!dynamic)
@@ -402,6 +576,14 @@ public partial class SettingsView : UserControl
                 else if (leaf.Slug is "stalker" or "updates" or "app-info")
                 {
                     _ = LoadInfoAsync();
+                }
+                else if (leaf.Slug is "customize" or "metadata" or "open-subtitles" or "delete-subtitles")
+                {
+                    _ = LoadContentAsync(leaf.Slug);
+                }
+                else if (leaf.Slug is "latency" or "external-player" or "subtitle-appearance")
+                {
+                    _ = LoadPlayerAsync(leaf.Slug);
                 }
                 else
                 {
@@ -467,7 +649,7 @@ public partial class SettingsView : UserControl
     private Border CreateRow(SettingRowInfo row)
     {
         var border = new Border { Style = (Style)FindResource("SettingsRow") };
-        if (row.Inline && row.Kind is SettingValueKind.Choice or SettingValueKind.Opens)
+        if (row.Inline && row.Kind is SettingValueKind.Choice or SettingValueKind.Opens or SettingValueKind.Action)
         {
             border.Cursor = System.Windows.Input.Cursors.Hand;
             border.MouseLeftButtonUp += (_, _) => OpenInlineEditor(row);
@@ -564,18 +746,34 @@ public partial class SettingsView : UserControl
             case SettingValueKind.Segmented:
             {
                 var panel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                var selected = -1;
                 for (var i = 0; i < row.Choices.Count; i++)
                 {
+                    if (string.Equals(row.Choices[i], row.Value, StringComparison.Ordinal))
+                    {
+                        selected = i;
+                        break;
+                    }
+                }
+                for (var i = 0; i < row.Choices.Count; i++)
+                {
+                    var active = i == selected;
                     var chip = new Border
                     {
                         Style = (Style)FindResource("SettingsChip"),
-                        Background = i == 0 ? (Brush)FindResource("AccentSoftBrush") : (Brush)FindResource("SurfaceBrush"),
+                        Background = active ? (Brush)FindResource("AccentSoftBrush") : (Brush)FindResource("SurfaceBrush"),
                     };
+                    if (row.Inline && GeneralChoiceKeys.Contains(row.Key))
+                    {
+                        chip.Cursor = System.Windows.Input.Cursors.Hand;
+                        chip.Tag = (row, row.Choices[i]);
+                        chip.MouseLeftButtonUp += OnGeneralSegmentSelected;
+                    }
                     chip.Child = new TextBlock
                     {
                         Text = row.Choices[i],
                         FontSize = 11.5,
-                        Foreground = i == 0 ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("MutedTextBrush"),
+                        Foreground = active ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("MutedTextBrush"),
                     };
                     panel.Children.Add(chip);
                 }
@@ -630,15 +828,45 @@ public partial class SettingsView : UserControl
             Foreground = (Brush)FindResource("AccentBrush"),
             Cursor = System.Windows.Input.Cursors.Hand,
         };
-        button.Click += OnUiScaleStep;
+        button.Click += OnSettingStep;
         return button;
     }
 
-    private void OpenInlineEditor(SettingRowInfo row)
+    private async void OpenInlineEditor(SettingRowInfo row)
     {
-        if (row.Key == "language")
+        if (row.Key == "language" || (row.Inline && GeneralChoiceKeys.Contains(row.Key)))
         {
             OpenChoiceSheet(row);
+            return;
+        }
+        if (row.Key != "glass_picture")
+        {
+            return;
+        }
+
+        var dialog = new OpenFileDialog
+        {
+            Title = row.Title,
+            Filter = L("Imagens|*.png;*.jpg;*.jpeg;*.webp|Todos os ficheiros|*.*",
+                "Images|*.png;*.jpg;*.jpeg;*.webp|All files|*.*"),
+        };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        try
+        {
+            await _services.SaveGeneralSettingAsync("glass_picture", dialog.FileName);
+            _general = _services.GeneralSettings;
+            row.Value = System.IO.Path.GetFileName(dialog.FileName);
+            SetStatus(T.Get("Settings.Status.Saved"));
+            RenderCurrentPage();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
         }
     }
 
@@ -671,6 +899,11 @@ public partial class SettingsView : UserControl
                     return;
                 }
             }
+            else if (GeneralSwitchKeys.Contains(row.Key))
+            {
+                await _services.SaveGeneralSettingAsync(row.Key, enabled);
+                _general = _services.GeneralSettings;
+            }
 
             SetStatus(T.Get("Settings.Status.Saved"));
             await LoadInfoAsync();
@@ -685,26 +918,42 @@ public partial class SettingsView : UserControl
         }
     }
 
-    private async void OnUiScaleStep(object sender, RoutedEventArgs e)
+    private async void OnSettingStep(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: SettingRowInfo row })
         {
             return;
         }
 
-        var delta = (sender as Button)?.Content?.ToString() == "+" ? 10 : -10;
-        var next = Math.Clamp(_ui.ScalePercent + delta, 80, 150);
-        if (next == _ui.ScalePercent)
+        var forward = (sender as Button)?.Content?.ToString() == "+";
+        var general = GeneralStepRanges.TryGetValue(row.Key, out var range);
+        var current = general ? _general.GetInt(row.Key) : _ui.ScalePercent;
+        range ??= new StepRange(80, 150, 10);
+        var delta = forward ? range.Step : -range.Step;
+        var next = Math.Clamp(current + delta, range.Min, range.Max);
+        if (next == current)
         {
             return;
         }
 
         try
         {
-            var ui = _ui with { ScalePercent = next };
-            await _services.SaveUiPreferencesAsync(ui);
-            _ui = ui;
-            row.Value = next.ToString(CultureInfo.InvariantCulture) + "%";
+            if (general)
+            {
+                await _services.SaveGeneralSettingAsync(row.Key, next);
+                _general = _services.GeneralSettings;
+                if (row.Key == "popup_size")
+                {
+                    ApplyPopupScale();
+                }
+            }
+            else
+            {
+                var ui = _ui with { ScalePercent = next };
+                await _services.SaveUiPreferencesAsync(ui);
+                _ui = ui;
+            }
+            row.Value = general ? FormatStep(row.Key, next) : next.ToString(CultureInfo.InvariantCulture) + "%";
             SetStatus(T.Get("Settings.Status.Saved"));
             RenderCurrentPage();
         }
@@ -820,7 +1069,7 @@ public partial class SettingsView : UserControl
             button.Click += OnChoiceSelected;
             SheetChoices.Children.Add(button);
         }
-        SheetOverlay.Visibility = Visibility.Visible;
+        ShowSheet();
     }
 
     private async void OnChoiceSelected(object sender, RoutedEventArgs e)
@@ -840,6 +1089,7 @@ public partial class SettingsView : UserControl
                 {
                     await _services.SaveLanguageAsync(culture);
                     SettingsCatalog.Reload();
+                    await RefreshDynamicRowsAsync();
                     SetValue("language", value);
                     SetStatus(T.Get("Settings.Status.Saved"));
                 }
@@ -849,17 +1099,68 @@ public partial class SettingsView : UserControl
                     SetStatus(ex.Message);
                 }
             }
+            else if (GeneralChoiceKeys.Contains(row.Key))
+            {
+                await SaveGeneralChoiceAsync(row, value);
+            }
         }
-        SheetOverlay.Visibility = Visibility.Collapsed;
+        HideSheet();
         RenderCurrentPage();
         ApplySearch();
+    }
+
+    private async void OnGeneralSegmentSelected(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is not Border { Tag: ValueTuple<SettingRowInfo, string> tag })
+        {
+            return;
+        }
+        await SaveGeneralChoiceAsync(tag.Item1, tag.Item2);
+    }
+
+    private async Task SaveGeneralChoiceAsync(SettingRowInfo row, string label)
+    {
+        var canonical = GeneralChoiceValue(row, label);
+        try
+        {
+            await _services.SaveGeneralSettingAsync(row.Key, canonical);
+            _general = _services.GeneralSettings;
+            row.Value = GeneralChoiceLabel(row.Key, canonical);
+            SetStatus(T.Get("Settings.Status.Saved"));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private void ShowSheet()
+    {
+        SheetOverlay.BeginAnimation(UIElement.OpacityProperty, null);
+        SheetOverlay.Visibility = Visibility.Visible;
+        if (!_general.GetBool("animations"))
+        {
+            SheetOverlay.Opacity = 1;
+            return;
+        }
+        SheetOverlay.Opacity = 0;
+        SheetOverlay.BeginAnimation(
+            UIElement.OpacityProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)));
+    }
+
+    private void HideSheet()
+    {
+        SheetOverlay.BeginAnimation(UIElement.OpacityProperty, null);
+        SheetOverlay.Visibility = Visibility.Collapsed;
     }
 
     private void OnDismissSheet(object sender, RoutedEventArgs e)
     {
         _testCts?.Cancel();
         _services.CancelMeasurement();
-        SheetOverlay.Visibility = Visibility.Collapsed;
+        HideSheet();
     }
 
     private async Task LoadInfoAsync()
@@ -1158,7 +1459,7 @@ public partial class SettingsView : UserControl
         AddPlaylistSheetItem(T.Get("Settings.AddSource.Existing"), "existing", null,
             T.Get("Settings.AddSource.ExistingHint"), OwnTVIcons.Layers);
 
-        SheetOverlay.Visibility = Visibility.Visible;
+        ShowSheet();
     }
 
     private void OnAddSourceTypeHere(object sender, RoutedEventArgs e)
@@ -1264,7 +1565,7 @@ public partial class SettingsView : UserControl
         }
 
         Render();
-        SheetOverlay.Visibility = Visibility.Visible;
+        ShowSheet();
     }
 
     private Button AddSourceKindButton(
@@ -1298,7 +1599,7 @@ public partial class SettingsView : UserControl
             })
             : name.Trim();
         origin = origin.Trim();
-        SheetOverlay.Visibility = Visibility.Collapsed;
+        HideSheet();
         IsEnabled = false;
         try
         {
@@ -1491,7 +1792,7 @@ public partial class SettingsView : UserControl
     {
         _testCts?.Cancel();
         _services.CancelMeasurement();
-        SheetOverlay.Visibility = Visibility.Collapsed;
+        HideSheet();
     }
 
     private bool IsCurrentTest(SourceRow row) =>
@@ -1635,7 +1936,7 @@ public partial class SettingsView : UserControl
         {
             SheetText.Text = T.Get("Settings.Sources.Resyncing", row.Name);
             AddPlaylistSheetItem(T.Get("Common.Cancel"), row, OnCancelResync, icon: OwnTVIcons.Close);
-            SheetOverlay.Visibility = Visibility.Visible;
+            ShowSheet();
             return;
         }
 
@@ -1659,7 +1960,7 @@ public partial class SettingsView : UserControl
         AddPlaylistSheetItem(T.Get("Settings.Playlists.Delete"), row, OnDeleteSource,
             icon: OwnTVIcons.Delete);
 
-        SheetOverlay.Visibility = Visibility.Visible;
+        ShowSheet();
     }
 
     private void AddPlaylistSheetItem(
@@ -1813,7 +2114,7 @@ public partial class SettingsView : UserControl
         panel.Children.Add(saveDays);
         SheetChoices.Children.Add(panel);
 
-        SheetOverlay.Visibility = Visibility.Visible;
+        ShowSheet();
     }
 
     private void AddPlaylistRefreshChoice(SourceRow row, string label, PlaylistRefresh refresh)
@@ -1902,7 +2203,7 @@ public partial class SettingsView : UserControl
         panel.Children.Add(save);
         SheetChoices.Children.Add(panel);
 
-        SheetOverlay.Visibility = Visibility.Visible;
+        ShowSheet();
     }
 
     private TextBlock EditFieldLabel(string key) => new()
@@ -1915,7 +2216,7 @@ public partial class SettingsView : UserControl
 
     private async Task SavePlaylistEditAsync(SourceRow row, string name, string url, string? mac)
     {
-        SheetOverlay.Visibility = Visibility.Collapsed;
+        HideSheet();
         var newName = string.IsNullOrWhiteSpace(name) ? row.Name : name.Trim();
         var typedUrl = string.IsNullOrWhiteSpace(url) ? null : url.Trim();
         var isStalker = string.Equals(row.Kind, "stalker", StringComparison.OrdinalIgnoreCase);
@@ -1998,7 +2299,7 @@ public partial class SettingsView : UserControl
         panel.Children.Add(save);
         SheetChoices.Children.Add(panel);
 
-        SheetOverlay.Visibility = Visibility.Visible;
+        ShowSheet();
     }
 
     private void OnToggleCleanNames(object sender, RoutedEventArgs e)
@@ -2017,7 +2318,7 @@ public partial class SettingsView : UserControl
         var strip = string.IsNullOrWhiteSpace(words) ? null : words.Trim();
         if (enabled == current.Enabled && string.Equals(strip, current.Strip, StringComparison.Ordinal))
         {
-            SheetOverlay.Visibility = Visibility.Collapsed;
+            HideSheet();
             return;
         }
 
@@ -2030,7 +2331,7 @@ public partial class SettingsView : UserControl
             if (enabled || current.Enabled)
             {
                 // The visible names only change on the next import, as in the mobile app.
-                SheetOverlay.Visibility = Visibility.Collapsed;
+                HideSheet();
                 await RunResyncAsync(row);
                 return;
             }
@@ -2234,7 +2535,7 @@ public partial class SettingsView : UserControl
             EpgRefreshLabel(row.RefreshHours, row.Enable.IsChecked == true));
         AddPlaylistSheetItem(T.Get("Settings.EpgSources.Delete"), row, null);
 
-        SheetOverlay.Visibility = Visibility.Visible;
+        ShowSheet();
     }
 
     private async void OnToggleEpgLogos(object sender, RoutedEventArgs e)
@@ -2251,7 +2552,7 @@ public partial class SettingsView : UserControl
         }
 
         var logos = !source.EpgUseLogos;
-        SheetOverlay.Visibility = Visibility.Collapsed;
+        HideSheet();
         try
         {
             await _services.Sources.SaveEpgConfigAsync(
@@ -2286,7 +2587,7 @@ public partial class SettingsView : UserControl
         }
         AddPlaylistSheetItem(T.Get("Settings.EpgSources.ManualDays"), row, null);
 
-        SheetOverlay.Visibility = Visibility.Visible;
+        ShowSheet();
     }
 
     private void AddEpgRefreshChoice(EpgSourceRow row, string label, int hours)
@@ -2319,7 +2620,7 @@ public partial class SettingsView : UserControl
 
         var enabled = choice.Hours > 0;
         var hours = enabled ? choice.Hours : source.EpgRefreshHours;
-        SheetOverlay.Visibility = Visibility.Collapsed;
+        HideSheet();
         try
         {
             await _services.Sources.SaveEpgConfigAsync(
@@ -2347,6 +2648,662 @@ public partial class SettingsView : UserControl
         _overlay = await _services.OverlaySettingsStore.LoadAsync();
         ClockEnabledCheck.IsChecked = _overlay.ClockEnabled;
         ClockFontSizeBox.Text = _overlay.ClockFontSize.ToString(CultureInfo.InvariantCulture);
+    }
+
+    // ---------------------------------------------------------------- Content settings
+
+    private sealed record DownloadChoice(string Label, VodDownload Download);
+
+    private static readonly string[] SubtitleExtensions = [".srt", ".vtt", ".ass", ".ssa"];
+
+    private static HashSet<string> SplitSet(string value) =>
+        value.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.Ordinal);
+
+    private TextBlock AddHeading(Panel panel, string text)
+    {
+        var block = new TextBlock
+        {
+            Text = text,
+            Style = (Style)FindResource("SettingsSectionHead"),
+            Margin = new Thickness(0, 12, 0, 4),
+        };
+        panel.Children.Add(block);
+        return block;
+    }
+
+    private TextBlock AddNote(Panel panel, string text)
+    {
+        var block = new TextBlock { Text = text, Style = (Style)FindResource("SettingsNote") };
+        panel.Children.Add(block);
+        return block;
+    }
+
+    private CheckBox AddCheck(Panel panel, string label, bool isChecked)
+    {
+        var check = new CheckBox
+        {
+            Content = label,
+            IsChecked = isChecked,
+            Margin = new Thickness(0, 4, 0, 0),
+        };
+        panel.Children.Add(check);
+        return check;
+    }
+
+    private TextBox AddField(Panel panel, string label, string value)
+    {
+        panel.Children.Add(new TextBlock
+        {
+            Text = label,
+            Style = (Style)FindResource("SettingsRowLine"),
+            Margin = new Thickness(0, 9, 0, 3),
+        });
+        var box = new TextBox { Text = value, Height = 32, Style = (Style)FindResource("SoftInput") };
+        panel.Children.Add(box);
+        return box;
+    }
+
+    private ComboBox AddCombo(Panel panel, string label, IReadOnlyList<string> items, string selected, bool editable = false)
+    {
+        panel.Children.Add(new TextBlock
+        {
+            Text = label,
+            Style = (Style)FindResource("SettingsRowLine"),
+            Margin = new Thickness(0, 9, 0, 3),
+        });
+        var combo = new ComboBox
+        {
+            ItemsSource = items,
+            Height = 32,
+            MinWidth = 260,
+            IsEditable = editable,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+        };
+        if (editable)
+        {
+            combo.Text = selected;
+        }
+        else
+        {
+            combo.SelectedItem = items.Contains(selected) ? selected : items.FirstOrDefault() ?? selected;
+        }
+        panel.Children.Add(combo);
+        return combo;
+    }
+
+    private Button AddButton(Panel panel, string label, Action onClick)
+    {
+        var button = new Button
+        {
+            Content = label,
+            Height = 34,
+            MinWidth = 170,
+            Margin = new Thickness(0, 14, 0, 0),
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+            Style = (Style)FindResource("BrandButton"),
+        };
+        button.Click += (_, _) => onClick();
+        panel.Children.Add(button);
+        return button;
+    }
+
+    private async Task LoadContentAsync(string slug)
+    {
+        ContentSections.Children.Clear();
+        _general = _services.GeneralSettings;
+        try
+        {
+            switch (slug)
+            {
+                case "customize":
+                    await LoadCustomizeContentAsync();
+                    break;
+                case "metadata":
+                    await LoadMetadataContentAsync();
+                    break;
+                case "open-subtitles":
+                    await LoadSubtitleSearchContentAsync();
+                    break;
+                case "delete-subtitles":
+                    LoadSubtitleDeleteContent();
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.LoadFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task LoadCustomizeContentAsync()
+    {
+        AddHeading(ContentSections,T.Get("Settings.Content.Customize.Categories"));
+        AddNote(ContentSections,T.Get("Settings.Content.Customize.CategoriesHint"));
+        var filters = await _services.SourceFilterStore.LoadAsync();
+        var regexCheck = AddCheck(ContentSections,T.Get("Settings.Content.Customize.ShowRegexHidden"), filters.ShowHiddenCategories);
+        regexCheck.Click += async (_, _) =>
+            await SaveSourceFilterVisibilityAsync(filters.CategoryRegex, regexCheck.IsChecked == true);
+
+        foreach (var (kind, key) in new[]
+        {
+            (VodKind.Movie, "customize_hidden_movie"),
+            (VodKind.Series, "customize_hidden_series"),
+        })
+        {
+            AddHeading(ContentSections,T.Get(kind == VodKind.Movie ? "Movies.Title" : "Series.Title"));
+            var categories = await _services.VodQuery.ListCategoriesAsync(kind);
+            if (categories.Count == 0)
+            {
+                AddNote(ContentSections,T.Get("Settings.Content.Customize.NoCategories"));
+                continue;
+            }
+
+            var hidden = SplitSet(_general.Get(key));
+            foreach (var category in categories.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                var check = AddCheck(ContentSections,category.Name, !hidden.Contains(category.Name));
+                check.Tag = (kind, category.Name);
+                check.Click += OnCustomizeCategoryToggle;
+            }
+        }
+
+        AddHeading(ContentSections,T.Get("Settings.Content.Customize.HiddenItems"));
+        var hiddenKeys = await _services.VodLibraryStore.ListHiddenAsync(_services.VodLibrary.ProfileId);
+        var titles = new List<VodTitle>();
+        foreach (var kind in new[] { VodKind.Movie, VodKind.Series })
+        {
+            titles.AddRange(await _services.VodQuery.ListAsync(
+                new VodFilter(kind, Limit: 4000), CancellationToken.None));
+        }
+        var hiddenTitles = titles
+            .Where(title => hiddenKeys.Contains(title.Key.Value))
+            .GroupBy(title => title.Key.Value)
+            .Select(group => group.First())
+            .OrderBy(title => title.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        if (hiddenTitles.Count == 0)
+        {
+            AddNote(ContentSections,T.Get("Settings.Content.Customize.NoHiddenItems"));
+            return;
+        }
+
+        foreach (var title in hiddenTitles)
+        {
+            var button = AddButton(ContentSections,
+                T.Get("Settings.Content.Customize.Restore", title.Name),
+                () => _ = RestoreHiddenItemAsync(title));
+            button.MinWidth = 320;
+        }
+    }
+
+    private async Task SaveSourceFilterVisibilityAsync(string regex, bool showHidden)
+    {
+        if (!CategoryNameFilter.IsValid(regex))
+        {
+            SetStatus(T.Get("Settings.Sources.InvalidRegex"));
+            return;
+        }
+
+        try
+        {
+            await _services.SaveSourceFiltersAsync(regex, showHidden);
+            SetStatus(T.Get("Settings.Status.Saved"));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async void OnCustomizeCategoryToggle(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { Tag: (VodKind kind, string name) })
+        {
+            return;
+        }
+
+        var key = kind == VodKind.Movie ? "customize_hidden_movie" : "customize_hidden_series";
+        var hidden = SplitSet(_services.GeneralSettings.Get(key));
+        if (((CheckBox)sender).IsChecked == true)
+        {
+            hidden.Remove(name);
+        }
+        else
+        {
+            hidden.Add(name);
+        }
+
+        try
+        {
+            await _services.SaveGeneralSettingAsync(key, string.Join('|', hidden.OrderBy(x => x, StringComparer.Ordinal)));
+            _general = _services.GeneralSettings;
+            SetStatus(T.Get("Settings.Status.Saved"));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task RestoreHiddenItemAsync(VodTitle title)
+    {
+        try
+        {
+            await _services.SetVodHiddenAsync(title, false);
+            SetStatus(T.Get("Settings.Status.Saved"));
+            await LoadContentAsync("customize");
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task LoadMetadataContentAsync()
+    {
+        AddHeading(ContentSections,T.Get("Settings.Content.Metadata.Title"));
+        AddNote(ContentSections,T.Get("Settings.Content.Metadata.Hint"));
+        var source = AddCombo(ContentSections,
+            T.Get("Settings.Content.Metadata.Source"),
+            [T.Get("Settings.Content.Metadata.Off"), T.Get("Settings.Content.Metadata.Provider"), "TMDB"],
+            GeneralChoiceLabel("metadata_source", _general.Get("metadata_source")));
+        var language = AddCombo(ContentSections,
+            T.Get("Settings.Content.Metadata.Language"),
+            ["pt-PT", "pt-BR", "en-US", "fr-FR", "es-ES", "de-DE"],
+            _general.Get("metadata_language"),
+            editable: true);
+        var apiKey = AddField(ContentSections,
+            T.Get("Settings.Content.Metadata.ApiKey"),
+            await _services.VodLibraryStore.GetSettingAsync("tmdbKey") ?? string.Empty);
+        AddNote(ContentSections,T.Get("Settings.Content.Metadata.ApiHint"));
+
+        AddButton(ContentSections,T.Get("Common.Save"), async () =>
+        {
+            try
+            {
+                var canonical = source.SelectedIndex switch
+                {
+                    0 => "off",
+                    2 => "tmdb",
+                    _ => "provider",
+                };
+                await _services.SaveGeneralSettingAsync("metadata_source", canonical);
+                await _services.SaveGeneralSettingAsync("metadata_language",
+                    string.IsNullOrWhiteSpace(language.Text) ? "pt-PT" : language.Text.Trim());
+                await _services.VodLibraryStore.SetSettingAsync(
+                    "tmdbKey",
+                    string.IsNullOrWhiteSpace(apiKey.Text) ? null : apiKey.Text.Trim());
+                _general = _services.GeneralSettings;
+                SetStatus(T.Get("Settings.Status.Saved"));
+                RenderCurrentPage();
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+                SetStatus(ex.Message);
+            }
+        });
+    }
+
+    private async Task LoadSubtitleSearchContentAsync()
+    {
+        AddHeading(ContentSections,T.Get("Settings.Content.Subtitles.Title"));
+        AddNote(ContentSections,T.Get("Settings.Content.Subtitles.OnlineNa"));
+        var language = AddCombo(ContentSections,
+            T.Get("Settings.Content.Subtitles.Language"),
+            ["pt-PT", "pt-BR", "en-US", "fr-FR", "es-ES", "de-DE"],
+            _general.Get("subtitle_language"),
+            editable: true);
+        var normalize = AddCheck(ContentSections,T.Get("Settings.Content.Subtitles.Normalize"),
+            _general.GetBool("subtitle_normalize"));
+        AddButton(ContentSections,T.Get("Common.Save"), async () =>
+        {
+            try
+            {
+                await _services.SaveGeneralSettingAsync("subtitle_language",
+                    string.IsNullOrWhiteSpace(language.Text) ? "pt-PT" : language.Text.Trim());
+                await _services.SaveGeneralSettingAsync("subtitle_normalize", normalize.IsChecked == true);
+                _general = _services.GeneralSettings;
+                SetStatus(T.Get("Settings.Status.Saved"));
+                RenderCurrentPage();
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+                SetStatus(ex.Message);
+            }
+        });
+
+        AddHeading(ContentSections,T.Get("Settings.Content.Subtitles.LocalSearch"));
+        var downloads = _services.VodDownload.Downloads
+            .Select(download => new DownloadChoice(download.Title, download))
+            .ToList();
+        var pick = new ComboBox
+        {
+            ItemsSource = downloads,
+            DisplayMemberPath = nameof(DownloadChoice.Label),
+            Height = 32,
+            MinWidth = 360,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+            Margin = new Thickness(0, 4, 0, 0),
+        };
+        var title = AddField(ContentSections,T.Get("Settings.Content.Subtitles.TitleOverride"), string.Empty);
+        pick.SelectionChanged += (_, _) =>
+        {
+            if (pick.SelectedItem is DownloadChoice choice)
+            {
+                title.Text = choice.Download.Title;
+            }
+        };
+        ContentSections.Children.Insert(ContentSections.Children.Count - 1, pick);
+
+        var results = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        ContentSections.Children.Add(results);
+        AddButton(ContentSections,T.Get("Settings.Content.Subtitles.Search"), () =>
+        {
+            results.Children.Clear();
+            var roots = new List<string>();
+            if (pick.SelectedItem is DownloadChoice choice)
+            {
+                var directory = System.IO.Path.GetDirectoryName(choice.Download.TargetPath);
+                if (!string.IsNullOrWhiteSpace(directory))
+                {
+                    roots.Add(directory);
+                }
+            }
+            roots.Add(_services.DownloadsDirectory);
+            var term = NormalizeSubtitleTitle(title.Text, normalize.IsChecked == true);
+            var files = roots
+                .Where(Directory.Exists)
+                .SelectMany(root => SafeListSubtitleFiles(root))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Where(path => string.IsNullOrEmpty(term) ||
+                    NormalizeSubtitleTitle(System.IO.Path.GetFileNameWithoutExtension(path), normalize.IsChecked == true)
+                        .Contains(term, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(path => path, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            if (files.Count == 0)
+            {
+                results.Children.Add(new TextBlock
+                {
+                    Text = T.Get("Settings.Content.Subtitles.None"),
+                    Style = (Style)FindResource("SettingsNote"),
+                });
+                return;
+            }
+
+            results.Children.Add(new TextBlock
+            {
+                Text = T.Get("Settings.Content.Subtitles.Found", files.Count),
+                Style = (Style)FindResource("SettingsRowLine"),
+            });
+            foreach (var file in files)
+            {
+                results.Children.Add(new TextBlock { Text = file, Style = (Style)FindResource("SettingsRowLine") });
+            }
+        });
+    }
+
+    private static string NormalizeSubtitleTitle(string value, bool normalize)
+    {
+        var text = value.Trim();
+        if (!normalize)
+        {
+            return text;
+        }
+
+        var decomposed = text.Normalize(System.Text.NormalizationForm.FormD);
+        var chars = decomposed
+            .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+            .ToArray();
+        var cleaned = new string(chars).Normalize(System.Text.NormalizationForm.FormC).ToLowerInvariant();
+        return System.Text.RegularExpressions.Regex.Replace(cleaned, "[^a-z0-9]+", " ").Trim();
+    }
+
+    private void LoadSubtitleDeleteContent()
+    {
+        AddHeading(ContentSections,T.Get("Settings.Content.Delete.Title"));
+        AddNote(ContentSections,T.Get("Settings.Content.Delete.Hint"));
+        var files = SafeListSubtitleFiles(_services.DownloadsDirectory)
+            .OrderBy(path => path, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        if (files.Count == 0)
+        {
+            AddNote(ContentSections,T.Get("Settings.Content.Delete.None"));
+            return;
+        }
+
+        var checks = new List<CheckBox>();
+        foreach (var file in files)
+        {
+            var label = string.Format(
+                CultureInfo.CurrentCulture,
+                "{0}  ·  {1:N0} KB",
+                System.IO.Path.GetFileName(file),
+                new FileInfo(file).Length / 1024);
+            var check = AddCheck(ContentSections,label, false);
+            check.Tag = file;
+            checks.Add(check);
+        }
+
+        AddButton(ContentSections,T.Get("Settings.Content.Delete.Selected"), () =>
+        {
+            var selected = checks.Where(check => check.IsChecked == true)
+                .Select(check => (string)check.Tag)
+                .ToList();
+            if (selected.Count == 0)
+            {
+                SetStatus(T.Get("Settings.Content.Delete.NoneSelected"));
+                return;
+            }
+
+            var confirm = MessageBox.Show(
+                Window.GetWindow(this),
+                T.Get("Settings.Content.Delete.Confirm", selected.Count),
+                T.Get("Settings.Content.Delete.Title"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            var deleted = 0;
+            foreach (var file in selected)
+            {
+                try
+                {
+                    File.Delete(file);
+                    deleted++;
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Log(T.Get("Settings.Content.Delete.Failed", file), ex);
+                }
+            }
+            SetStatus(T.Get("Settings.Content.Delete.Deleted", deleted));
+            LoadSubtitleDeleteContent();
+        });
+    }
+
+    // ---------------------------------------------------------------- Player settings
+
+    private async Task LoadPlayerAsync(string slug)
+    {
+        PlayerSections.Children.Clear();
+        _general = _services.GeneralSettings;
+        try
+        {
+            switch (slug)
+            {
+                case "latency":
+                    LoadLatencyPanel();
+                    break;
+                case "external-player":
+                    LoadExternalPlayerPanel();
+                    break;
+                case "subtitle-appearance":
+                    LoadSubtitleAppearancePanel();
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.LoadFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private void LoadLatencyPanel()
+    {
+        AddHeading(PlayerSections, T.Get("Settings.Player.Latency.Title"));
+        AddNote(PlayerSections, T.Get("Settings.Player.Latency.Hint"));
+        var profiles = new[]
+        {
+            T.Get("Settings.Player.Latency.Low"),
+            T.Get("Settings.Player.Latency.Medium"),
+            T.Get("Settings.Player.Latency.High"),
+        };
+        var profile = AddCombo(PlayerSections, T.Get("Settings.Player.Latency.Profile"), profiles,
+            profiles[Math.Clamp(CanonicalIndex("latency_profile", _general.Get("latency_profile")), 0, profiles.Length - 1)]);
+        AddButton(PlayerSections, T.Get("Common.Save"), () =>
+        {
+            var value = profile.SelectedIndex switch
+            {
+                1 => "medium",
+                2 => "high",
+                _ => "low",
+            };
+            _ = SaveGeneralValuesAsync(("latency_profile", value));
+        });
+    }
+
+    private void LoadExternalPlayerPanel()
+    {
+        AddHeading(PlayerSections, T.Get("Settings.Player.External.Title"));
+        AddNote(PlayerSections, T.Get("Settings.Player.External.Hint"));
+        var storedPath = _general.Get("external_player_path");
+        var application = AddField(PlayerSections, T.Get("Settings.Player.External.Application"),
+            string.IsNullOrWhiteSpace(storedPath) ? T.Get("Settings.Player.External.None") : storedPath);
+        application.IsReadOnly = true;
+        AddButton(PlayerSections, T.Get("Settings.Player.External.Pick"), () =>
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = T.Get("Settings.Player.External.Pick"),
+                Filter = L("Aplicações|*.exe|Todos os ficheiros|*.*", "Applications|*.exe|All files|*.*"),
+            };
+            if (dialog.ShowDialog() == true)
+            {
+                application.Text = dialog.FileName;
+            }
+        });
+        var formats = AddField(PlayerSections, T.Get("Settings.Player.External.Formats"),
+            _general.Get("external_player_formats"));
+        AddNote(PlayerSections, T.Get("Settings.Player.External.FormatsHint"));
+        AddButton(PlayerSections, T.Get("Common.Save"), () =>
+        {
+            var selected = application.Text.Trim();
+            if (string.Equals(selected, T.Get("Settings.Player.External.None"), StringComparison.OrdinalIgnoreCase))
+            {
+                selected = string.Empty;
+            }
+            _ = SaveGeneralValuesAsync(
+                ("external_player_path", selected),
+                ("external_player_formats", formats.Text.Trim()));
+        });
+    }
+
+    private void LoadSubtitleAppearancePanel()
+    {
+        AddHeading(PlayerSections, T.Get("Settings.Player.Subtitle.Title"));
+        AddNote(PlayerSections, T.Get("Settings.Player.Subtitle.Hint"));
+        var size = AddCombo(PlayerSections, T.Get("Settings.Player.Subtitle.Size"),
+            ["50%", "75%", "100%", "125%", "150%", "200%"],
+            _general.Get("subtitle_size") + "%", editable: true);
+        var fonts = new[] { "sans-serif", "serif", "monospace" };
+        var fontLabels = new[]
+        {
+            T.Get("Settings.Player.Subtitle.Sans"),
+            T.Get("Settings.Player.Subtitle.Serif"),
+            T.Get("Settings.Player.Subtitle.Mono"),
+        };
+        var font = AddCombo(PlayerSections, T.Get("Settings.Player.Subtitle.Font"), fontLabels,
+            fontLabels[Math.Clamp(CanonicalIndex("subtitle_font", _general.Get("subtitle_font")), 0, fontLabels.Length - 1)]);
+        var colours = new[] { "#FFFFFF", "#FFFF00", "#00FFFF", "#00FF00" };
+        var colourLabels = new[]
+        {
+            T.Get("Settings.Player.Subtitle.White"),
+            T.Get("Settings.Player.Subtitle.Yellow"),
+            T.Get("Settings.Player.Subtitle.Cyan"),
+            T.Get("Settings.Player.Subtitle.Green"),
+        };
+        var colour = AddCombo(PlayerSections, T.Get("Settings.Player.Subtitle.Colour"), colourLabels,
+            colourLabels[Math.Clamp(CanonicalIndex("subtitle_color", _general.Get("subtitle_color")), 0, colourLabels.Length - 1)]);
+        var position = AddCombo(PlayerSections, T.Get("Settings.Player.Subtitle.Position"),
+            ["0", "25", "50", "75", "100", "125", "150"],
+            _general.Get("subtitle_position"), editable: true);
+        var background = AddCombo(PlayerSections, T.Get("Settings.Player.Subtitle.Background"),
+            ["0%", "25%", "50%", "75%", "100%"],
+            _general.Get("subtitle_background") + "%", editable: true);
+        AddButton(PlayerSections, T.Get("Common.Save"), () =>
+        {
+            _ = SaveGeneralValuesAsync(
+                ("subtitle_size", ClampText(size.Text, 50, 250, 100)),
+                ("subtitle_font", fonts[Math.Clamp(font.SelectedIndex, 0, fonts.Length - 1)]),
+                ("subtitle_color", colours[Math.Clamp(colour.SelectedIndex, 0, colours.Length - 1)]),
+                ("subtitle_position", ClampText(position.Text, 0, 150, 100)),
+                ("subtitle_background", ClampText(background.Text, 0, 100, 0)));
+        });
+    }
+
+    private static string ClampText(string text, int min, int max, int fallback)
+    {
+        var value = text.Trim().TrimEnd('%');
+        return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+            ? Math.Clamp(parsed, min, max).ToString(CultureInfo.InvariantCulture)
+            : fallback.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private async Task SaveGeneralValuesAsync(params (string Key, string Value)[] values)
+    {
+        try
+        {
+            foreach (var (key, value) in values)
+            {
+                await _services.SaveGeneralSettingAsync(key, value);
+            }
+
+            _general = _services.GeneralSettings;
+            SetStatus(T.Get("Settings.Status.Saved"));
+            RenderCurrentPage();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private static IEnumerable<string> SafeListSubtitleFiles(string root)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+                .Where(path => SubtitleExtensions.Contains(
+                    System.IO.Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Content.Delete.Failed", root), ex);
+            return [];
+        }
     }
 
     private void OnOpenSourceFilters(object sender, RoutedEventArgs e) =>
@@ -2386,7 +3343,7 @@ public partial class SettingsView : UserControl
             return;
         }
 
-        SheetOverlay.Visibility = Visibility.Collapsed;
+        HideSheet();
         var answer = MessageBox.Show(
             Window.GetWindow(this),
             T.Get("Settings.Sources.ResyncConfirm", row.Name),
@@ -2408,7 +3365,7 @@ public partial class SettingsView : UserControl
             return;
         }
 
-        SheetOverlay.Visibility = Visibility.Collapsed;
+        HideSheet();
         var answer = MessageBox.Show(
             Window.GetWindow(this),
             T.Get("Settings.Playlists.ResyncRemoveConfirm", row.Name),
@@ -2433,7 +3390,7 @@ public partial class SettingsView : UserControl
 
         SetStatus(T.Get("Settings.Sources.ResyncCancelling", row.Name));
         cts.Cancel();
-        SheetOverlay.Visibility = Visibility.Collapsed;
+        HideSheet();
     }
 
     private async Task RunResyncAsync(SourceRow row, bool removeMissing = false)
@@ -2495,7 +3452,7 @@ public partial class SettingsView : UserControl
             return;
         }
 
-        SheetOverlay.Visibility = Visibility.Collapsed;
+        HideSheet();
         var answer = MessageBox.Show(
             Window.GetWindow(this),
             T.Get("Settings.Playlists.DeleteConfirm", row.Name),
@@ -2663,7 +3620,7 @@ public partial class SettingsView : UserControl
             return;
         }
 
-        SheetOverlay.Visibility = Visibility.Collapsed;
+        HideSheet();
         if (!int.TryParse(row.Hours.Text.Trim(), NumberStyles.Integer,
                 CultureInfo.InvariantCulture, out var hours) ||
             hours is < 1 or > 720)

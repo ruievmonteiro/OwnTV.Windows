@@ -11,6 +11,8 @@
         <SolidColorBrush x:Key="AccentHoverBrush" Color="#6FF8E4" />
         <SolidColorBrush x:Key="AccentPressedBrush" Color="#004F46" />
         <SolidColorBrush x:Key="AccentSoftBrush" Color="#2152DBC8" />
+        <SolidColorBrush x:Key="SelectionBrush" Color="#52DBC8" />
+        <Thickness x:Key="SelectionThickness">3</Thickness>
         <SolidColorBrush x:Key="SubtleBorderBrush" Color="#2AFFFFFF" />
         <SolidColorBrush x:Key="TextBrush" Color="#F1F5F3" />
         <SolidColorBrush x:Key="SoftTextBrush" Color="#C9D3CF" />
@@ -632,7 +634,9 @@
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="RowBorder" Property="BorderBrush"
-                                        Value="{StaticResource AccentBrush}" />
+                                        Value="{DynamicResource SelectionBrush}" />
+                                <Setter TargetName="RowBorder" Property="BorderThickness"
+                                        Value="{DynamicResource SelectionThickness}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="RowBorder" Property="Background" Value="#2E52DBC8" />

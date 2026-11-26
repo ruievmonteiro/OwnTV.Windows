@@ -657,4 +657,67 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Movies.TmdbKey" xml:space="preserve"><value>Chave TMDB</value></data>
   <data name="Movies.TmdbKeyHint" xml:space="preserve"><value>Chave opcional para cartazes, sinopses, elenco e trailers. Deixe vazio para desativar.</value></data>
   <data name="Movies.TmdbSaved" xml:space="preserve"><value>Chave TMDB guardada.</value></data>
+  <data name="Settings.Content.Customize.Categories" xml:space="preserve"><value>Categorias visíveis</value></data>
+  <data name="Settings.Content.Customize.CategoriesHint" xml:space="preserve"><value>Escolhe as categorias que aparecem em filmes e séries. As alterações aplicam-se de imediato.</value></data>
+  <data name="Settings.Content.Customize.ShowRegexHidden" xml:space="preserve"><value>Mostrar categorias ocultas pelo filtro de fontes</value></data>
+  <data name="Settings.Content.Customize.NoCategories" xml:space="preserve"><value>Ainda não existem categorias importadas.</value></data>
+  <data name="Settings.Content.Customize.HiddenItems" xml:space="preserve"><value>Itens ocultos</value></data>
+  <data name="Settings.Content.Customize.NoHiddenItems" xml:space="preserve"><value>Não existem itens ocultos.</value></data>
+  <data name="Settings.Content.Customize.Restore" xml:space="preserve"><value>Restaurar {0}</value></data>
+  <data name="Settings.Content.Metadata.Title" xml:space="preserve"><value>Metadados</value></data>
+  <data name="Settings.Content.Metadata.Hint" xml:space="preserve"><value>A fonte "Provedor" usa os dados importados. "TMDB" aplica os dados guardados pelo TMDB quando existe chave de API.</value></data>
+  <data name="Settings.Content.Metadata.Source" xml:space="preserve"><value>Fonte de metadados</value></data>
+  <data name="Settings.Content.Metadata.Off" xml:space="preserve"><value>Desativado</value></data>
+  <data name="Settings.Content.Metadata.Provider" xml:space="preserve"><value>Provedor</value></data>
+  <data name="Settings.Content.Metadata.Language" xml:space="preserve"><value>Idioma dos metadados</value></data>
+  <data name="Settings.Content.Metadata.ApiKey" xml:space="preserve"><value>Chave de API do TMDB</value></data>
+  <data name="Settings.Content.Metadata.ApiHint" xml:space="preserve"><value>A mesma chave é usada na barra de filmes/séries. A pesquisa falha sem uma chave válida.</value></data>
+  <data name="Settings.Content.Subtitles.Title" xml:space="preserve"><value>Legendas</value></data>
+  <data name="Settings.Content.Subtitles.OnlineNa" xml:space="preserve"><value>A sessão e a pesquisa online do OpenSubtitles não estão disponíveis no Windows. A pesquisa abaixo procura ficheiros locais junto dos vídeos transferidos.</value></data>
+  <data name="Settings.Content.Subtitles.Language" xml:space="preserve"><value>Idioma preferido das legendas</value></data>
+  <data name="Settings.Content.Subtitles.Normalize" xml:space="preserve"><value>Normalizar títulos ao procurar</value></data>
+  <data name="Settings.Content.Subtitles.LocalSearch" xml:space="preserve"><value>Pesquisa local</value></data>
+  <data name="Settings.Content.Subtitles.TitleOverride" xml:space="preserve"><value>Título a procurar</value></data>
+  <data name="Settings.Content.Subtitles.Search" xml:space="preserve"><value>Procurar ficheiros locais</value></data>
+  <data name="Settings.Content.Subtitles.None" xml:space="preserve"><value>Não foram encontradas legendas locais.</value></data>
+  <data name="Settings.Content.Subtitles.Found" xml:space="preserve"><value>{0} ficheiro(s) encontrado(s)</value></data>
+  <data name="Settings.Content.Delete.Title" xml:space="preserve"><value>Apagar legendas</value></data>
+  <data name="Settings.Content.Delete.Hint" xml:space="preserve"><value>Remove ficheiros .srt, .vtt, .ass e .ssa da pasta de transferências.</value></data>
+  <data name="Settings.Content.Delete.None" xml:space="preserve"><value>Não existem ficheiros de legendas para apagar.</value></data>
+  <data name="Settings.Content.Delete.Selected" xml:space="preserve"><value>Apagar selecionados</value></data>
+  <data name="Settings.Content.Delete.NoneSelected" xml:space="preserve"><value>Seleciona pelo menos um ficheiro.</value></data>
+  <data name="Settings.Content.Delete.Confirm" xml:space="preserve"><value>Apagar {0} ficheiro(s) de legendas?</value></data>
+  <data name="Settings.Content.Delete.Failed" xml:space="preserve"><value>Falha ao processar {0}</value></data>
+  <data name="Settings.Content.Delete.Deleted" xml:space="preserve"><value>{0} ficheiro(s) apagado(s)</value></data>
+  <data name="Settings.Status.LoadFailed" xml:space="preserve"><value>Não foi possível carregar esta página.</value></data>
+  <data name="Settings.Player.Latency.Title" xml:space="preserve"><value>Latência ao vivo</value></data>
+  <data name="Settings.Player.Latency.Hint" xml:space="preserve"><value>Baixa prioriza arranque imediato; alta aumenta a reserva para fluxos instáveis.</value></data>
+  <data name="Settings.Player.Latency.Profile" xml:space="preserve"><value>Perfil de latência</value></data>
+  <data name="Settings.Player.Latency.Low" xml:space="preserve"><value>Baixa</value></data>
+  <data name="Settings.Player.Latency.Medium" xml:space="preserve"><value>Média</value></data>
+  <data name="Settings.Player.Latency.High" xml:space="preserve"><value>Alta</value></data>
+  <data name="Settings.Player.External.Title" xml:space="preserve"><value>Reprodutor externo</value></data>
+  <data name="Settings.Player.External.Hint" xml:space="preserve"><value>Quando definido, os formatos escolhidos abrem nessa aplicação em vez do reprodutor integrado.</value></data>
+  <data name="Settings.Player.External.Application" xml:space="preserve"><value>Aplicação</value></data>
+  <data name="Settings.Player.External.Pick" xml:space="preserve"><value>Selecionar aplicação</value></data>
+  <data name="Settings.Player.External.Formats" xml:space="preserve"><value>Formatos</value></data>
+  <data name="Settings.Player.External.FormatsHint" xml:space="preserve"><value>Lista de extensões separadas por |. Vazio abre todos os fluxos.</value></data>
+  <data name="Settings.Player.External.None" xml:space="preserve"><value>Nenhuma</value></data>
+  <data name="Settings.Player.Subtitle.Title" xml:space="preserve"><value>Aparência das legendas</value></data>
+  <data name="Settings.Player.Subtitle.Hint" xml:space="preserve"><value>Os valores aplicam-se ao reprodutor integrado e permanecem após reiniciar.</value></data>
+  <data name="Settings.Player.Subtitle.Size" xml:space="preserve"><value>Tamanho</value></data>
+  <data name="Settings.Player.Subtitle.Font" xml:space="preserve"><value>Fonte</value></data>
+  <data name="Settings.Player.Subtitle.Colour" xml:space="preserve"><value>Cor</value></data>
+  <data name="Settings.Player.Subtitle.Position" xml:space="preserve"><value>Posição vertical</value></data>
+  <data name="Settings.Player.Subtitle.Background" xml:space="preserve"><value>Contorno/fundo</value></data>
+  <data name="Settings.Player.Subtitle.Sans" xml:space="preserve"><value>Sem serifa</value></data>
+  <data name="Settings.Player.Subtitle.Serif" xml:space="preserve"><value>Com serifa</value></data>
+  <data name="Settings.Player.Subtitle.Mono" xml:space="preserve"><value>Monoespaçada</value></data>
+  <data name="Settings.Player.Subtitle.White" xml:space="preserve"><value>Branco</value></data>
+  <data name="Settings.Player.Subtitle.Yellow" xml:space="preserve"><value>Amarelo</value></data>
+  <data name="Settings.Player.Subtitle.Cyan" xml:space="preserve"><value>Ciano</value></data>
+  <data name="Settings.Player.Subtitle.Green" xml:space="preserve"><value>Verde</value></data>
+  <data name="Player.VolumeValue" xml:space="preserve"><value>Volume {0}%</value></data>
+  <data name="Player.BrightnessValue" xml:space="preserve"><value>Brilho {0}%</value></data>
+  <data name="Player.ExternalLaunched" xml:space="preserve"><value>Aberto no reprodutor externo</value></data>
 </root>

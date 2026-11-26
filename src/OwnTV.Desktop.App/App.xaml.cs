@@ -4,6 +4,7 @@ using System.Text;
 using System.Windows;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
+using OwnTV.Desktop.App.Theming;
 using OwnTV.Desktop.App.Views;
 using OwnTV.Infrastructure.Storage;
 using WpfApplication = System.Windows.Application;
@@ -46,6 +47,7 @@ public partial class App : WpfApplication
 
         var services = new AppServices(database);
         _services = services;
+        services.GeneralSettingsChanged += OnGeneralSettingsChanged;
 
         if (e.Args.Length > 0 && e.Args[0].StartsWith("--", StringComparison.Ordinal))
         {
@@ -55,6 +57,7 @@ public partial class App : WpfApplication
 
         var window = new MainWindow(services);
         MainWindow = window;
+        UiThemeService.Apply(services.GeneralSettings);
         window.Show();
 
         // The endpoint never blocks the catalog window; a port conflict only disables pairing.
@@ -65,6 +68,9 @@ public partial class App : WpfApplication
 
         _ = CheckUpdatesOnStartupAsync(services);
     }
+
+    private static void OnGeneralSettingsChanged(object? sender, GeneralSettings settings) =>
+        UiThemeService.Apply(settings);
 
     private async Task CheckUpdatesOnStartupAsync(AppServices services)
     {
@@ -119,6 +125,10 @@ public partial class App : WpfApplication
 
     protected override void OnExit(ExitEventArgs e)
     {
+        if (_services is not null)
+        {
+            _services.GeneralSettingsChanged -= OnGeneralSettingsChanged;
+        }
         _services?.DisposeAsync().GetAwaiter().GetResult();
         _services = null;
         base.OnExit(e);

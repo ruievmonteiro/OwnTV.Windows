@@ -32,6 +32,11 @@ public sealed class VodLibraryService(
     private long _profileId = 1;
     private bool _loaded;
 
+    /// <summary>Where enrichment comes from: off/provider use catalog data, tmdb uses the cached API result.</summary>
+    public string MetadataSource { get; set; } = "provider";
+
+    private bool UseMetadata => string.Equals(MetadataSource, "tmdb", StringComparison.OrdinalIgnoreCase);
+
     public long ProfileId
     {
         get => _profileId;
@@ -79,11 +84,18 @@ public sealed class VodLibraryService(
         var categories = await _query.ListCategoriesAsync(kind, ct).ConfigureAwait(false);
         var favorites = await _store.ListFavoritesAsync(_profileId, kind, ct).ConfigureAwait(false);
         var progress = await _store.ListProgressAsync(_profileId, ct).ConfigureAwait(false);
+        var hidden = await _store.ListHiddenAsync(_profileId, ct).ConfigureAwait(false);
 
         var merged = new List<VodTitle>(titles.Count);
         foreach (var title in titles)
         {
-            var metadata = await _store.GetMetadataAsync(title.Key.Value, ct).ConfigureAwait(false);
+            if (hidden.Contains(title.Key.Value))
+            {
+                continue;
+            }
+            var metadata = UseMetadata
+                ? await _store.GetMetadataAsync(title.Key.Value, ct).ConfigureAwait(false)
+                : null;
             merged.Add(ApplyMetadata(title, metadata));
         }
 
@@ -111,7 +123,10 @@ public sealed class VodLibraryService(
             return null;
         }
 
-        return ApplyMetadata(title, await _store.GetMetadataAsync(key.Value, ct).ConfigureAwait(false));
+        var metadata = UseMetadata
+            ? await _store.GetMetadataAsync(key.Value, ct).ConfigureAwait(false)
+            : null;
+        return ApplyMetadata(title, metadata);
     }
 
     public async Task<IReadOnlyList<VodTitle>> MoreInCategoryAsync(
@@ -129,7 +144,10 @@ public sealed class VodLibraryService(
                 continue;
             }
 
-            result.Add(ApplyMetadata(item, await _store.GetMetadataAsync(item.Key.Value, ct).ConfigureAwait(false)));
+            var metadata = UseMetadata
+                ? await _store.GetMetadataAsync(item.Key.Value, ct).ConfigureAwait(false)
+                : null;
+            result.Add(ApplyMetadata(item, metadata));
         }
 
         return result;
@@ -235,7 +253,7 @@ public sealed class VodLibraryService(
 
     public async Task RefreshMetadataAsync(VodTitle title, CancellationToken ct = default)
     {
-        if (_tmdb is null)
+        if (_tmdb is null || !UseMetadata)
         {
             return;
         }

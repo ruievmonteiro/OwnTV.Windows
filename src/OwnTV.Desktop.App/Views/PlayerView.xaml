@@ -538,7 +538,8 @@
                                                FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center"
                                                FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0106}" />
                                     <Slider x:Name="TimelineSlider" Grid.Column="1" Style="{StaticResource PlayerSeekBar}"
-                                            VerticalAlignment="Center" />
+                                            VerticalAlignment="Center"
+                                            PreviewMouseLeftButtonDown="OnTimelineSeekStart" />
                                     <TextBlock x:Name="DurationText" Grid.Column="2" Text="LIVE" Foreground="#B3FFFFFF"
                                                FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"
                                                FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0106}" />
@@ -786,6 +787,12 @@
                                         Style="{StaticResource BrandButton}" Click="OnRetry" />
                             </StackPanel>
                         </Grid>
+                    </Border>
+
+                    <Border x:Name="GestureFeedback" Visibility="Collapsed" IsHitTestVisible="False"
+                            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,72,0,0"
+                            Padding="16,8" CornerRadius="8" Background="#CC101418">
+                        <TextBlock x:Name="GestureText" Foreground="White" FontSize="18" FontWeight="SemiBold" />
                     </Border>
                 </Grid>
             </Grid>
