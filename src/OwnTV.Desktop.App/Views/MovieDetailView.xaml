@@ -4,6 +4,18 @@
              xmlns:local="clr-namespace:OwnTV.Desktop.App.Views"
              xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization">
     <UserControl.Resources>
+        <Style x:Key="VodToolButton" TargetType="{x:Type Button}">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="MinWidth" Value="30" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SoftTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontFamily" Value="/Resources/Fonts/#Plus Jakarta Sans,Segoe UI" />
+        </Style>
+
         <Style x:Key="DetailAction" TargetType="{x:Type Button}">
             <Setter Property="Height" Value="34" />
             <Setter Property="MinWidth" Value="92" />
