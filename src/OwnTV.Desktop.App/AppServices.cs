@@ -53,6 +53,7 @@ public sealed class AppServices : IAsyncDisposable
     private readonly GitHubReleaseSource _updateSource = new();
     private readonly UpdateDownloader _updateDownloader = new();
     private StalkerPortalSource? _stalkerPortal;
+    private CancellationTokenSource? _measurementCts;
     private readonly Dictionary<string, string> _stalkerMacs = new(StringComparer.Ordinal);
     private bool _syncStarted;
 
@@ -66,10 +67,29 @@ public sealed class AppServices : IAsyncDisposable
         T.SetCulture(Language.Culture);
         UiSettingsStore = new SqliteUiSettings(database);
         UiPreferences = UiSettingsStore.LoadAsync().GetAwaiter().GetResult();
+        PlaylistPreferencesStore = new SqlitePlaylistPreferences(database);
         WatchHistory = new SqliteWatchHistory(database);
         Channels = new SqliteChannelQuery(database);
         Categories = new SqliteCategoryQuery(database);
         Sources = new SqliteSourceRepository(database);
+        try
+        {
+            StalkerSources.RepairAsync(database, Sources, CancellationToken.None).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Falha ao reunificar fontes Stalker", ex);
+        }
+
+        try
+        {
+            M3uSources.RepairAsync(database, Sources, CancellationToken.None).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Falha ao reunificar fontes M3U", ex);
+        }
+
         Stats = new SqliteCatalogStats(database);
         PlaylistImporter = new M3uPlaylistImporter(database);
         Importer = PlaylistImporter;
@@ -91,13 +111,20 @@ public sealed class AppServices : IAsyncDisposable
         StalkerPortal = _stalkerPortal;
         StalkerImporter = new StalkerCatalogImporter(database, StalkerPortal);
         PlaybackResolver = CreatePlaybackResolver(epgSettings);
+        SourceConnectionTestStore = new SqliteSourceConnectionTestStore(database);
+        ConnectionTester = new SourceConnectionTester(
+            Channels,
+            () => PlaybackResolver,
+            EpgSettingsStore,
+            SourceConnectionTestStore,
+            _playlistClient);
 
         VodQuery = new SqliteVodQuery(database);
         VodWriter = new SqliteVodWriter(database);
         VodLibraryStore = new SqliteVodLibraryStore(database);
         VodDownloadStore = new SqliteVodDownloadStore(database);
         StalkerVod = new StalkerVodSource(StalkerEpgOptions.From(epgSettings));
-        StalkerVodImporter = new StalkerVodImporter(database, StalkerVod);
+        StalkerVodImporter = new StalkerVodImporter(database, StalkerVod, Sources);
         M3uVodImporter = new M3uVodImporter(database);
         TmdbVod = new TmdbVodClient(VodLibraryStore);
         VodLibrary = new VodLibraryService(VodQuery, VodLibraryStore, TmdbVod, StalkerVod, VodWriter);
@@ -166,6 +193,9 @@ public sealed class AppServices : IAsyncDisposable
     public LanguageSettings Language { get; private set; }
     public IUiSettingsStore UiSettingsStore { get; }
     public UiPreferences UiPreferences { get; private set; }
+    public IPlaylistPreferencesStore PlaylistPreferencesStore { get; }
+    public ISourceConnectionTestStore SourceConnectionTestStore { get; }
+    public SourceConnectionTester ConnectionTester { get; }
     public IWatchHistoryStore WatchHistory { get; }
     public IOverlaySettingsStore OverlaySettingsStore { get; }
     public OverlayPreferences OverlaySettings { get; private set; }
@@ -362,6 +392,49 @@ public sealed class AppServices : IAsyncDisposable
         }
     }
 
+    /// <summary>One-shot refresh at startup for playlists chosen to refresh then or whose interval elapsed.</summary>
+    public async Task RefreshDuePlaylistsAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var preferences = await PlaylistPreferencesStore.LoadAsync(ct).ConfigureAwait(false);
+            var sources = await Sources.ListAsync(ct).ConfigureAwait(false);
+            foreach (var source in sources)
+            {
+                if (ct.IsCancellationRequested)
+                {
+                    break;
+                }
+
+                var refresh = preferences.RefreshFor(source.Id);
+                if (refresh.Mode == PlaylistRefreshMode.Off)
+                {
+                    continue;
+                }
+
+                if (refresh.Mode != PlaylistRefreshMode.Startup &&
+                    refresh.Threshold is { } threshold &&
+                    DateTimeOffset.UtcNow - source.UpdatedAtUtc < threshold)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    await ResyncSourceAsync(source.Id, ct).ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Log($"Falha no refresh inicial da lista '{source.Name}'", ex);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Falha no refresh inicial das listas", ex);
+        }
+    }
+
     public async Task<EpgRefreshResult> RefreshEpgAsync(
         long sourceId,
         DateTimeOffset fromUtc,
@@ -519,7 +592,7 @@ public sealed class AppServices : IAsyncDisposable
         StalkerVod?.Dispose();
         var nextVod = new StalkerVodSource(StalkerEpgOptions.From(settings));
         StalkerVod = nextVod;
-        StalkerVodImporter = new StalkerVodImporter(Database, nextVod);
+        StalkerVodImporter = new StalkerVodImporter(Database, nextVod, Sources);
         VodPlaybackResolver = new VodPlaybackUrlResolver(nextVod, nextVod.PortalUrl);
         VodLibrary.SetStalkerSource(nextVod);
         previous?.Dispose();
@@ -566,11 +639,102 @@ public sealed class AppServices : IAsyncDisposable
         CatalogChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    public string? GetStalkerMac(string? portalUrl) =>
+        string.IsNullOrWhiteSpace(portalUrl)
+            ? null
+            : _stalkerMacs.GetValueOrDefault(PortalKey(portalUrl));
+
+    /// <summary>
+    /// Saves an edited playlist. Returns whether the provider details changed enough to need a
+    /// fresh fetch, following the mobile core's SourceEditor.needsResync rule.
+    /// </summary>
+    public async Task<bool> UpdatePlaylistSourceAsync(
+        long sourceId,
+        string name,
+        string? url,
+        string? importOrigin,
+        string? mac,
+        CancellationToken ct = default)
+    {
+        var existing = await Sources.GetAsync(sourceId, ct).ConfigureAwait(false)
+            ?? throw new InvalidOperationException(T.Get("Error.SourceMissing"));
+
+        var newUrl = string.IsNullOrWhiteSpace(url) ? null : url.Trim();
+        var newMac = string.IsNullOrWhiteSpace(mac) ? null : mac.Trim();
+        var isStalker = string.Equals(existing.Kind, "stalker", StringComparison.OrdinalIgnoreCase);
+        var oldMac = existing.Url is null ? null : _stalkerMacs.GetValueOrDefault(PortalKey(existing.Url));
+        var macChanged = isStalker && newMac is not null &&
+                         !string.Equals(newMac, oldMac, StringComparison.Ordinal);
+        var urlChanged = !string.Equals(existing.Url, newUrl, StringComparison.Ordinal);
+        var originChanged = !string.Equals(existing.ImportOrigin, importOrigin, StringComparison.Ordinal);
+
+        await Sources.UpdateSourceAsync(sourceId, name, newUrl, importOrigin, ct).ConfigureAwait(false);
+        if (isStalker && newMac is not null)
+        {
+            if (newUrl is not null)
+            {
+                await EpgSettingsStore.SaveStalkerMacAsync(newUrl, newMac, ct).ConfigureAwait(false);
+                _stalkerMacs[PortalKey(newUrl)] = newMac;
+            }
+
+            if (oldMac is not null && newUrl is not null &&
+                !string.Equals(PortalKey(existing.Url!), PortalKey(newUrl), StringComparison.Ordinal))
+            {
+                _stalkerMacs.Remove(PortalKey(existing.Url!));
+            }
+        }
+
+        CatalogChanged?.Invoke(this, EventArgs.Empty);
+        return urlChanged || originChanged || macChanged || existing.UpdatedAtUtc == default;
+    }
+
+    /// <summary>Adds a new M3U playlist from a local file or an http(s) address.</summary>
+    public async Task<M3uLibraryImportResult> ImportPlaylistAsync(
+        string sourceName,
+        string origin,
+        IProgress<PlaylistImportProgress>? progress = null,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(origin);
+
+        M3uLibraryImportResult result;
+        if (File.Exists(origin))
+        {
+            result = await PlaylistImporter.ImportAllAsync(
+                new PlaylistImportRequest(sourceName, FilePath: origin),
+                progress,
+                ct).ConfigureAwait(false);
+        }
+        else if (Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
+                 uri.Scheme is "http" or "https")
+        {
+            using var response = await _playlistClient.GetAsync(uri, ct).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            await using var content = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            result = await PlaylistImporter.ImportAllAsync(
+                new PlaylistImportRequest(sourceName, uri.AbsoluteUri, "m3u", Content: content),
+                progress,
+                ct).ConfigureAwait(false);
+        }
+        else
+        {
+            throw new InvalidOperationException(T.Get("Error.NoOrigin"));
+        }
+
+        CatalogChanged?.Invoke(this, EventArgs.Empty);
+        return result;
+    }
+
     /// <summary>Re-imports one provider (M3U file/URL or Stalker portal) in place.</summary>
-    public async Task<PlaylistImportResult> ResyncSourceAsync(long sourceId, CancellationToken ct = default)
+    public async Task<SourceResyncResult> ResyncSourceAsync(
+        long sourceId,
+        CancellationToken ct = default,
+        bool removeMissing = false)
     {
         var source = await Sources.GetAsync(sourceId, ct).ConfigureAwait(false)
             ?? throw new InvalidOperationException(T.Get("Error.SourceMissing"));
+        var cleanup = await PlaylistPreferencesStore.GetNameCleanupAsync(sourceId, ct).ConfigureAwait(false);
 
         if (string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase))
         {
@@ -582,11 +746,16 @@ public sealed class AppServices : IAsyncDisposable
 
             using var portal = new StalkerPortalSource(options);
             var channels = await new StalkerCatalogImporter(Database, portal)
-                .ImportAsync(new StalkerImportRequest(source.Name), ct)
+                .ImportAsync(new StalkerImportRequest(
+                    source.Name,
+                    ReplaceExisting: removeMissing,
+                    NameCleanup: cleanup), ct)
                 .ConfigureAwait(false);
-            await ImportStalkerVodForSourceAsync(source.Name, options, ct).ConfigureAwait(false);
+            var vod = await ImportStalkerVodForSourceAsync(
+                    source.Name, options, ct, prune: removeMissing)
+                .ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
-            return channels;
+            return new SourceResyncResult(channels, vod);
         }
 
         if (!string.Equals(source.Kind, "m3u", StringComparison.OrdinalIgnoreCase))
@@ -608,10 +777,12 @@ public sealed class AppServices : IAsyncDisposable
                     source.Url,
                     source.Kind,
                     FilePath: origin,
-                    ReplaceExistingChannels: true),
+                    ReplaceExistingChannels: removeMissing,
+                    NameCleanup: cleanup,
+                    PruneMissingVod: removeMissing),
                 ct: ct).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
-            return result.Channels;
+            return new SourceResyncResult(result.Channels, result.Vod);
         }
 
         if (Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
@@ -626,10 +797,12 @@ public sealed class AppServices : IAsyncDisposable
                     source.Url,
                     source.Kind,
                     Content: content,
-                    ReplaceExistingChannels: true),
+                    ReplaceExistingChannels: removeMissing,
+                    NameCleanup: cleanup,
+                    PruneMissingVod: removeMissing),
                 ct: ct).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
-            return result.Channels;
+            return new SourceResyncResult(result.Channels, result.Vod);
         }
 
         throw new InvalidOperationException(T.Get("Error.OriginUnavailable"));
@@ -643,9 +816,68 @@ public sealed class AppServices : IAsyncDisposable
     public async Task DeleteSourceAsync(long sourceId, CancellationToken ct = default)
     {
         await new CatalogWriter(Database).DeleteSourceAsync(sourceId, ct).ConfigureAwait(false);
+        await PlaylistPreferencesStore.RemoveSourceAsync(sourceId, ct).ConfigureAwait(false);
+        await SourceConnectionTestStore.RemoveSourceAsync(sourceId, ct).ConfigureAwait(false);
         CatalogChanged?.Invoke(this, EventArgs.Empty);
         EpgChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    public async Task<SourceTestResult> TestSourceAsync(long sourceId, CancellationToken ct = default)
+    {
+        var source = await Sources.GetAsync(sourceId, ct).ConfigureAwait(false)
+                     ?? throw new InvalidOperationException($"Source {sourceId} no longer exists.");
+        return await ConnectionTester.TestAsync(source, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Opens sample streams to learn the provider's connection ceiling.</summary>
+    public async Task<ConnectionLimitInfo> MeasureSourceAsync(
+        long sourceId,
+        IProgress<ProbeProgress>? progress = null,
+        CancellationToken ct = default)
+    {
+        var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetime.Token);
+        var previous = Interlocked.Exchange(ref _measurementCts, linked);
+        previous?.Dispose();
+        try
+        {
+            var source = await Sources.GetAsync(sourceId, linked.Token).ConfigureAwait(false)
+                         ?? throw new InvalidOperationException($"Source {sourceId} no longer exists.");
+            return await ConnectionTester.MeasureAsync(source, progress, linked.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (ReferenceEquals(_measurementCts, linked))
+            {
+                _measurementCts = null;
+            }
+
+            linked.Dispose();
+        }
+    }
+
+    /// <summary>Abandons a running measurement; partial results are discarded.</summary>
+    public void CancelMeasurement()
+    {
+        try
+        {
+            _measurementCts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // The measurement finished between the click and the cancel.
+        }
+    }
+
+    public Task<ConnectionLimitInfo> GetConnectionLimitAsync(
+        long sourceId,
+        CancellationToken ct = default) =>
+        SourceConnectionTestStore.LoadAsync(sourceId, ct);
+
+    public Task<ConnectionLimitInfo> SetIgnoreConnectionLimitAsync(
+        long sourceId,
+        bool ignore,
+        CancellationToken ct = default) =>
+        ConnectionTester.SetIgnoreAsync(sourceId, ignore, ct);
 
     public async Task<PlaylistImportResult> ImportStalkerChannelsAsync(
         string sourceName,
@@ -680,14 +912,16 @@ public sealed class AppServices : IAsyncDisposable
         return new StalkerLibraryImportResult(channels, vod);
     }
 
-    private async Task ImportStalkerVodForSourceAsync(
+    private async Task<VodImportResult> ImportStalkerVodForSourceAsync(
         string sourceName,
         StalkerEpgOptions options,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool prune = true)
     {
         using var vodSource = new StalkerVodSource(options);
-        await new StalkerVodImporter(Database, vodSource, Sources)
-            .ImportAsync(new VodImportRequest(sourceName, VodKind.Movie, true), ct)
+        return await new StalkerVodImporter(Database, vodSource, Sources)
+            .ImportAsync(new VodImportRequest(
+                sourceName, VodKind.Movie, true, PruneMissing: prune), ct)
             .ConfigureAwait(false);
     }
 
@@ -836,6 +1070,7 @@ public sealed class AppServices : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        CancelMeasurement();
         await _lifetime.CancelAsync().ConfigureAwait(false);
         await Sync.StopBackgroundAsync().ConfigureAwait(false);
         await Discovery.DisposeAsync().ConfigureAwait(false);

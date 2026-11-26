@@ -39,6 +39,33 @@ public sealed class SqliteSourceRepository(StorageDatabase database) : ISourceRe
         return await reader.ReadAsync(ct).ConfigureAwait(false) ? Read(reader) : null;
     }
 
+    public async Task UpdateSourceAsync(
+        long id,
+        string name,
+        string? url,
+        string? importOrigin,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        await ExecuteAsync(
+            """
+            UPDATE sources
+               SET name = $name,
+                   url = $url,
+                   import_origin = $origin
+             WHERE id = $id;
+            """,
+            command =>
+            {
+                command.Parameters.AddWithValue("$id", id);
+                command.Parameters.AddWithValue("$name", name.Trim());
+                command.Parameters.AddWithValue("$url", string.IsNullOrWhiteSpace(url) ? DBNull.Value : (object)url.Trim());
+                command.Parameters.AddWithValue("$origin",
+                    string.IsNullOrWhiteSpace(importOrigin) ? DBNull.Value : (object)importOrigin.Trim());
+            },
+            ct).ConfigureAwait(false);
+    }
+
     public async Task SaveEpgConfigAsync(
         long id,
         bool enabled,

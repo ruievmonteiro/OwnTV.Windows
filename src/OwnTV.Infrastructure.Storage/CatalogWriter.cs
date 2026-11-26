@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using OwnTV.Core.Domain;
 
 namespace OwnTV.Infrastructure.Storage;
 
@@ -39,7 +40,8 @@ public sealed class CatalogWriter(StorageDatabase database)
     public async Task<CatalogImportSession> BeginImportAsync(
         long sourceId,
         bool replaceExistingChannels,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        ChannelNameCleanupSettings? cleanup = null)
     {
         var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         try
@@ -66,7 +68,8 @@ public sealed class CatalogWriter(StorageDatabase database)
                 connection,
                 transaction,
                 sourceId,
-                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                cleanup);
         }
         catch
         {

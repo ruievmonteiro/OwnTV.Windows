@@ -46,6 +46,7 @@ public sealed class StalkerVodSource : IStalkerVodSource
     public async Task<VodCatalogBatch> ListAllAsync(CancellationToken ct = default)
     {
         var titles = new ConcurrentBag<VodTitle>();
+        var warnings = new ConcurrentBag<string>();
         var seen = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
         using var pageGate = new SemaphoreSlim(MaxPageConcurrency);
         var pending = new List<(string CategoryId, string CategoryName, VodKind Kind, int Page)>();
@@ -62,9 +63,10 @@ public sealed class StalkerVodSource : IStalkerVodSource
                     .Where(c => !string.IsNullOrWhiteSpace(c.Id) && c.Id != "*")
                     .ToArray();
             }
-            catch (Exception) when (!ct.IsCancellationRequested)
+            catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 // A portal with no series section (or a transient failure) must not lose films.
+                warnings.Add($"Could not read {(series ? "series" : "movie")} categories: {ex.Message}");
             }
 
             if (categories.Count == 0)
@@ -83,8 +85,9 @@ public sealed class StalkerVodSource : IStalkerVodSource
                         .GetStringAsync(StalkerUris.BuildVodListUri(PortalUrl, series, categoryId, 1), ct)
                         .ConfigureAwait(false);
                 }
-                catch (Exception) when (!ct.IsCancellationRequested)
+                catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
+                    warnings.Add($"Could not read {kind} category '{categoryName}': {ex.Message}");
                     continue;
                 }
 
@@ -124,8 +127,9 @@ public sealed class StalkerVodSource : IStalkerVodSource
                 pageTitles = StalkerVodParser.ParsePage(
                     body, request.Kind, request.CategoryName, 0, PortalUrl, PortalUrl).Titles;
             }
-            catch (Exception) when (!ct.IsCancellationRequested)
+            catch (Exception ex) when (!ct.IsCancellationRequested)
             {
+                warnings.Add($"Could not read page {request.Page} of '{request.CategoryName}': {ex.Message}");
                 return;
             }
             finally
@@ -138,9 +142,15 @@ public sealed class StalkerVodSource : IStalkerVodSource
 
         await Task.WhenAll(pending.Select(FetchPageAsync)).ConfigureAwait(false);
 
+        if (titles.IsEmpty && warnings.IsEmpty)
+        {
+            warnings.Add("The portal returned no movie or series titles.");
+        }
+
         return new VodCatalogBatch(
             titles.OrderBy(t => t.Kind).ThenBy(t => t.CategoryName).ThenBy(t => t.Name).ToArray(),
-            []);
+            [],
+            warnings.OrderBy(warning => warning, StringComparer.Ordinal).ToArray());
     }
 
     public async Task<string> ResolveStreamUrlAsync(string cmd, CancellationToken ct = default)

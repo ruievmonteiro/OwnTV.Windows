@@ -17,6 +17,9 @@ public sealed record GuideWindow(
 
 public sealed record CatalogCounts(int Sources, int Categories, int Channels);
 
+/// <summary>How much catalog content one playlist has, used by the playlists list.</summary>
+public sealed record SourceCounts(long SourceId, int Channels, int Movies, int Series);
+
 /// <summary>
 /// A channel row of the programme guide. <paramref name="EpgKey"/> is the EPG identity
 /// stored in the catalog (the part of <c>native_id</c> before the separating '#').
@@ -80,4 +83,7 @@ public interface ICategoryQuery
 public interface ICatalogStats
 {
     Task<CatalogCounts> GetCountsAsync(CancellationToken ct);
+
+    /// <summary>Counts visible to the library view: category regex, hidden items and locked categories apply.</summary>
+    Task<IReadOnlyList<SourceCounts>> GetSourceCountsAsync(CancellationToken ct, long profileId = 1);
 }

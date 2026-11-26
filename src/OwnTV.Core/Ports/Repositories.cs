@@ -14,6 +14,14 @@ public interface ISourceRepository
     Task<IReadOnlyList<Source>> ListAsync(CancellationToken ct);
     Task<Source?> GetAsync(long id, CancellationToken ct);
 
+    /// <summary>Renames a playlist or points it at a different origin.</summary>
+    Task UpdateSourceAsync(
+        long id,
+        string name,
+        string? url,
+        string? importOrigin,
+        CancellationToken ct = default);
+
     Task SaveEpgConfigAsync(
         long id,
         bool enabled,

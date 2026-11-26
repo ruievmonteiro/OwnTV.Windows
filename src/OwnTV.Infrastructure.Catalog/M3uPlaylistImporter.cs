@@ -13,6 +13,8 @@ namespace OwnTV.Infrastructure.Catalog;
 /// </summary>
 public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImporter
 {
+    public const string Kind = "m3u";
+
     private const int ProgressInterval = 250;
 
     private readonly StorageDatabase _database = database;
@@ -48,7 +50,7 @@ public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImp
         try
         {
             using var session = await writer
-                .BeginImportAsync(source.Id, request.ReplaceExistingChannels, ct)
+                .BeginImportAsync(source.Id, request.ReplaceExistingChannels, ct, request.NameCleanup)
                 .ConfigureAwait(false);
 
             var parsed = 0;
@@ -129,7 +131,7 @@ public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImp
         try
         {
             using var session = await writer
-                .BeginImportAsync(source.Id, request.ReplaceExistingChannels, ct)
+                .BeginImportAsync(source.Id, request.ReplaceExistingChannels, ct, request.NameCleanup)
                 .ConfigureAwait(false);
 
             var parsed = 0;
@@ -182,23 +184,16 @@ public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImp
                 return new M3uLibraryImportResult(channels, new VodImportResult(0, 0, 0));
             }
 
-            var vodSource = await writer
-                .EnsureSourceAsync(
-                    new CatalogSourceDescriptor(
-                        request.SourceName,
-                        "vod-m3u",
-                        request.SourceUrl ?? request.FilePath,
-                        request.FilePath ?? request.SourceUrl),
-                    ct)
-                .ConfigureAwait(false);
-            var collection = M3uVodCollector.Collect(vodEntries, vodSource.Id, request.SourceName);
+            // One playlist is one source: channels, films and series share its id, as upstream does.
+            var collection = M3uVodCollector.Collect(vodEntries, source.Id, request.SourceName);
             var vod = await new SqliteVodWriter(_database)
                 .UpsertSourceAsync(
-                    vodSource.Id,
+                    source.Id,
                     request.SourceName,
                     collection.Titles,
                     collection.Episodes,
-                    ct)
+                    ct,
+                    prune: request.PruneMissingVod)
                 .ConfigureAwait(false);
 
             return new M3uLibraryImportResult(channels, vod);

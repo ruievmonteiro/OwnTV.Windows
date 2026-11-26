@@ -32,7 +32,8 @@ public sealed class M3uVodImporter(StorageDatabase database) : IVodImporter
 
             var catalogSource = await new CatalogWriter(_database)
                 .EnsureSourceAsync(
-                    new CatalogSourceDescriptor(request.SourceName, "vod-m3u", request.FilePath),
+                    new CatalogSourceDescriptor(
+                        request.SourceName, M3uPlaylistImporter.Kind, request.FilePath, request.FilePath),
                     ct)
                 .ConfigureAwait(false);
 
@@ -57,7 +58,8 @@ public sealed class M3uVodImporter(StorageDatabase database) : IVodImporter
                     request.SourceName,
                     collection.Titles,
                     collection.Episodes,
-                    ct).ConfigureAwait(false)
+                    ct,
+                    prune: request.PruneMissing).ConfigureAwait(false)
                 : new VodImportResult(collection.Titles.Count, collection.Episodes.Count,
                     collection.Titles.Select(t => t.CategoryName).Distinct(StringComparer.Ordinal).Count());
         }

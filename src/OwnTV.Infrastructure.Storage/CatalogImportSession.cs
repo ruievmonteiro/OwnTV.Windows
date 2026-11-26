@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using OwnTV.Core.Domain;
 
 namespace OwnTV.Infrastructure.Storage;
 
@@ -16,6 +17,7 @@ public sealed class CatalogImportSession : IDisposable
     private readonly Dictionary<string, long> _categoryIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> _seenChannelIds = new(StringComparer.Ordinal);
     private readonly long _versionMs;
+    private readonly ChannelNameCleanupSettings? _cleanup;
 
     private int _written;
     private bool _completed;
@@ -24,8 +26,10 @@ public sealed class CatalogImportSession : IDisposable
         SqliteConnection connection,
         SqliteTransaction transaction,
         long sourceId,
-        long versionMs)
+        long versionMs,
+        ChannelNameCleanupSettings? cleanup = null)
     {
+        _cleanup = cleanup;
         _connection = connection;
         _transaction = transaction;
         _versionMs = versionMs;
@@ -92,11 +96,13 @@ public sealed class CatalogImportSession : IDisposable
 
         var categoryId = ResolveCategory(draft.CategoryName);
 
+        // The native id was built from the provider's raw name and must stay stable.
+        var name = ChannelNameCleanup.Clean(draft.Name, _cleanup);
         var parameters = _insertChannel.Parameters;
         parameters["$native"].Value = draft.NativeId;
-        parameters["$name"].Value = draft.Name;
-        parameters["$search"].Value = CatalogText.Fold(draft.Name);
-        parameters["$sort"].Value = draft.SortKey ?? CatalogText.Fold(draft.Name);
+        parameters["$name"].Value = name;
+        parameters["$search"].Value = CatalogText.Fold(name);
+        parameters["$sort"].Value = draft.SortKey ?? CatalogText.Fold(name);
         parameters["$category"].Value = categoryId;
         parameters["$url"].Value = draft.StreamUrl;
         parameters["$logo"].Value = (object?)draft.LogoUrl ?? DBNull.Value;

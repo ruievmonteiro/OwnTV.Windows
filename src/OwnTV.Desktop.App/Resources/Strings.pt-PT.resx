@@ -166,26 +166,118 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Settings.Sources.ResyncConfirm" xml:space="preserve"><value>Vais substituir os canais da fonte &apos;{0}&apos; pelos dados atuais do provider. Continuar?</value></data>
   <data name="Settings.Sources.ResyncTitle" xml:space="preserve"><value>Re-sincronizar fonte</value></data>
   <data name="Settings.Sources.Resyncing" xml:space="preserve"><value>A re-sincronizar &apos;{0}&apos;…</value></data>
-  <data name="Settings.Sources.ResyncDone" xml:space="preserve"><value>Fonte atualizada: {0} canais, {1} categorias.</value></data>
+  <data name="Settings.Sources.ResyncDone" xml:space="preserve"><value>Fonte atualizada: {0} canais, {1} categorias · {2} filmes, {3} séries.</value></data>
+  <data name="Settings.Sources.ResyncWarnings" xml:space="preserve"><value>Avisos: {0}</value></data>
   <data name="Settings.Sources.ResyncFailed" xml:space="preserve"><value>Falha ao re-sincronizar fonte</value></data>
+  <data name="Settings.Sources.ResyncCancelling" xml:space="preserve"><value>A cancelar a re-sincronização de &apos;{0}&apos;…</value></data>
+  <data name="Settings.Sources.ResyncCancelled" xml:space="preserve"><value>Re-sincronização de &apos;{0}&apos; cancelada.</value></data>
   <data name="Settings.Playlists.Add" xml:space="preserve"><value>Adicionar fonte</value></data>
-  <data name="Settings.Playlists.AddHint" xml:space="preserve"><value>Indisponível nesta versão</value></data>
+  <data name="Settings.Playlists.AddHint" xml:space="preserve"><value>Adiciona uma lista M3U ou um portal Stalker</value></data>
+  <data name="Settings.Playlists.Add.Title" xml:space="preserve"><value>Adicionar fonte</value></data>
+  <data name="Settings.Playlists.Add.Description" xml:space="preserve"><value>Escolhe o tipo, preenche os dados e inicia a importação.</value></data>
+  <data name="Settings.Playlists.Add.Kind.Stalker" xml:space="preserve"><value>Portal Stalker</value></data>
+  <data name="Settings.Playlists.Add.Name" xml:space="preserve"><value>Nome (opcional):</value></data>
+  <data name="Settings.Playlists.Add.Url" xml:space="preserve"><value>Endereço da lista ou ficheiro local:</value></data>
+  <data name="Settings.Playlists.Add.PickFile" xml:space="preserve"><value>Escolher ficheiro M3U…</value></data>
+  <data name="Settings.Playlists.Add.Portal" xml:space="preserve"><value>Endereço do portal:</value></data>
+  <data name="Settings.Playlists.Add.Mac" xml:space="preserve"><value>MAC:</value></data>
+  <data name="Settings.Playlists.Add.Start" xml:space="preserve"><value>Iniciar importação</value></data>
+  <data name="Settings.Playlists.Add.DefaultM3u" xml:space="preserve"><value>M3U</value></data>
+  <data name="Settings.Playlists.Add.DefaultStalker" xml:space="preserve"><value>Stalker</value></data>
+  <data name="Settings.Playlists.Add.DefaultXtream" xml:space="preserve"><value>Xtream</value></data>
+  <data name="Settings.Playlists.Add.Server" xml:space="preserve"><value>Endereço do servidor:</value></data>
+  <data name="Settings.Playlists.Add.Username" xml:space="preserve"><value>Utilizador:</value></data>
+  <data name="Settings.Playlists.Add.Password" xml:space="preserve"><value>Palavra-passe:</value></data>
+  <data name="Settings.Playlists.Add.XtreamUnavailable" xml:space="preserve"><value>A importação Xtream ainda não está disponível nesta versão.</value></data>
+  <data name="Settings.Playlists.Add.OriginRequired" xml:space="preserve"><value>Indica o endereço da lista ou escolhe um ficheiro M3U.</value></data>
+  <data name="Settings.Playlists.Add.PortalRequired" xml:space="preserve"><value>Indica um endereço de portal válido.</value></data>
+  <data name="Settings.Playlists.Add.MacInvalid" xml:space="preserve"><value>O MAC deve ter seis pares hexadecimais separados por ':'.</value></data>
+  <data name="Settings.Playlists.Add.Importing" xml:space="preserve"><value>A importar '{0}'…</value></data>
+  <data name="Settings.Playlists.Add.Imported" xml:space="preserve"><value>Fonte adicionada: {0} canais, {1} categorias · {2} filmes, {3} séries.</value></data>
+  <data name="Settings.Playlists.Add.Failed" xml:space="preserve"><value>Falha ao adicionar fonte</value></data>
+  <data name="Settings.AddSource.Title" xml:space="preserve"><value>Adicionar fonte</value></data>
+  <data name="Settings.AddSource.Description" xml:space="preserve"><value>Como queres adicionar a fonte?</value></data>
+  <data name="Settings.AddSource.Remote" xml:space="preserve"><value>Do telemóvel</value></data>
+  <data name="Settings.AddSource.RemoteHint" xml:space="preserve"><value>Indisponível nesta versão</value></data>
+  <data name="Settings.AddSource.TypeHere" xml:space="preserve"><value>Escrever aqui</value></data>
+  <data name="Settings.AddSource.TypeHint" xml:space="preserve"><value>Xtream · M3U · Stalker</value></data>
+  <data name="Settings.AddSource.Import" xml:space="preserve"><value>Importar</value></data>
+  <data name="Settings.AddSource.ImportHint" xml:space="preserve"><value>Usa Backup no menu principal</value></data>
+  <data name="Settings.AddSource.Existing" xml:space="preserve"><value>Existente</value></data>
+  <data name="Settings.AddSource.ExistingHint" xml:space="preserve"><value>Indisponível nesta versão</value></data>
   <data name="Settings.Playlists.Count" xml:space="preserve"><value>{0} listas</value></data>
+  <data name="Settings.Playlists.Counts.Channels" xml:space="preserve"><value>{0} canais</value></data>
+  <data name="Settings.Playlists.Counts.Movies" xml:space="preserve"><value>{0} filmes</value></data>
+  <data name="Settings.Playlists.Counts.Series" xml:space="preserve"><value>{0} séries</value></data>
+  <data name="Settings.Playlists.Syncing" xml:space="preserve"><value>A sincronizar…</value></data>
   <data name="Settings.Playlists.Synced" xml:space="preserve"><value>Sincronizado em {0:dd/MM/yyyy HH:mm}</value></data>
   <data name="Settings.Playlists.Ok" xml:space="preserve"><value>OK</value></data>
+  <data name="Settings.Playlists.DefaultStatus" xml:space="preserve"><value>Predefinida</value></data>
   <data name="Settings.Playlists.Type.M3u" xml:space="preserve"><value>M3U</value></data>
   <data name="Settings.Playlists.Type.Stalker" xml:space="preserve"><value>Stalker</value></data>
   <data name="Settings.Playlists.Type.Xtream" xml:space="preserve"><value>Xtream</value></data>
   <data name="Settings.Playlists.MenuEyebrow" xml:space="preserve"><value>Listas de reprodução</value></data>
   <data name="Settings.Playlists.ResyncNow" xml:space="preserve"><value>Re-sincronizar agora</value></data>
   <data name="Settings.Playlists.ResyncRemove" xml:space="preserve"><value>Re-sincronizar e remover ausentes</value></data>
+  <data name="Settings.Playlists.ResyncRemoveTitle" xml:space="preserve"><value>Re-sincronização completa</value></data>
+  <data name="Settings.Playlists.ResyncRemoveConfirm" xml:space="preserve"><value>Vais voltar a importar &apos;{0}&apos; e remover os canais e títulos que o fornecedor já não lista. Os favoritos, o histórico e a posição de reprodução dos restantes são mantidos. Continuar?</value></data>
+  <data name="Settings.Playlists.Edit.Title" xml:space="preserve"><value>Editar &quot;{0}&quot;</value></data>
+  <data name="Settings.Playlists.Edit.Description" xml:space="preserve"><value>Palavras em branco mantêm o valor atual. Guardar volta a importar a lista se o endereço ou a conta mudarem.</value></data>
+  <data name="Settings.Playlists.Edit.Name" xml:space="preserve"><value>Nome:</value></data>
+  <data name="Settings.Playlists.Edit.Url" xml:space="preserve"><value>Endereço da lista:</value></data>
+  <data name="Settings.Playlists.Edit.Portal" xml:space="preserve"><value>Endereço do portal:</value></data>
+  <data name="Settings.Playlists.Edit.Mac" xml:space="preserve"><value>MAC:</value></data>
+  <data name="Settings.Playlists.Edit.Origin" xml:space="preserve"><value>Origem atual: {0}</value></data>
   <data name="Settings.Playlists.Edit" xml:space="preserve"><value>Editar</value></data>
   <data name="Settings.Playlists.CleanNames" xml:space="preserve"><value>Limpar nomes dos canais</value></data>
+  <data name="Settings.Playlists.CleanNames.Title" xml:space="preserve"><value>Nomes dos canais em "{0}"</value></data>
+  <data name="Settings.Playlists.CleanNames.Description" xml:space="preserve"><value>Nomes mais curtos em todos os ecrãs. O guia continua a corresponder os canais pelo identificador do fornecedor. Guardar atualiza a lista.</value></data>
+  <data name="Settings.Playlists.CleanNames.Example" xml:space="preserve"><value>Remove o prefixo do país e a qualidade no fim: "UK| News One HD" passa a ser "News One".</value></data>
+  <data name="Settings.Playlists.CleanNames.Custom" xml:space="preserve"><value>Também remover (palavras separadas por ; , ex.: VIP; Backup):</value></data>
+  <data name="Settings.Playlists.CleanNames.On" xml:space="preserve"><value>Ativada</value></data>
+  <data name="Settings.Playlists.CleanNames.Off" xml:space="preserve"><value>Desativada</value></data>
   <data name="Settings.Playlists.Info" xml:space="preserve"><value>Informações</value></data>
+  <data name="Settings.SourceTest.Title" xml:space="preserve"><value>Teste da fonte</value></data>
+  <data name="Settings.SourceTest.Testing" xml:space="preserve"><value>A testar…</value></data>
+  <data name="Settings.SourceTest.Measuring" xml:space="preserve"><value>A verificar fluxos… ({0} de {1})</value></data>
+  <data name="Settings.SourceTest.Ok" xml:space="preserve"><value>Ligação correta</value></data>
+  <data name="Settings.SourceTest.AuthFailed" xml:space="preserve"><value>O provedor recusou estes dados</value></data>
+  <data name="Settings.SourceTest.AuthFailedDetail" xml:space="preserve"><value>Verifica o utilizador, a palavra-passe ou o endereço MAC.</value></data>
+  <data name="Settings.SourceTest.Expired" xml:space="preserve"><value>A subscrição expirou.</value></data>
+  <data name="Settings.SourceTest.Unreachable" xml:space="preserve"><value>Não foi possível contactar o servidor.</value></data>
+  <data name="Settings.SourceTest.UnreachableDetail" xml:space="preserve"><value>Verifica o endereço e a ligação à internet.</value></data>
+  <data name="Settings.SourceTest.Unsupported" xml:space="preserve"><value>Teste indisponível para este tipo de fonte.</value></data>
+  <data name="Settings.SourceTest.Status" xml:space="preserve"><value>Estado: {0}</value></data>
+  <data name="Settings.SourceTest.Trial" xml:space="preserve"><value>Conta de teste</value></data>
+  <data name="Settings.SourceTest.ExpiryText" xml:space="preserve"><value>Expira em: {0}</value></data>
+  <data name="Settings.SourceTest.ExpiryDate" xml:space="preserve"><value>Expira em: {0:d}</value></data>
+  <data name="Settings.SourceTest.NoExpiry" xml:space="preserve"><value>Sem data de expiração indicada</value></data>
+  <data name="Settings.SourceTest.ConnectionsUsed" xml:space="preserve"><value>Ligações: {0} de {1} em uso</value></data>
+  <data name="Settings.SourceTest.ConnectionsMax" xml:space="preserve"><value>Ligações: até {0} em simultâneo</value></data>
+  <data name="Settings.SourceTest.ConnectionsStored" xml:space="preserve"><value>Ligações: até {0} (medido)</value></data>
+  <data name="Settings.SourceTest.ConnectionsUnknown" xml:space="preserve"><value>Não foi possível determinar o limite de ligações deste provedor.</value></data>
+  <data name="Settings.SourceTest.Retest" xml:space="preserve"><value>Testar novamente</value></data>
+  <data name="Settings.SourceTest.RetestTitle" xml:space="preserve"><value>Testar esta lista?</value></data>
+  <data name="Settings.SourceTest.RetestWarning" xml:space="preserve"><value>Muitos provedores não indicam quantos canais podes ver ao mesmo tempo, por isso o OwnTV abre alguns e vê quais continuam. O que estiver a reproduzir vai parar e o processo pode demorar até dois minutos.</value></data>
+  <data name="Settings.SourceTest.Skip" xml:space="preserve"><value>Saltar</value></data>
+  <data name="Settings.SourceTest.Done" xml:space="preserve"><value>Concluído</value></data>
+  <data name="Settings.SourceTest.IgnoreLimit" xml:space="preserve"><value>Ignorar limite de ligações</value></data>
+  <data name="Settings.SourceTest.On" xml:space="preserve"><value>Ligado</value></data>
+  <data name="Settings.SourceTest.Off" xml:space="preserve"><value>Desligado</value></data>
+  <data name="Settings.SourceTest.Cancelled" xml:space="preserve"><value>Teste cancelado.</value></data>
+  <data name="Settings.SourceTest.Failed" xml:space="preserve"><value>Falha ao testar a fonte</value></data>
   <data name="Settings.Playlists.AutoRefresh" xml:space="preserve"><value>Atualização automática</value></data>
-  <data name="Settings.Playlists.AutoRefreshValue" xml:space="preserve"><value>Manual</value></data>
+  <data name="Settings.Playlists.Refresh.Off" xml:space="preserve"><value>Desativada</value></data>
+  <data name="Settings.Playlists.Refresh.Startup" xml:space="preserve"><value>Ao iniciar</value></data>
+  <data name="Settings.Playlists.Refresh.Hours6" xml:space="preserve"><value>A cada 6 horas</value></data>
+  <data name="Settings.Playlists.Refresh.Hours12" xml:space="preserve"><value>A cada 12 horas</value></data>
+  <data name="Settings.Playlists.Refresh.DaysValue" xml:space="preserve"><value>Cada {0} dia(s)</value></data>
+  <data name="Settings.Playlists.Refresh.Hint" xml:space="preserve"><value>Escolhe quando atualizar esta lista automaticamente.</value></data>
+  <data name="Settings.Playlists.Refresh.DaysHint" xml:space="preserve"><value>Intervalo personalizado (dias):</value></data>
+  <data name="Settings.Playlists.Refresh.SaveDays" xml:space="preserve"><value>Guardar intervalo</value></data>
   <data name="Settings.Playlists.Default" xml:space="preserve"><value>Lista predefinida</value></data>
-  <data name="Settings.Playlists.DefaultValue" xml:space="preserve"><value>Desativada</value></data>
+  <data name="Settings.Playlists.Default.On" xml:space="preserve"><value>Ativada</value></data>
+  <data name="Settings.Playlists.Default.Off" xml:space="preserve"><value>Desativada</value></data>
   <data name="Settings.Playlists.Delete" xml:space="preserve"><value>Eliminar</value></data>
   <data name="Settings.Playlists.DeleteTitle" xml:space="preserve"><value>Eliminar lista de reprodução</value></data>
   <data name="Settings.Playlists.DeleteConfirm" xml:space="preserve"><value>Vais eliminar a lista &apos;{0}&apos; e todos os canais, filmes, séries e dados de guia importados. Continuar?</value></data>
@@ -557,6 +649,7 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Movies.ImportStalker" xml:space="preserve"><value>Importar Stalker</value></data>
   <data name="Movies.StalkerImporting" xml:space="preserve"><value>A importar catálogo do Stalker…</value></data>
   <data name="Movies.StalkerImported" xml:space="preserve"><value>{0} títulos e {1} episódios importados do Stalker.</value></data>
+  <data name="Movies.ImportWarnings" xml:space="preserve"><value>Avisos: {0}</value></data>
   <data name="Movies.PinSetup" xml:space="preserve"><value>PIN da biblioteca</value></data>
   <data name="Movies.PinSetupHint" xml:space="preserve"><value>Introduza o PIN para proteger categorias. Deixe vazio para desativar.</value></data>
   <data name="Movies.PinEnabled" xml:space="preserve"><value>PIN ativado.</value></data>

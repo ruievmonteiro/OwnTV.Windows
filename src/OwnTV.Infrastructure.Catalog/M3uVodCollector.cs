@@ -122,7 +122,7 @@ public static partial class M3uVodCollector
         return new M3uVodCollection([.. titles.Values], [.. episodes.Values]);
     }
 
-    /// <summary>Mirrors core exactly: only explicit VOD tags or a progressive video URL qualify.</summary>
+    /// <summary>Explicit VOD tags, VOD group titles and single video files qualify as video library entries.</summary>
     public static bool IsVodEntry(M3uEntry entry) => entry.IsVod;
 
     private static bool MatchEpisode(string name, out int season, out int episode, out string series)

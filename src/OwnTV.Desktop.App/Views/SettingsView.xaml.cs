@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using Microsoft.Win32;
 using System.Windows.Media;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
@@ -32,6 +34,14 @@ public partial class SettingsView : UserControl
         "live_preview", "preview_sound", "channel_numbers", "hdr", "autoplay", "updates",
     };
     private bool _dataReady;
+    private SourceRow? _testRow;
+    private SourceTestResult? _testResult;
+    private ConnectionLimitInfo? _testLimit;
+    private CancellationTokenSource? _testCts;
+    private readonly HashSet<long> _syncingSources = new();
+    private readonly Dictionary<long, CancellationTokenSource> _resyncCts = new();
+    private readonly HashSet<long> _deletingSources = new();
+    private PlaylistPreferences _playlistPreferences = PlaylistPreferences.Default;
 
     private static TranslationSource T => TranslationSource.Instance;
 
@@ -40,7 +50,18 @@ public partial class SettingsView : UserControl
         string Name,
         string Kind = "",
         DateTimeOffset UpdatedAtUtc = default,
-        string? Url = null);
+        string? Url = null,
+        string? ImportOrigin = null,
+        SourceCounts? Counts = null,
+        bool IsSyncing = false,
+        bool IsDeleting = false,
+        bool IsDefault = false,
+        PlaylistRefresh? Refresh = null,
+        ChannelNameCleanupSettings? Cleanup = null);
+
+    private sealed record PlaylistRefreshChoice(SourceRow Row, PlaylistRefresh Refresh);
+
+    private sealed record CleanNamesState(SourceRow Row, bool Enabled, string Words);
 
     private sealed record EpgSourceRow(
         long Id,
@@ -834,7 +855,12 @@ public partial class SettingsView : UserControl
         ApplySearch();
     }
 
-    private void OnDismissSheet(object sender, RoutedEventArgs e) => SheetOverlay.Visibility = Visibility.Collapsed;
+    private void OnDismissSheet(object sender, RoutedEventArgs e)
+    {
+        _testCts?.Cancel();
+        _services.CancelMeasurement();
+        SheetOverlay.Visibility = Visibility.Collapsed;
+    }
 
     private async Task LoadInfoAsync()
     {
@@ -937,6 +963,9 @@ public partial class SettingsView : UserControl
     private async Task LoadPlaylistsAsync()
     {
         var sources = await _services.Sources.ListAsync(CancellationToken.None);
+        var counts = (await _services.Stats.GetSourceCountsAsync(CancellationToken.None))
+            .ToDictionary(count => count.SourceId);
+        _playlistPreferences = await _services.PlaylistPreferencesStore.LoadAsync(CancellationToken.None);
         if (_route == "leaf:playlists")
         {
             Breadcrumb.Text = T.Get("Nav.Settings") + " · " + T.Get("Settings.Playlists.Count", sources.Count);
@@ -955,7 +984,19 @@ public partial class SettingsView : UserControl
         for (var i = 0; i < sources.Count; i++)
         {
             var source = sources[i];
-            var row = new SourceRow(source.Id, source.Name, source.Kind, source.UpdatedAtUtc, source.Url);
+            var row = new SourceRow(
+                source.Id,
+                source.Name,
+                source.Kind,
+                source.UpdatedAtUtc,
+                source.Url,
+                source.ImportOrigin,
+                counts.TryGetValue(source.Id, out var sourceCounts) ? sourceCounts : null,
+                _syncingSources.Contains(source.Id),
+                _deletingSources.Contains(source.Id),
+                _playlistPreferences.DefaultSourceId == source.Id,
+                _playlistPreferences.RefreshFor(source.Id),
+                await _services.PlaylistPreferencesStore.GetNameCleanupAsync(source.Id, CancellationToken.None));
             var border = new Border
             {
                 Style = (Style)FindResource("SettingsRow"),
@@ -998,11 +1039,16 @@ public partial class SettingsView : UserControl
             text.Children.Add(new TextBlock { Text = source.Name, Style = (Style)FindResource("SettingsRowTitle") });
             text.Children.Add(new TextBlock
             {
-                Text = PlaylistTypeLabel(source.Kind) + "  ·  " +
-                       T.Get("Settings.Playlists.Synced", source.UpdatedAtUtc.ToLocalTime()),
+                Text = PlaylistTypeLabel(source.Kind) + PlaylistCountsLabel(row.Counts),
                 Style = (Style)FindResource("SettingsRowLine"),
                 TextTrimming = TextTrimming.None,
                 TextWrapping = TextWrapping.Wrap,
+            });
+            text.Children.Add(new TextBlock
+            {
+                Text = T.Get("Settings.Playlists.Synced", source.UpdatedAtUtc.ToLocalTime()),
+                Style = (Style)FindResource("SettingsRowLine"),
+                TextTrimming = TextTrimming.None,
             });
             Grid.SetColumn(text, 1);
             grid.Children.Add(text);
@@ -1014,7 +1060,7 @@ public partial class SettingsView : UserControl
             };
             status.Children.Add(new TextBlock
             {
-                Text = T.Get("Settings.Playlists.Ok"),
+                Text = PlaylistStatusLabel(row),
                 Style = (Style)FindResource("SettingsRowValue"),
             });
             status.Children.Add(new Path
@@ -1044,28 +1090,572 @@ public partial class SettingsView : UserControl
         _ => kind,
     };
 
+    private static string PlaylistCountsLabel(SourceCounts? counts)
+    {
+        if (counts is null)
+        {
+            return string.Empty;
+        }
+
+        var parts = new List<string>();
+        if (counts.Channels > 0)
+        {
+            parts.Add(T.Get("Settings.Playlists.Counts.Channels", counts.Channels));
+        }
+
+        if (counts.Movies > 0)
+        {
+            parts.Add(T.Get("Settings.Playlists.Counts.Movies", counts.Movies));
+        }
+
+        if (counts.Series > 0)
+        {
+            parts.Add(T.Get("Settings.Playlists.Counts.Series", counts.Series));
+        }
+
+        return parts.Count == 0 ? string.Empty : "  ·  " + string.Join("  ·  ", parts);
+    }
+
+    private static string PlaylistStatusLabel(SourceRow row)
+    {
+        if (row.IsDeleting)
+        {
+            return T.Get("Settings.Playlists.Deleting", row.Name);
+        }
+
+        if (row.IsSyncing)
+        {
+            return T.Get("Settings.Playlists.Syncing");
+        }
+
+        return row.IsDefault
+            ? T.Get("Settings.Playlists.DefaultStatus")
+            : T.Get("Settings.Playlists.Ok");
+    }
+
+    private static string PlaylistRefreshLabel(PlaylistRefresh refresh) => refresh.Mode switch
+    {
+        PlaylistRefreshMode.Startup => T.Get("Settings.Playlists.Refresh.Startup"),
+        PlaylistRefreshMode.Hours6 => T.Get("Settings.Playlists.Refresh.Hours6"),
+        PlaylistRefreshMode.Hours12 => T.Get("Settings.Playlists.Refresh.Hours12"),
+        PlaylistRefreshMode.Manual => T.Get("Settings.Playlists.Refresh.DaysValue", refresh.ManualDays),
+        _ => T.Get("Settings.Playlists.Refresh.Off"),
+    };
+
+    private void OnAddPlaylist(object sender, RoutedEventArgs e)
+    {
+        SheetEyebrow.Text = T.Get("Settings.Playlists.MenuEyebrow");
+        SheetTitle.Text = T.Get("Settings.AddSource.Title");
+        SheetText.Text = T.Get("Settings.AddSource.Description");
+        SheetChoices.Children.Clear();
+
+        AddPlaylistSheetItem(T.Get("Settings.AddSource.Remote"), "remote", null,
+            T.Get("Settings.AddSource.RemoteHint"), OwnTVIcons.Person);
+        AddPlaylistSheetItem(T.Get("Settings.AddSource.TypeHere"), "type", OnAddSourceTypeHere,
+            T.Get("Settings.AddSource.TypeHint"), OwnTVIcons.Edit);
+        AddPlaylistSheetItem(T.Get("Settings.AddSource.Import"), "import", null,
+            T.Get("Settings.AddSource.ImportHint"), OwnTVIcons.Folder);
+        AddPlaylistSheetItem(T.Get("Settings.AddSource.Existing"), "existing", null,
+            T.Get("Settings.AddSource.ExistingHint"), OwnTVIcons.Layers);
+
+        SheetOverlay.Visibility = Visibility.Visible;
+    }
+
+    private void OnAddSourceTypeHere(object sender, RoutedEventArgs e)
+    {
+        var kind = "xtream";
+        var nameBox = new TextBox();
+        var serverBox = new TextBox();
+        var usernameBox = new TextBox();
+        var passwordBox = new PasswordBox();
+        var m3uBox = new TextBox();
+        var portalBox = new TextBox();
+        var macBox = new TextBox();
+
+        void Select(string value)
+        {
+            kind = value;
+            Render();
+        }
+
+        void Render()
+        {
+            SheetEyebrow.Text = T.Get("Settings.Playlists.MenuEyebrow");
+            SheetTitle.Text = T.Get("Settings.Playlists.Add.Title");
+            SheetText.Text = T.Get("Settings.Playlists.Add.Description");
+            SheetChoices.Children.Clear();
+
+            var kinds = new StackPanel { Orientation = Orientation.Horizontal };
+            kinds.Children.Add(AddSourceKindButton(
+                "Settings.Playlists.Type.Xtream", "xtream", kind, Select));
+            kinds.Children.Add(AddSourceKindButton(
+                "Settings.Playlists.Type.M3u", "m3u", kind, Select));
+            kinds.Children.Add(AddSourceKindButton(
+                "Settings.Playlists.Type.Stalker", "stalker", kind, Select));
+            SheetChoices.Children.Add(kinds);
+
+            SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Name"));
+            SheetChoices.Children.Add(nameBox);
+
+            if (kind == "xtream")
+            {
+                SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Server"));
+                SheetChoices.Children.Add(serverBox);
+                SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Username"));
+                SheetChoices.Children.Add(usernameBox);
+                SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Password"));
+                SheetChoices.Children.Add(passwordBox);
+            }
+            else if (kind == "m3u")
+            {
+                SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Url"));
+                SheetChoices.Children.Add(m3uBox);
+                var pick = new Button
+                {
+                    Content = T.Get("Settings.Playlists.Add.PickFile"),
+                    HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
+                    Margin = new Thickness(0, 8, 0, 0),
+                };
+                pick.Click += (_, _) =>
+                {
+                    var dialog = new OpenFileDialog
+                    {
+                        Filter = "M3U playlists (*.m3u;*.m3u8)|*.m3u;*.m3u8|All files (*.*)|*.*",
+                        Title = T.Get("Settings.Playlists.Add.PickFile"),
+                        CheckFileExists = true,
+                    };
+                    if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+                    {
+                        m3uBox.Text = dialog.FileName;
+                        if (string.IsNullOrWhiteSpace(nameBox.Text))
+                        {
+                            nameBox.Text = System.IO.Path.GetFileNameWithoutExtension(dialog.FileName);
+                        }
+                    }
+                };
+                SheetChoices.Children.Add(pick);
+            }
+            else
+            {
+                SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Portal"));
+                SheetChoices.Children.Add(portalBox);
+                SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Mac"));
+                SheetChoices.Children.Add(macBox);
+            }
+
+            var start = new Button
+            {
+                Content = T.Get("Settings.Playlists.Add.Start"),
+                HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
+                Style = (Style)FindResource("BrandButton"),
+                Margin = new Thickness(0, 12, 0, 0),
+            };
+            start.Click += (_, _) => _ = AddPlaylistAsync(
+                kind,
+                nameBox.Text,
+                kind switch
+                {
+                    "xtream" => serverBox.Text,
+                    "m3u" => m3uBox.Text,
+                    _ => portalBox.Text,
+                },
+                kind == "stalker" ? macBox.Text : string.Empty);
+            SheetChoices.Children.Add(start);
+        }
+
+        Render();
+        SheetOverlay.Visibility = Visibility.Visible;
+    }
+
+    private Button AddSourceKindButton(
+        string labelKey,
+        string value,
+        string selected,
+        Action<string> onSelect)
+    {
+        var button = new Button
+        {
+            Content = T.Get(labelKey),
+            Tag = value,
+            Width = 168,
+            Height = 30,
+            Margin = new Thickness(0, 0, 8, 0),
+            FontWeight = value == selected ? FontWeights.SemiBold : FontWeights.Normal,
+            Style = (Style)FindResource(value == selected ? "BrandButton" : "SheetCloseButton"),
+        };
+        button.Click += (_, _) => onSelect(value);
+        return button;
+    }
+
+    private async Task AddPlaylistAsync(string kind, string name, string origin, string mac)
+    {
+        var sourceName = string.IsNullOrWhiteSpace(name)
+            ? T.Get(kind switch
+            {
+                "xtream" => "Settings.Playlists.Add.DefaultXtream",
+                "m3u" => "Settings.Playlists.Add.DefaultM3u",
+                _ => "Settings.Playlists.Add.DefaultStalker",
+            })
+            : name.Trim();
+        origin = origin.Trim();
+        SheetOverlay.Visibility = Visibility.Collapsed;
+        IsEnabled = false;
+        try
+        {
+            if (kind == "xtream")
+            {
+                SetStatus(T.Get("Settings.Playlists.Add.XtreamUnavailable"));
+                return;
+            }
+
+            if (kind == "m3u")
+            {
+                if (string.IsNullOrWhiteSpace(origin))
+                {
+                    SetStatus(T.Get("Settings.Playlists.Add.OriginRequired"));
+                    return;
+                }
+
+                SetStatus(T.Get("Settings.Playlists.Add.Importing", sourceName));
+                var result = await Task.Run(
+                    () => _services.ImportPlaylistAsync(sourceName, origin, ct: CancellationToken.None));
+                SetStatus(T.Get(
+                    "Settings.Playlists.Add.Imported",
+                    result.Channels.Channels,
+                    result.Channels.Categories,
+                    result.Vod.Titles,
+                    result.Vod.Episodes));
+            }
+            else
+            {
+                if (!IsValidPortalUrl(origin))
+                {
+                    SetStatus(T.Get("Settings.Playlists.Add.PortalRequired"));
+                    return;
+                }
+
+                if (!IsValidMac(mac))
+                {
+                    SetStatus(T.Get("Settings.Playlists.Add.MacInvalid"));
+                    return;
+                }
+
+                var settings = (await _services.EpgSettingsStore.LoadAsync()) with
+                {
+                    PortalUrl = origin,
+                    Mac = mac.Trim(),
+                };
+                await _services.SaveEpgSettingsAsync(settings);
+                _settings = settings;
+                SetStatus(T.Get("Settings.Playlists.Add.Importing", sourceName));
+                var result = await Task.Run(
+                    () => _services.ImportStalkerLibraryAsync(sourceName, ct: CancellationToken.None));
+                SetStatus(T.Get(
+                    "Settings.Playlists.Add.Imported",
+                    result.Channels.Channels,
+                    result.Channels.Categories,
+                    result.Vod.Titles,
+                    result.Vod.Episodes));
+            }
+
+            await LoadPlaylistsAsync();
+            await LoadInfoAsync();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Playlists.Add.Failed"), ex);
+            SetStatus(ex.Message);
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+    }
+
+    private async void OnOpenSourceInfoSheet(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: SourceRow row })
+        {
+            return;
+        }
+
+        _testRow = row;
+        _testResult = null;
+        _testLimit = await _services.GetConnectionLimitAsync(row.Id);
+        RenderSourceTestSheet(T.Get("Settings.SourceTest.Testing"));
+        var cts = new CancellationTokenSource();
+        _testCts = cts;
+        try
+        {
+            var result = await _services.TestSourceAsync(row.Id, cts.Token);
+            if (!IsCurrentTest(row) || cts.IsCancellationRequested)
+            {
+                return;
+            }
+
+            _testResult = result;
+            RenderSourceTestSheet();
+        }
+        catch (OperationCanceledException)
+        {
+            // The sheet was dismissed or the user skipped the test.
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.SourceTest.Failed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async void OnRetestSource(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: SourceRow row })
+        {
+            return;
+        }
+
+        var answer = MessageBox.Show(
+            Window.GetWindow(this),
+            T.Get("Settings.SourceTest.RetestWarning"),
+            T.Get("Settings.SourceTest.RetestTitle"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        _testResult = null;
+        _testCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _testCts = cts;
+        RenderSourceTestSheet(T.Get("Settings.SourceTest.Testing"));
+        try
+        {
+            var progress = new Progress<ProbeProgress>(value =>
+            {
+                if (IsCurrentTest(row) && !cts.IsCancellationRequested)
+                {
+                    RenderSourceTestSheet(
+                        T.Get("Settings.SourceTest.Measuring", value.Stream, value.MaxStreams));
+                }
+            });
+            _testLimit = await _services.MeasureSourceAsync(row.Id, progress, cts.Token);
+            if (!IsCurrentTest(row) || cts.IsCancellationRequested)
+            {
+                return;
+            }
+
+            _testResult = await _services.TestSourceAsync(row.Id, cts.Token);
+            if (!IsCurrentTest(row) || cts.IsCancellationRequested)
+            {
+                return;
+            }
+
+            RenderSourceTestSheet();
+        }
+        catch (OperationCanceledException)
+        {
+            if (IsCurrentTest(row))
+            {
+                RenderSourceTestSheet(T.Get("Settings.SourceTest.Cancelled"));
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.SourceTest.Failed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async void OnToggleIgnoreConnectionLimit(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: SourceRow row } || _testLimit is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _testLimit = await _services.SetIgnoreConnectionLimitAsync(row.Id, !_testLimit.Ignore);
+            RenderSourceTestSheet();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.SourceTest.Failed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private void OnSkipSourceTest(object sender, RoutedEventArgs e)
+    {
+        _testCts?.Cancel();
+        _services.CancelMeasurement();
+        SheetOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private bool IsCurrentTest(SourceRow row) =>
+        ReferenceEquals(_testRow, row) && SheetOverlay.Visibility == Visibility.Visible;
+
+    private void RenderSourceTestSheet(string? note = null)
+    {
+        if (_testRow is null)
+        {
+            return;
+        }
+
+        SheetEyebrow.Text = T.Get("Settings.Playlists.MenuEyebrow");
+        SheetTitle.Text = _testRow.Name;
+        SheetText.Text = note ?? SourceTestHeadline(_testResult);
+        SheetChoices.Children.Clear();
+        foreach (var line in SourceTestLines(_testResult, _testLimit))
+        {
+            SheetChoices.Children.Add(new TextBlock
+            {
+                Text = line,
+                Style = (Style)FindResource("SettingsNote"),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 6),
+            });
+        }
+
+        if (_testResult is null)
+        {
+            AddPlaylistSheetItem(T.Get("Settings.SourceTest.Skip"), _testRow,
+                OnSkipSourceTest, icon: OwnTVIcons.Close);
+            return;
+        }
+
+        AddPlaylistSheetItem(T.Get("Settings.SourceTest.Retest"), _testRow,
+            OnRetestSource, icon: OwnTVIcons.Refresh);
+        if (_testLimit is not null)
+        {
+            AddPlaylistSheetItem(
+                T.Get("Settings.SourceTest.IgnoreLimit"),
+                _testRow,
+                OnToggleIgnoreConnectionLimit,
+                T.Get(_testLimit.Ignore ? "Settings.SourceTest.On" : "Settings.SourceTest.Off"),
+                OwnTVIcons.Layers);
+        }
+
+        AddPlaylistSheetItem(T.Get("Settings.SourceTest.Done"), _testRow,
+            OnDismissSheet, icon: OwnTVIcons.Check);
+    }
+
+    private static string SourceTestHeadline(SourceTestResult? result) => result switch
+    {
+        null => T.Get("Settings.SourceTest.Testing"),
+        SourceTestResult.Ok => T.Get("Settings.SourceTest.Ok"),
+        SourceTestResult.AuthFailed => T.Get("Settings.SourceTest.AuthFailed"),
+        SourceTestResult.Expired => T.Get("Settings.SourceTest.Expired"),
+        SourceTestResult.Unreachable => T.Get("Settings.SourceTest.Unreachable"),
+        SourceTestResult.Unsupported => T.Get("Settings.SourceTest.Unsupported"),
+        _ => T.Get("Settings.SourceTest.Unreachable"),
+    };
+
+    private static IReadOnlyList<string> SourceTestLines(
+        SourceTestResult? result,
+        ConnectionLimitInfo? limit)
+    {
+        if (result is null)
+        {
+            return [];
+        }
+
+        if (result is not SourceTestResult.Ok ok)
+        {
+            return
+            [
+                result switch
+                {
+                    SourceTestResult.AuthFailed => T.Get("Settings.SourceTest.AuthFailedDetail"),
+                    SourceTestResult.Unreachable => T.Get("Settings.SourceTest.UnreachableDetail"),
+                    _ => string.Empty,
+                }
+            ];
+        }
+
+        var lines = new List<string>();
+        if (!string.IsNullOrWhiteSpace(ok.Status))
+        {
+            lines.Add(T.Get("Settings.SourceTest.Status", ok.Status));
+        }
+
+        if (ok.Trial)
+        {
+            lines.Add(T.Get("Settings.SourceTest.Trial"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(ok.ExpiryText))
+        {
+            lines.Add(T.Get("Settings.SourceTest.ExpiryText", ok.ExpiryText));
+        }
+        else if (ok.ExpiryMs is not null)
+        {
+            lines.Add(T.Get("Settings.SourceTest.ExpiryDate",
+                DateTimeOffset.FromUnixTimeMilliseconds(ok.ExpiryMs.Value).ToLocalTime()));
+        }
+        else
+        {
+            lines.Add(T.Get("Settings.SourceTest.NoExpiry"));
+        }
+
+        if (ok.ActiveConnections >= 0 && ok.MaxConnections > 0)
+        {
+            lines.Add(T.Get("Settings.SourceTest.ConnectionsUsed", ok.ActiveConnections, ok.MaxConnections));
+        }
+        else if (ok.MaxConnections > 0)
+        {
+            lines.Add(T.Get("Settings.SourceTest.ConnectionsMax", ok.MaxConnections));
+        }
+        else if (limit?.IsKnown == true)
+        {
+            lines.Add(T.Get("Settings.SourceTest.ConnectionsStored", limit.Streams));
+        }
+        else
+        {
+            lines.Add(T.Get("Settings.SourceTest.ConnectionsUnknown"));
+        }
+
+        return lines;
+    }
+
     private void OpenPlaylistSheet(SourceRow row)
     {
         SheetEyebrow.Text = T.Get("Settings.Playlists.MenuEyebrow");
         SheetTitle.Text = row.Name;
-        SheetText.Text = PlaylistTypeLabel(row.Kind) + "  ·  " +
-                         T.Get("Settings.Playlists.Synced", row.UpdatedAtUtc.ToLocalTime());
+        var counts = PlaylistCountsLabel(row.Counts);
+        SheetText.Text = PlaylistTypeLabel(row.Kind) +
+                         (counts.Length == 0
+                             ? "  ·  " + T.Get("Settings.Playlists.Synced", row.UpdatedAtUtc.ToLocalTime())
+                             : counts);
         SheetChoices.Children.Clear();
+
+        if (row.IsSyncing)
+        {
+            SheetText.Text = T.Get("Settings.Sources.Resyncing", row.Name);
+            AddPlaylistSheetItem(T.Get("Common.Cancel"), row, OnCancelResync, icon: OwnTVIcons.Close);
+            SheetOverlay.Visibility = Visibility.Visible;
+            return;
+        }
 
         AddPlaylistSheetItem(T.Get("Settings.Playlists.ResyncNow"), row, OnResyncSource,
             icon: OwnTVIcons.Refresh);
-        AddPlaylistSheetItem(T.Get("Settings.Playlists.ResyncRemove"), row, null,
-            icon: OwnTVIcons.RefreshRemove);
-        AddPlaylistSheetItem(T.Get("Settings.Playlists.Edit"), row, null,
-            icon: OwnTVIcons.Edit);
-        AddPlaylistSheetItem(T.Get("Settings.Playlists.CleanNames"), row, null,
-            icon: OwnTVIcons.Clean);
-        AddPlaylistSheetItem(T.Get("Settings.Playlists.Info"), row, null,
+        AddPlaylistSheetItem(T.Get("Settings.Playlists.ResyncRemove"), row,
+            OnResyncSourceRemoveMissing, icon: OwnTVIcons.RefreshRemove);
+        AddPlaylistSheetItem(T.Get("Settings.Playlists.Edit"), row,
+            OnOpenEditPlaylistSheet, icon: OwnTVIcons.Edit);
+        AddPlaylistSheetItem(T.Get("Settings.Playlists.CleanNames"), row,
+            OnOpenCleanNamesSheet, icon: OwnTVIcons.Clean);
+        AddPlaylistSheetItem(T.Get("Settings.Playlists.Info"), row, OnOpenSourceInfoSheet,
             icon: OwnTVIcons.Info);
-        AddPlaylistSheetItem(T.Get("Settings.Playlists.AutoRefresh"), row, null,
-            T.Get("Settings.Playlists.AutoRefreshValue"), OwnTVIcons.Clock);
-        AddPlaylistSheetItem(T.Get("Settings.Playlists.Default"), row, null,
-            T.Get("Settings.Playlists.DefaultValue"), OwnTVIcons.Star);
+        AddPlaylistSheetItem(T.Get("Settings.Playlists.AutoRefresh"), row,
+            OnOpenPlaylistRefreshSheet, PlaylistRefreshLabel(row.Refresh ?? PlaylistRefresh.Off),
+            OwnTVIcons.Clock);
+        AddPlaylistSheetItem(T.Get("Settings.Playlists.Default"), row,
+            OnTogglePlaylistDefault,
+            T.Get(row.IsDefault ? "Settings.Playlists.Default.On" : "Settings.Playlists.Default.Off"),
+            OwnTVIcons.Star);
         AddPlaylistSheetItem(T.Get("Settings.Playlists.Delete"), row, OnDeleteSource,
             icon: OwnTVIcons.Delete);
 
@@ -1172,6 +1762,309 @@ public partial class SettingsView : UserControl
         container.Children.Add(divider);
 
         SheetChoices.Children.Add(container);
+    }
+
+    private void OnOpenPlaylistRefreshSheet(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: SourceRow row })
+        {
+            return;
+        }
+
+        var current = row.Refresh ?? PlaylistRefresh.Off;
+        SheetEyebrow.Text = row.Name;
+        SheetTitle.Text = T.Get("Settings.Playlists.AutoRefresh");
+        SheetText.Text = T.Get("Settings.Playlists.Refresh.Hint");
+        SheetChoices.Children.Clear();
+
+        AddPlaylistRefreshChoice(row, T.Get("Settings.Playlists.Refresh.Off"), PlaylistRefresh.Off);
+        AddPlaylistRefreshChoice(row, T.Get("Settings.Playlists.Refresh.Startup"),
+            new PlaylistRefresh(PlaylistRefreshMode.Startup));
+        AddPlaylistRefreshChoice(row, T.Get("Settings.Playlists.Refresh.Hours6"),
+            new PlaylistRefresh(PlaylistRefreshMode.Hours6));
+        AddPlaylistRefreshChoice(row, T.Get("Settings.Playlists.Refresh.Hours12"),
+            new PlaylistRefresh(PlaylistRefreshMode.Hours12));
+
+        var panel = new StackPanel { Margin = new Thickness(14, 6, 14, 12) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = T.Get("Settings.Playlists.Refresh.DaysHint"),
+            Style = (Style)FindResource("SettingsNote"),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        var days = new TextBox
+        {
+            Text = current.ManualDays.ToString(CultureInfo.InvariantCulture),
+            Width = 90,
+            Margin = new Thickness(0, 6, 0, 6),
+        };
+        panel.Children.Add(days);
+        var saveDays = new Button
+        {
+            Content = T.Get("Settings.Playlists.Refresh.SaveDays"),
+            HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
+            Style = (Style)FindResource("BrandButton"),
+        };
+        saveDays.Click += (_, _) => _ = SavePlaylistRefreshAsync(row,
+            new PlaylistRefresh(PlaylistRefreshMode.Manual,
+                int.TryParse(days.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+                    ? parsed
+                    : PlaylistRefresh.DefaultManualDays));
+        panel.Children.Add(saveDays);
+        SheetChoices.Children.Add(panel);
+
+        SheetOverlay.Visibility = Visibility.Visible;
+    }
+
+    private void AddPlaylistRefreshChoice(SourceRow row, string label, PlaylistRefresh refresh)
+    {
+        var button = new Button
+        {
+            Content = label,
+            Tag = new PlaylistRefreshChoice(row, refresh),
+            Height = 34,
+            Margin = new Thickness(0, 0, 0, 6),
+            HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
+            Style = (Style)FindResource("BrandButton"),
+        };
+        button.Click += OnPlaylistRefreshSelected;
+        SheetChoices.Children.Add(button);
+    }
+
+    private async void OnPlaylistRefreshSelected(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: PlaylistRefreshChoice choice })
+        {
+            return;
+        }
+
+        await SavePlaylistRefreshAsync(choice.Row, choice.Refresh);
+    }
+
+    private async Task SavePlaylistRefreshAsync(SourceRow row, PlaylistRefresh refresh)
+    {
+        try
+        {
+            await _services.PlaylistPreferencesStore.SetRefreshAsync(row.Id, refresh);
+            await LoadSourcesAsync();
+            SetStatus(T.Get("Settings.Status.Saved"));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private void OnOpenEditPlaylistSheet(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: SourceRow row })
+        {
+            return;
+        }
+
+        var isStalker = string.Equals(row.Kind, "stalker", StringComparison.OrdinalIgnoreCase);
+        SheetEyebrow.Text = T.Get("Settings.Playlists.MenuEyebrow");
+        SheetTitle.Text = T.Get("Settings.Playlists.Edit.Title", row.Name);
+        SheetText.Text = T.Get("Settings.Playlists.Edit.Description");
+        SheetChoices.Children.Clear();
+
+        var panel = new StackPanel { Margin = new Thickness(14, 6, 14, 12) };
+        panel.Children.Add(EditFieldLabel("Settings.Playlists.Edit.Name"));
+        var nameBox = new TextBox { Text = row.Name };
+        panel.Children.Add(nameBox);
+        panel.Children.Add(EditFieldLabel(
+            isStalker ? "Settings.Playlists.Edit.Portal" : "Settings.Playlists.Edit.Url"));
+        var urlBox = new TextBox
+        {
+            Text = isStalker ? row.Url ?? string.Empty : row.ImportOrigin ?? row.Url ?? string.Empty,
+        };
+        panel.Children.Add(urlBox);
+
+        TextBox? macBox = null;
+        if (isStalker)
+        {
+            panel.Children.Add(EditFieldLabel("Settings.Playlists.Edit.Mac"));
+            macBox = new TextBox { Text = _services.GetStalkerMac(row.Url) ?? string.Empty };
+            panel.Children.Add(macBox);
+        }
+
+        var save = new Button
+        {
+            Content = T.Get("Common.Save"),
+            HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
+            Style = (Style)FindResource("BrandButton"),
+            Margin = new Thickness(0, 10, 0, 0),
+        };
+        var mac = macBox;
+        save.Click += (_, _) => _ = SavePlaylistEditAsync(
+            row, nameBox.Text, urlBox.Text, mac?.Text);
+        panel.Children.Add(save);
+        SheetChoices.Children.Add(panel);
+
+        SheetOverlay.Visibility = Visibility.Visible;
+    }
+
+    private TextBlock EditFieldLabel(string key) => new()
+    {
+        Text = T.Get(key),
+        Style = (Style)FindResource("SettingsNote"),
+        TextWrapping = TextWrapping.Wrap,
+        Margin = new Thickness(0, 8, 0, 2),
+    };
+
+    private async Task SavePlaylistEditAsync(SourceRow row, string name, string url, string? mac)
+    {
+        SheetOverlay.Visibility = Visibility.Collapsed;
+        var newName = string.IsNullOrWhiteSpace(name) ? row.Name : name.Trim();
+        var typedUrl = string.IsNullOrWhiteSpace(url) ? null : url.Trim();
+        var isStalker = string.Equals(row.Kind, "stalker", StringComparison.OrdinalIgnoreCase);
+        var newUrl = isStalker || row.Url is not null ? typedUrl : row.Url;
+        var origin = typedUrl ?? row.ImportOrigin;
+        try
+        {
+            var needsResync = await _services.UpdatePlaylistSourceAsync(
+                row.Id, newName, newUrl, origin, mac, CancellationToken.None);
+            if (needsResync)
+            {
+                await RunResyncAsync(row with { Name = newName, Url = newUrl, ImportOrigin = origin });
+                return;
+            }
+
+            await LoadSourcesAsync();
+            SetStatus(T.Get("Settings.Status.Saved"));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private void OnOpenCleanNamesSheet(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: SourceRow row })
+        {
+            return;
+        }
+
+        var current = row.Cleanup ?? ChannelNameCleanupSettings.Default;
+        OpenCleanNamesSheet(row, current.Enabled, current.Strip ?? string.Empty);
+    }
+
+    private void OpenCleanNamesSheet(SourceRow row, bool enabled, string words)
+    {
+        SheetEyebrow.Text = T.Get("Settings.Playlists.MenuEyebrow");
+        SheetTitle.Text = T.Get("Settings.Playlists.CleanNames.Title", row.Name);
+        SheetText.Text = T.Get("Settings.Playlists.CleanNames.Description");
+        SheetChoices.Children.Clear();
+
+        AddPlaylistSheetItem(
+            T.Get("Settings.Playlists.CleanNames"),
+            new CleanNamesState(row, enabled, words),
+            OnToggleCleanNames,
+            T.Get(enabled
+                ? "Settings.Playlists.CleanNames.On"
+                : "Settings.Playlists.CleanNames.Off"),
+            OwnTVIcons.Clean);
+
+        var panel = new StackPanel { Margin = new Thickness(14, 6, 14, 12) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = T.Get("Settings.Playlists.CleanNames.Example"),
+            Style = (Style)FindResource("SettingsNote"),
+            TextWrapping = TextWrapping.Wrap,
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = T.Get("Settings.Playlists.CleanNames.Custom"),
+            Style = (Style)FindResource("SettingsNote"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 8, 0, 0),
+        });
+        var wordsBox = new TextBox
+        {
+            Text = words,
+            Margin = new Thickness(0, 6, 0, 6),
+        };
+        panel.Children.Add(wordsBox);
+        var save = new Button
+        {
+            Content = T.Get("Common.Save"),
+            HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
+            Style = (Style)FindResource("BrandButton"),
+        };
+        save.Click += (_, _) => _ = SaveCleanNamesAsync(row, enabled, wordsBox.Text);
+        panel.Children.Add(save);
+        SheetChoices.Children.Add(panel);
+
+        SheetOverlay.Visibility = Visibility.Visible;
+    }
+
+    private void OnToggleCleanNames(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: CleanNamesState state })
+        {
+            return;
+        }
+
+        OpenCleanNamesSheet(state.Row, !state.Enabled, state.Words);
+    }
+
+    private async Task SaveCleanNamesAsync(SourceRow row, bool enabled, string words)
+    {
+        var current = row.Cleanup ?? ChannelNameCleanupSettings.Default;
+        var strip = string.IsNullOrWhiteSpace(words) ? null : words.Trim();
+        if (enabled == current.Enabled && string.Equals(strip, current.Strip, StringComparison.Ordinal))
+        {
+            SheetOverlay.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        try
+        {
+            await _services.PlaylistPreferencesStore.SetNameCleanupAsync(
+                row.Id,
+                new ChannelNameCleanupSettings(enabled, strip));
+
+            if (enabled || current.Enabled)
+            {
+                // The visible names only change on the next import, as in the mobile app.
+                SheetOverlay.Visibility = Visibility.Collapsed;
+                await RunResyncAsync(row);
+                return;
+            }
+
+            await LoadSourcesAsync();
+            SetStatus(T.Get("Settings.Status.Saved"));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async void OnTogglePlaylistDefault(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: SourceRow row })
+        {
+            return;
+        }
+
+        try
+        {
+            await _services.PlaylistPreferencesStore
+                .SetDefaultSourceAsync(row.IsDefault ? -1 : row.Id);
+            await LoadSourcesAsync();
+            SetStatus(T.Get("Settings.Status.Saved"));
+            OpenPlaylistSheet(row with { IsDefault = !row.IsDefault });
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
     }
 
     private async Task LoadEpgSourcesAsync()
@@ -1505,14 +2398,80 @@ public partial class SettingsView : UserControl
             return;
         }
 
+        await RunResyncAsync(row);
+    }
+
+    private async void OnResyncSourceRemoveMissing(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: SourceRow row })
+        {
+            return;
+        }
+
+        SheetOverlay.Visibility = Visibility.Collapsed;
+        var answer = MessageBox.Show(
+            Window.GetWindow(this),
+            T.Get("Settings.Playlists.ResyncRemoveConfirm", row.Name),
+            T.Get("Settings.Playlists.ResyncRemoveTitle"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        await RunResyncAsync(row, removeMissing: true);
+    }
+
+    private void OnCancelResync(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: SourceRow row } ||
+            !_resyncCts.TryGetValue(row.Id, out var cts))
+        {
+            return;
+        }
+
+        SetStatus(T.Get("Settings.Sources.ResyncCancelling", row.Name));
+        cts.Cancel();
+        SheetOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private async Task RunResyncAsync(SourceRow row, bool removeMissing = false)
+    {
+        if (_resyncCts.ContainsKey(row.Id))
+        {
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        _resyncCts[row.Id] = cts;
         SetStatus(T.Get("Settings.Sources.Resyncing", row.Name));
+        _syncingSources.Add(row.Id);
+        await LoadSourcesAsync();
         _services.ReportProgress(T.Get("Progress.Resync"), row.Name);
         try
         {
-            var result = await Task.Run(() => _services.ResyncSourceAsync(row.Id, CancellationToken.None));
-            SetStatus(T.Get("Settings.Sources.ResyncDone", result.Channels, result.Categories));
+            var result = await Task.Run(() =>
+                _services.ResyncSourceAsync(row.Id, cts.Token, removeMissing));
+            var status = T.Get(
+                "Settings.Sources.ResyncDone",
+                result.Channels.Channels,
+                result.Channels.Categories,
+                result.Vod.Titles,
+                result.Vod.Episodes);
+            if (result.Vod.Warnings.Count > 0)
+            {
+                status += " · " + T.Get(
+                    "Settings.Sources.ResyncWarnings", string.Join("; ", result.Vod.Warnings));
+            }
+
+            SetStatus(status);
             await LoadSourcesAsync();
             await LoadInfoAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            SetStatus(T.Get("Settings.Sources.ResyncCancelled", row.Name));
         }
         catch (Exception ex)
         {
@@ -1521,6 +2480,10 @@ public partial class SettingsView : UserControl
         }
         finally
         {
+            _resyncCts.Remove(row.Id);
+            _syncingSources.Remove(row.Id);
+            cts.Dispose();
+            await LoadSourcesAsync();
             _services.ClearProgress();
         }
     }
@@ -1545,6 +2508,8 @@ public partial class SettingsView : UserControl
         }
 
         SetStatus(T.Get("Settings.Playlists.Deleting", row.Name));
+        _deletingSources.Add(row.Id);
+        await LoadSourcesAsync();
         try
         {
             await _services.DeleteSourceAsync(row.Id);
@@ -1556,6 +2521,11 @@ public partial class SettingsView : UserControl
         {
             AppLogger.Log(T.Get("Settings.Playlists.DeleteFailed"), ex);
             SetStatus(ex.Message);
+        }
+        finally
+        {
+            _deletingSources.Remove(row.Id);
+            await LoadSourcesAsync();
         }
     }
 

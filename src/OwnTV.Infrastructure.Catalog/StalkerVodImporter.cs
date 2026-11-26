@@ -8,11 +8,11 @@ namespace OwnTV.Infrastructure.Catalog;
 public sealed class StalkerVodImporter(
     StorageDatabase database,
     IStalkerVodSource source,
-    ISourceRepository? sources = null) : IVodImporter
+    ISourceRepository sources) : IVodImporter
 {
     private readonly StorageDatabase _database = database;
     private readonly IStalkerVodSource _source = source;
-    private readonly ISourceRepository? _sources = sources;
+    private readonly ISourceRepository _sources = sources;
 
     public async Task<VodImportResult> ImportAsync(VodImportRequest request, CancellationToken ct = default)
     {
@@ -20,27 +20,47 @@ public sealed class StalkerVodImporter(
         ArgumentException.ThrowIfNullOrWhiteSpace(request.SourceName);
 
         var batch = await _source.ListAllAsync(ct).ConfigureAwait(false);
+        var warnings = batch.Warnings.ToList();
         if (batch.Titles.Count == 0)
         {
             // Empty or unreachable catalogue: keep the existing library intact.
-            return new VodImportResult(0, 0, 0);
+            if (warnings.Count == 0)
+            {
+                warnings.Add("The portal returned no movie or series titles.");
+            }
+
+            return new VodImportResult(0, 0, 0, warnings);
+        }
+
+        if (!batch.Titles.Any(title => title.Kind == request.Kind))
+        {
+            warnings.Add($"The portal returned no {request.Kind.ToString().ToLowerInvariant()} titles.");
         }
 
         var writer = new CatalogWriter(_database);
         var catalogSource = await writer.EnsureSourceAsync(
             new CatalogSourceDescriptor(
                 request.SourceName,
-                "vod-stalker",
+                StalkerSources.Kind,
                 _source.PortalUrl,
                 _source.PortalUrl),
             ct).ConfigureAwait(false);
 
-        await DropLegacySourcesAsync(catalogSource.Id, _source.PortalUrl, ct).ConfigureAwait(false);
+        await StalkerSources.MergeLegacyAsync(
+            _database,
+            await _sources.ListAsync(ct).ConfigureAwait(false),
+            catalogSource.Id,
+            _source.PortalUrl,
+            ct).ConfigureAwait(false);
+
+        var categories = batch.Titles
+            .Select(t => t.CategoryName)
+            .Distinct(StringComparer.Ordinal)
+            .Count();
 
         if (!request.ReplaceExisting)
         {
-            return new VodImportResult(batch.Titles.Count, batch.Episodes.Count,
-                batch.Titles.Select(t => t.CategoryName).Distinct(StringComparer.Ordinal).Count());
+            return new VodImportResult(batch.Titles.Count, batch.Episodes.Count, categories, warnings);
         }
 
         var titles = batch.Titles
@@ -55,53 +75,14 @@ public sealed class StalkerVodImporter(
             request.SourceName,
             titles,
             episodes,
-            ct).ConfigureAwait(false);
+            ct,
+            prune: request.PruneMissing).ConfigureAwait(false);
 
         request.Progress?.Report(new PlaylistImportProgress(
             result.Titles,
             result.Titles,
             result.Titles + result.Episodes,
             request.SourceName));
-        return result;
-    }
-
-    private async Task DropLegacySourcesAsync(long currentId, string portalUrl, CancellationToken ct)
-    {
-        if (_sources is null)
-        {
-            return;
-        }
-
-        var normalized = Normalize(portalUrl);
-        var legacy = (await _sources.ListAsync(ct).ConfigureAwait(false))
-            .Where(s => s.Id != currentId &&
-                        s.Kind.StartsWith("vod-stalker", StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(Normalize(s.Url), normalized, StringComparison.OrdinalIgnoreCase))
-            .Select(s => s.Id)
-            .ToArray();
-        var vodWriter = new SqliteVodWriter(_database);
-        foreach (var id in legacy)
-        {
-            await vodWriter.DeleteSourceAsync(id, ct).ConfigureAwait(false);
-        }
-    }
-
-    private static string Normalize(string? url)
-    {
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            return string.Empty;
-        }
-
-        var value = url.Trim().TrimEnd('/');
-        foreach (var suffix in new[] { "/c", "/server", "/stalker_portal" })
-        {
-            if (value.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-            {
-                value = value[..^suffix.Length].TrimEnd('/');
-            }
-        }
-
-        return value;
+        return result with { Warnings = warnings };
     }
 }

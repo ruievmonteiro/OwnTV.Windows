@@ -44,7 +44,8 @@ public sealed class SqliteVodWriter(StorageDatabase database) : IVodWriter
         string providerName,
         IReadOnlyList<VodTitle> titles,
         IReadOnlyList<VodEpisode> episodes,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool prune = true)
     {
         ArgumentNullException.ThrowIfNull(titles);
         ArgumentNullException.ThrowIfNull(episodes);
@@ -55,7 +56,11 @@ public sealed class SqliteVodWriter(StorageDatabase database) : IVodWriter
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         await WriteTitlesAsync(connection, transaction, sourceId, providerName, titles, nowMs, upsert: true, ct).ConfigureAwait(false);
         await WriteEpisodesAsync(connection, transaction, sourceId, episodes, upsert: true, ct).ConfigureAwait(false);
-        await PruneAsync(connection, transaction, sourceId, titles, episodes, ct).ConfigureAwait(false);
+        if (prune)
+        {
+            await PruneAsync(connection, transaction, sourceId, titles, episodes, ct).ConfigureAwait(false);
+        }
+
         await transaction.CommitAsync(ct).ConfigureAwait(false);
 
         var categories = titles.Select(t => t.CategoryName).Distinct(StringComparer.Ordinal).Count();

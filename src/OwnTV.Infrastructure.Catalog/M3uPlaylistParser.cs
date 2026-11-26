@@ -16,18 +16,20 @@ public sealed record M3uEntry(
     string? Type = null,
     string? TvgType = null)
 {
-    /// <summary><c>type/tvg-type="series"</c> — per-episode entries grouped into shows.</summary>
-    public bool IsSeries => Is(Type, "series") || Is(TvgType, "series");
+    /// <summary><c>type/tvg-type="series"</c> or a series group — per-episode entries grouped into shows.</summary>
+    public bool IsSeries =>
+        Is(Type, "series") || Is(TvgType, "series") || M3uPlaylistParser.IsSeriesGroup(GroupTitle);
 
     /// <summary>
-    /// Mirrors core's <c>M3uEntry.isVod</c>: an explicit tag always wins; an untagged
-    /// entry pointing at a single video file is a film.
+    /// An explicit <c>live</c> tag always wins. Otherwise VOD tags, a movie/series group title,
+    /// or an untagged single video file is a film/episode.
     /// </summary>
     public bool IsVod =>
         IsSeries ||
         Is(Type, "vod") || Is(Type, "movie") ||
         Is(TvgType, "vod") || Is(TvgType, "movie") ||
-        (Type is null && TvgType is null && M3uPlaylistParser.IsProgressiveVideo(Url));
+        (Type is null && TvgType is null &&
+         (M3uPlaylistParser.IsProgressiveVideo(Url) || M3uPlaylistParser.IsMovieGroup(GroupTitle)));
 
     private static bool Is(string? value, string expected) =>
         string.Equals(value, expected, StringComparison.OrdinalIgnoreCase);
@@ -48,6 +50,19 @@ public static partial class M3uPlaylistParser
     {
         "mp4", "m4v", "mkv", "avi", "mov", "wmv", "webm", "mpg", "mpeg"
     };
+
+    private static readonly string[] MovieGroupTerms = ["filme", "movie", "cinema", "vod"];
+    private static readonly string[] SeriesGroupTerms = ["serie", "novela", "telenovela"];
+
+    internal static bool IsMovieGroup(string? group) => HasGroupTerm(group, MovieGroupTerms);
+
+    internal static bool IsSeriesGroup(string? group) => HasGroupTerm(group, SeriesGroupTerms);
+
+    private static bool HasGroupTerm(string? group, string[] terms)
+    {
+        var folded = Fold(group);
+        return folded.Length > 0 && terms.Any(term => folded.Contains(term, StringComparison.Ordinal));
+    }
 
     /// <summary>
     /// True for a URL naming one video file. Deliberately narrow: only http/https/file or a bare

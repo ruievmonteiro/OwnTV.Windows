@@ -438,7 +438,13 @@ public sealed partial class MoviesView : UserControl
         {
             StatusMessage?.Invoke(this, T.Get("Movies.StalkerImporting"));
             var result = await _services.ImportStalkerVodAsync(_kind, "Stalker");
-            StatusMessage?.Invoke(this, T.Get("Movies.StalkerImported", result.Titles, result.Episodes));
+            var status = T.Get("Movies.StalkerImported", result.Titles, result.Episodes);
+            if (result.Warnings.Count > 0)
+            {
+                status += " · " + T.Get("Movies.ImportWarnings", string.Join("; ", result.Warnings));
+            }
+
+            StatusMessage?.Invoke(this, status);
             await RefreshAsync();
         }
         catch (Exception ex)

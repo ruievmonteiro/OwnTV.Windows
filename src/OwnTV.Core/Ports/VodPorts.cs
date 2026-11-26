@@ -39,9 +39,27 @@ public interface IVodWriter
 
 public sealed record VodCatalogBatch(
     IReadOnlyList<VodTitle> Titles,
-    IReadOnlyList<VodEpisode> Episodes);
+    IReadOnlyList<VodEpisode> Episodes,
+    IReadOnlyList<string> Warnings)
+{
+    public VodCatalogBatch(IReadOnlyList<VodTitle> titles, IReadOnlyList<VodEpisode> episodes)
+        : this(titles, episodes, [])
+    {
+    }
+}
 
-public sealed record VodImportResult(int Titles, int Episodes, int Categories);
+/// <summary>VOD rows written by an import, plus non-fatal catalogue problems worth showing.</summary>
+public sealed record VodImportResult(
+    int Titles,
+    int Episodes,
+    int Categories,
+    IReadOnlyList<string> Warnings)
+{
+    public VodImportResult(int titles, int episodes, int categories)
+        : this(titles, episodes, categories, [])
+    {
+    }
+}
 
 public sealed record VodFilterCounts(int Categories, int Titles);
 
@@ -51,7 +69,8 @@ public sealed record VodImportRequest(
     bool ReplaceExisting = true,
     IProgress<PlaylistImportProgress>? Progress = null,
     Stream? Content = null,
-    string? FilePath = null);
+    string? FilePath = null,
+    bool PruneMissing = true);
 
 /// <summary>Imports movies or series from a provider into the local VOD catalog.</summary>
 public interface IVodImporter

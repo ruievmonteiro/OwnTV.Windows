@@ -61,6 +61,10 @@ public static class StalkerUris
     public static string BuildStreamUri(string portalUrl, string cmd) =>
         BuildLoadUri(portalUrl, "itv", "create_link", ("cmd", cmd));
 
+    /// <summary>Account details used by the source test (status, expiry and device ceiling).</summary>
+    public static string BuildAccountInfoUri(string portalUrl) =>
+        BuildLoadUri(portalUrl, "account", "account_info");
+
     /// <summary>Both sections expose categories through <c>get_categories</c>, as in the mobile core.</summary>
     public static string BuildVodCategoriesUri(string portalUrl, bool series) =>
         BuildLoadUri(portalUrl, VodType(series), "get_categories");

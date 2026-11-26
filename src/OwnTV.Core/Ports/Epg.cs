@@ -81,7 +81,10 @@ public interface IStalkerPortalSource : IDisposable
 }
 
 /// <summary>Imports Stalker live channels into the local catalog.</summary>
-public sealed record StalkerImportRequest(string SourceName, bool ReplaceExisting = true);
+public sealed record StalkerImportRequest(
+    string SourceName,
+    bool ReplaceExisting = true,
+    ChannelNameCleanupSettings? NameCleanup = null);
 
 public interface IStalkerCatalogImporter
 {

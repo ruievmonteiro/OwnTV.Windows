@@ -1,3 +1,5 @@
+using OwnTV.Core.Domain;
+
 namespace OwnTV.Core.Ports;
 
 /// <summary>
@@ -10,7 +12,9 @@ public sealed record PlaylistImportRequest(
     string Kind = "m3u",
     Stream? Content = null,
     string? FilePath = null,
-    bool ReplaceExistingChannels = true);
+    bool ReplaceExistingChannels = true,
+    ChannelNameCleanupSettings? NameCleanup = null,
+    bool PruneMissingVod = true);
 
 public sealed record PlaylistImportProgress(
     int LinesRead,
@@ -27,6 +31,9 @@ public sealed record PlaylistImportResult(
 
 /// <summary>Live channels and VOD written from one M3U playlist.</summary>
 public sealed record M3uLibraryImportResult(PlaylistImportResult Channels, VodImportResult Vod);
+
+/// <summary>Result of re-importing one catalog source, including its video library.</summary>
+public sealed record SourceResyncResult(PlaylistImportResult Channels, VodImportResult Vod);
 
 /// <summary>Imports an M3U playlist into the catalog. Implemented by OwnTV.Infrastructure.Catalog.</summary>
 public interface IPlaylistImporter

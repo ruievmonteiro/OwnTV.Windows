@@ -32,13 +32,13 @@ public sealed class StalkerCatalogImporter(
         var catalogSource = await writer.EnsureSourceAsync(
             new CatalogSourceDescriptor(
                 request.SourceName,
-                "stalker",
+                StalkerSources.Kind,
                 _source.PortalUrl,
                 _source.PortalUrl),
             ct).ConfigureAwait(false);
 
         using var session = await writer
-            .BeginImportAsync(catalogSource.Id, request.ReplaceExisting, ct)
+            .BeginImportAsync(catalogSource.Id, request.ReplaceExisting, ct, request.NameCleanup)
             .ConfigureAwait(false);
 
         var skipped = 0;

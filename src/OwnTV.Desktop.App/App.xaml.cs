@@ -61,6 +61,7 @@ public partial class App : WpfApplication
         _ = services.StartSyncAsync();
         // One-shot refresh at startup only: no polling or background service is started.
         _ = services.RefreshDueEpgSourcesAsync();
+        _ = services.RefreshDuePlaylistsAsync();
 
         _ = CheckUpdatesOnStartupAsync(services);
     }
@@ -170,7 +171,11 @@ public partial class App : WpfApplication
                     {
                         var result = services.ResyncSourceAsync(source.Id).GetAwaiter().GetResult();
                         Console.WriteLine(
-                            $"reimported={source.Name} channels={result.Channels} categories={result.Categories} elapsedMs={result.Duration.TotalMilliseconds:0}");
+                            $"reimported={source.Name} channels={result.Channels.Channels} categories={result.Channels.Categories} movies={result.Vod.Titles} episodes={result.Vod.Episodes} elapsedMs={result.Channels.Duration.TotalMilliseconds:0}");
+                        foreach (var warning in result.Vod.Warnings)
+                        {
+                            Console.WriteLine($"warning={source.Name} {warning}");
+                        }
                     }
                     catch (Exception ex)
                     {
