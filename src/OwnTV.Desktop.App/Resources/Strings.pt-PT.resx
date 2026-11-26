@@ -720,4 +720,38 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Player.VolumeValue" xml:space="preserve"><value>Volume {0}%</value></data>
   <data name="Player.BrightnessValue" xml:space="preserve"><value>Brilho {0}%</value></data>
   <data name="Player.ExternalLaunched" xml:space="preserve"><value>Aberto no reprodutor externo</value></data>
+  <data name="Guide.CatchupDisabled" xml:space="preserve"><value>O catch-up está desativado nas definições.</value></data>
+  <data name="Settings.Live.Preview.Title" xml:space="preserve"><value>Pré-visualização ao vivo</value></data>
+  <data name="Settings.Live.Preview.Note" xml:space="preserve"><value>Miniaturas e áudio de pré-visualização não estão disponíveis no Windows. Os logótipos dos canais continuam a funcionar.</value></data>
+  <data name="Settings.Live.CategoryOrder.Title" xml:space="preserve"><value>Ordem das categorias</value></data>
+  <data name="Settings.Live.CategoryOrder.Hint" xml:space="preserve"><value>Usa as setas para colocar primeiro as categorias mais vistas na lista de canais.</value></data>
+  <data name="Settings.Live.CategoryOrder.Empty" xml:space="preserve"><value>Ainda não existem categorias importadas.</value></data>
+  <data name="Settings.Live.CategoryOrder.Up" xml:space="preserve"><value>Subir</value></data>
+  <data name="Settings.Live.Density.Title" xml:space="preserve"><value>Densidade do guia</value></data>
+  <data name="Settings.Live.Density.Hint" xml:space="preserve"><value>Ajusta a altura das linhas do guia; a escala geral continua definida por Tamanho do guia.</value></data>
+  <data name="Settings.Live.Density.Value" xml:space="preserve"><value>Altura da linha</value></data>
+  <data name="Settings.Watch.KeepWatching.Title" xml:space="preserve"><value>Continuar a ver</value></data>
+  <data name="Settings.Watch.KeepWatching.Hint" xml:space="preserve"><value>Número máximo de canais na linha do ecrã inicial.</value></data>
+  <data name="Settings.Watch.KeepWatching.Rows" xml:space="preserve"><value>Canais</value></data>
+  <data name="Settings.Watch.ClearHistory.Title" xml:space="preserve"><value>Limpar histórico</value></data>
+  <data name="Settings.Watch.ClearHistory.Hint" xml:space="preserve"><value>Remove todos os canais guardados no histórico local.</value></data>
+  <data name="Settings.Watch.ClearHistory.Button" xml:space="preserve"><value>Limpar agora</value></data>
+  <data name="Settings.Watch.ClearHistory.Confirm" xml:space="preserve"><value>Remover todos os registos do histórico?</value></data>
+  <data name="Settings.Watch.ClearHistory.Cleared" xml:space="preserve"><value>Histórico limpo.</value></data>
+  <data name="Settings.Watch.Recordings.Title" xml:space="preserve"><value>Gravações</value></data>
+  <data name="Settings.Watch.Recordings.Note" xml:space="preserve"><value>Agendamentos locais. O Windows não captura fluxos automaticamente.</value></data>
+  <data name="Settings.Watch.Recordings.Empty" xml:space="preserve"><value>Não existem agendamentos.</value></data>
+  <data name="Settings.Watch.Recordings.Remove" xml:space="preserve"><value>Remover</value></data>
+  <data name="Settings.Watch.Recordings.Removed" xml:space="preserve"><value>Agendamento removido.</value></data>
+  <data name="Settings.Watch.Schedule.Title" xml:space="preserve"><value>Agendar gravação</value></data>
+  <data name="Settings.Watch.Schedule.Note" xml:space="preserve"><value>Escolhe um programa do guia para guardar como lembrete local.</value></data>
+  <data name="Settings.Watch.Schedule.Empty" xml:space="preserve"><value>Não existem programas futuros no guia.</value></data>
+  <data name="Settings.Watch.Schedule.Add" xml:space="preserve"><value>Agendar</value></data>
+  <data name="Settings.Watch.Schedule.Added" xml:space="preserve"><value>Agendamento guardado.</value></data>
+  <data name="Settings.Watch.Storage.Title" xml:space="preserve"><value>Pasta das transferências</value></data>
+  <data name="Settings.Watch.Storage.Hint" xml:space="preserve"><value>Os vídeos descarregados ficam nesta pasta, ao lado da base de dados local.</value></data>
+  <data name="Settings.Watch.Storage.Path" xml:space="preserve"><value>Localização</value></data>
+  <data name="Settings.Watch.UnavailableTitle" xml:space="preserve"><value>Não disponível no Windows</value></data>
+  <data name="Settings.Watch.UnavailableNote" xml:space="preserve"><value>Esta preferência não tem consumidor na aplicação de ambiente de trabalho.</value></data>
+  <data name="Settings.Watch.WifiWait" xml:space="preserve"><value>À espera de uma ligação Wi-Fi.</value></data>
 </root>

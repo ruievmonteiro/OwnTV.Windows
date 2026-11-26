@@ -37,6 +37,8 @@ public partial class MainWindow : Window
     private readonly List<HomeHero> _heroes = [];
     private List<ChannelNode> _channels = [];
     private Dictionary<string, ChannelNode> _channelsByKey = new(StringComparer.Ordinal);
+    private IReadOnlyList<ProviderNode> _providers = [];
+    private string _liveCategoryOrder = string.Empty;
     private CancellationTokenSource? _reload;
     private bool _loadedOnce;
     private int _heroIndex;
@@ -544,7 +546,10 @@ public partial class MainWindow : Window
             stopwatch.Stop();
 
             CatalogTree.ItemsSource = providers;
-            _liveView.SetProviders(providers);
+            _providers = providers;
+            _liveCategoryOrder = _services.GeneralSettings.Get("live_category_order");
+            _liveView.SetProviders(providers, GeneralSettingsValues.ParseCategoryOrder(_liveCategoryOrder));
+            _liveView.SetLogosEnabled(_services.GeneralSettings.GetBool("channel_logos"));
             _channels = channels;
             _channelsByKey = channels.ToDictionary(node => WatchKey(node.Channel), StringComparer.Ordinal);
             CountText.Text = T.Get("Main.ChannelsCount", count);
@@ -589,7 +594,8 @@ public partial class MainWindow : Window
 
     private async Task RefreshHomeAsync(CancellationToken ct)
     {
-        var history = await _services.WatchHistory.ListAsync(12, ct).ConfigureAwait(true);
+        var limit = Math.Clamp(_services.GeneralSettings.GetInt("keep_watching"), 1, 8);
+        var history = await _services.WatchHistory.ListAsync(limit, ct).ConfigureAwait(true);
         var recent = new List<RecentChannel>();
         foreach (var item in history)
         {
@@ -658,7 +664,19 @@ public partial class MainWindow : Window
             index);
     }
 
-    private void OnGeneralSettingsChanged(object? sender, GeneralSettings settings) => ApplyHomeSettings();
+    private void OnGeneralSettingsChanged(object? sender, GeneralSettings settings)
+    {
+        ApplyHomeSettings();
+        _liveView.SetLogosEnabled(settings.GetBool("channel_logos"));
+        var order = settings.Get("live_category_order");
+        if (!string.Equals(order, _liveCategoryOrder, StringComparison.Ordinal))
+        {
+            _liveCategoryOrder = order;
+            _liveView.SetProviders(_providers, GeneralSettingsValues.ParseCategoryOrder(order));
+        }
+
+        _ = RefreshHomeAsync(CancellationToken.None);
+    }
 
     private void ApplyHomeSettings()
     {

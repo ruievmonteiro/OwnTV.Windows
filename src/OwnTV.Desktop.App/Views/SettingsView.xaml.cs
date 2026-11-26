@@ -44,11 +44,17 @@ public partial class SettingsView : UserControl
     {
         "profile_lock", "ambient_glow", "animations", "autoplay", "resume", "pause_seek",
         "gestures", "hdr", "passthrough", "volume_boost", "channel_numbers", "channel_logos",
-        "live_preview", "preview_sound", "guide_follow_live", "guide_catchup", "watch_history",
+        "guide_follow_live", "guide_catchup", "watch_history",
         "wifi_only", "settings_lock", "measured_stats", "logging", "home_trending",
         "home_hero_preview", "home_live_row", "home_movies_row", "home_series_row",
         "browse_last_category", "browse_guide_follow", "browse_last_item", "menu_quick_actions",
         "menu_details", "subtitle_normalize", "persist_choices",
+    };
+
+    private static readonly HashSet<string> LiveSlugs = new(StringComparer.Ordinal)
+    {
+        "live-preview", "category-order", "guide-density", "keep-watching", "clear-history",
+        "recordings", "schedule", "storage", "preroll", "tune-timeout", "catchup-sources",
     };
 
     private static readonly Dictionary<string, StepRange> GeneralStepRanges = new(StringComparer.Ordinal)
@@ -250,6 +256,7 @@ public partial class SettingsView : UserControl
         SetValue("playlists", sources.Count.ToString());
         SetValue("epg_sources", sources
             .Count(source => string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase)).ToString());
+        SetValue("recordings", (await _services.RecordingScheduleStore.ListAsync()).Count.ToString());
         _ui = _services.UiPreferences;
         _general = _services.GeneralSettings;
         _overlay = await _services.OverlaySettingsStore.LoadAsync();
@@ -357,6 +364,7 @@ public partial class SettingsView : UserControl
         AppInfoPanel.Visibility = Visibility.Collapsed;
         ContentPanel.Visibility = Visibility.Collapsed;
         PlayerPanel.Visibility = Visibility.Collapsed;
+        LivePanel.Visibility = Visibility.Collapsed;
         BackButton.Visibility = Visibility.Collapsed;
         PageTitle.Text = T.Get("Settings.Title");
         PageHint.Text = T.Get("Settings.RootHint");
@@ -465,6 +473,7 @@ public partial class SettingsView : UserControl
             AppInfoPanel.Visibility = Visibility.Collapsed;
             ContentPanel.Visibility = Visibility.Collapsed;
             PlayerPanel.Visibility = Visibility.Collapsed;
+            LivePanel.Visibility = Visibility.Collapsed;
             GroupPanel.Visibility = Visibility.Visible;
             BackButton.Visibility = Visibility.Visible;
             PageTitle.Text = group.Title;
@@ -491,7 +500,7 @@ public partial class SettingsView : UserControl
             var dynamic = leaf.Slug is "playlists" or "epg-sources" or "stalker" or "source-filters"
                 or "clock" or "updates" or "app-info" or "customize" or "metadata"
                 or "open-subtitles" or "delete-subtitles" or "latency" or "external-player"
-                or "subtitle-appearance";
+                or "subtitle-appearance" || LiveSlugs.Contains(leaf.Slug);
             LeafPanel.Visibility = dynamic ? Visibility.Collapsed : Visibility.Visible;
             PlaylistsPanel.Visibility = leaf.Slug == "playlists" ? Visibility.Visible : Visibility.Collapsed;
             EpgSourcesPanel.Visibility = leaf.Slug == "epg-sources" ? Visibility.Visible : Visibility.Collapsed;
@@ -504,6 +513,9 @@ public partial class SettingsView : UserControl
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             PlayerPanel.Visibility = leaf.Slug is "latency" or "external-player" or "subtitle-appearance"
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            LivePanel.Visibility = LiveSlugs.Contains(leaf.Slug)
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             switch (leaf.Slug)
@@ -532,10 +544,15 @@ public partial class SettingsView : UserControl
                     _ = LoadPlayerAsync(leaf.Slug);
                     break;
                 default:
-                    if (!dynamic)
+                    if (LiveSlugs.Contains(leaf.Slug))
+                    {
+                        _ = LoadLiveAsync(leaf.Slug);
+                    }
+                    else if (!dynamic)
                     {
                         RenderLeaf(leaf);
                     }
+
                     break;
             }
         }
@@ -584,6 +601,10 @@ public partial class SettingsView : UserControl
                 else if (leaf.Slug is "latency" or "external-player" or "subtitle-appearance")
                 {
                     _ = LoadPlayerAsync(leaf.Slug);
+                }
+                else if (LiveSlugs.Contains(leaf.Slug))
+                {
+                    _ = LoadLiveAsync(leaf.Slug);
                 }
                 else
                 {
@@ -3260,6 +3281,277 @@ public partial class SettingsView : UserControl
                 ("subtitle_position", ClampText(position.Text, 0, 150, 100)),
                 ("subtitle_background", ClampText(background.Text, 0, 100, 0)));
         });
+    }
+
+    private async Task LoadLiveAsync(string slug)
+    {
+        LiveSections.Children.Clear();
+        _general = _services.GeneralSettings;
+        try
+        {
+            switch (slug)
+            {
+                case "live-preview":
+                    AddHeading(LiveSections, T.Get("Settings.Live.Preview.Title"));
+                    AddNote(LiveSections, T.Get("Settings.Live.Preview.Note"));
+                    break;
+                case "category-order":
+                    await LoadCategoryOrderPanelAsync();
+                    break;
+                case "guide-density":
+                    AddHeading(LiveSections, T.Get("Settings.Live.Density.Title"));
+                    AddNote(LiveSections, T.Get("Settings.Live.Density.Hint"));
+                    var density = AddCombo(LiveSections, T.Get("Settings.Live.Density.Value"),
+                        ["70%", "85%", "100%", "115%", "130%"],
+                        _general.GetInt("guide_density") + "%", editable: true);
+                    AddButton(LiveSections, T.Get("Common.Save"), () =>
+                        _ = SaveGeneralValuesAsync(
+                            ("guide_density", ClampText(density.Text, 70, 130, 100))));
+                    break;
+                case "keep-watching":
+                    AddHeading(LiveSections, T.Get("Settings.Watch.KeepWatching.Title"));
+                    AddNote(LiveSections, T.Get("Settings.Watch.KeepWatching.Hint"));
+                    var rows = AddCombo(LiveSections, T.Get("Settings.Watch.KeepWatching.Rows"),
+                        ["1", "2", "3", "4", "5", "6", "7", "8"],
+                        _general.GetInt("keep_watching").ToString(CultureInfo.InvariantCulture));
+                    AddButton(LiveSections, T.Get("Common.Save"), () =>
+                        _ = SaveGeneralValuesAsync(
+                            ("keep_watching", ClampText(rows.Text, 1, 8, 3))));
+                    break;
+                case "clear-history":
+                    AddHeading(LiveSections, T.Get("Settings.Watch.ClearHistory.Title"));
+                    AddNote(LiveSections, T.Get("Settings.Watch.ClearHistory.Hint"));
+                    AddButton(LiveSections, T.Get("Settings.Watch.ClearHistory.Button"), ClearWatchHistory);
+                    break;
+                case "recordings":
+                    await LoadRecordingsPanelAsync();
+                    break;
+                case "schedule":
+                    await LoadSchedulePanelAsync();
+                    break;
+                case "storage":
+                    AddHeading(LiveSections, T.Get("Settings.Watch.Storage.Title"));
+                    AddNote(LiveSections, T.Get("Settings.Watch.Storage.Hint"));
+                    var path = AddField(LiveSections, T.Get("Settings.Watch.Storage.Path"), _services.DownloadsDirectory);
+                    path.IsReadOnly = true;
+                    break;
+                case "preroll":
+                case "tune-timeout":
+                case "catchup-sources":
+                    AddHeading(LiveSections, T.Get("Settings.Watch.UnavailableTitle"));
+                    AddNote(LiveSections, T.Get("Settings.Watch.UnavailableNote"));
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.LoadFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task LoadCategoryOrderPanelAsync()
+    {
+        AddHeading(LiveSections, T.Get("Settings.Live.CategoryOrder.Title"));
+        AddNote(LiveSections, T.Get("Settings.Live.CategoryOrder.Hint"));
+        var categories = (await _services.Categories.ListAsync(null, CancellationToken.None))
+            .OrderBy(category => category.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        if (categories.Count == 0)
+        {
+            AddNote(LiveSections, T.Get("Settings.Live.CategoryOrder.Empty"));
+            return;
+        }
+
+        var order = GeneralSettingsValues.ParseCategoryOrder(_general.Get("live_category_order")).ToList();
+        var ordered = categories
+            .OrderBy(category =>
+            {
+                var index = order.IndexOf(category.Id);
+                return index < 0 ? int.MaxValue : index;
+            })
+            .ThenBy(category => category.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            var current = index;
+            AddLiveAction(
+                ordered[current].Name,
+                T.Get("Settings.Live.CategoryOrder.Up"),
+                () => MoveCategory(ordered, current, -1));
+        }
+    }
+
+    private void MoveCategory(IList<Category> categories, int index, int delta)
+    {
+        var target = index + delta;
+        if (target < 0 || target >= categories.Count)
+        {
+            return;
+        }
+
+        (categories[index], categories[target]) = (categories[target], categories[index]);
+        var order = string.Join("|", categories.Select(category =>
+            category.Id.ToString(CultureInfo.InvariantCulture)));
+        _ = SaveGeneralValuesAsync(("live_category_order", order));
+    }
+
+    private async Task LoadRecordingsPanelAsync()
+    {
+        AddHeading(LiveSections, T.Get("Settings.Watch.Recordings.Title"));
+        AddNote(LiveSections, T.Get("Settings.Watch.Recordings.Note"));
+        var schedules = await _services.RecordingScheduleStore.ListAsync();
+        if (schedules.Count == 0)
+        {
+            AddNote(LiveSections, T.Get("Settings.Watch.Recordings.Empty"));
+            return;
+        }
+
+        foreach (var schedule in schedules)
+        {
+            var label = string.Format(
+                CultureInfo.CurrentCulture,
+                "{0} · {1} · {2}",
+                DateTimeOffset.FromUnixTimeMilliseconds(schedule.StartUtcMs).ToLocalTime(),
+                schedule.ChannelName,
+                schedule.Title);
+            AddLiveAction(label, T.Get("Settings.Watch.Recordings.Remove"), () =>
+            {
+                _ = RemoveScheduleAsync(schedule.Id);
+            });
+        }
+    }
+
+    private async Task RemoveScheduleAsync(long id)
+    {
+        try
+        {
+            await _services.RecordingScheduleStore.RemoveAsync(id);
+            SetStatus(T.Get("Settings.Watch.Recordings.Removed"));
+            RenderCurrentPage();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task LoadSchedulePanelAsync()
+    {
+        AddHeading(LiveSections, T.Get("Settings.Watch.Schedule.Title"));
+        AddNote(LiveSections, T.Get("Settings.Watch.Schedule.Note"));
+        var channels = await _services.Channels.ListGuideChannelsAsync(null, null);
+        var byKey = channels
+            .GroupBy(channel => channel.EpgKey, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        var keys = byKey.Keys.Take(60).ToArray();
+        if (keys.Length == 0)
+        {
+            AddNote(LiveSections, T.Get("Settings.Watch.Schedule.Empty"));
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var programmes = await _services.Programmes.ListAsync(
+            new GuideWindow(keys, now, now.AddHours(24)));
+        var upcoming = programmes
+            .Where(programme => programme.StartUtc > now)
+            .OrderBy(programme => programme.StartUtc)
+            .Take(12)
+            .ToList();
+        if (upcoming.Count == 0)
+        {
+            AddNote(LiveSections, T.Get("Settings.Watch.Schedule.Empty"));
+            return;
+        }
+
+        foreach (var programme in upcoming)
+        {
+            if (!byKey.TryGetValue(programme.ChannelKey, out var channel))
+            {
+                continue;
+            }
+
+            var label = string.Format(
+                CultureInfo.CurrentCulture,
+                "{0} · {1} · {2}",
+                programme.StartUtc.ToLocalTime(),
+                channel.Name,
+                programme.Title);
+            AddLiveAction(label, T.Get("Settings.Watch.Schedule.Add"), () =>
+                _ = AddScheduleAsync(channel, programme));
+        }
+    }
+
+    private async Task AddScheduleAsync(GuideChannel channel, Programme programme)
+    {
+        try
+        {
+            await _services.RecordingScheduleStore.AddAsync(new RecordingSchedule(
+                0,
+                channel.Id.SourceId.ToString(CultureInfo.InvariantCulture) + ":" + channel.Id.NativeId,
+                channel.Name,
+                programme.Title,
+                programme.StartUtc.ToUnixTimeMilliseconds(),
+                programme.EndUtc.ToUnixTimeMilliseconds(),
+                channel.LogoUrl,
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+            SetStatus(T.Get("Settings.Watch.Schedule.Added"));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async void ClearWatchHistory()
+    {
+        try
+        {
+            if (MessageBox.Show(
+                T.Get("Settings.Watch.ClearHistory.Confirm"),
+                T.Get("Settings.Watch.ClearHistory.Title"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            await _services.WatchHistory.ClearAsync();
+            await _services.SaveGeneralSettingAsync(
+                "watch_history", _services.GeneralSettings.GetBool("watch_history"));
+            SetStatus(T.Get("Settings.Watch.ClearHistory.Cleared"));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private void AddLiveAction(string label, string action, Action onClick)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        row.Children.Add(new TextBlock
+        {
+            Text = label,
+            Style = (Style)FindResource("SettingsRowLine"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxWidth = 420,
+        });
+        var button = new Button
+        {
+            Content = action,
+            Height = 30,
+            Margin = new Thickness(12, 0, 0, 0),
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+            Style = (Style)FindResource("BrandButton"),
+        };
+        button.Click += (_, _) => onClick();
+        row.Children.Add(button);
+        LiveSections.Children.Add(row);
     }
 
     private static string ClampText(string text, int min, int max, int fallback)

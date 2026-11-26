@@ -319,6 +319,24 @@ internal static class Migrations
                SET value = '(?:\bPT\b|\bportugal\b|\bportuguese\b)'
              WHERE key = 'sources.categoryRegex'
                AND value = '(?:\bPT\b|\bportugal\b)';
+            """),
+
+        new(
+            11,
+            "watching: local programme reminders with no capture service",
+            """
+            CREATE TABLE IF NOT EXISTS recording_schedules (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                channel_key TEXT NOT NULL,
+                channel_name TEXT NOT NULL,
+                title TEXT NOT NULL,
+                start_utc_ms INTEGER NOT NULL,
+                end_utc_ms INTEGER NOT NULL,
+                logo_url TEXT,
+                created_at_utc_ms INTEGER NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS ix_recording_schedules_start ON recording_schedules(start_utc_ms);
             """)
     ];
 }

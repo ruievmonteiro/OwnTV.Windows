@@ -15,6 +15,12 @@ public sealed class GeneralSettingsPersistenceTests
         Assert.Equal(100, loaded.GetInt("popup_size"));
         Assert.Equal(100, loaded.GetInt("volume"));
         Assert.True(loaded.GetBool("channel_numbers"));
+        Assert.Equal(100, loaded.GetInt("guide_density"));
+        Assert.Equal(3, loaded.GetInt("keep_watching"));
+        Assert.True(loaded.GetBool("guide_follow_live"));
+        Assert.True(loaded.GetBool("guide_catchup"));
+        Assert.True(loaded.GetBool("watch_history"));
+        Assert.False(loaded.GetBool("wifi_only"));
 
         var saved = loaded
             .With("theme", "light")

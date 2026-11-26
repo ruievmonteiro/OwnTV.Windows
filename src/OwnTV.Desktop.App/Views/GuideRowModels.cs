@@ -11,9 +11,12 @@ namespace OwnTV.Desktop.App.Views;
 /// Channels sharing one EPG key. Raw names stay for search and tooltips; the guide shows the
 /// shortest cleaned variant name and the first variant carrying a logo.
 /// </summary>
-public sealed class GuideGroup
+public sealed class GuideGroup : INotifyPropertyChanged
 {
     private readonly GuideChannel _logoChannel;
+    private bool _logosVisible = true;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     public GuideGroup(IReadOnlyList<GuideChannel> variants)
     {
@@ -45,9 +48,24 @@ public sealed class GuideGroup
 
     public string? LogoUrl => _logoChannel.LogoUrl;
 
+    public bool LogosVisible
+    {
+        get => _logosVisible;
+        set
+        {
+            if (_logosVisible == value)
+            {
+                return;
+            }
+
+            _logosVisible = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(LogosVisible)));
+        }
+    }
+
     public bool IsRadio => Representative.IsRadio;
 
-    public LogoRequest Logo => new(LogoUrl, DisplayName);
+    public LogoRequest Logo => new(LogosVisible ? LogoUrl : null, DisplayName);
 
     public string VariantCountText => Variants.Count > 1
         ? string.Concat("×", Variants.Count.ToString(CultureInfo.InvariantCulture))

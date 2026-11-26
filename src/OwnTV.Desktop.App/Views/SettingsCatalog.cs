@@ -220,23 +220,23 @@ public static class SettingsCatalog
             S(L("Canais", "Channels"),
                 I(R("channel_numbers", L("Números de canal", "Channel numbers"), L("Mostrar no ecrã", "Show on screen"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.LiveTv)),
                 I(R("channel_logos", L("Logótipos dos canais", "Channel logos"), L("Imagens no guia", "Images in the guide"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Playlist)),
-                I(R("live_preview", L("Pré-visualização ao vivo", "Live preview"), L("Miniatura no guia", "Thumbnail in the guide"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.LiveTv)),
-                I(R("preview_sound", L("Som da pré-visualização", "Preview sound"), L("Áudio na miniatura", "Audio in the thumbnail"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.VolumeLow)),
-                R("category_order", L("Ordem das categorias", "Category order"), L("Organizar canais", "Organise channels"), SettingValueKind.Opens, "", OwnTVIcons.Playlist)),
+                R("live_preview", L("Pré-visualização ao vivo", "Live preview"), L("Miniatura no guia", "Thumbnail in the guide"), SettingValueKind.Opens, L("N/A", "N/A"), OwnTVIcons.LiveTv, "leaf:live-preview"),
+                R("preview_sound", L("Som da pré-visualização", "Preview sound"), L("Áudio na miniatura", "Audio in the thumbnail"), SettingValueKind.Opens, L("N/A", "N/A"), OwnTVIcons.VolumeLow, "leaf:live-preview"),
+                R("category_order", L("Ordem das categorias", "Category order"), L("Organizar canais", "Organise channels"), SettingValueKind.Opens, "", OwnTVIcons.Playlist, "leaf:category-order")),
             S(L("Guia", "Guide"),
-                R("guide_density", L("Densidade do guia", "Guide density"), L("Tamanho das linhas", "Row size"), SettingValueKind.Stepper, "100%", OwnTVIcons.Guide),
+                R("guide_density", L("Densidade do guia", "Guide density"), L("Tamanho das linhas", "Row size"), SettingValueKind.Opens, "100%", OwnTVIcons.Guide, "leaf:guide-density"),
                 I(R("guide_follow_live", L("Seguir o direto", "Follow live"), L("Manter o programa atual", "Keep the current programme"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.LiveTv)),
                 I(R("guide_catchup", L("Programas passados", "Past programmes"), L("Abrir do início", "Open from the start"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Catchup)))));
 
         groups.Add(Group("watching", L("Ver e gravar", "Watching & recording"), L("Histórico, gravações e lembretes", "History, recordings and reminders"), OwnTVIcons.Rec,
             S(L("Histórico", "History"),
                 I(R("watch_history", L("Histórico de visualização", "Watch history"), L("Guardar o que viste", "Remember what you watched"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.History)),
-                R("keep_watching", L("Continuar a ver", "Keep watching"), L("Linhas no ecrã inicial", "Rows on the home screen"), SettingValueKind.Opens, "3", OwnTVIcons.Home, "leaf:home"),
-                R("clear_history", L("Limpar histórico", "Clear history"), L("Remove todos os registos", "Remove all entries"), SettingValueKind.Action, L("Limpar", "Clear"), OwnTVIcons.Close)),
+                R("keep_watching", L("Continuar a ver", "Keep watching"), L("Linhas no ecrã inicial", "Rows on the home screen"), SettingValueKind.Opens, "3", OwnTVIcons.Home, "leaf:keep-watching"),
+                R("clear_history", L("Limpar histórico", "Clear history"), L("Remove todos os registos", "Remove all entries"), SettingValueKind.Action, L("Limpar", "Clear"), OwnTVIcons.Close, "leaf:clear-history")),
             S(L("Gravações", "Recordings"),
-                R("recordings", L("Gravações", "Recordings"), L("Programas gravados", "Recorded programmes"), SettingValueKind.Opens, "0", OwnTVIcons.Rec),
-                R("schedule", L("Agendar gravação", "Schedule recording"), L("A partir do guia", "From the guide"), SettingValueKind.Opens, "", OwnTVIcons.Calendar),
-                R("storage", L("Pasta das transferências", "Download folder"), L("Onde guardar vídeos", "Where videos are saved"), SettingValueKind.Opens, "", OwnTVIcons.Folder, "leaf:app-info"),
+                R("recordings", L("Gravações", "Recordings"), L("Programas gravados", "Recorded programmes"), SettingValueKind.Opens, "0", OwnTVIcons.Rec, "leaf:recordings"),
+                R("schedule", L("Agendar gravação", "Schedule recording"), L("A partir do guia", "From the guide"), SettingValueKind.Opens, "", OwnTVIcons.Calendar, "leaf:schedule"),
+                R("storage", L("Pasta das transferências", "Download folder"), L("Onde guardar vídeos", "Where videos are saved"), SettingValueKind.Opens, "", OwnTVIcons.Folder, "leaf:storage"),
                 I(R("wifi_only", L("Transferir só por Wi-Fi", "Download over Wi-Fi only"), L("Evitar dados móveis", "Avoid mobile data"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Downloads)))));
 
         groups.Add(Group("app", L("Aplicação", "App"), L("Idioma, rede e atualizações", "Language, network and updates"), OwnTVIcons.Info,
@@ -397,6 +397,22 @@ public static class SettingsCatalog
             L("Perfil de latência|Baixa ou alta", "Latency profile|Low or high"));
         Leaf("preroll", L("Pré-roll", "Preroll"), L("Reprodutor", "Player"), OwnTVIcons.Play, L("Segmento inicial|Segundos", "Opening segment|Seconds"));
         Leaf("tune-timeout", L("Tempo de sintonização", "Tune timeout"), L("Reprodutor", "Player"), OwnTVIcons.Clock, L("Limite|Segundos", "Limit|Seconds"));
+        Leaf("live-preview", L("Pré-visualização ao vivo", "Live preview"), L("Direto", "Live"), OwnTVIcons.LiveTv,
+            L("Pré-visualização|Indisponível no Windows", "Preview|Unavailable on Windows"));
+        Leaf("category-order", L("Ordem das categorias", "Category order"), L("Direto", "Live"), OwnTVIcons.Playlist,
+            L("Ordenar categorias|Mover para cima ou para baixo", "Sort categories|Move up or down"));
+        Leaf("guide-density", L("Densidade do guia", "Guide density"), L("Guia", "Guide"), OwnTVIcons.Guide,
+            L("Altura da linha|Compacta a normal", "Row height|Compact to normal"));
+        Leaf("keep-watching", L("Continuar a ver", "Keep watching"), L("Ver e gravar", "Watch & record"), OwnTVIcons.Home,
+            L("Linhas no ecrã inicial|De 1 a 8", "Home rows|From 1 to 8"));
+        Leaf("clear-history", L("Limpar histórico", "Clear history"), L("Ver e gravar", "Watch & record"), OwnTVIcons.Close,
+            L("Histórico|Remove todos os registos", "History|Remove all entries"));
+        Leaf("recordings", L("Gravações", "Recordings"), L("Ver e gravar", "Watch & record"), OwnTVIcons.Rec,
+            L("Agendamentos|Remover da lista", "Schedules|Remove from list"));
+        Leaf("schedule", L("Agendar gravação", "Schedule recording"), L("Ver e gravar", "Watch & record"), OwnTVIcons.Calendar,
+            L("Programas do guia|Agendar sem captura automática", "Guide programmes|Schedule without automatic capture"));
+        Leaf("storage", L("Pasta das transferências", "Download folder"), L("Ver e gravar", "Watch & record"), OwnTVIcons.Folder,
+            L("Local das transferências|Só leitura", "Download location|Read only"));
 
         return leaves;
     }

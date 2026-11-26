@@ -31,14 +31,20 @@ public sealed partial class LiveView : UserControl
         public required int Level { get; init; }
 
         private List<(Image Image, LogoRequest Request)> Logos { get; } = [];
+        private bool _logosEnabled = true;
+        private bool _logosLoaded;
 
-        public void AddLogo(Image image, LogoRequest request) => Logos.Add((image, request));
+        public void AddLogo(Image image, LogoRequest request)
+        {
+            image.Visibility = _logosEnabled ? Visibility.Visible : Visibility.Collapsed;
+            Logos.Add((image, request));
+        }
 
         // A logo is only requested when its category is first opened, so the collapsed
         // default view does not start one download per channel in the catalog.
         public void LoadLogos()
         {
-            if (Logos.Count == 0)
+            if (!_logosEnabled || _logosLoaded || Logos.Count == 0)
             {
                 return;
             }
@@ -46,15 +52,42 @@ public sealed partial class LiveView : UserControl
             foreach (var (image, request) in Logos)
             {
                 ChannelLogo.SetRequest(image, request);
+                LoadedImages.Add(image);
             }
 
+            _logosLoaded = true;
             Logos.Clear();
         }
+
+        public void SetLogosEnabled(bool enabled)
+        {
+            _logosEnabled = enabled;
+            foreach (var (image, _) in Logos)
+            {
+                image.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            if (_logosLoaded)
+            {
+                foreach (var image in LoadedImages)
+                {
+                    image.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+                }
+            }
+            else if (enabled && Host.Visibility == Visibility.Visible)
+            {
+                LoadLogos();
+            }
+        }
+
+        private List<Image> LoadedImages { get; } = [];
     }
 
     public event EventHandler<Channel>? ChannelRequested;
 
     private readonly List<LiveBranch> _branches = [];
+    private IReadOnlyList<long> _categoryOrder = [];
+    private bool _logosEnabled = true;
     private int _depth = 2;
 
     public LiveView()
@@ -64,9 +97,10 @@ public sealed partial class LiveView : UserControl
     }
 
     /// <summary>Rebuilds the tree from the catalog hierarchy loaded by the shell.</summary>
-    public void SetProviders(IReadOnlyList<ProviderNode> providers)
+    public void SetProviders(IReadOnlyList<ProviderNode> providers, IReadOnlyList<long>? categoryOrder = null)
     {
         ArgumentNullException.ThrowIfNull(providers);
+        _categoryOrder = categoryOrder ?? [];
         _branches.Clear();
         TreeHost.Children.Clear();
 
@@ -89,6 +123,16 @@ public sealed partial class LiveView : UserControl
         SetDepth(_depth);
     }
 
+    /// <summary>Applies the channel-logo preference to every branch already built.</summary>
+    public void SetLogosEnabled(bool enabled)
+    {
+        _logosEnabled = enabled;
+        foreach (var branch in _branches)
+        {
+            branch.SetLogosEnabled(enabled);
+        }
+    }
+
     private void AddSource(ProviderNode provider)
     {
         var (button, chevron) = CreateBranchRow(
@@ -100,7 +144,9 @@ public sealed partial class LiveView : UserControl
             chevronBrush: (Brush)FindResource("AccentBrush"));
 
         var host = CreateIndentedHost(out var content);
-        foreach (var category in provider.Categories.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+        foreach (var category in provider.Categories
+            .OrderBy(item => CategoryRank(item.Id))
+            .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
         {
             AddCategory(content, category);
         }
@@ -110,6 +156,19 @@ public sealed partial class LiveView : UserControl
         TreeHost.Children.Add(button);
         TreeHost.Children.Add(host);
         _branches.Add(branch);
+    }
+
+    private int CategoryRank(long id)
+    {
+        for (var index = 0; index < _categoryOrder.Count; index++)
+        {
+            if (_categoryOrder[index] == id)
+            {
+                return index;
+            }
+        }
+
+        return int.MaxValue;
     }
 
     private void AddCategory(Panel parent, CategoryNode category)

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Reflection;
 using OwnTV.Application.Ports;
@@ -71,6 +72,7 @@ public sealed class AppServices : IAsyncDisposable
         GeneralSettings = GeneralSettingsStore.LoadAsync().GetAwaiter().GetResult();
         PlaylistPreferencesStore = new SqlitePlaylistPreferences(database);
         WatchHistory = new SqliteWatchHistory(database);
+        RecordingScheduleStore = new SqliteRecordingScheduleStore(database);
         Channels = new SqliteChannelQuery(database);
         Categories = new SqliteCategoryQuery(database);
         Sources = new SqliteSourceRepository(database);
@@ -137,7 +139,14 @@ public sealed class AppServices : IAsyncDisposable
         DownloadsDirectory = Path.Combine(
             Path.GetDirectoryName(Database.Path) ?? AppContext.BaseDirectory,
             "downloads");
-        VodDownload = new VodDownloadService(VodDownloadStore, DownloadsDirectory);
+        VodDownload = new VodDownloadService(VodDownloadStore, DownloadsDirectory)
+        {
+            WifiOnly = GeneralSettings.GetBool("wifi_only"),
+            IsMeteredConnection = () => !NetworkInterface.GetAllNetworkInterfaces().Any(network =>
+                network.OperationalStatus == OperationalStatus.Up &&
+                network.NetworkInterfaceType == NetworkInterfaceType.Wireless80211),
+            MeteredError = T.Get("Settings.Watch.WifiWait"),
+        };
         VodDownload.InitializeAsync().GetAwaiter().GetResult();
 
         DeviceIdentity = new SqliteDeviceIdentity(database);
@@ -206,6 +215,7 @@ public sealed class AppServices : IAsyncDisposable
     public ISourceConnectionTestStore SourceConnectionTestStore { get; }
     public SourceConnectionTester ConnectionTester { get; }
     public IWatchHistoryStore WatchHistory { get; }
+    public IRecordingScheduleStore RecordingScheduleStore { get; }
     public IOverlaySettingsStore OverlaySettingsStore { get; }
     public OverlayPreferences OverlaySettings { get; private set; }
     public ISourceFilterStore SourceFilterStore { get; }
@@ -641,6 +651,10 @@ public sealed class AppServices : IAsyncDisposable
         {
             TmdbVod.Language = value;
         }
+        else if (key == "wifi_only")
+        {
+            VodDownload.WifiOnly = bool.TryParse(value, out var wifiOnly) && wifiOnly;
+        }
         GeneralSettingsChanged?.Invoke(this, GeneralSettings);
     }
 
@@ -656,8 +670,15 @@ public sealed class AppServices : IAsyncDisposable
     public Task SaveGeneralSettingAsync(string key, int value, CancellationToken ct = default) =>
         SaveGeneralSettingAsync(key, value.ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
 
-    public async Task RecordWatchAsync(Channel channel, string? category, CancellationToken ct = default) =>
+    public async Task RecordWatchAsync(Channel channel, string? category, CancellationToken ct = default)
+    {
+        if (!GeneralSettings.GetBool("watch_history"))
+        {
+            return;
+        }
+
         await WatchHistory.RecordAsync(channel, category, DateTimeOffset.UtcNow, ct).ConfigureAwait(false);
+    }
 
     public void ReportProgress(string title, string detail = "") =>
         ProgressChanged?.Invoke(this, new UiProgress(title, detail));

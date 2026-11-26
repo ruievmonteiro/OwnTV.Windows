@@ -289,6 +289,14 @@
             </ScrollViewer>
         </Grid>
 
+        <!-- Direto e Ver e gravar › preferências com consumidores reais no Windows. -->
+        <Grid x:Name="LivePanel" Grid.Row="1" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12,4,12,20">
+                <StackPanel x:Name="LiveSections" Margin="24,8" Width="680" MaxWidth="680"
+                            HorizontalAlignment="Left" />
+            </ScrollViewer>
+        </Grid>
+
         <!-- Footer: status for the active settings action. -->
         <Border Grid.Row="2" Padding="24,12" BorderBrush="{StaticResource SubtleBorderBrush}"
                 BorderThickness="0,1,0,0">

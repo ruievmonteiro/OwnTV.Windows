@@ -720,4 +720,38 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Player.VolumeValue" xml:space="preserve"><value>Volume {0}%</value></data>
   <data name="Player.BrightnessValue" xml:space="preserve"><value>Brightness {0}%</value></data>
   <data name="Player.ExternalLaunched" xml:space="preserve"><value>Opened in the external player</value></data>
+  <data name="Guide.CatchupDisabled" xml:space="preserve"><value>Catch-up is disabled in settings.</value></data>
+  <data name="Settings.Live.Preview.Title" xml:space="preserve"><value>Live preview</value></data>
+  <data name="Settings.Live.Preview.Note" xml:space="preserve"><value>Preview thumbnails and audio are unavailable on Windows. Channel logos still work.</value></data>
+  <data name="Settings.Live.CategoryOrder.Title" xml:space="preserve"><value>Category order</value></data>
+  <data name="Settings.Live.CategoryOrder.Hint" xml:space="preserve"><value>Use the arrows to pin the categories you watch most in the channel list.</value></data>
+  <data name="Settings.Live.CategoryOrder.Empty" xml:space="preserve"><value>No categories imported yet.</value></data>
+  <data name="Settings.Live.CategoryOrder.Up" xml:space="preserve"><value>Move up</value></data>
+  <data name="Settings.Live.Density.Title" xml:space="preserve"><value>Guide density</value></data>
+  <data name="Settings.Live.Density.Hint" xml:space="preserve"><value>Changes guide row height; the overall scale is still controlled by Guide size.</value></data>
+  <data name="Settings.Live.Density.Value" xml:space="preserve"><value>Row height</value></data>
+  <data name="Settings.Watch.KeepWatching.Title" xml:space="preserve"><value>Keep watching</value></data>
+  <data name="Settings.Watch.KeepWatching.Hint" xml:space="preserve"><value>Maximum number of channels on the home screen row.</value></data>
+  <data name="Settings.Watch.KeepWatching.Rows" xml:space="preserve"><value>Channels</value></data>
+  <data name="Settings.Watch.ClearHistory.Title" xml:space="preserve"><value>Clear history</value></data>
+  <data name="Settings.Watch.ClearHistory.Hint" xml:space="preserve"><value>Removes every channel from the local watch history.</value></data>
+  <data name="Settings.Watch.ClearHistory.Button" xml:space="preserve"><value>Clear now</value></data>
+  <data name="Settings.Watch.ClearHistory.Confirm" xml:space="preserve"><value>Remove all watch history entries?</value></data>
+  <data name="Settings.Watch.ClearHistory.Cleared" xml:space="preserve"><value>Watch history cleared.</value></data>
+  <data name="Settings.Watch.Recordings.Title" xml:space="preserve"><value>Recordings</value></data>
+  <data name="Settings.Watch.Recordings.Note" xml:space="preserve"><value>Local reminders only. Windows does not capture streams automatically.</value></data>
+  <data name="Settings.Watch.Recordings.Empty" xml:space="preserve"><value>No scheduled reminders.</value></data>
+  <data name="Settings.Watch.Recordings.Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Settings.Watch.Recordings.Removed" xml:space="preserve"><value>Reminder removed.</value></data>
+  <data name="Settings.Watch.Schedule.Title" xml:space="preserve"><value>Schedule recording</value></data>
+  <data name="Settings.Watch.Schedule.Note" xml:space="preserve"><value>Pick a guide programme to save as a local reminder.</value></data>
+  <data name="Settings.Watch.Schedule.Empty" xml:space="preserve"><value>No upcoming programmes in the guide.</value></data>
+  <data name="Settings.Watch.Schedule.Add" xml:space="preserve"><value>Schedule</value></data>
+  <data name="Settings.Watch.Schedule.Added" xml:space="preserve"><value>Reminder saved.</value></data>
+  <data name="Settings.Watch.Storage.Title" xml:space="preserve"><value>Download folder</value></data>
+  <data name="Settings.Watch.Storage.Hint" xml:space="preserve"><value>Downloaded videos are kept in this folder next to the local database.</value></data>
+  <data name="Settings.Watch.Storage.Path" xml:space="preserve"><value>Location</value></data>
+  <data name="Settings.Watch.UnavailableTitle" xml:space="preserve"><value>Unavailable on Windows</value></data>
+  <data name="Settings.Watch.UnavailableNote" xml:space="preserve"><value>This preference has no consumer in the desktop application.</value></data>
+  <data name="Settings.Watch.WifiWait" xml:space="preserve"><value>Waiting for a Wi-Fi connection.</value></data>
 </root>

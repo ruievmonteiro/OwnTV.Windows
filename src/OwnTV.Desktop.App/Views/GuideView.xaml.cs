@@ -22,8 +22,25 @@ namespace OwnTV.Desktop.App.Views;
 public partial class GuideView : UserControl
 {
     private static readonly TimeSpan Tick = TimeSpan.FromMinutes(30);
-    private const double WheelRowHeight = 54.0;
     private const double WheelHorizontalStep = 120.0;
+
+    public static readonly DependencyProperty GuideRowHeightProperty = DependencyProperty.Register(
+        nameof(GuideRowHeight), typeof(double), typeof(GuideView), new PropertyMetadata(54.0));
+
+    public static readonly DependencyProperty GuideCellHeightProperty = DependencyProperty.Register(
+        nameof(GuideCellHeight), typeof(double), typeof(GuideView), new PropertyMetadata(50.0));
+
+    public double GuideRowHeight
+    {
+        get => (double)GetValue(GuideRowHeightProperty);
+        private set => SetValue(GuideRowHeightProperty, value);
+    }
+
+    public double GuideCellHeight
+    {
+        get => (double)GetValue(GuideCellHeightProperty);
+        private set => SetValue(GuideCellHeightProperty, value);
+    }
 
     private readonly AppServices _services;
     private readonly DispatcherTimer _searchTimer;
@@ -45,6 +62,7 @@ public partial class GuideView : UserControl
     private bool _suppressCategoryChange;
     private bool _syncing;
     private bool _scrollHooked;
+    private string? _guideSettingsStamp;
     private ScrollBar? _pageScrollBar;
     private readonly DispatcherTimer _wheelTimer;
     private double _wheelTarget;
@@ -66,6 +84,8 @@ public partial class GuideView : UserControl
         _services = services;
         InitializeComponent();
         ApplyGuideSize();
+        ApplyGuideDensity();
+        _guideSettingsStamp = GuideSettingsStamp();
         services.GeneralSettingsChanged += OnGeneralSettingsChanged;
         HideWithoutEpgCheck.IsChecked = services.UiPreferences.HideGuideChannelsWithoutEpg;
 
@@ -196,7 +216,10 @@ public partial class GuideView : UserControl
                 })
                 .Select(variants =>
                 {
-                    var group = new GuideGroup(variants);
+                    var group = new GuideGroup(variants)
+                    {
+                        LogosVisible = _services.GeneralSettings.GetBool("channel_logos"),
+                    };
                     return new GuideRow
                     {
                         Group = group,
@@ -218,7 +241,7 @@ public partial class GuideView : UserControl
             Ruler.Width = width;
             DrawRuler();
             UpdateNowLine();
-            if (!_followApplied && _dayOffset == 0 && _services.GeneralSettings.GetBool("browse_guide_follow"))
+            if (!_followApplied && _dayOffset == 0 && _services.GeneralSettings.GetBool("guide_follow_live"))
             {
                 _followApplied = true;
                 _ = Dispatcher.BeginInvoke(() =>
@@ -426,7 +449,8 @@ public partial class GuideView : UserControl
         DetailTitle.Text = programme.Title;
         DetailMeta.Text = $"{cell.TimeRange} · {cell.Group.DisplayName}";
         DetailDescription.Text = programme.Description ?? string.Empty;
-        CatchupButton.IsEnabled = !string.IsNullOrWhiteSpace(programme.CatchupUrl);
+        CatchupButton.IsEnabled = _services.GeneralSettings.GetBool("guide_catchup") &&
+            !string.IsNullOrWhiteSpace(programme.CatchupUrl);
         DetailsPanel.Visibility = Visibility.Visible;
     }
 
@@ -603,6 +627,12 @@ public partial class GuideView : UserControl
     {
         if (_selected?.Programme is not { } programme)
         {
+            return;
+        }
+
+        if (!_services.GeneralSettings.GetBool("guide_catchup"))
+        {
+            StatusText.Text = T.Get("Guide.CatchupDisabled");
             return;
         }
 
@@ -812,10 +842,10 @@ public partial class GuideView : UserControl
         {
             // Each notch advances exactly one channel row, even during an animation.
             var baseOffset = _wheelTimer.IsEnabled ? _wheelTarget : _rowScroller!.VerticalOffset;
-            var row = Math.Round(baseOffset / WheelRowHeight, MidpointRounding.AwayFromZero)
+            var row = Math.Round(baseOffset / GuideRowHeight, MidpointRounding.AwayFromZero)
                 - Math.Sign(e.Delta);
             _wheelTarget = Math.Clamp(
-                row * WheelRowHeight,
+                row * GuideRowHeight,
                 0,
                 _rowScroller!.ScrollableHeight);
         }
@@ -910,7 +940,30 @@ public partial class GuideView : UserControl
         }
     });
 
-    private void OnGeneralSettingsChanged(object? sender, GeneralSettings settings) => ApplyGuideSize();
+    private void OnGeneralSettingsChanged(object? sender, GeneralSettings settings)
+    {
+        var stamp = GuideSettingsStamp();
+        if (stamp == _guideSettingsStamp)
+        {
+            return;
+        }
+
+        _guideSettingsStamp = stamp;
+        ApplyGuideSize();
+        ApplyGuideDensity();
+        ApplyGuideLogos();
+        if (IsLoaded)
+        {
+            _ = LoadAsync();
+        }
+    }
+
+    private string GuideSettingsStamp() => string.Join("|",
+        _services.GeneralSettings.GetInt("guide_size"),
+        _services.GeneralSettings.GetInt("guide_density"),
+        _services.GeneralSettings.GetBool("channel_logos"),
+        _services.GeneralSettings.GetBool("guide_follow_live"),
+        _services.GeneralSettings.GetBool("guide_catchup"));
 
     private void ApplyGuideSize()
     {
@@ -923,6 +976,25 @@ public partial class GuideView : UserControl
         else
         {
             Root.LayoutTransform = new ScaleTransform(scale, scale);
+        }
+    }
+
+    private void ApplyGuideDensity()
+    {
+        var density = Math.Clamp(_services.GeneralSettings.GetInt("guide_density"), 70, 140) / 100d;
+        GuideRowHeight = Math.Round(54 * density, MidpointRounding.AwayFromZero);
+        GuideCellHeight = Math.Max(28, GuideRowHeight - 4);
+    }
+
+    private void ApplyGuideLogos()
+    {
+        var visible = _services.GeneralSettings.GetBool("channel_logos");
+        if (ChannelList.ItemsSource is IEnumerable<GuideRow> rows)
+        {
+            foreach (var row in rows)
+            {
+                row.Group.LogosVisible = visible;
+            }
         }
     }
 

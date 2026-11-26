@@ -26,6 +26,14 @@ public sealed class VodDownloadService : IVodDownloadService, IAsyncDisposable
 
     public event EventHandler? Changed;
 
+    /// <summary>When true, downloads wait for an active Wi-Fi interface before starting.</summary>
+    public bool WifiOnly { get; set; }
+
+    /// <summary>Platform probe supplied by the shell; true means the current link is not Wi-Fi.</summary>
+    public Func<bool>? IsMeteredConnection { get; set; }
+
+    public string MeteredError { get; set; } = "Waiting for Wi-Fi.";
+
     public IReadOnlyList<VodDownload> Downloads => _items;
 
     public async Task InitializeAsync(CancellationToken ct = default)
@@ -124,6 +132,15 @@ public sealed class VodDownloadService : IVodDownloadService, IAsyncDisposable
 
     private async Task RunAsync(VodDownload download)
     {
+        if (WifiOnly && IsMeteredConnection?.Invoke() == true)
+        {
+            await UpdateAsync(
+                download with { State = VodDownloadState.Paused, Error = MeteredError },
+                default).ConfigureAwait(false);
+            Changed?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         await _gate.WaitAsync().ConfigureAwait(false);
         var source = new CancellationTokenSource();
         _active[download.Id] = source;
