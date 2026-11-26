@@ -140,8 +140,7 @@ public static class SettingsCatalog
         groups.Add(Group("sources", L("Fontes e guia", "Sources & guide"), L("Playlists, EPG e catch-up", "Playlists, EPG and catch-up"), OwnTVIcons.Playlist,
             S(L("Fontes", "Sources"),
                 R("playlists", L("Listas de reprodução", "Playlists"), L("Importa e gere fontes", "Import and manage sources"), SettingValueKind.Opens, "0", OwnTVIcons.Layers, "leaf:playlists"),
-                R("epg_sources", L("Fontes de EPG", "EPG sources"), L("Portais e guias", "Portals and guides"), SettingValueKind.Opens, "0", OwnTVIcons.Guide, "leaf:epg-sources"),
-                R("stalker", L("Portal Stalker", "Stalker portal"), L("Endereço, MAC e importação", "Address, MAC and import"), SettingValueKind.Opens, L("Configurar", "Configure"), OwnTVIcons.LiveTv, "leaf:stalker")),
+                R("epg_sources", L("Fontes de EPG", "EPG sources"), L("Portais e guias", "Portals and guides"), SettingValueKind.Opens, "0", OwnTVIcons.Guide, "leaf:epg-sources")),
             S(L("Guia e catch-up", "Guide & catch-up"),
                 R("epg_offset", L("Desvio horário do EPG", "EPG time offset"), L("Ajusta os horários do guia", "Shift guide times"), SettingValueKind.Opens, L("Desativado", "Off"), OwnTVIcons.Clock),
                 R("reminders", L("Lembretes", "Reminders"), L("Avisos antes dos programas", "Alerts before programmes"), SettingValueKind.Opens, L("Perguntar", "Ask"), OwnTVIcons.Bell),
@@ -296,6 +295,7 @@ public static class SettingsCatalog
             L("Atualização automática|Intervalo por fonte", "Auto refresh|Per-source interval"),
             L("Usar logótipos|Imagens do guia", "Use logos|Guide images"),
             L("Sincronizar agora|Forçar atualização", "Sync now|Force refresh"));
+        // Hidden leaf: reachable only from the main window's Stalker import menu.
         Leaf("stalker", L("Portal Stalker", "Stalker portal"), L("Fontes e guia", "Sources & guide"), OwnTVIcons.LiveTv,
             L("Ligação e importação|Endereço, MAC e GUI", "Connection and import|Address, MAC and guide"));
         Leaf("source-filters", L("Filtros de catálogo", "Catalog filters"), L("Aplicação", "App"), OwnTVIcons.Folder,

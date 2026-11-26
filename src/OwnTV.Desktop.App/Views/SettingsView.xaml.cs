@@ -738,7 +738,8 @@ public partial class SettingsView : UserControl
                 }
             }
         }
-        foreach (var leaf in SettingsCatalog.Leaves)
+        // The Stalker form is opened from the main import menu; keep it out of settings search.
+        foreach (var leaf in SettingsCatalog.Leaves.Where(leaf => leaf.Slug != "stalker"))
         {
             foreach (var row in leaf.Sections.SelectMany(section => section.Rows)
                 .Where(row => words.All(word => row.Title.Contains(word, StringComparison.OrdinalIgnoreCase))))
