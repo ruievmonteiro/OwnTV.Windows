@@ -110,6 +110,7 @@ public partial class MainWindow : Window
         _services.ProgressChanged += OnProgressChanged;
         _services.UiPreferencesChanged += OnUiPreferencesChanged;
         _services.GeneralSettingsChanged += OnGeneralSettingsChanged;
+        _services.ProfilesChanged += OnProfilesChanged;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -147,6 +148,20 @@ public partial class MainWindow : Window
             // The avatar is decorative: keep the silhouette when the profile cannot be read.
             Debug.WriteLine($"Could not load the shell avatar profile: {ex.Message}");
             SetAvatarInitial(null);
+        }
+    }
+
+    private void OnProfilesChanged(object? sender, EventArgs e)
+    {
+        _ = LoadProfileAsync();
+        _ = RefreshHomeAsync(CancellationToken.None);
+        if (_view == ShellView.Movies)
+        {
+            _ = _moviesView.RefreshAsync();
+        }
+        else if (_view == ShellView.Series)
+        {
+            _ = _seriesView.RefreshAsync();
         }
     }
 
@@ -340,7 +355,32 @@ public partial class MainWindow : Window
 
     private void OnNavigateGuide(object sender, RoutedEventArgs e) => Navigate(ShellView.Guide);
 
-    private void OnNavigateMore(object sender, RoutedEventArgs e) => Navigate(ShellView.Settings);
+    private async void OnNavigateMore(object sender, RoutedEventArgs e) =>
+        await OpenSettingsAsync();
+
+    private async Task<bool> OpenSettingsAsync(string? route = null)
+    {
+        if (_services.SettingsLocked)
+        {
+            var pin = PinPrompt.Show(
+                this,
+                T.Get("Settings.Lock.Title"),
+                T.Get("Settings.Lock.Hint"));
+            if (pin is null || !await _services.VerifySettingsPinAsync(pin))
+            {
+                StatusText.Text = T.Get("Settings.Lock.Wrong");
+                return false;
+            }
+        }
+
+        Navigate(ShellView.Settings);
+        if (route == "profiles")
+        {
+            _settingsView.OpenProfiles();
+        }
+
+        return true;
+    }
 
     private void OnNavigateMovies(object sender, RoutedEventArgs e) => Navigate(ShellView.Movies);
 
@@ -382,10 +422,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnProfileClick(object sender, RoutedEventArgs e)
-    {
-        StatusText.Text = T.Get("Nav.ProfileHint");
-    }
+    private async void OnProfileClick(object sender, RoutedEventArgs e) =>
+        await OpenSettingsAsync("profiles");
 
     private void UpdateClock() =>
         ClockText.Text = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
@@ -681,6 +719,7 @@ public partial class MainWindow : Window
     private void ApplyHomeSettings()
     {
         var general = _services.GeneralSettings;
+        TimingText.Visibility = general.GetBool("measured_stats") ? Visibility.Visible : Visibility.Collapsed;
         var heroVisibility = general.GetBool("home_trending") ? Visibility.Visible : Visibility.Collapsed;
         HeroHalo.Visibility = heroVisibility;
         HeroMark.Visibility = heroVisibility;
@@ -821,10 +860,12 @@ public partial class MainWindow : Window
         await ReloadAsync();
     }
 
-    private void OnImportStalkerChannels(object sender, RoutedEventArgs e)
+    private async void OnImportStalkerChannels(object sender, RoutedEventArgs e)
     {
-        Navigate(ShellView.Settings);
-        _settingsView.OpenStalkerPortal();
+        if (await OpenSettingsAsync())
+        {
+            _settingsView.OpenStalkerPortal();
+        }
     }
 
     private async void OnClearChannels(object sender, RoutedEventArgs e)
@@ -1228,7 +1269,7 @@ public partial class MainWindow : Window
                 case Key.D1: Navigate(ShellView.Home); e.Handled = true; break;
                 case Key.D2: OnNavigateLive(this, new RoutedEventArgs()); e.Handled = true; break;
                 case Key.D3: Navigate(ShellView.Guide); e.Handled = true; break;
-                case Key.D4: Navigate(ShellView.Settings); e.Handled = true; break;
+                case Key.D4: _ = OpenSettingsAsync(); e.Handled = true; break;
                 case Key.F: Navigate(ShellView.Search); e.Handled = true; break;
             }
         }
@@ -1256,6 +1297,7 @@ public partial class MainWindow : Window
         _services.ProgressChanged -= OnProgressChanged;
         _services.UiPreferencesChanged -= OnUiPreferencesChanged;
         _services.GeneralSettingsChanged -= OnGeneralSettingsChanged;
+        _services.ProfilesChanged -= OnProfilesChanged;
         _guideView.CatchupRequested -= OnGuideCatchup;
         _guideView.ChannelRequested -= OnGuideChannelRequested;
         _playerView.Dispose();

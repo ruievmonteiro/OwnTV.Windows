@@ -754,4 +754,48 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Settings.Watch.UnavailableTitle" xml:space="preserve"><value>Não disponível no Windows</value></data>
   <data name="Settings.Watch.UnavailableNote" xml:space="preserve"><value>Esta preferência não tem consumidor na aplicação de ambiente de trabalho.</value></data>
   <data name="Settings.Watch.WifiWait" xml:space="preserve"><value>À espera de uma ligação Wi-Fi.</value></data>
+  <data name="Settings.Lock.Title" xml:space="preserve"><value>Definições bloqueadas</value></data>
+  <data name="Settings.Lock.Hint" xml:space="preserve"><value>Introduza o PIN para abrir as definições.</value></data>
+  <data name="Settings.Lock.Wrong" xml:space="preserve"><value>PIN incorreto.</value></data>
+  <data name="Settings.AppUpdates.Auto" xml:space="preserve"><value>Verificação automática</value></data>
+  <data name="Settings.AppUpdates.Manual" xml:space="preserve"><value>Verificação manual</value></data>
+  <data name="Settings.App.UnavailableTitle" xml:space="preserve"><value>Não disponível no Windows</value></data>
+  <data name="Settings.App.UnavailableNote" xml:space="preserve"><value>Esta preferência não tem consumidor na aplicação de ambiente de trabalho.</value></data>
+  <data name="Settings.AppLock.Title" xml:space="preserve"><value>Bloquear definições</value></data>
+  <data name="Settings.AppLock.Hint" xml:space="preserve"><value>Define um PIN local para proteger o acesso às definições.</value></data>
+  <data name="Settings.AppLock.Enabled" xml:space="preserve"><value>Bloqueio ativo.</value></data>
+  <data name="Settings.AppLock.Pin" xml:space="preserve"><value>Novo PIN</value></data>
+  <data name="Settings.AppLock.Confirm" xml:space="preserve"><value>Confirmar PIN</value></data>
+  <data name="Settings.AppLock.Current" xml:space="preserve"><value>PIN atual</value></data>
+  <data name="Settings.AppLock.Disable" xml:space="preserve"><value>Desativar bloqueio</value></data>
+  <data name="Settings.AppLock.Mismatch" xml:space="preserve"><value>O PIN deve ter pelo menos 4 caracteres e coincidir com a confirmação.</value></data>
+  <data name="Settings.Diagnostics.Title" xml:space="preserve"><value>Diagnóstico</value></data>
+  <data name="Settings.Diagnostics.Hint" xml:space="preserve"><value>Tempos de carregamento e registo detalhado ficam guardados localmente.</value></data>
+  <data name="Settings.Diagnostics.Measured" xml:space="preserve"><value>Mostrar estatísticas medidas</value></data>
+  <data name="Settings.Diagnostics.Logging" xml:space="preserve"><value>Registo detalhado</value></data>
+  <data name="Settings.Diagnostics.OpenLog" xml:space="preserve"><value>Abrir ficheiro de registo</value></data>
+  <data name="Settings.Diagnostics.ClearLog" xml:space="preserve"><value>Limpar ficheiro de registo</value></data>
+  <data name="Settings.Diagnostics.ClearConfirm" xml:space="preserve"><value>Limpar o ficheiro de registo?</value></data>
+  <data name="Settings.Profile.ListTitle" xml:space="preserve"><value>Perfis locais</value></data>
+  <data name="Settings.Profile.Hint" xml:space="preserve"><value>Cria, edita e troca de perfil. O último perfil não pode ser removido.</value></data>
+  <data name="Settings.Profile.InUse" xml:space="preserve"><value>EM UTILIZAÇÃO</value></data>
+  <data name="Settings.Profile.KidsTag" xml:space="preserve"><value>INFANTIL</value></data>
+  <data name="Settings.Profile.PinTag" xml:space="preserve"><value>PIN</value></data>
+  <data name="Settings.Profile.Edit" xml:space="preserve"><value>Editar</value></data>
+  <data name="Settings.Profile.Add" xml:space="preserve"><value>Adicionar perfil</value></data>
+  <data name="Settings.Profile.Name" xml:space="preserve"><value>Nome</value></data>
+  <data name="Settings.Profile.Kids" xml:space="preserve"><value>Perfil infantil</value></data>
+  <data name="Settings.Profile.Pin" xml:space="preserve"><value>PIN</value></data>
+  <data name="Settings.Profile.Confirm" xml:space="preserve"><value>Confirmar PIN</value></data>
+  <data name="Settings.Profile.PinHint" xml:space="preserve"><value>Deixe vazio para manter o PIN atual. Ao editar, um PIN novo substitui o anterior.</value></data>
+  <data name="Settings.Profile.Mismatch" xml:space="preserve"><value>O PIN não corresponde ou é demasiado curto.</value></data>
+  <data name="Settings.Profile.SwitchPin" xml:space="preserve"><value>PIN do perfil</value></data>
+  <data name="Settings.Profile.Switch" xml:space="preserve"><value>Trocar para este perfil</value></data>
+  <data name="Settings.Profile.Delete" xml:space="preserve"><value>Eliminar perfil</value></data>
+  <data name="Settings.Profile.DeleteConfirm" xml:space="preserve"><value>Eliminar este perfil? Os favoritos e o progresso não são apagados.</value></data>
+  <data name="Settings.ProfileLock.Title" xml:space="preserve"><value>Bloquear definições com o PIN do perfil</value></data>
+  <data name="Settings.ProfileLock.Hint" xml:space="preserve"><value>Ao abrir as definições, é pedido o PIN do perfil em utilização.</value></data>
+  <data name="Settings.ProfileLock.HasPin" xml:space="preserve"><value>O perfil atual tem PIN.</value></data>
+  <data name="Settings.ProfileLock.NoPin" xml:space="preserve"><value>O perfil atual não tem PIN. Defina um na edição do perfil.</value></data>
+  <data name="Settings.ProfileLock.Enable" xml:space="preserve"><value>Ativar bloqueio por perfil</value></data>
 </root>

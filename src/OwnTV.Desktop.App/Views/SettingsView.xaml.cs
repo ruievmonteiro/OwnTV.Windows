@@ -42,10 +42,10 @@ public partial class SettingsView : UserControl
 
     private static readonly HashSet<string> GeneralSwitchKeys = new(StringComparer.Ordinal)
     {
-        "profile_lock", "ambient_glow", "animations", "autoplay", "resume", "pause_seek",
+        "ambient_glow", "animations", "autoplay", "resume", "pause_seek",
         "gestures", "hdr", "passthrough", "volume_boost", "channel_numbers", "channel_logos",
         "guide_follow_live", "guide_catchup", "watch_history",
-        "wifi_only", "settings_lock", "measured_stats", "logging", "home_trending",
+        "wifi_only", "home_trending",
         "home_hero_preview", "home_live_row", "home_movies_row", "home_series_row",
         "browse_last_category", "browse_guide_follow", "browse_last_item", "menu_quick_actions",
         "menu_details", "subtitle_normalize", "persist_choices",
@@ -55,6 +55,16 @@ public partial class SettingsView : UserControl
     {
         "live-preview", "category-order", "guide-density", "keep-watching", "clear-history",
         "recordings", "schedule", "storage", "preroll", "tune-timeout", "catchup-sources",
+    };
+
+    private static readonly HashSet<string> AppSlugs = new(StringComparer.Ordinal)
+    {
+        "language", "updates", "sports", "proxy", "dns", "app-lock", "app-diagnostics",
+    };
+
+    private static readonly HashSet<string> ProfileSlugs = new(StringComparer.Ordinal)
+    {
+        "profiles", "profile-lock",
     };
 
     private static readonly Dictionary<string, StepRange> GeneralStepRanges = new(StringComparer.Ordinal)
@@ -264,6 +274,18 @@ public partial class SettingsView : UserControl
         SetValue("clock", OnOff(_overlay.ClockEnabled));
         SetValue("sync", OnOff(_services.Preferences.AutoSyncEnabled));
         SetValue("language", T.Get("Settings.App.Language" + (IsPt ? "Portuguese" : "English")));
+        SetValue("settings_lock", OnOff(_general.GetBool("settings_lock")));
+        SetValue("profile_lock", OnOff(_general.GetBool("profile_lock")));
+        SetValue("measured_stats", OnOff(_general.GetBool("measured_stats")));
+        SetValue("logging", OnOff(_general.GetBool("logging")));
+        var profiles = await _services.Profiles.ListAsync();
+        var currentProfile = await _services.Profiles.CurrentAsync();
+        SetValue("profile_add", profiles.Count.ToString());
+        SetValue("profile_one", currentProfile?.Name ?? string.Empty);
+        SetValue("profile_parental", profiles.Count(profile => profile.IsKids).ToString());
+        SetValue("updates", _services.UpdateSettings.AutoCheckEnabled
+            ? T.Get("Settings.AppUpdates.Auto")
+            : T.Get("Settings.AppUpdates.Manual"));
         SetValue("metadata_source", GeneralChoiceLabel("metadata_source", _general.Get("metadata_source")));
         SetValue("metadata_language", _general.Get("metadata_language"));
         SetValue("subtitle_language", _general.Get("subtitle_language"));
@@ -365,6 +387,8 @@ public partial class SettingsView : UserControl
         ContentPanel.Visibility = Visibility.Collapsed;
         PlayerPanel.Visibility = Visibility.Collapsed;
         LivePanel.Visibility = Visibility.Collapsed;
+        AppPanel.Visibility = Visibility.Collapsed;
+        ProfilePanel.Visibility = Visibility.Collapsed;
         BackButton.Visibility = Visibility.Collapsed;
         PageTitle.Text = T.Get("Settings.Title");
         PageHint.Text = T.Get("Settings.RootHint");
@@ -474,6 +498,8 @@ public partial class SettingsView : UserControl
             ContentPanel.Visibility = Visibility.Collapsed;
             PlayerPanel.Visibility = Visibility.Collapsed;
             LivePanel.Visibility = Visibility.Collapsed;
+            AppPanel.Visibility = Visibility.Collapsed;
+            ProfilePanel.Visibility = Visibility.Collapsed;
             GroupPanel.Visibility = Visibility.Visible;
             BackButton.Visibility = Visibility.Visible;
             PageTitle.Text = group.Title;
@@ -500,7 +526,8 @@ public partial class SettingsView : UserControl
             var dynamic = leaf.Slug is "playlists" or "epg-sources" or "stalker" or "source-filters"
                 or "clock" or "updates" or "app-info" or "customize" or "metadata"
                 or "open-subtitles" or "delete-subtitles" or "latency" or "external-player"
-                or "subtitle-appearance" || LiveSlugs.Contains(leaf.Slug);
+                or "subtitle-appearance" || LiveSlugs.Contains(leaf.Slug)
+                || AppSlugs.Contains(leaf.Slug) || ProfileSlugs.Contains(leaf.Slug);
             LeafPanel.Visibility = dynamic ? Visibility.Collapsed : Visibility.Visible;
             PlaylistsPanel.Visibility = leaf.Slug == "playlists" ? Visibility.Visible : Visibility.Collapsed;
             EpgSourcesPanel.Visibility = leaf.Slug == "epg-sources" ? Visibility.Visible : Visibility.Collapsed;
@@ -516,6 +543,12 @@ public partial class SettingsView : UserControl
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             LivePanel.Visibility = LiveSlugs.Contains(leaf.Slug)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            AppPanel.Visibility = AppSlugs.Contains(leaf.Slug) && leaf.Slug != "updates"
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            ProfilePanel.Visibility = ProfileSlugs.Contains(leaf.Slug)
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             switch (leaf.Slug)
@@ -542,6 +575,18 @@ public partial class SettingsView : UserControl
                 case "external-player":
                 case "subtitle-appearance":
                     _ = LoadPlayerAsync(leaf.Slug);
+                    break;
+                case "language":
+                case "sports":
+                case "proxy":
+                case "dns":
+                case "app-lock":
+                case "app-diagnostics":
+                    _ = LoadAppAsync(leaf.Slug);
+                    break;
+                case "profiles":
+                case "profile-lock":
+                    _ = LoadProfilesAsync(leaf.Slug);
                     break;
                 default:
                     if (LiveSlugs.Contains(leaf.Slug))
@@ -605,6 +650,14 @@ public partial class SettingsView : UserControl
                 else if (LiveSlugs.Contains(leaf.Slug))
                 {
                     _ = LoadLiveAsync(leaf.Slug);
+                }
+                else if (AppSlugs.Contains(leaf.Slug) && leaf.Slug != "updates")
+                {
+                    _ = LoadAppAsync(leaf.Slug);
+                }
+                else if (ProfileSlugs.Contains(leaf.Slug))
+                {
+                    _ = LoadProfilesAsync(leaf.Slug);
                 }
                 else
                 {
@@ -1000,6 +1053,9 @@ public partial class SettingsView : UserControl
 
     /// <summary>Opens the Stalker portal form, also used by the main window's import menu.</summary>
     public void OpenStalkerPortal() => OpenRoute("leaf:stalker");
+
+    /// <summary>Opens the local profile manager from the shell avatar.</summary>
+    public void OpenProfiles() => OpenRoute("leaf:profiles");
 
     private void OnBack(object sender, RoutedEventArgs e) => ShowRoot();
 
@@ -2725,6 +2781,19 @@ public partial class SettingsView : UserControl
         return box;
     }
 
+    private PasswordBox AddPasswordField(Panel panel, string label)
+    {
+        panel.Children.Add(new TextBlock
+        {
+            Text = label,
+            Style = (Style)FindResource("SettingsRowLine"),
+            Margin = new Thickness(0, 9, 0, 3),
+        });
+        var box = new PasswordBox { Height = 32, Style = (Style)FindResource("SoftInput") };
+        panel.Children.Add(box);
+        return box;
+    }
+
     private ComboBox AddCombo(Panel panel, string label, IReadOnlyList<string> items, string selected, bool editable = false)
     {
         panel.Children.Add(new TextBlock
@@ -2767,6 +2836,367 @@ public partial class SettingsView : UserControl
         button.Click += (_, _) => onClick();
         panel.Children.Add(button);
         return button;
+    }
+
+    private async Task LoadAppAsync(string slug)
+    {
+        AppSections.Children.Clear();
+        _general = _services.GeneralSettings;
+
+        if (slug is "sports" or "proxy" or "dns")
+        {
+            AddHeading(AppSections, T.Get("Settings.App.UnavailableTitle"));
+            AddNote(AppSections, T.Get("Settings.App.UnavailableNote"));
+            return;
+        }
+
+        if (slug == "language")
+        {
+            AddHeading(AppSections, T.Get("Settings.App.LanguageHint"));
+            var languages = new[]
+            {
+                T.Get("Settings.App.LanguagePortuguese"),
+                T.Get("Settings.App.LanguageEnglish"),
+            };
+            var combo = AddCombo(AppSections, T.Get("Settings.App.Language"), languages,
+                IsPt ? languages[0] : languages[1]);
+            AddButton(AppSections, T.Get("Common.Save"), () =>
+            {
+                var culture = combo.SelectedIndex == 0 ? AppLanguages.Portuguese : AppLanguages.English;
+                _ = SaveLanguageAsync(culture);
+            });
+            return;
+        }
+
+        if (slug == "app-lock")
+        {
+            AddHeading(AppSections, T.Get("Settings.AppLock.Title"));
+            AddNote(AppSections, T.Get("Settings.AppLock.Hint"));
+            var enabled = _general.GetBool("settings_lock");
+            if (enabled)
+            {
+                AddNote(AppSections, T.Get("Settings.AppLock.Enabled"));
+            }
+
+            var pin = AddPasswordField(AppSections, T.Get("Settings.AppLock.Pin"));
+            var confirm = AddPasswordField(AppSections, T.Get("Settings.AppLock.Confirm"));
+            AddButton(AppSections, T.Get("Common.Save"), () => _ = SaveAppLockAsync(pin.Password, confirm.Password));
+            if (enabled)
+            {
+                var current = AddPasswordField(AppSections, T.Get("Settings.AppLock.Current"));
+                AddButton(AppSections, T.Get("Settings.AppLock.Disable"), () => _ = DisableAppLockAsync(current.Password));
+            }
+
+            return;
+        }
+
+        AddHeading(AppSections, T.Get("Settings.Diagnostics.Title"));
+        AddNote(AppSections, T.Get("Settings.Diagnostics.Hint"));
+        var measured = AddCheck(AppSections, T.Get("Settings.Diagnostics.Measured"),
+            _general.GetBool("measured_stats"));
+        var logging = AddCheck(AppSections, T.Get("Settings.Diagnostics.Logging"),
+            _general.GetBool("logging"));
+        AddButton(AppSections, T.Get("Common.Save"), () => _ = SaveDiagnosticsAsync(
+            measured.IsChecked == true, logging.IsChecked == true));
+        AddButton(AppSections, T.Get("Settings.Diagnostics.OpenLog"),
+            () => AppServices.OpenFile(AppLogger.LogPath));
+        AddButton(AppSections, T.Get("Settings.Diagnostics.ClearLog"), () =>
+        {
+            if (MessageBox.Show(Window.GetWindow(this), T.Get("Settings.Diagnostics.ClearConfirm"),
+                    T.Get("Settings.Diagnostics.Title"), MessageBoxButton.YesNo, MessageBoxImage.Question) ==
+                MessageBoxResult.Yes)
+            {
+                AppLogger.Clear();
+                SetStatus(T.Get("Settings.Status.Saved"));
+            }
+        });
+    }
+
+    private async Task SaveLanguageAsync(string culture)
+    {
+        try
+        {
+            await _services.SaveLanguageAsync(culture);
+            SetStatus(T.Get("Settings.Status.Saved"));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task SaveAppLockAsync(string pin, string confirm)
+    {
+        if (pin.Length < 4 || !string.Equals(pin, confirm, StringComparison.Ordinal))
+        {
+            SetStatus(T.Get("Settings.AppLock.Mismatch"));
+            return;
+        }
+
+        try
+        {
+            await _services.SaveGeneralSettingAsync("settings_lock_pin", ProfilePin.Hash(pin));
+            await _services.SaveGeneralSettingAsync("settings_lock", true);
+            _general = _services.GeneralSettings;
+            SetStatus(T.Get("Settings.Status.Saved"));
+            await LoadAppAsync("app-lock");
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task DisableAppLockAsync(string pin)
+    {
+        if (!await _services.VerifySettingsPinAsync(pin))
+        {
+            SetStatus(T.Get("Settings.Lock.Wrong"));
+            return;
+        }
+
+        try
+        {
+            await _services.SaveGeneralSettingAsync("settings_lock", false);
+            await _services.SaveGeneralSettingAsync("settings_lock_pin", string.Empty);
+            _general = _services.GeneralSettings;
+            SetStatus(T.Get("Settings.Status.Saved"));
+            await LoadAppAsync("app-lock");
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task SaveDiagnosticsAsync(bool measured, bool logging)
+    {
+        try
+        {
+            await _services.SaveGeneralSettingAsync("measured_stats", measured);
+            await _services.SaveGeneralSettingAsync("logging", logging);
+            _general = _services.GeneralSettings;
+            SetStatus(T.Get("Settings.Status.Saved"));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task LoadProfilesAsync(string slug)
+    {
+        ProfileSections.Children.Clear();
+        _general = _services.GeneralSettings;
+
+        if (slug == "profile-lock")
+        {
+            AddHeading(ProfileSections, T.Get("Settings.ProfileLock.Title"));
+            AddNote(ProfileSections, T.Get("Settings.ProfileLock.Hint"));
+            var hasPin = _services.CurrentProfile?.PinHash is not null;
+            AddNote(ProfileSections, hasPin
+                ? T.Get("Settings.ProfileLock.HasPin")
+                : T.Get("Settings.ProfileLock.NoPin"));
+            var check = AddCheck(ProfileSections, T.Get("Settings.ProfileLock.Enable"),
+                _general.GetBool("profile_lock"));
+            AddButton(ProfileSections, T.Get("Common.Save"), () => _ = SaveProfileLockAsync(check.IsChecked == true));
+            return;
+        }
+
+        var profiles = await _services.Profiles.ListAsync();
+        var current = await _services.Profiles.CurrentAsync();
+        Profile? selected = null;
+        var adding = false;
+
+        void Render()
+        {
+            ProfileSections.Children.Clear();
+            AddHeading(ProfileSections, T.Get("Settings.Profile.ListTitle"));
+            AddNote(ProfileSections, T.Get("Settings.Profile.Hint"));
+
+            if (selected is null && !adding)
+            {
+                foreach (var profile in profiles)
+                {
+                    var tags = new List<string>();
+                    if (profile.Id == current?.Id)
+                    {
+                        tags.Add(T.Get("Settings.Profile.InUse"));
+                    }
+                    if (profile.IsKids)
+                    {
+                        tags.Add(T.Get("Settings.Profile.KidsTag"));
+                    }
+                    if (!string.IsNullOrEmpty(profile.PinHash))
+                    {
+                        tags.Add(T.Get("Settings.Profile.PinTag"));
+                    }
+
+                    var row = new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        Margin = new Thickness(0, 6, 0, 0),
+                    };
+                    row.Children.Add(new TextBlock
+                    {
+                        Text = profile.Name,
+                        Width = 220,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        FontWeight = FontWeights.SemiBold,
+                    });
+                    row.Children.Add(new TextBlock
+                    {
+                        Text = string.Join(" · ", tags),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Foreground = (Brush)FindResource("MutedTextBrush"),
+                    });
+                    var edit = new Button
+                    {
+                        Content = T.Get("Settings.Profile.Edit"),
+                        Style = (Style)FindResource("BrandButton"),
+                        Height = 28,
+                        Margin = new Thickness(12, 0, 0, 0),
+                    };
+                    var captured = profile;
+                    edit.Click += (_, _) => { selected = captured; Render(); };
+                    row.Children.Add(edit);
+                    ProfileSections.Children.Add(row);
+                }
+
+                AddButton(ProfileSections, T.Get("Settings.Profile.Add"), () => { adding = true; Render(); });
+                return;
+            }
+
+            AddButton(ProfileSections, T.Get("Common.Back"), () =>
+            {
+                selected = null;
+                adding = false;
+                Render();
+            });
+            var name = AddField(ProfileSections, T.Get("Settings.Profile.Name"), selected?.Name ?? string.Empty);
+            var kids = AddCheck(ProfileSections, T.Get("Settings.Profile.Kids"), selected?.IsKids ?? false);
+            var pin = AddPasswordField(ProfileSections, T.Get("Settings.Profile.Pin"));
+            var confirm = AddPasswordField(ProfileSections, T.Get("Settings.Profile.Confirm"));
+            AddNote(ProfileSections, T.Get("Settings.Profile.PinHint"));
+
+            AddButton(ProfileSections, T.Get("Common.Save"), () => _ = SaveProfileAsync(
+                selected, adding, name.Text.Trim(), kids.IsChecked == true,
+                pin.Password, confirm.Password, Refresh));
+
+            if (selected is not null && selected.Id != current?.Id)
+            {
+                var switchPin = AddPasswordField(ProfileSections, T.Get("Settings.Profile.SwitchPin"));
+                AddButton(ProfileSections, T.Get("Settings.Profile.Switch"), () => _ = SwitchProfileAsync(
+                    selected.Id, switchPin.Password, Refresh));
+            }
+
+            if (selected is not null && profiles.Count > 1)
+            {
+                AddButton(ProfileSections, T.Get("Settings.Profile.Delete"), () => _ = DeleteProfileAsync(
+                    selected.Id, Refresh));
+            }
+        }
+
+        async Task Refresh()
+        {
+            profiles = await _services.Profiles.ListAsync();
+            current = await _services.Profiles.CurrentAsync();
+            selected = null;
+            adding = false;
+            Render();
+        }
+
+        Render();
+    }
+
+    private async Task SaveProfileAsync(
+        Profile? selected, bool adding, string name, bool kids, string pin, string confirm, Func<Task> refresh)
+    {
+        if (!adding && !string.IsNullOrEmpty(pin) && !string.Equals(pin, confirm, StringComparison.Ordinal))
+        {
+            SetStatus(T.Get("Settings.Profile.Mismatch"));
+            return;
+        }
+        if (adding && (pin.Length < 4 || !string.Equals(pin, confirm, StringComparison.Ordinal)))
+        {
+            SetStatus(T.Get("Settings.Profile.Mismatch"));
+            return;
+        }
+
+        try
+        {
+            if (adding)
+            {
+                await _services.Profiles.CreateAsync(name, kids, pin.Length > 0 ? pin : null);
+            }
+            else if (selected is not null)
+            {
+                await _services.Profiles.UpdateAsync(
+                    selected.Id, name, kids, pin.Length > 0 ? pin : null, true);
+            }
+
+            SetStatus(T.Get("Settings.Status.Saved"));
+            await refresh();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task SwitchProfileAsync(long id, string pin, Func<Task> refresh)
+    {
+        if (!await _services.Profiles.SwitchAsync(id, pin))
+        {
+            SetStatus(T.Get("Settings.Lock.Wrong"));
+            return;
+        }
+
+        SetStatus(T.Get("Settings.Status.Saved"));
+        await refresh();
+    }
+
+    private async Task DeleteProfileAsync(long id, Func<Task> refresh)
+    {
+        if (MessageBox.Show(Window.GetWindow(this), T.Get("Settings.Profile.DeleteConfirm"),
+                T.Get("Settings.Profile.Delete"), MessageBoxButton.YesNo, MessageBoxImage.Warning) !=
+            MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            await _services.Profiles.DeleteAsync(id);
+            SetStatus(T.Get("Settings.Status.Saved"));
+            await refresh();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task SaveProfileLockAsync(bool enabled)
+    {
+        try
+        {
+            await _services.SaveGeneralSettingAsync("profile_lock", enabled);
+            _general = _services.GeneralSettings;
+            SetStatus(T.Get("Settings.Status.Saved"));
+            await LoadProfilesAsync("profile-lock");
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
     }
 
     private async Task LoadContentAsync(string slug)

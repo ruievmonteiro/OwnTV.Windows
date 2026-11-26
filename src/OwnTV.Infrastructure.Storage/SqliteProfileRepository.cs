@@ -53,6 +53,74 @@ public sealed class SqliteProfileRepository(StorageDatabase database) : IProfile
         return profiles;
     }
 
+    public async Task<Profile> CreateAsync(
+        string name, bool isKids, string? pinHash, CancellationToken ct)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO profiles (name, is_kids, pin_hash, is_current)
+            VALUES ($name, $kids, $pin, 0);
+            SELECT last_insert_rowid();
+            """;
+        command.Parameters.AddWithValue("$name", name);
+        command.Parameters.AddWithValue("$kids", isKids ? 1 : 0);
+        command.Parameters.AddWithValue("$pin", (object?)pinHash ?? DBNull.Value);
+        var id = Convert.ToInt64(await command.ExecuteScalarAsync(ct).ConfigureAwait(false));
+        return await GetAsync(id, ct).ConfigureAwait(false);
+    }
+
+    public async Task UpdateAsync(
+        long id, string name, bool isKids, string? pinHash, CancellationToken ct)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE profiles
+            SET name = $name, is_kids = $kids, pin_hash = $pin
+            WHERE id = $id;
+            """;
+        command.Parameters.AddWithValue("$name", name);
+        command.Parameters.AddWithValue("$kids", isKids ? 1 : 0);
+        command.Parameters.AddWithValue("$pin", (object?)pinHash ?? DBNull.Value);
+        command.Parameters.AddWithValue("$id", id);
+        if (await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 0)
+        {
+            throw new KeyNotFoundException($"Profile {id} does not exist.");
+        }
+    }
+
+    public async Task SetCurrentAsync(long id, CancellationToken ct)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var transaction = (Microsoft.Data.Sqlite.SqliteTransaction)
+            await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+        await using var clear = connection.CreateCommand();
+        clear.Transaction = transaction;
+        clear.CommandText = "UPDATE profiles SET is_current = 0;";
+        await clear.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+        await using var set = connection.CreateCommand();
+        set.Transaction = transaction;
+        set.CommandText = "UPDATE profiles SET is_current = 1 WHERE id = $id;";
+        set.Parameters.AddWithValue("$id", id);
+        if (await set.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 0)
+        {
+            throw new KeyNotFoundException($"Profile {id} does not exist.");
+        }
+
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task DeleteAsync(long id, CancellationToken ct)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM profiles WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id);
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
     private static Profile Read(Microsoft.Data.Sqlite.SqliteDataReader reader) =>
         new(
             reader.GetInt64(0),

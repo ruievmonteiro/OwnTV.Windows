@@ -7,6 +7,10 @@ public interface IProfileRepository
     Task<Profile?> CurrentAsync(CancellationToken ct);
     Task<Profile> GetAsync(long id, CancellationToken ct);
     Task<IReadOnlyList<Profile>> ListAsync(CancellationToken ct);
+    Task<Profile> CreateAsync(string name, bool isKids, string? pinHash, CancellationToken ct);
+    Task UpdateAsync(long id, string name, bool isKids, string? pinHash, CancellationToken ct);
+    Task SetCurrentAsync(long id, CancellationToken ct);
+    Task DeleteAsync(long id, CancellationToken ct);
 }
 
 public interface ISourceRepository

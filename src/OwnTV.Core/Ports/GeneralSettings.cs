@@ -87,6 +87,7 @@ public sealed class GeneralSettings
         ["live_category_order"] = "",
         ["wifi_only"] = "false",
         ["settings_lock"] = "false",
+        ["settings_lock_pin"] = "",
         ["measured_stats"] = "false",
         ["logging"] = "false",
     };

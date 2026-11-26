@@ -297,6 +297,22 @@
             </ScrollViewer>
         </Grid>
 
+        <!-- Aplicação › idioma, atualizações, bloqueio e diagnóstico. -->
+        <Grid x:Name="AppPanel" Grid.Row="1" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12,4,12,20">
+                <StackPanel x:Name="AppSections" Margin="24,8" Width="680" MaxWidth="680"
+                            HorizontalAlignment="Left" />
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Perfil › lista local, edição, troca e bloqueio. -->
+        <Grid x:Name="ProfilePanel" Grid.Row="1" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12,4,12,20">
+                <StackPanel x:Name="ProfileSections" Margin="24,8" Width="680" MaxWidth="680"
+                            HorizontalAlignment="Left" />
+            </ScrollViewer>
+        </Grid>
+
         <!-- Footer: status for the active settings action. -->
         <Border Grid.Row="2" Padding="24,12" BorderBrush="{StaticResource SubtleBorderBrush}"
                 BorderThickness="0,1,0,0">

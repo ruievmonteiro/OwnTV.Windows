@@ -754,4 +754,48 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Watch.UnavailableTitle" xml:space="preserve"><value>Unavailable on Windows</value></data>
   <data name="Settings.Watch.UnavailableNote" xml:space="preserve"><value>This preference has no consumer in the desktop application.</value></data>
   <data name="Settings.Watch.WifiWait" xml:space="preserve"><value>Waiting for a Wi-Fi connection.</value></data>
+  <data name="Settings.Lock.Title" xml:space="preserve"><value>Settings locked</value></data>
+  <data name="Settings.Lock.Hint" xml:space="preserve"><value>Enter the PIN to open settings.</value></data>
+  <data name="Settings.Lock.Wrong" xml:space="preserve"><value>Incorrect PIN.</value></data>
+  <data name="Settings.AppUpdates.Auto" xml:space="preserve"><value>Automatic check</value></data>
+  <data name="Settings.AppUpdates.Manual" xml:space="preserve"><value>Manual check</value></data>
+  <data name="Settings.App.UnavailableTitle" xml:space="preserve"><value>Not available on Windows</value></data>
+  <data name="Settings.App.UnavailableNote" xml:space="preserve"><value>This preference has no consumer in the desktop application.</value></data>
+  <data name="Settings.AppLock.Title" xml:space="preserve"><value>Lock settings</value></data>
+  <data name="Settings.AppLock.Hint" xml:space="preserve"><value>Set a local PIN to protect access to settings.</value></data>
+  <data name="Settings.AppLock.Enabled" xml:space="preserve"><value>Lock is active.</value></data>
+  <data name="Settings.AppLock.Pin" xml:space="preserve"><value>New PIN</value></data>
+  <data name="Settings.AppLock.Confirm" xml:space="preserve"><value>Confirm PIN</value></data>
+  <data name="Settings.AppLock.Current" xml:space="preserve"><value>Current PIN</value></data>
+  <data name="Settings.AppLock.Disable" xml:space="preserve"><value>Disable lock</value></data>
+  <data name="Settings.AppLock.Mismatch" xml:space="preserve"><value>The PIN must have at least 4 characters and match the confirmation.</value></data>
+  <data name="Settings.Diagnostics.Title" xml:space="preserve"><value>Diagnostics</value></data>
+  <data name="Settings.Diagnostics.Hint" xml:space="preserve"><value>Load timings and detailed logging stay on this device.</value></data>
+  <data name="Settings.Diagnostics.Measured" xml:space="preserve"><value>Show measured stats</value></data>
+  <data name="Settings.Diagnostics.Logging" xml:space="preserve"><value>Detailed logging</value></data>
+  <data name="Settings.Diagnostics.OpenLog" xml:space="preserve"><value>Open log file</value></data>
+  <data name="Settings.Diagnostics.ClearLog" xml:space="preserve"><value>Clear log file</value></data>
+  <data name="Settings.Diagnostics.ClearConfirm" xml:space="preserve"><value>Clear the log file?</value></data>
+  <data name="Settings.Profile.ListTitle" xml:space="preserve"><value>Local profiles</value></data>
+  <data name="Settings.Profile.Hint" xml:space="preserve"><value>Add, edit and switch profiles. The last profile cannot be removed.</value></data>
+  <data name="Settings.Profile.InUse" xml:space="preserve"><value>IN USE</value></data>
+  <data name="Settings.Profile.KidsTag" xml:space="preserve"><value>KIDS</value></data>
+  <data name="Settings.Profile.PinTag" xml:space="preserve"><value>PIN</value></data>
+  <data name="Settings.Profile.Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Settings.Profile.Add" xml:space="preserve"><value>Add profile</value></data>
+  <data name="Settings.Profile.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Settings.Profile.Kids" xml:space="preserve"><value>Kids profile</value></data>
+  <data name="Settings.Profile.Pin" xml:space="preserve"><value>PIN</value></data>
+  <data name="Settings.Profile.Confirm" xml:space="preserve"><value>Confirm PIN</value></data>
+  <data name="Settings.Profile.PinHint" xml:space="preserve"><value>Leave empty to keep the current PIN. When editing, a new PIN replaces the previous one.</value></data>
+  <data name="Settings.Profile.Mismatch" xml:space="preserve"><value>The PIN does not match or is too short.</value></data>
+  <data name="Settings.Profile.SwitchPin" xml:space="preserve"><value>Profile PIN</value></data>
+  <data name="Settings.Profile.Switch" xml:space="preserve"><value>Switch to this profile</value></data>
+  <data name="Settings.Profile.Delete" xml:space="preserve"><value>Delete profile</value></data>
+  <data name="Settings.Profile.DeleteConfirm" xml:space="preserve"><value>Delete this profile? Favorites and progress are kept.</value></data>
+  <data name="Settings.ProfileLock.Title" xml:space="preserve"><value>Lock settings with the profile PIN</value></data>
+  <data name="Settings.ProfileLock.Hint" xml:space="preserve"><value>Opening settings asks for the PIN of the active profile.</value></data>
+  <data name="Settings.ProfileLock.HasPin" xml:space="preserve"><value>The current profile has a PIN.</value></data>
+  <data name="Settings.ProfileLock.NoPin" xml:space="preserve"><value>The current profile has no PIN. Set one when editing the profile.</value></data>
+  <data name="Settings.ProfileLock.Enable" xml:space="preserve"><value>Enable profile lock</value></data>
 </root>

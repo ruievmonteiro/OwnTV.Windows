@@ -5,6 +5,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Reflection;
 using OwnTV.Application.Ports;
+using OwnTV.Application.Profiles;
 using OwnTV.Application.Vod;
 using OwnTV.Backup.Own;
 using OwnTV.Core.Ports;
@@ -73,6 +74,9 @@ public sealed class AppServices : IAsyncDisposable
         PlaylistPreferencesStore = new SqlitePlaylistPreferences(database);
         WatchHistory = new SqliteWatchHistory(database);
         RecordingScheduleStore = new SqliteRecordingScheduleStore(database);
+        Profiles = new ProfileManager(new SqliteProfileRepository(database));
+        CurrentProfile = Profiles.CurrentAsync().GetAwaiter().GetResult();
+        AppLogger.Detailed = GeneralSettings.GetBool("logging");
         Channels = new SqliteChannelQuery(database);
         Categories = new SqliteCategoryQuery(database);
         Sources = new SqliteSourceRepository(database);
@@ -131,7 +135,11 @@ public sealed class AppServices : IAsyncDisposable
         StalkerVodImporter = new StalkerVodImporter(database, StalkerVod, Sources);
         M3uVodImporter = new M3uVodImporter(database);
         TmdbVod = new TmdbVodClient(VodLibraryStore);
-        VodLibrary = new VodLibraryService(VodQuery, VodLibraryStore, TmdbVod, StalkerVod, VodWriter);
+        VodLibrary = new VodLibraryService(VodQuery, VodLibraryStore, TmdbVod, StalkerVod, VodWriter)
+        {
+            ProfileId = CurrentProfile?.Id ?? 1,
+        };
+        Profiles.Changed += OnProfilesChanged;
         VodLibrary.MetadataSource = GeneralSettings.Get("metadata_source");
         TmdbVod.Language = GeneralSettings.Get("metadata_language");
         VodPlaybackResolver = new VodPlaybackUrlResolver(StalkerVod, StalkerVod.PortalUrl);
@@ -216,6 +224,9 @@ public sealed class AppServices : IAsyncDisposable
     public SourceConnectionTester ConnectionTester { get; }
     public IWatchHistoryStore WatchHistory { get; }
     public IRecordingScheduleStore RecordingScheduleStore { get; }
+    public ProfileManager Profiles { get; }
+    public Profile? CurrentProfile { get; private set; }
+    public event EventHandler? ProfilesChanged;
     public IOverlaySettingsStore OverlaySettingsStore { get; }
     public OverlayPreferences OverlaySettings { get; private set; }
     public ISourceFilterStore SourceFilterStore { get; }
@@ -655,6 +666,10 @@ public sealed class AppServices : IAsyncDisposable
         {
             VodDownload.WifiOnly = bool.TryParse(value, out var wifiOnly) && wifiOnly;
         }
+        else if (key == "logging")
+        {
+            AppLogger.Detailed = bool.TryParse(value, out var detailed) && detailed;
+        }
         GeneralSettingsChanged?.Invoke(this, GeneralSettings);
     }
 
@@ -670,8 +685,35 @@ public sealed class AppServices : IAsyncDisposable
     public Task SaveGeneralSettingAsync(string key, int value, CancellationToken ct = default) =>
         SaveGeneralSettingAsync(key, value.ToString(System.Globalization.CultureInfo.InvariantCulture), ct);
 
+    public bool SettingsLocked =>
+        GeneralSettings.GetBool("settings_lock") ||
+        (GeneralSettings.GetBool("profile_lock") && CurrentProfile?.PinHash is not null);
+
+    public async Task<bool> VerifySettingsPinAsync(string pin, CancellationToken ct = default)
+    {
+        if (GeneralSettings.GetBool("settings_lock"))
+        {
+            return ProfilePin.Verify(pin, GeneralSettings.Get("settings_lock_pin"));
+        }
+
+        if (GeneralSettings.GetBool("profile_lock") && CurrentProfile is { } profile)
+        {
+            return await Profiles.VerifyAsync(profile.Id, pin, ct).ConfigureAwait(false);
+        }
+
+        return true;
+    }
+
+    private async void OnProfilesChanged(object? sender, EventArgs e)
+    {
+        CurrentProfile = await Profiles.CurrentAsync().ConfigureAwait(true);
+        VodLibrary.ProfileId = CurrentProfile?.Id ?? 1;
+        ProfilesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public async Task RecordWatchAsync(Channel channel, string? category, CancellationToken ct = default)
     {
+        AppLogger.Verbose($"Tuned {channel.Name} ({category ?? "uncategorised"}).");
         if (!GeneralSettings.GetBool("watch_history"))
         {
             return;

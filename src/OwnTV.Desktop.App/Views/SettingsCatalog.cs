@@ -132,10 +132,10 @@ public static class SettingsCatalog
 
         groups.Add(Group("profile", L("Perfil", "Profile"), L("Perfis e acesso", "Profiles and access"), OwnTVIcons.Profile,
             S(L("Perfis", "Profiles"),
-                R("profile_add", L("Adicionar perfil", "Add a profile"), L("Cria um perfil novo", "Create a new profile"), SettingValueKind.Action, L("Adicionar", "Add"), OwnTVIcons.Add),
-                R("profile_one", L("Perfil principal", "Main profile"), L("Em utilização", "In use"), SettingValueKind.Tag, L("EM UTILIZAÇÃO", "IN USE"), OwnTVIcons.Profile),
-                I(R("profile_lock", L("Bloquear definições", "Lock settings"), L("Pedir PIN ao abrir", "Ask for a PIN on open"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Lock)),
-                R("profile_parental", L("Controlo parental", "Parental controls"), L("Restringe categorias", "Restrict categories"), SettingValueKind.Opens, L("Desativado", "Off"), OwnTVIcons.Lock))));
+                R("profile_add", L("Adicionar perfil", "Add a profile"), L("Cria um perfil novo", "Create a new profile"), SettingValueKind.Opens, L("Adicionar", "Add"), OwnTVIcons.Add, "leaf:profiles"),
+                R("profile_one", L("Perfil atual", "Current profile"), L("Em utilização", "In use"), SettingValueKind.Opens, "", OwnTVIcons.Profile, "leaf:profiles"),
+                R("profile_lock", L("Bloquear definições", "Lock settings"), L("Pedir PIN do perfil ao abrir", "Ask for the profile PIN on open"), SettingValueKind.Opens, OnOff(false), OwnTVIcons.Lock, "leaf:profile-lock"),
+                R("profile_parental", L("Controlo parental", "Parental controls"), L("Perfis infantis e PIN", "Kids profiles and PIN"), SettingValueKind.Opens, "", OwnTVIcons.Lock, "leaf:profiles"))));
 
         groups.Add(Group("sources", L("Fontes e guia", "Sources & guide"), L("Playlists, EPG e catch-up", "Playlists, EPG and catch-up"), OwnTVIcons.Playlist,
             S(L("Fontes", "Sources"),
@@ -242,21 +242,19 @@ public static class SettingsCatalog
         groups.Add(Group("app", L("Aplicação", "App"), L("Idioma, rede e atualizações", "Language, network and updates"), OwnTVIcons.Info,
             S(L("Aplicação", "Application"),
                 R("sports", L("Desporto", "Sports"), L("Ligas, equipas e alertas", "Leagues, teams and alerts"), SettingValueKind.Opens, "", OwnTVIcons.Star, "leaf:sports"),
-                I(R("language", L("Idioma", "Language"), L("Idioma da interface", "Interface language"), SettingValueKind.Choice,
-                    TranslationSource.Instance.Get("Settings.App.LanguagePortuguese"), OwnTVIcons.Translate, null,
-                    TranslationSource.Instance.Get("Settings.App.LanguagePortuguese"),
-                    TranslationSource.Instance.Get("Settings.App.LanguageEnglish"))),
+                R("language", L("Idioma", "Language"), L("Idioma da interface", "Interface language"), SettingValueKind.Opens,
+                    TranslationSource.Instance.Get("Settings.App.LanguagePortuguese"), OwnTVIcons.Translate, "leaf:language"),
                 I(R("clock", L("Relógio do overlay", "Overlay clock"), L("Mostrar relógio digital", "Show a digital clock"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Clock)),
                 R("clock_size", L("Tamanho do relógio", "Clock size"), L("Fonte do relógio no overlay", "Overlay clock font"), SettingValueKind.Opens, "36", OwnTVIcons.Edit, "leaf:clock"),
                 I(R("sync", L("Sincronização local", "Local sync"), L("Transferências entre dispositivos", "Transfers between devices"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Refresh)),
-                I(R("settings_lock", L("Bloquear definições", "Lock settings"), L("Proteger com PIN", "Protect with a PIN"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Lock)),
+                R("settings_lock", L("Bloquear definições", "Lock settings"), L("Proteger com PIN", "Protect with a PIN"), SettingValueKind.Opens, OnOff(false), OwnTVIcons.Lock, "leaf:app-lock"),
                 R("updates", L("Atualizações", "Updates"), L("Verificar e instalar", "Check and install"), SettingValueKind.Opens, "", OwnTVIcons.Refresh, "leaf:updates")),
             S(L("Rede", "Network"),
                 R("proxy", L("Proxy", "Proxy"), L("Servidor HTTP", "HTTP server"), SettingValueKind.Opens, L("Desativado", "Off"), OwnTVIcons.Translate, "leaf:proxy"),
                 R("dns", L("DNS", "DNS"), L("DNS sobre HTTPS", "DNS over HTTPS"), SettingValueKind.Opens, L("Desativado", "Off"), OwnTVIcons.Translate, "leaf:dns")),
             S(L("Diagnóstico", "Diagnostics"),
-                I(R("measured_stats", L("Estatísticas medidas", "Measured stats"), L("Tempos de reprodução", "Playback timings"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Tune)),
-                I(R("logging", L("Registo detalhado", "Detailed logging"), L("Logs de reprodução", "Playback logs"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Edit))),
+                R("measured_stats", L("Estatísticas medidas", "Measured stats"), L("Tempos de reprodução", "Playback timings"), SettingValueKind.Opens, OnOff(false), OwnTVIcons.Tune, "leaf:app-diagnostics"),
+                R("logging", L("Registo detalhado", "Detailed logging"), L("Logs de reprodução", "Playback logs"), SettingValueKind.Opens, OnOff(false), OwnTVIcons.Edit, "leaf:app-diagnostics")),
             S(L("Avançado", "Advanced"),
                 R("advanced_sources", L("Filtros de catálogo", "Catalog filters"), L("Regex e categorias ocultas", "Regex and hidden categories"), SettingValueKind.Opens, "", OwnTVIcons.Folder, "leaf:source-filters"),
                 R("advanced_app", L("Aplicação e dados", "App & data"), L("Versão e caminhos", "Version and paths"), SettingValueKind.Opens, "", OwnTVIcons.Info, "leaf:app-info"))));
@@ -319,6 +317,14 @@ public static class SettingsCatalog
             L("Estado|Página de versões", "Status|Releases page"));
         Leaf("app-info", L("Aplicação e dados", "App & data"), L("Aplicação", "App"), OwnTVIcons.Info,
             L("Versão e caminhos|Informação local", "Version and paths|Local information"));
+        Leaf("app-lock", L("Bloquear definições", "Lock settings"), L("Aplicação", "App"), OwnTVIcons.Lock,
+            L("PIN|Ativar e alterar", "PIN|Enable and change"));
+        Leaf("app-diagnostics", L("Diagnóstico", "Diagnostics"), L("Aplicação", "App"), OwnTVIcons.Edit,
+            L("Tempos e registo|Medição e ficheiro", "Timings and log|Measurement and file"));
+        Leaf("profiles", L("Perfis", "Profiles"), L("Perfil", "Profile"), OwnTVIcons.Profile,
+            L("Lista|Adicionar, editar e trocar", "List|Add, edit and switch"));
+        Leaf("profile-lock", L("Bloquear definições", "Lock settings"), L("Perfil", "Profile"), OwnTVIcons.Lock,
+            L("PIN do perfil|Ativar e desativar", "Profile PIN|Enable and disable"));
         LeafRows("highlight", L("Realce de seleção", "Selection highlight"), L("Aparência", "Appearance"), OwnTVIcons.Star,
             I(R("highlight_thickness", L("Espessura", "Thickness"), L("Anel de foco", "Focus ring"), SettingValueKind.Stepper, "3", OwnTVIcons.Star)),
             I(R("highlight_color", L("Cor", "Colour"), L("Cor do anel", "Ring colour"), SettingValueKind.Segmented, L("Turquesa", "Teal"), OwnTVIcons.Palette, null,

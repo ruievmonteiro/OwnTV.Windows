@@ -12,6 +12,31 @@ public static class AppLogger
 
     public static string LogPath => _path ??= AppPaths.LogPath;
 
+    public static bool Detailed { get; set; }
+
+    public static void Verbose(string message)
+    {
+        if (Detailed)
+        {
+            Log(message);
+        }
+    }
+
+    public static void Clear()
+    {
+        lock (Gate)
+        {
+            try
+            {
+                File.Delete(LogPath);
+            }
+            catch (Exception)
+            {
+                // Diagnostics must never break the app.
+            }
+        }
+    }
+
     public static void Log(string message, Exception? exception = null)
     {
         try
