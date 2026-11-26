@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using OwnTV.Application.Profiles;
 using OwnTV.Infrastructure.Storage;
 
@@ -44,5 +45,25 @@ public sealed class ProfileManagerTests
         await manager.DeleteAsync(guest.Id, ct);
 
         Assert.Equal(main!.Id, (await manager.CurrentAsync(ct))!.Id);
+    }
+
+    [Fact]
+    public async Task LegacyPlainPinStillVerifiesAfterMigration()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        await using (var connection = await temp.Database.OpenAsync(ct))
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "UPDATE profiles SET pin_hash = $pin WHERE is_current = 1;";
+            command.Parameters.AddWithValue("$pin", "1234");
+            await command.ExecuteNonQueryAsync(ct);
+        }
+
+        var manager = new ProfileManager(new SqliteProfileRepository(temp.Database));
+        var current = (await manager.CurrentAsync(ct))!;
+
+        Assert.True(await manager.VerifyAsync(current.Id, "1234", ct));
+        Assert.False(await manager.VerifyAsync(current.Id, "0000", ct));
     }
 }

@@ -272,6 +272,7 @@ public partial class SettingsView : UserControl
         _overlay = await _services.OverlaySettingsStore.LoadAsync();
         SetValue("ui_scale", _ui.ScalePercent + "%");
         SetValue("clock", OnOff(_overlay.ClockEnabled));
+        SetValue("clock_size", _overlay.ClockFontSize.ToString(CultureInfo.InvariantCulture));
         SetValue("sync", OnOff(_services.Preferences.AutoSyncEnabled));
         SetValue("language", T.Get("Settings.App.Language" + (IsPt ? "Portuguese" : "English")));
         SetValue("settings_lock", OnOff(_general.GetBool("settings_lock")));
@@ -2997,7 +2998,7 @@ public partial class SettingsView : UserControl
         {
             AddHeading(ProfileSections, T.Get("Settings.ProfileLock.Title"));
             AddNote(ProfileSections, T.Get("Settings.ProfileLock.Hint"));
-            var hasPin = _services.CurrentProfile?.PinHash is not null;
+            var hasPin = !string.IsNullOrEmpty(_services.CurrentProfile?.PinHash);
             AddNote(ProfileSections, hasPin
                 ? T.Get("Settings.ProfileLock.HasPin")
                 : T.Get("Settings.ProfileLock.NoPin"));

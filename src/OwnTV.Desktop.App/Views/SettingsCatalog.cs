@@ -142,12 +142,12 @@ public static class SettingsCatalog
                 R("playlists", L("Listas de reprodução", "Playlists"), L("Importa e gere fontes", "Import and manage sources"), SettingValueKind.Opens, "0", OwnTVIcons.Layers, "leaf:playlists"),
                 R("epg_sources", L("Fontes de EPG", "EPG sources"), L("Portais e guias", "Portals and guides"), SettingValueKind.Opens, "0", OwnTVIcons.Guide, "leaf:epg-sources")),
             S(L("Guia e catch-up", "Guide & catch-up"),
-                R("epg_offset", L("Desvio horário do EPG", "EPG time offset"), L("Ajusta os horários do guia", "Shift guide times"), SettingValueKind.Opens, L("Desativado", "Off"), OwnTVIcons.Clock),
-                R("reminders", L("Lembretes", "Reminders"), L("Avisos antes dos programas", "Alerts before programmes"), SettingValueKind.Opens, L("Perguntar", "Ask"), OwnTVIcons.Bell),
-                R("reminder_lead", L("Antecedência do lembrete", "Reminder lead"), L("Quando avisar", "When to alert"), SettingValueKind.Opens, "10 min", OwnTVIcons.Clock),
-                R("guide_days", L("Dias no guia", "Guide days"), L("Histórico mantido", "History kept"), SettingValueKind.Opens, "7", OwnTVIcons.Calendar),
-                R("catchup", L("Catch-up", "Catch-up"), L("Fuso horário e reprodutor", "Timezone and player"), SettingValueKind.Opens, L("Automático", "Automatic"), OwnTVIcons.Catchup),
-                R("catchup_sources", L("Catch-up por lista", "Catch-up per playlist"), L("Substituições por fonte", "Per-source overrides"), SettingValueKind.Opens, L("Desativado", "Off"), OwnTVIcons.Layers))));
+                R("epg_offset", L("Desvio horário do EPG", "EPG time offset"), L("Ajusta os horários do guia · N/A no Windows", "Shift guide times · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Clock),
+                R("reminders", L("Lembretes", "Reminders"), L("Avisos antes dos programas · N/A no Windows", "Alerts before programmes · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Bell),
+                R("reminder_lead", L("Antecedência do lembrete", "Reminder lead"), L("Quando avisar · N/A no Windows", "When to alert · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Clock),
+                R("guide_days", L("Dias no guia", "Guide days"), L("Histórico mantido · N/A no Windows", "History kept · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Calendar),
+                R("catchup", L("Catch-up", "Catch-up"), L("Fuso horário e reprodutor · N/A no Windows", "Timezone and player · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Catchup),
+                R("catchup_sources", L("Catch-up por lista", "Catch-up per playlist"), L("Substituições por fonte · N/A no Windows", "Per-source overrides · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Layers))));
 
         groups.Add(Group("appearance", L("Aparência", "Appearance"), L("Tema, cores e transições", "Theme, colours and transitions"), OwnTVIcons.Palette,
             S(null,
@@ -165,7 +165,7 @@ public static class SettingsCatalog
 
         groups.Add(Group("layout", L("Layout", "Layout"), L("Navegação, Início e listas", "Navigation, Home and lists"), OwnTVIcons.Grid,
             S(null,
-                R("navigation", L("Navegação", "Navigation"), L("Etiquetas e menu", "Labels and menu"), SettingValueKind.Choice, L("Etiquetas · dinâmico", "Labels · dynamic"), OwnTVIcons.More),
+                R("navigation", L("Navegação", "Navigation"), L("Etiquetas e menu · N/A no Windows", "Labels and menu · N/A on Windows"), SettingValueKind.Choice, "N/A", OwnTVIcons.More),
                 I(R("live_opens_in", L("Ao vivo abre em", "Live opens in"), L("Vista de lista ou guia", "List or guide view"), SettingValueKind.Segmented, L("Lista", "List"), OwnTVIcons.LiveTv, null, L("Lista", "List"), L("Guia", "Guide"))),
                 I(R("vod_view", L("Vista de filmes e séries", "VOD view"), L("Grelha ou lista", "Grid or list"), SettingValueKind.Segmented, L("Grelha", "Grid"), OwnTVIcons.Grid, null, L("Lista", "List"), L("Grelha", "Grid"))),
                 R("home", L("Ecrã inicial", "Home screen"), L("Linhas visíveis e ordem", "Visible rows and order"), SettingValueKind.Opens, "4", OwnTVIcons.Home, "leaf:home"),

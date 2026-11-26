@@ -21,6 +21,11 @@ public sealed class GeneralSettingsPersistenceTests
         Assert.True(loaded.GetBool("guide_catchup"));
         Assert.True(loaded.GetBool("watch_history"));
         Assert.False(loaded.GetBool("wifi_only"));
+        Assert.False(loaded.GetBool("profile_lock"));
+        Assert.False(loaded.GetBool("settings_lock"));
+        Assert.Equal(string.Empty, loaded.Get("settings_lock_pin"));
+        Assert.False(loaded.GetBool("measured_stats"));
+        Assert.False(loaded.GetBool("logging"));
 
         var saved = loaded
             .With("theme", "light")

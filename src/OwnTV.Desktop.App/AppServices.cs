@@ -687,7 +687,7 @@ public sealed class AppServices : IAsyncDisposable
 
     public bool SettingsLocked =>
         GeneralSettings.GetBool("settings_lock") ||
-        (GeneralSettings.GetBool("profile_lock") && CurrentProfile?.PinHash is not null);
+        (GeneralSettings.GetBool("profile_lock") && !string.IsNullOrEmpty(CurrentProfile?.PinHash));
 
     public async Task<bool> VerifySettingsPinAsync(string pin, CancellationToken ct = default)
     {
