@@ -25,6 +25,9 @@ public sealed record PlaylistImportResult(
     int Skipped,
     TimeSpan Duration);
 
+/// <summary>Live channels and VOD written from one M3U playlist.</summary>
+public sealed record M3uLibraryImportResult(PlaylistImportResult Channels, VodImportResult Vod);
+
 /// <summary>Imports an M3U playlist into the catalog. Implemented by OwnTV.Infrastructure.Catalog.</summary>
 public interface IPlaylistImporter
 {

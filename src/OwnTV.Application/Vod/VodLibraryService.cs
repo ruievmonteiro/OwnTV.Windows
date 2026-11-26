@@ -19,11 +19,15 @@ public sealed record VodLibrarySnapshot(
 public sealed class VodLibraryService(
     IVodQuery query,
     IVodLibraryStore store,
-    ITmdbVodClient? tmdb = null)
+    ITmdbVodClient? tmdb = null,
+    IStalkerVodSource? stalker = null,
+    IVodWriter? writer = null)
 {
     private readonly IVodQuery _query = query;
     private readonly IVodLibraryStore _store = store;
     private readonly ITmdbVodClient? _tmdb = tmdb;
+    private IStalkerVodSource? _stalker = stalker;
+    private readonly IVodWriter? _writer = writer;
     private readonly HashSet<string> _unlocked = new(StringComparer.Ordinal);
     private long _profileId = 1;
     private bool _loaded;
@@ -131,8 +135,33 @@ public sealed class VodLibraryService(
         return result;
     }
 
-    public Task<IReadOnlyList<VodEpisode>> ListEpisodesAsync(VodKey seriesKey, CancellationToken ct = default) =>
-        _query.ListEpisodesAsync(seriesKey, ct);
+    public void SetStalkerSource(IStalkerVodSource? source) => _stalker = source;
+
+    public async Task<IReadOnlyList<VodEpisode>> ListEpisodesAsync(
+        VodKey seriesKey,
+        CancellationToken ct = default)
+    {
+        var cached = await _query.ListEpisodesAsync(seriesKey, ct).ConfigureAwait(false);
+        if (cached.Count > 0 ||
+            _stalker is null ||
+            _writer is null ||
+            !seriesKey.NativeId.StartsWith("s:", StringComparison.Ordinal))
+        {
+            return cached;
+        }
+
+        var fetched = await _stalker
+            .ListEpisodesAsync(seriesKey.NativeId[2..], ct)
+            .ConfigureAwait(false);
+        if (fetched.Count == 0)
+        {
+            return cached;
+        }
+
+        var episodes = fetched.Select(e => e with { SeriesKey = seriesKey }).ToArray();
+        await _writer.UpsertEpisodesAsync(seriesKey.SourceId, episodes, ct).ConfigureAwait(false);
+        return episodes;
+    }
 
     public async Task<bool> IsFavoriteAsync(VodKey key, CancellationToken ct = default)
     {

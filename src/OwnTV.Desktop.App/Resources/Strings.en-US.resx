@@ -48,6 +48,7 @@
   <data name="Main.ContactingPortal" xml:space="preserve"><value>Contacting Stalker portal…</value></data>
   <data name="Main.ClearingExisting" xml:space="preserve"><value>Clearing existing channels…</value></data>
   <data name="Main.StalkerResult" xml:space="preserve"><value>Stalker: {0} channels, {1} categories.</value></data>
+  <data name="Main.StalkerLibraryResult" xml:space="preserve"><value>Stalker: {0} channels, {1} categories; {2} movies/series and {3} episodes.</value></data>
   <data name="Main.StalkerImportFailed" xml:space="preserve"><value>Failed to import Stalker channels: {0}</value></data>
   <data name="Main.StalkerPortalErrorTitle" xml:space="preserve"><value>Stalker portal error</value></data>
   <data name="Main.ClearConfirm" xml:space="preserve"><value>This will delete all channels, categories and sources from the local catalog. Continue?</value></data>

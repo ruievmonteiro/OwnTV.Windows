@@ -12,7 +12,26 @@ public sealed record M3uEntry(
     string? TvgId,
     string? GroupTitle,
     string? LogoUrl,
-    bool IsRadio);
+    bool IsRadio,
+    string? Type = null,
+    string? TvgType = null)
+{
+    /// <summary><c>type/tvg-type="series"</c> — per-episode entries grouped into shows.</summary>
+    public bool IsSeries => Is(Type, "series") || Is(TvgType, "series");
+
+    /// <summary>
+    /// Mirrors core's <c>M3uEntry.isVod</c>: an explicit tag always wins; an untagged
+    /// entry pointing at a single video file is a film.
+    /// </summary>
+    public bool IsVod =>
+        IsSeries ||
+        Is(Type, "vod") || Is(Type, "movie") ||
+        Is(TvgType, "vod") || Is(TvgType, "movie") ||
+        (Type is null && TvgType is null && M3uPlaylistParser.IsProgressiveVideo(Url));
+
+    private static bool Is(string? value, string expected) =>
+        string.Equals(value, expected, StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>
 /// Streaming M3U/M3U8 parser. It never loads the playlist into memory: one entry is
@@ -24,6 +43,52 @@ public static partial class M3uPlaylistParser
     [
         ".mp3", ".aac", ".m4a", ".ogg", ".opus", ".flac", ".wma", ".mp2"
     ];
+
+    private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "mp4", "m4v", "mkv", "avi", "mov", "wmv", "webm", "mpg", "mpeg"
+    };
+
+    /// <summary>
+    /// True for a URL naming one video file. Deliberately narrow: only http/https/file or a bare
+    /// path, only the last path segment's extension, and never manifest/live formats.
+    /// </summary>
+    public static bool IsProgressiveVideo(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        var text = url.Trim();
+        var end = text.IndexOfAny(['?', '#']);
+        var bare = end < 0 ? text : text[..end];
+
+        var schemeEnd = bare.IndexOf("://", StringComparison.Ordinal);
+        if (schemeEnd >= 0)
+        {
+            var scheme = bare[..schemeEnd];
+            if (!scheme.Equals("http", StringComparison.OrdinalIgnoreCase) &&
+                !scheme.Equals("https", StringComparison.OrdinalIgnoreCase) &&
+                !scheme.Equals("file", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var pathStart = bare.IndexOf('/', schemeEnd + 3);
+            if (pathStart < 0)
+            {
+                return false;
+            }
+
+            bare = bare[pathStart..];
+        }
+
+        var segment = bare[(bare.LastIndexOf('/') + 1)..];
+        var dot = segment.LastIndexOf('.');
+        return dot > 0 && dot < segment.Length - 1 &&
+               VideoExtensions.Contains(segment[(dot + 1)..]);
+    }
 
     [GeneratedRegex(@"([A-Za-z0-9_.-]+)=""([^""]*)""", RegexOptions.CultureInvariant)]
     private static partial Regex AttributePattern();
@@ -104,6 +169,8 @@ public static partial class M3uPlaylistParser
         string? group = null;
         string? logo = null;
         string? tvgName = null;
+        string? type = null;
+        string? tvgType = null;
 
         foreach (Match match in AttributePattern().Matches(attributes))
         {
@@ -127,6 +194,12 @@ public static partial class M3uPlaylistParser
                 case "group-title":
                     group = value;
                     break;
+                case "type":
+                    type = value;
+                    break;
+                case "tvg-type":
+                    tvgType = value;
+                    break;
             }
         }
 
@@ -135,7 +208,9 @@ public static partial class M3uPlaylistParser
             string.IsNullOrWhiteSpace(name) ? tvgName ?? string.Empty : name,
             tvgId,
             group,
-            logo);
+            logo,
+            type,
+            tvgType);
     }
 
     /// <summary>Finds the comma that terminates the attribute list, ignoring quoted commas.</summary>
@@ -212,7 +287,9 @@ public static partial class M3uPlaylistParser
         string name,
         string? tvgId,
         string? groupTitle,
-        string? logoUrl)
+        string? logoUrl,
+        string? type,
+        string? tvgType)
     {
         internal string? GroupTitle { get; set; } = groupTitle;
 
@@ -227,7 +304,9 @@ public static partial class M3uPlaylistParser
                 tvgId,
                 string.IsNullOrWhiteSpace(group) ? null : group.Trim(),
                 logoUrl,
-                LooksLikeRadio(group, displayName, url));
+                LooksLikeRadio(group, displayName, url),
+                type,
+                tvgType);
         }
 
         private static string FallbackName(string url)

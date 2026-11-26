@@ -61,12 +61,22 @@ public static class StalkerUris
     public static string BuildStreamUri(string portalUrl, string cmd) =>
         BuildLoadUri(portalUrl, "itv", "create_link", ("cmd", cmd));
 
+    /// <summary>Both sections expose categories through <c>get_categories</c>, as in the mobile core.</summary>
     public static string BuildVodCategoriesUri(string portalUrl, bool series) =>
-        BuildLoadUri(portalUrl, VodType(series), series ? "get_series_categories" : "get_categories");
+        BuildLoadUri(portalUrl, VodType(series), "get_categories");
 
     public static string BuildVodListUri(string portalUrl, bool series, string categoryId) =>
-        BuildLoadUri(portalUrl, VodType(series), series ? "get_series" : "get_vod",
-            ("category_id", categoryId));
+        BuildVodListUri(portalUrl, series, categoryId, 1);
+
+    /// <summary>
+    /// `get_ordered_list` is the paged VOD endpoint used by the mobile core. Some portals also
+    /// accept the legacy `get_vod`, but it can return an empty catalogue — always page here.
+    /// </summary>
+    public static string BuildVodListUri(string portalUrl, bool series, string categoryId, int page) =>
+        BuildLoadUri(portalUrl, VodType(series), "get_ordered_list",
+            ("category", categoryId),
+            ("sortby", "added"),
+            ("p", page.ToString(CultureInfo.InvariantCulture)));
 
     public static string BuildVodInfoUri(string portalUrl, bool series, string id) =>
         BuildLoadUri(portalUrl, VodType(series), series ? "get_series_info" : "get_vod_info",

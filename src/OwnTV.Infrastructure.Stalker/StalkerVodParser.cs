@@ -40,35 +40,56 @@ public static class StalkerVodParser
         string category,
         long sourceId,
         string providerName,
+        string portalUrl) =>
+        ParsePage(json, kind, category, sourceId, providerName, portalUrl).Titles;
+
+    /// <summary>
+    /// Reads one <c>get_ordered_list</c> response. Portals put the paging totals beside <c>data</c>,
+    /// and some fila a show under VOD with <c>is_series</c> — that item is split into Series here.
+    /// </summary>
+    public static (int TotalItems, int MaxPageItems, IReadOnlyList<VodTitle> Titles) ParsePage(
+        string json,
+        VodKind kind,
+        string category,
+        long sourceId,
+        string providerName,
         string portalUrl)
     {
         if (string.IsNullOrWhiteSpace(json))
         {
-            return [];
+            return (0, 0, []);
         }
 
         using var document = JsonDocument.Parse(json);
-        var series = kind == VodKind.Series;
-        var prefix = series ? "s:" : "m:";
+        var payload = Payload(document.RootElement);
+        var total = Int(payload, "total_items", "total") ?? 0;
+        var perPage = Int(payload, "max_page_items", "per_page") ?? 0;
         var result = new List<VodTitle>();
 
         foreach (var item in Items(Data(document.RootElement)))
         {
             var id = Text(item, "id", "vod_id", "series_id");
-            var name = Text(item, "name", "title");
+            var name = Text(item, "name", "o_name", "title");
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name))
             {
                 continue;
             }
 
+            var itemKind = IsTrue(item, "is_series") ? VodKind.Series : kind;
+            var series = itemKind == VodKind.Series;
+            var prefix = series ? "s:" : "m:";
             var added = Int64(item, "last_modified", "added", "created") ?? 0;
+            var cmd = Text(item, "cmd", "file", "link");
+            var stream = "stalkervod:" + (string.IsNullOrWhiteSpace(cmd)
+                ? FallbackCmd(series, id.Trim(), string.Empty)
+                : CmdCandidates(series, id.Trim(), cmd));
             result.Add(new VodTitle(
                 new VodKey(sourceId, prefix + id.Trim()),
-                kind,
+                itemKind,
                 name.Trim(),
                 category,
-                "stalkervod:" + FallbackCmd(series, id.Trim(), string.Empty),
-                StalkerArt.ResolveUrl(Text(item, "poster", "poster_url", "cover", "img", "thumbnail"), portalUrl),
+                stream,
+                StalkerArt.ResolveUrl(Text(item, "screenshot_uri", "poster", "poster_url", "cover", "img", "thumbnail"), portalUrl),
                 StalkerArt.ResolveUrl(Text(item, "backdrop", "background", "fanart"), portalUrl),
                 Int(item, "year"),
                 Double(item, "rating", "rating_imdb", "imdb_rating"),
@@ -79,7 +100,7 @@ public static class StalkerVodParser
                 providerName));
         }
 
-        return result;
+        return (total, perPage, result);
     }
 
     /// <summary>Enriches one title from get_vod_info / get_series_info and returns its episodes.</summary>
@@ -222,16 +243,34 @@ public static class StalkerVodParser
         return (index >= 0 ? cmd[(index + 7)..] : cmd).Trim();
     }
 
+    private static JsonElement Payload(JsonElement root) =>
+        root.ValueKind == JsonValueKind.Object && root.TryGetProperty("js", out var js) ? js : root;
+
     private static JsonElement Data(JsonElement root)
     {
-        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("js", out var js))
-        {
-            root = js;
-        }
-
+        root = Payload(root);
         return root.ValueKind == JsonValueKind.Object && root.TryGetProperty("data", out var data)
             ? data
             : root;
+    }
+
+    private static bool IsTrue(JsonElement node, string name)
+    {
+        if (node.ValueKind != JsonValueKind.Object || !node.TryGetProperty(name, out var value))
+        {
+            return false;
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.Number => value.GetRawText() != "0",
+            JsonValueKind.String => value.GetString() is { } text &&
+                (text.Equals("1", StringComparison.Ordinal) ||
+                 text.Equals("true", StringComparison.OrdinalIgnoreCase) ||
+                 text.Equals("yes", StringComparison.OrdinalIgnoreCase)),
+            _ => false
+        };
     }
 
     private static IEnumerable<JsonElement> Items(JsonElement node)

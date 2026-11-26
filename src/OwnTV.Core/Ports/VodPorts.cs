@@ -28,6 +28,9 @@ public interface IVodWriter
         IReadOnlyList<VodEpisode> episodes,
         CancellationToken ct = default);
 
+    /// <summary>Adds or refreshes episodes of an already imported series.</summary>
+    Task UpsertEpisodesAsync(long sourceId, IReadOnlyList<VodEpisode> episodes, CancellationToken ct = default);
+
     Task DeleteSourceAsync(long sourceId, CancellationToken ct = default);
 }
 
@@ -57,6 +60,12 @@ public interface IStalkerVodSource : IDisposable
     string PortalUrl { get; }
 
     Task<VodCatalogBatch> ListAsync(VodKind kind, CancellationToken ct = default);
+
+    /// <summary>Walks the VOD and series catalogues in one pass, splitting shows found among films.</summary>
+    Task<VodCatalogBatch> ListAllAsync(CancellationToken ct = default);
+
+    /// <summary>Reads one show's episodes on demand, as the mobile core does when a show is opened.</summary>
+    Task<IReadOnlyList<VodEpisode>> ListEpisodesAsync(string nativeId, CancellationToken ct = default);
 
     Task<string> ResolveStreamUrlAsync(string cmd, CancellationToken ct = default);
 }

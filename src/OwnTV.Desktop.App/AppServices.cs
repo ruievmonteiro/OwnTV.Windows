@@ -23,6 +23,8 @@ public sealed record BackupImportResult(int Facts, int Assets, BackupFormat Form
 
 public sealed record EpgRefreshResult(int Channels, int Programmes, long SourceId = 0);
 
+public sealed record StalkerLibraryImportResult(PlaylistImportResult Channels, VodImportResult Vod);
+
 /// <summary>Transient status for the non-blocking shell toast.</summary>
 public sealed record UiProgress(string Title, string Detail = "");
 
@@ -69,7 +71,8 @@ public sealed class AppServices : IAsyncDisposable
         Categories = new SqliteCategoryQuery(database);
         Sources = new SqliteSourceRepository(database);
         Stats = new SqliteCatalogStats(database);
-        Importer = new M3uPlaylistImporter(database);
+        PlaylistImporter = new M3uPlaylistImporter(database);
+        Importer = PlaylistImporter;
         EpgSettingsStore = new SqliteEpgSettings(database);
         OverlaySettingsStore = new SqliteOverlaySettings(database);
         OverlaySettings = OverlaySettingsStore.LoadAsync().GetAwaiter().GetResult();
@@ -97,7 +100,7 @@ public sealed class AppServices : IAsyncDisposable
         StalkerVodImporter = new StalkerVodImporter(database, StalkerVod);
         M3uVodImporter = new M3uVodImporter(database);
         TmdbVod = new TmdbVodClient(VodLibraryStore);
-        VodLibrary = new VodLibraryService(VodQuery, VodLibraryStore, TmdbVod);
+        VodLibrary = new VodLibraryService(VodQuery, VodLibraryStore, TmdbVod, StalkerVod, VodWriter);
         VodPlaybackResolver = new VodPlaybackUrlResolver(StalkerVod, StalkerVod.PortalUrl);
 
         var downloadRoot = Path.Combine(
@@ -157,6 +160,7 @@ public sealed class AppServices : IAsyncDisposable
     public ISourceRepository Sources { get; }
     public ICatalogStats Stats { get; }
     public IPlaylistImporter Importer { get; }
+    public M3uPlaylistImporter PlaylistImporter { get; }
     public IEpgSettingsStore EpgSettingsStore { get; }
     public ILanguageSettingsStore LanguageSettingsStore { get; }
     public LanguageSettings Language { get; private set; }
@@ -517,6 +521,7 @@ public sealed class AppServices : IAsyncDisposable
         StalkerVod = nextVod;
         StalkerVodImporter = new StalkerVodImporter(Database, nextVod);
         VodPlaybackResolver = new VodPlaybackUrlResolver(nextVod, nextVod.PortalUrl);
+        VodLibrary.SetStalkerSource(nextVod);
         previous?.Dispose();
     }
 
@@ -576,11 +581,12 @@ public sealed class AppServices : IAsyncDisposable
             }
 
             using var portal = new StalkerPortalSource(options);
-            var result = await new StalkerCatalogImporter(Database, portal)
+            var channels = await new StalkerCatalogImporter(Database, portal)
                 .ImportAsync(new StalkerImportRequest(source.Name), ct)
                 .ConfigureAwait(false);
+            await ImportStalkerVodForSourceAsync(source.Name, options, ct).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
-            return result;
+            return channels;
         }
 
         if (!string.Equals(source.Kind, "m3u", StringComparison.OrdinalIgnoreCase))
@@ -596,7 +602,7 @@ public sealed class AppServices : IAsyncDisposable
 
         if (File.Exists(origin))
         {
-            var result = await Importer.ImportAsync(
+            var result = await PlaylistImporter.ImportAllAsync(
                 new PlaylistImportRequest(
                     source.Name,
                     source.Url,
@@ -605,7 +611,7 @@ public sealed class AppServices : IAsyncDisposable
                     ReplaceExistingChannels: true),
                 ct: ct).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
-            return result;
+            return result.Channels;
         }
 
         if (Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
@@ -614,7 +620,7 @@ public sealed class AppServices : IAsyncDisposable
             using var response = await _playlistClient.GetAsync(uri, ct).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             await using var content = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            var result = await Importer.ImportAsync(
+            var result = await PlaylistImporter.ImportAllAsync(
                 new PlaylistImportRequest(
                     source.Name,
                     source.Url,
@@ -623,7 +629,7 @@ public sealed class AppServices : IAsyncDisposable
                     ReplaceExistingChannels: true),
                 ct: ct).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
-            return result;
+            return result.Channels;
         }
 
         throw new InvalidOperationException(T.Get("Error.OriginUnavailable"));
@@ -635,18 +641,45 @@ public sealed class AppServices : IAsyncDisposable
 
     public async Task<PlaylistImportResult> ImportStalkerChannelsAsync(
         string sourceName,
+        CancellationToken ct = default) =>
+        (await ImportStalkerLibraryAsync(sourceName, null, ct).ConfigureAwait(false)).Channels;
+
+    /// <summary>Live channels and both VOD catalogues from one Stalker portal, like the mobile sync.</summary>
+    public async Task<StalkerLibraryImportResult> ImportStalkerLibraryAsync(
+        string sourceName,
+        IProgress<PlaylistImportProgress>? progress = null,
         CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
 
         var settings = await EpgSettingsStore.LoadAsync(ct).ConfigureAwait(false);
-        if (!StalkerEpgOptions.From(settings).IsConfigured)
+        var options = StalkerEpgOptions.From(settings);
+        if (!options.IsConfigured)
         {
             throw new InvalidOperationException(T.Get("Error.StalkerImportPortal"));
         }
 
-        return await StalkerImporter
+        var channels = await StalkerImporter
             .ImportAsync(new StalkerImportRequest(sourceName), ct)
+            .ConfigureAwait(false);
+
+        using var vodSource = new StalkerVodSource(options);
+        var vod = await new StalkerVodImporter(Database, vodSource, Sources)
+            .ImportAsync(new VodImportRequest(sourceName, VodKind.Movie, true, progress), ct)
+            .ConfigureAwait(false);
+
+        CatalogChanged?.Invoke(this, EventArgs.Empty);
+        return new StalkerLibraryImportResult(channels, vod);
+    }
+
+    private async Task ImportStalkerVodForSourceAsync(
+        string sourceName,
+        StalkerEpgOptions options,
+        CancellationToken ct)
+    {
+        using var vodSource = new StalkerVodSource(options);
+        await new StalkerVodImporter(Database, vodSource, Sources)
+            .ImportAsync(new VodImportRequest(sourceName, VodKind.Movie, true), ct)
             .ConfigureAwait(false);
     }
 
@@ -658,12 +691,14 @@ public sealed class AppServices : IAsyncDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
         var settings = await EpgSettingsStore.LoadAsync(ct).ConfigureAwait(false);
-        if (!StalkerEpgOptions.From(settings).IsConfigured)
+        var options = StalkerEpgOptions.From(settings);
+        if (!options.IsConfigured)
         {
             throw new InvalidOperationException(T.Get("Error.StalkerImportPortal"));
         }
 
-        return await StalkerVodImporter
+        using var vodSource = new StalkerVodSource(options);
+        return await new StalkerVodImporter(Database, vodSource, Sources)
             .ImportAsync(new VodImportRequest(sourceName, kind, true, progress), ct)
             .ConfigureAwait(false);
     }

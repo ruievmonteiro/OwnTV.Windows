@@ -1622,9 +1622,14 @@ public partial class SettingsView : UserControl
             await _services.SaveEpgSettingsAsync(settings);
             SetStatus(T.Get("Main.ImportingStalker"));
             var result = await Task.Run(
-                () => _services.ImportStalkerChannelsAsync(provider, CancellationToken.None));
+                () => _services.ImportStalkerLibraryAsync(provider, ct: CancellationToken.None));
             _settings = settings;
-            SetStatus(T.Get("Main.StalkerResult", result.Channels, result.Categories));
+            SetStatus(T.Get(
+                "Main.StalkerLibraryResult",
+                result.Channels.Channels,
+                result.Channels.Categories,
+                result.Vod.Titles,
+                result.Vod.Episodes));
             await LoadInfoAsync();
         }
         catch (Exception ex)

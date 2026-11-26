@@ -27,72 +27,238 @@ public sealed class SqliteVodWriter(StorageDatabase database) : IVodWriter
         await ExecuteAsync(connection, transaction, "DELETE FROM vod_titles WHERE source_id = $source;", sourceId, ct).ConfigureAwait(false);
 
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        await using var insertTitle = connection.CreateCommand();
-        insertTitle.Transaction = transaction;
-        insertTitle.CommandText = """
+        await WriteTitlesAsync(connection, transaction, sourceId, providerName, titles, nowMs, upsert: false, ct).ConfigureAwait(false);
+        await WriteEpisodesAsync(connection, transaction, sourceId, episodes, upsert: false, ct).ConfigureAwait(false);
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+
+        var categories = titles.Select(t => t.CategoryName).Distinct(StringComparer.Ordinal).Count();
+        return new VodImportResult(titles.Count, episodes.Count, categories);
+    }
+
+    /// <summary>
+    /// Stable upsert used on resync: existing rows keep their local identity and all per-title
+    /// state keyed by native id (favourites, history, progress) survives; only vanished rows go.
+    /// </summary>
+    public async Task<VodImportResult> UpsertSourceAsync(
+        long sourceId,
+        string providerName,
+        IReadOnlyList<VodTitle> titles,
+        IReadOnlyList<VodEpisode> episodes,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(titles);
+        ArgumentNullException.ThrowIfNull(episodes);
+
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        await WriteTitlesAsync(connection, transaction, sourceId, providerName, titles, nowMs, upsert: true, ct).ConfigureAwait(false);
+        await WriteEpisodesAsync(connection, transaction, sourceId, episodes, upsert: true, ct).ConfigureAwait(false);
+        await PruneAsync(connection, transaction, sourceId, titles, episodes, ct).ConfigureAwait(false);
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+
+        var categories = titles.Select(t => t.CategoryName).Distinct(StringComparer.Ordinal).Count();
+        return new VodImportResult(titles.Count, episodes.Count, categories);
+    }
+
+    public async Task UpsertEpisodesAsync(
+        long sourceId,
+        IReadOnlyList<VodEpisode> episodes,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(episodes);
+
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+        await WriteEpisodesAsync(connection, transaction, sourceId, episodes, upsert: true, ct).ConfigureAwait(false);
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+    }
+
+    private static async Task WriteTitlesAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        long sourceId,
+        string providerName,
+        IReadOnlyList<VodTitle> titles,
+        long nowMs,
+        bool upsert,
+        CancellationToken ct)
+    {
+        var suffix = upsert
+            ? """
+              ON CONFLICT(source_id, native_id) DO UPDATE SET
+                  kind = excluded.kind, name = excluded.name, name_search = excluded.name_search,
+                  sort_key = excluded.sort_key, category_name = excluded.category_name,
+                  stream_url = excluded.stream_url, poster_url = excluded.poster_url,
+                  backdrop_url = excluded.backdrop_url, year = excluded.year, rating = excluded.rating,
+                  duration_secs = excluded.duration_secs, plot = excluded.plot,
+                  genres_json = excluded.genres_json, added_at_ms = excluded.added_at_ms,
+                  provider_name = excluded.provider_name;
+              """
+            : ";";
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
             INSERT INTO vod_titles (
                 source_id, native_id, kind, name, name_search, sort_key, category_name, stream_url,
                 poster_url, backdrop_url, year, rating, duration_secs, plot, genres_json, added_at_ms, provider_name)
             VALUES (
                 $source, $native, $kind, $name, $search, $sort, $category, $stream,
-                $poster, $backdrop, $year, $rating, $duration, $plot, $genres, $added, $provider);
+                $poster, $backdrop, $year, $rating, $duration, $plot, $genres, $added, $provider)
+            {suffix}
             """;
-        Add(insertTitle, "$source", sourceId);
+        Add(command, "$source", sourceId);
 
         foreach (var title in titles)
         {
-            Add(insertTitle, "$native", title.Key.NativeId);
-            Add(insertTitle, "$kind", (int)title.Kind);
-            Add(insertTitle, "$name", title.Name);
-            Add(insertTitle, "$search", TextSearch.Fold(title.Name));
-            Add(insertTitle, "$sort", TextSearch.Fold(title.Name));
-            Add(insertTitle, "$category", title.CategoryName ?? string.Empty);
-            Add(insertTitle, "$stream", title.StreamUrl);
-            Add(insertTitle, "$poster", (object?)title.PosterUrl ?? DBNull.Value);
-            Add(insertTitle, "$backdrop", (object?)title.BackdropUrl ?? DBNull.Value);
-            Add(insertTitle, "$year", (object?)title.Year ?? DBNull.Value);
-            Add(insertTitle, "$rating", (object?)title.Rating ?? DBNull.Value);
-            Add(insertTitle, "$duration", (object?)title.DurationSecs ?? DBNull.Value);
-            Add(insertTitle, "$plot", (object?)title.Plot ?? DBNull.Value);
-            Add(insertTitle, "$genres", (object?)title.GenresJson ?? DBNull.Value);
-            Add(insertTitle, "$added", title.AddedAtMs == 0 ? nowMs : title.AddedAtMs);
-            Add(insertTitle, "$provider", string.IsNullOrWhiteSpace(title.ProviderName) ? providerName : title.ProviderName);
-            await insertTitle.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            Add(command, "$native", title.Key.NativeId);
+            Add(command, "$kind", (int)title.Kind);
+            Add(command, "$name", title.Name);
+            Add(command, "$search", TextSearch.Fold(title.Name));
+            Add(command, "$sort", TextSearch.Fold(title.Name));
+            Add(command, "$category", title.CategoryName ?? string.Empty);
+            Add(command, "$stream", title.StreamUrl);
+            Add(command, "$poster", (object?)title.PosterUrl ?? DBNull.Value);
+            Add(command, "$backdrop", (object?)title.BackdropUrl ?? DBNull.Value);
+            Add(command, "$year", (object?)title.Year ?? DBNull.Value);
+            Add(command, "$rating", (object?)title.Rating ?? DBNull.Value);
+            Add(command, "$duration", (object?)title.DurationSecs ?? DBNull.Value);
+            Add(command, "$plot", (object?)title.Plot ?? DBNull.Value);
+            Add(command, "$genres", (object?)title.GenresJson ?? DBNull.Value);
+            Add(command, "$added", title.AddedAtMs == 0 ? nowMs : title.AddedAtMs);
+            Add(command, "$provider", string.IsNullOrWhiteSpace(title.ProviderName) ? providerName : title.ProviderName);
+            await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
+    }
 
-        await using var insertEpisode = connection.CreateCommand();
-        insertEpisode.Transaction = transaction;
-        insertEpisode.CommandText = """
+    private static async Task WriteEpisodesAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        long sourceId,
+        IReadOnlyList<VodEpisode> episodes,
+        bool upsert,
+        CancellationToken ct)
+    {
+        var suffix = upsert
+            ? """
+              ON CONFLICT(source_id, series_native_id, native_id) DO UPDATE SET
+                  season_number = excluded.season_number, episode_number = excluded.episode_number,
+                  name = excluded.name, name_search = excluded.name_search,
+                  stream_url = excluded.stream_url, still_url = excluded.still_url,
+                  plot = excluded.plot, duration_secs = excluded.duration_secs,
+                  air_date = excluded.air_date, sort_key = excluded.sort_key;
+              """
+            : ";";
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"""
             INSERT INTO vod_episodes (
                 source_id, series_native_id, native_id, season_number, episode_number, name, name_search,
                 stream_url, still_url, plot, duration_secs, air_date, sort_key)
             VALUES (
                 $source, $series, $native, $season, $episode, $name, $search,
-                $stream, $still, $plot, $duration, $air, $sort);
+                $stream, $still, $plot, $duration, $air, $sort)
+            {suffix}
             """;
-        Add(insertEpisode, "$source", sourceId);
+        Add(command, "$source", sourceId);
 
         foreach (var item in episodes)
         {
-            Add(insertEpisode, "$series", item.SeriesKey.NativeId);
-            Add(insertEpisode, "$native", item.NativeId);
-            Add(insertEpisode, "$season", item.SeasonNumber);
-            Add(insertEpisode, "$episode", item.EpisodeNumber);
-            Add(insertEpisode, "$name", item.Name);
-            Add(insertEpisode, "$search", TextSearch.Fold(item.Name));
-            Add(insertEpisode, "$stream", item.StreamUrl);
-            Add(insertEpisode, "$still", (object?)item.StillUrl ?? DBNull.Value);
-            Add(insertEpisode, "$plot", (object?)item.Plot ?? DBNull.Value);
-            Add(insertEpisode, "$duration", (object?)item.DurationSecs ?? DBNull.Value);
-            Add(insertEpisode, "$air", (object?)item.AirDate ?? DBNull.Value);
-            Add(insertEpisode, "$sort", item.SeasonNumber.ToString("D4") + "." + item.EpisodeNumber.ToString("D4"));
-            await insertEpisode.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            Add(command, "$series", item.SeriesKey.NativeId);
+            Add(command, "$native", item.NativeId);
+            Add(command, "$season", item.SeasonNumber);
+            Add(command, "$episode", item.EpisodeNumber);
+            Add(command, "$name", item.Name);
+            Add(command, "$search", TextSearch.Fold(item.Name));
+            Add(command, "$stream", item.StreamUrl);
+            Add(command, "$still", (object?)item.StillUrl ?? DBNull.Value);
+            Add(command, "$plot", (object?)item.Plot ?? DBNull.Value);
+            Add(command, "$duration", (object?)item.DurationSecs ?? DBNull.Value);
+            Add(command, "$air", (object?)item.AirDate ?? DBNull.Value);
+            Add(command, "$sort", item.SeasonNumber.ToString("D4") + "." + item.EpisodeNumber.ToString("D4"));
+            await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task PruneAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        long sourceId,
+        IReadOnlyList<VodTitle> titles,
+        IReadOnlyList<VodEpisode> episodes,
+        CancellationToken ct)
+    {
+        await using (var prepare = connection.CreateCommand())
+        {
+            prepare.Transaction = transaction;
+            prepare.CommandText = """
+                DROP TABLE IF EXISTS temp.vod_incoming_titles;
+                DROP TABLE IF EXISTS temp.vod_incoming_episodes;
+                CREATE TEMP TABLE vod_incoming_titles (native_id TEXT NOT NULL PRIMARY KEY, kind INTEGER NOT NULL);
+                CREATE TEMP TABLE vod_incoming_episodes (
+                    series_native_id TEXT NOT NULL,
+                    native_id TEXT NOT NULL,
+                    PRIMARY KEY (series_native_id, native_id));
+                """;
+            await prepare.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        await using (var mark = connection.CreateCommand())
+        {
+            mark.Transaction = transaction;
+            mark.CommandText = "INSERT INTO vod_incoming_titles (native_id, kind) VALUES ($native, $kind);";
+            foreach (var title in titles)
+            {
+                mark.Parameters.Clear();
+                mark.Parameters.AddWithValue("$native", title.Key.NativeId);
+                mark.Parameters.AddWithValue("$kind", (int)title.Kind);
+                await mark.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+        }
 
-        var categories = titles.Select(t => t.CategoryName).Distinct(StringComparer.Ordinal).Count();
-        return new VodImportResult(titles.Count, episodes.Count, categories);
+        await using (var mark = connection.CreateCommand())
+        {
+            mark.Transaction = transaction;
+            mark.CommandText = """
+                INSERT INTO vod_incoming_episodes (series_native_id, native_id)
+                VALUES ($series, $native);
+                """;
+            foreach (var episode in episodes)
+            {
+                mark.Parameters.Clear();
+                mark.Parameters.AddWithValue("$series", episode.SeriesKey.NativeId);
+                mark.Parameters.AddWithValue("$native", episode.NativeId);
+                await mark.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+        }
+
+        // Only the media types present in this import are pruned, as in the mobile core.
+        await ExecuteAsync(connection, transaction, """
+            DELETE FROM vod_titles
+            WHERE source_id = $source
+              AND kind IN (SELECT DISTINCT kind FROM vod_incoming_titles)
+              AND NOT EXISTS (SELECT 1 FROM vod_incoming_titles WHERE native_id = vod_titles.native_id);
+            """, sourceId, ct).ConfigureAwait(false);
+
+        await using (var pruneEpisodes = connection.CreateCommand())
+        {
+            pruneEpisodes.Transaction = transaction;
+            pruneEpisodes.CommandText = """
+                DELETE FROM vod_episodes
+                WHERE source_id = $source
+                  AND EXISTS (SELECT 1 FROM vod_incoming_titles WHERE kind = $seriesKind)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM vod_incoming_episodes
+                      WHERE series_native_id = vod_episodes.series_native_id
+                        AND native_id = vod_episodes.native_id);
+                """;
+            pruneEpisodes.Parameters.AddWithValue("$source", sourceId);
+            pruneEpisodes.Parameters.AddWithValue("$seriesKind", (int)VodKind.Series);
+            await pruneEpisodes.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
     }
 
     public async Task DeleteSourceAsync(long sourceId, CancellationToken ct = default)

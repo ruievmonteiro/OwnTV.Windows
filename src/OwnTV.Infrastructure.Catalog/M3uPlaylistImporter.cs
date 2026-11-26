@@ -94,6 +94,124 @@ public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImp
         }
     }
 
+    /// <summary>
+    /// One parse, two destinations: VOD entries go to the video library, everything else stays
+    /// in Live TV. A live-only playlist never prunes an existing VOD catalogue.
+    /// </summary>
+    public async Task<M3uLibraryImportResult> ImportAllAsync(
+        PlaylistImportRequest request,
+        IProgress<PlaylistImportProgress>? progress = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.SourceName);
+
+        if (request.Content is null && string.IsNullOrWhiteSpace(request.FilePath))
+        {
+            throw new ArgumentException("Either Content or FilePath must be provided.", nameof(request));
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        var writer = new CatalogWriter(_database);
+        var source = await writer
+            .EnsureSourceAsync(
+                new CatalogSourceDescriptor(
+                    request.SourceName,
+                    request.Kind,
+                    request.SourceUrl,
+                    request.FilePath ?? request.SourceUrl),
+                ct)
+            .ConfigureAwait(false);
+
+        var stream = request.Content ?? File.OpenRead(request.FilePath!);
+        var ownsStream = request.Content is null;
+
+        try
+        {
+            using var session = await writer
+                .BeginImportAsync(source.Id, request.ReplaceExistingChannels, ct)
+                .ConfigureAwait(false);
+
+            var parsed = 0;
+            var skipped = 0;
+            var linesRead = 0;
+            var vodEntries = new List<M3uEntry>();
+
+            await foreach (var entry in M3uPlaylistParser.ParseAsync(stream, ct).ConfigureAwait(false))
+            {
+                linesRead = entry.LineNumber;
+                if (M3uVodCollector.IsVodEntry(entry))
+                {
+                    vodEntries.Add(entry);
+                    continue;
+                }
+
+                var nativeId = BuildNativeId(entry);
+                if (!session.Add(new CatalogChannelDraft(
+                        nativeId,
+                        entry.Name,
+                        entry.GroupTitle ?? string.Empty,
+                        entry.Url,
+                        entry.LogoUrl,
+                        entry.IsRadio)))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                parsed++;
+                if (parsed % ProgressInterval == 0)
+                {
+                    progress?.Report(new PlaylistImportProgress(linesRead, parsed, parsed, entry.Name));
+                }
+            }
+
+            session.Commit();
+            stopwatch.Stop();
+            progress?.Report(new PlaylistImportProgress(linesRead, parsed, parsed, null));
+
+            var channels = new PlaylistImportResult(
+                source.Id,
+                session.ChannelsWritten,
+                session.CategoriesWritten,
+                skipped,
+                stopwatch.Elapsed);
+
+            if (vodEntries.Count == 0)
+            {
+                return new M3uLibraryImportResult(channels, new VodImportResult(0, 0, 0));
+            }
+
+            var vodSource = await writer
+                .EnsureSourceAsync(
+                    new CatalogSourceDescriptor(
+                        request.SourceName,
+                        "vod-m3u",
+                        request.SourceUrl ?? request.FilePath,
+                        request.FilePath ?? request.SourceUrl),
+                    ct)
+                .ConfigureAwait(false);
+            var collection = M3uVodCollector.Collect(vodEntries, vodSource.Id, request.SourceName);
+            var vod = await new SqliteVodWriter(_database)
+                .UpsertSourceAsync(
+                    vodSource.Id,
+                    request.SourceName,
+                    collection.Titles,
+                    collection.Episodes,
+                    ct)
+                .ConfigureAwait(false);
+
+            return new M3uLibraryImportResult(channels, vod);
+        }
+        finally
+        {
+            if (ownsStream)
+            {
+                await stream.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
     private static string BuildNativeId(M3uEntry entry)
     {
         var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(entry.Url)).AsSpan(0, 8));

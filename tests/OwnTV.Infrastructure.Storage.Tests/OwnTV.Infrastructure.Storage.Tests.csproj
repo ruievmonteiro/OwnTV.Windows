@@ -11,5 +11,6 @@
     <ProjectReference Include="..\..\src\OwnTV.Core\OwnTV.Core.csproj" />
     <ProjectReference Include="..\..\src\OwnTV.Infrastructure.Storage\OwnTV.Infrastructure.Storage.csproj" />
     <ProjectReference Include="..\..\src\OwnTV.Infrastructure.Catalog\OwnTV.Infrastructure.Catalog.csproj" />
+    <ProjectReference Include="..\..\src\OwnTV.Application\OwnTV.Application.csproj" />
   </ItemGroup>
 </Project>

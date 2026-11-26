@@ -48,6 +48,7 @@
   <data name="Main.ContactingPortal" xml:space="preserve"><value>A contactar o portal Stalker…</value></data>
   <data name="Main.ClearingExisting" xml:space="preserve"><value>A limpar canais existentes…</value></data>
   <data name="Main.StalkerResult" xml:space="preserve"><value>Stalker: {0} canais, {1} categorias.</value></data>
+  <data name="Main.StalkerLibraryResult" xml:space="preserve"><value>Stalker: {0} canais, {1} categorias; {2} filmes/séries e {3} episódios.</value></data>
   <data name="Main.StalkerImportFailed" xml:space="preserve"><value>Falha ao importar canais Stalker: {0}</value></data>
   <data name="Main.StalkerPortalErrorTitle" xml:space="preserve"><value>Falha no portal Stalker</value></data>
   <data name="Main.ClearConfirm" xml:space="preserve"><value>Vais apagar todos os canais, categorias e fontes do catálogo local. Continuar?</value></data>
