@@ -5,7 +5,8 @@ public sealed record PlaybackRequest(
     string? UserAgent,
     string? Referer,
     long? StartPositionSeconds,
-    string? Title);
+    string? Title,
+    bool IsLive = false);
 
 public sealed record PlaybackState(
     bool IsPlaying,

@@ -13,6 +13,7 @@ using OwnTV.Application;
 using OwnTV.Application.Ports;
 using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
+using OwnTV.Core.Playback;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Interop;
 using OwnTV.Desktop.App.Localization;
@@ -30,7 +31,6 @@ namespace OwnTV.Desktop.App.Views;
 public partial class PlayerView : UserControl
 {
     private static readonly TimeSpan OverlayIdleDelay = TimeSpan.FromSeconds(4);
-    private const int MaxAutoReloads = 3;
     private const long AutoReloadMinIntervalMs = 3000;
     private const int WhMouseLl = 14;
     private const int WmMouseMove = 0x0200;
@@ -84,9 +84,9 @@ public partial class PlayerView : UserControl
     private bool _stopped;
     private bool _paused;
     private bool _userPaused;
-    private int _autoReloads;
     private long _lastAutoReloadTicks;
-    private long _lastPlaybackStartTicks;
+    private readonly LiveReconnectPolicy _reconnectPolicy = new();
+    private bool _reconnecting;
     private bool _needsFresh;
     private bool _muted;
     private bool _subtitles = true;
@@ -216,9 +216,10 @@ public partial class PlayerView : UserControl
         _reportedError = null;
         _started = false;
         _userPaused = false;
-        _autoReloads = 0;
         _lastAutoReloadTicks = 0;
-        _lastPlaybackStartTicks = 0;
+        _reconnectPolicy.Reset();
+        _reconnecting = false;
+        SetReconnecting(false);
 
         ApplyMetadata();
         _active = true;
@@ -265,7 +266,6 @@ public partial class PlayerView : UserControl
 
         if (!preserveAutoReload)
         {
-            _autoReloads = 0;
             _lastAutoReloadTicks = 0;
         }
 
@@ -283,62 +283,81 @@ public partial class PlayerView : UserControl
     private async Task AutoReloadAsync()
     {
         var generation = _playbackGeneration;
-        if (_vodMode)
-        {
-            if (generation != _playbackGeneration ||
-                Environment.TickCount64 - _lastAutoReloadTicks < AutoReloadMinIntervalMs)
-            {
-                return;
-            }
-
-            _lastAutoReloadTicks = Environment.TickCount64;
-            ReportVodProgress(force: true);
-            if (generation != _playbackGeneration)
-            {
-                return;
-            }
-
-            if (_userPaused || !_autoplay || _vodNext is null ||
-                !await _vodNext(CancellationToken.None))
-            {
-                _stopped = true;
-                UpdateTransportButton();
-                return;
-            }
-
-            // The callback opened the next item through the shell; its PlayVodAsync reset the state.
-            return;
-        }
-
-        if (_starting || !_active || !_started || _stopped || _userPaused)
+        if (!_vodMode || generation != _playbackGeneration ||
+            Environment.TickCount64 - _lastAutoReloadTicks < AutoReloadMinIntervalMs)
         {
             return;
         }
 
-        var now = Environment.TickCount64;
-        if (now - _lastAutoReloadTicks < AutoReloadMinIntervalMs)
+        _lastAutoReloadTicks = Environment.TickCount64;
+        ReportVodProgress(force: true);
+        if (generation != _playbackGeneration)
         {
             return;
         }
 
-        // A link that played for a while is a normal short-lived portal URL, not a failure.
-        if (_lastPlaybackStartTicks > 0 && now - _lastPlaybackStartTicks >= 10000)
+        if (_userPaused || !_autoplay || _vodNext is null ||
+            !await _vodNext(CancellationToken.None))
         {
-            _autoReloads = 0;
+            _stopped = true;
+            UpdateTransportButton();
         }
 
-        _lastAutoReloadTicks = now;
-        _autoReloads++;
-        AppLogger.Log($"Stream reached end; auto reload {_autoReloads}/{MaxAutoReloads}");
-        if (_autoReloads > MaxAutoReloads)
+        // The callback opened the next item through the shell; its PlayVodAsync reset the state.
+    }
+
+    private async Task ReconnectAsync()
+    {
+        var generation = _playbackGeneration;
+        if (_reconnecting || _starting || !_active || !_started || _stopped ||
+            _userPaused || _vodMode)
         {
+            return;
+        }
+
+        var decision = _reconnectPolicy.NoteFailure();
+        AppLogger.Log(
+            $"Live stream ended; attempt {_reconnectPolicy.Attempts} delay={decision.Delay.TotalMilliseconds:0} stop={decision.Stop}");
+        if (!decision.ShouldReconnect)
+        {
+            SetReconnecting(false);
             ShowError(T.Get("Common.Error", T.Get("Error.StreamFailed", T.Get("Error.StreamNoData"))));
+            return;
+        }
+
+        _reconnecting = true;
+        ShowReconnectNoticeAsync(generation).FireAndForget();
+        if (decision.Delay > TimeSpan.Zero)
+        {
+            await Task.Delay(decision.Delay);
+        }
+
+        if (generation != _playbackGeneration || !_active || _stopped || _userPaused)
+        {
+            _reconnecting = false;
+            SetReconnecting(false);
             return;
         }
 
         // Stalker links are single-use: resolve a fresh one before reopening mpv.
         _needsFresh = true;
         await StartPlaybackAsync(preserveAutoReload: true);
+        _reconnecting = false;
+        SetReconnecting(false);
+    }
+
+    private async Task ShowReconnectNoticeAsync(int generation)
+    {
+        while (_reconnecting && generation == _playbackGeneration)
+        {
+            if (_reconnectPolicy.NoticeDue())
+            {
+                SetReconnecting(true);
+                return;
+            }
+
+            await Task.Delay(500);
+        }
     }
 
     private void OnHostCreated(object? sender, EventArgs e)
@@ -644,6 +663,7 @@ public partial class PlayerView : UserControl
         ErrorPanel.Visibility = Visibility.Collapsed;
         UpdateTransportButton();
         SetConnecting();
+        SetReconnecting(false);
 
         try
         {
@@ -661,11 +681,12 @@ public partial class PlayerView : UserControl
             await _player.ApplySettingsAsync(_playerSettings, CancellationToken.None);
             var start = _vodMode && _resume && _vodStartSeconds > 0 ? _vodStartSeconds : (long?)null;
             await _player.OpenAsync(
-                new PlaybackRequest(_playback.Url, _playback.UserAgent, _playback.Referer, start, _title),
+                new PlaybackRequest(
+                    _playback.Url, _playback.UserAgent, _playback.Referer, start, _title,
+                    IsLive: !_vodMode && _channel is not null),
                 CancellationToken.None);
             _needsFresh = false;
             _started = true;
-            _lastPlaybackStartTicks = Environment.TickCount64;
             await _player.SetMutedAsync(_muted, CancellationToken.None);
             await _player.SetSubtitlesAsync(_subtitles, CancellationToken.None);
             await _player.SetVolumeAsync(_volume, CancellationToken.None);
@@ -852,6 +873,16 @@ public partial class PlayerView : UserControl
 
     private void SetConnecting() => PlayPauseButton.ToolTip = T.Get("Player.Connecting");
 
+    private void SetReconnecting(bool active)
+    {
+        if (active)
+        {
+            ReconnectText.Text = T.Get("Player.Reconnecting");
+        }
+
+        ReconnectNotice.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private async Task StopAsync()
     {
         try
@@ -867,10 +898,14 @@ public partial class PlayerView : UserControl
         _needsFresh = true;
         _paused = false;
         _userPaused = false;
+        _reconnecting = false;
+        _reconnectPolicy.Reset();
+        SetReconnecting(false);
     }
 
     private void ShowError(string message)
     {
+        SetReconnecting(false);
         ErrorText.Text = message;
         ErrorPanel.Visibility = Visibility.Visible;
         PanelLayer.IsHitTestVisible = true;
@@ -942,7 +977,13 @@ public partial class PlayerView : UserControl
                 return;
             }
 
+            var wasEndReached = _state.EndReached;
             _state = state;
+            if (!_vodMode && state.IsPlaying && state.Error is null && !_userPaused)
+            {
+                _reconnectPolicy.NotePlaying();
+            }
+
             if (state.Width > 0 && state.Height > 0)
             {
                 _videoWidth = state.Width;
@@ -974,9 +1015,16 @@ public partial class PlayerView : UserControl
                 UpdateTransportButton();
             }
 
-            if (state.EndReached && !_userPaused)
+            if (state.EndReached && !wasEndReached && !_userPaused)
             {
-                AutoReloadAsync().FireAndForget();
+                if (_vodMode)
+                {
+                    AutoReloadAsync().FireAndForget();
+                }
+                else
+                {
+                    ReconnectAsync().FireAndForget();
+                }
             }
         }));
     }
@@ -1241,6 +1289,8 @@ public partial class PlayerView : UserControl
     {
         _needsFresh = true;
         _userPaused = false;
+        _reconnecting = false;
+        _reconnectPolicy.Reset();
         await StartPlaybackAsync();
         ShowOverlay();
     }

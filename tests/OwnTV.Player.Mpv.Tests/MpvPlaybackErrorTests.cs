@@ -8,7 +8,14 @@ public class MpvPlaybackErrorTests
     public void FromEndFile_IgnoresNormalEndAndStop()
     {
         Assert.Null(MpvPlaybackError.FromEndFile(0, 0));
-        Assert.Null(MpvPlaybackError.FromEndFile(2, 0));
+        Assert.Null(MpvPlaybackError.FromEndFile(MpvPlaybackError.ReasonStop, 0));
+    }
+
+    [Fact]
+    public void EndReasonsMatchTheMpvContract()
+    {
+        Assert.Equal(0, MpvPlaybackError.ReasonEof);
+        Assert.Equal(2, MpvPlaybackError.ReasonStop);
     }
 
     [Fact]

@@ -9,6 +9,8 @@ namespace OwnTV.Player.Mpv;
 /// </summary>
 public static class MpvPlaybackError
 {
+    public const int ReasonEof = 0;
+    public const int ReasonStop = 2;
     private const int ReasonError = 4;
 
     public const string NoVideo = "stream.no_video";

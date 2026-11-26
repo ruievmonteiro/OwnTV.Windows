@@ -471,6 +471,7 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Player.Volume" xml:space="preserve"><value>Volume</value></data>
   <data name="Player.Close" xml:space="preserve"><value>Close</value></data>
   <data name="Player.Connecting" xml:space="preserve"><value>Connecting…</value></data>
+  <data name="Player.Reconnecting" xml:space="preserve"><value>Reconnecting…</value></data>
   <data name="Player.Stopped" xml:space="preserve"><value>Stopped.</value></data>
   <data name="Player.Live" xml:space="preserve"><value>Live</value></data>
   <data name="Player.LiveStopped" xml:space="preserve"><value>Live · stopped</value></data>

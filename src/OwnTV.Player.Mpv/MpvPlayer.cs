@@ -31,7 +31,9 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     private int _width;
     private int _height;
     private bool _hasFile;
+    private bool _isLive;
     private bool _endReached;
+    private int _pendingStopCredits;
     private string? _error;
     private long _lastPositionPublishTicks;
     private PlayerSettings _settings = PlayerSettings.Default;
@@ -89,7 +91,6 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     SetOption("gpu-context", "d3d11");
                     SetOption("hwdec", "auto-safe");
                     SetOption("force-window", "yes");
-                    SetOption("keep-open", "yes");
                     SetOption("idle", "yes");
                     // The WPF overlay owns all interaction; mpv must not act on raw input that
                     // reaches the video HWND while the overlay is hidden (MBTN_LEFT pauses by default).
@@ -112,6 +113,12 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     ? "OwnTV/1.0"
                     : request.UserAgent);
                 SetOption("referrer", request.Referer ?? string.Empty);
+
+                // A live feed must not park on its last frame; the app handles the EOF instead.
+                _isLive = request.IsLive;
+                SetOption("keep-open", request.IsLive ? "no" : "yes");
+                // Replacing a playing file makes mpv emit STOP. Credit it so it never looks like EOF.
+                _pendingStopCredits = _hasFile ? 1 : 0;
 
                 _hasFile = true;
                 _endReached = false;
@@ -299,16 +306,18 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         TrySetOption("audio-spdif", settings.Passthrough ? "ac3,dts,eac3,truehd,dts-hd" : "");
         TrySetOption("volume-max", settings.VolumeBoost ? "200" : "130");
 
-        var buffer = settings.LatencyProfile switch
-        {
-            "high" => "4",
-            "medium" => "1.5",
-            _ => "0.2",
-        };
-        TrySetOption("cache", settings.LatencyProfile == "low" ? "no" : "yes");
+        var buffer = LatencyBuffer(settings);
+        TrySetOption("cache", !_isLive && settings.LatencyProfile == "low" ? "no" : "yes");
         TrySetOption("cache-secs", buffer);
         TrySetOption("demuxer-readahead-secs", buffer);
     }
+
+    private static string LatencyBuffer(PlayerSettings settings) => settings.LatencyProfile switch
+    {
+        "high" => "4",
+        "medium" => "1.5",
+        _ => "0.2",
+    };
 
     private void ApplyRuntimeSettings()
     {
@@ -326,6 +335,16 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         TrySetProperty("sub-border-size", (settings.SubtitleBackgroundPercent / 25d).ToString("0.##", CultureInfo.InvariantCulture));
         TrySetProperty("volume", Math.Clamp(settings.Volume, 0, settings.VolumeBoost ? 200 : 130)
             .ToString("0.##", CultureInfo.InvariantCulture));
+
+        if (_isLive)
+        {
+            // Keep the readahead and cache equal: a low-latency choice must not be swallowed
+            // by a disabled cache, or a brief network gap becomes an immediate EOF.
+            var buffer = LatencyBuffer(settings);
+            TrySetOption("cache", "yes");
+            TrySetOption("cache-secs", buffer);
+            TrySetOption("demuxer-readahead-secs", buffer);
+        }
     }
 
     private static string MapTrack(string value) => value switch
@@ -479,15 +498,24 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                         OnPropertyChanged(ev.Data);
                         break;
                     case MpvEventId.EndFile:
+                        var reason = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 0);
+                        var error = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 4);
                         lock (_gate)
                         {
+                            var ownStop = reason == MpvPlaybackError.ReasonStop && _pendingStopCredits > 0;
+                            if (ownStop)
+                            {
+                                _pendingStopCredits--;
+                            }
+
                             _hasFile = false;
-                            _endReached = true;
-                            var reason = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 0);
-                            var error = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 4);
-                            _error = MpvPlaybackError.FromEndFile(reason, error);
+                            _endReached = reason == MpvPlaybackError.ReasonEof && !ownStop;
+                            _error = reason == MpvPlaybackError.ReasonStop || ownStop
+                                ? null
+                                : MpvPlaybackError.FromEndFile(reason, error);
                             _diagnostics.Event("end-file",
-                                $"reason={reason} error={error} ({MpvNative.DescribeError(error)}) mapped={_error ?? "none"}");
+                                $"reason={reason} error={error} ({MpvNative.DescribeError(error)}) " +
+                                $"own-stop={(ownStop ? 1 : 0)} eof={(_endReached ? 1 : 0)} mapped={_error ?? "none"}");
                         }
 
                         PublishState();
