@@ -93,12 +93,12 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Background" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource AccentBrush}" />
                                 <Setter Property="Foreground" Value="#04140F" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.4" />
@@ -135,7 +135,7 @@
         </Style>
 
         <Style x:Key="PlayerPanelText" TargetType="{x:Type TextBlock}">
-            <Setter Property="Foreground" Value="{StaticResource SoftTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SoftTextBrush}" />
             <Setter Property="FontSize" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0111}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
@@ -156,7 +156,7 @@
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="{x:Type RepeatButton}">
                                                 <Border Height="3" CornerRadius="1.5" VerticalAlignment="Center"
-                                                        Background="{StaticResource AccentBrush}" />
+                                                        Background="{DynamicResource AccentBrush}" />
                                             </ControlTemplate>
                                         </RepeatButton.Template>
                                     </RepeatButton>
@@ -165,7 +165,7 @@
                                     <Thumb Width="10" Height="10">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="{x:Type Thumb}">
-                                                <Ellipse Fill="{StaticResource AccentBrush}" Stroke="#66000000" StrokeThickness="1" />
+                                                <Ellipse Fill="{DynamicResource AccentBrush}" Stroke="#66000000" StrokeThickness="1" />
                                             </ControlTemplate>
                                         </Thumb.Template>
                                     </Thumb>
@@ -329,7 +329,7 @@
                                 <!-- Now/next programme information: two horizontal columns. -->
                                 <TextBlock Text="{Binding [Player.LiveNow], Source={x:Static loc:TranslationSource.Instance}}"
                                            HorizontalAlignment="Left" VerticalAlignment="Top"
-                                           Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold"
                                            FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0106481}">
                                     <TextBlock.Margin>
                                         <MultiBinding Converter="{StaticResource RatioMarginConverter}"
@@ -353,7 +353,7 @@
                                     </TextBlock.Margin>
                                 </TextBlock>
                                 <TextBlock x:Name="NowTimeText" HorizontalAlignment="Left" VerticalAlignment="Top"
-                                           Foreground="{StaticResource MutedTextBrush}"
+                                           Foreground="{DynamicResource MutedTextBrush}"
                                            FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.012037}">
                                     <TextBlock.Margin>
                                         <MultiBinding Converter="{StaticResource RatioMarginConverter}"
@@ -401,7 +401,7 @@
 
                                 <TextBlock Text="{Binding [Player.LiveNext], Source={x:Static loc:TranslationSource.Instance}}"
                                            HorizontalAlignment="Left" VerticalAlignment="Top"
-                                           Foreground="{StaticResource MutedTextBrush}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource MutedTextBrush}" FontWeight="SemiBold"
                                            FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0106481}">
                                     <TextBlock.Margin>
                                         <MultiBinding Converter="{StaticResource RatioMarginConverter}"
@@ -425,7 +425,7 @@
                                     </TextBlock.Margin>
                                 </TextBlock>
                                 <TextBlock x:Name="NextTimeText" HorizontalAlignment="Left" VerticalAlignment="Top"
-                                           Foreground="{StaticResource MutedTextBrush}"
+                                           Foreground="{DynamicResource MutedTextBrush}"
                                            FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.012037}">
                                     <TextBlock.Margin>
                                         <MultiBinding Converter="{StaticResource RatioMarginConverter}"
@@ -438,7 +438,7 @@
 
                                 <TextBlock x:Name="PlayerClockText"
                                            HorizontalAlignment="Left" VerticalAlignment="Top"
-                                           IsHitTestVisible="False" Foreground="{StaticResource MutedTextBrush}"
+                                           IsHitTestVisible="False" Foreground="{DynamicResource MutedTextBrush}"
                                            Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.028125}"
                                            FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.012037}">
                                     <TextBlock.Margin>

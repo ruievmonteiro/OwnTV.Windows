@@ -21,18 +21,18 @@
         <Grid Grid.Row="0" Margin="17.8,8,17.8,0">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
                 <TextBlock Text="Live TV" FontSize="19.3" FontWeight="SemiBold"
-                           Foreground="{StaticResource TextBrush}" />
+                           Foreground="{DynamicResource TextBrush}" />
                 <Ellipse Width="4.4" Height="4.4" Margin="7.4,11.8,0,0" VerticalAlignment="Top"
-                         Fill="{StaticResource AccentBrush}" />
+                         Fill="{DynamicResource AccentBrush}" />
                 <TextBlock x:Name="SubtitleText" Margin="7.4,0,0,0" VerticalAlignment="Top"
-                           FontSize="8.9" Foreground="{StaticResource MutedTextBrush}" />
+                           FontSize="8.9" Foreground="{DynamicResource MutedTextBrush}" />
             </StackPanel>
             <TextBlock Text="Catálogo sincronizado" HorizontalAlignment="Right" VerticalAlignment="Top"
-                       Margin="0,8,0,0" FontSize="8.1" Foreground="{StaticResource DimTextBrush}" />
+                       Margin="0,8,0,0" FontSize="8.1" Foreground="{DynamicResource DimTextBrush}" />
         </Grid>
 
         <Grid Grid.Row="1" Margin="17.8,0,17.8,0">
-            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="8.9"
+            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8.9"
                     BorderBrush="{StaticResource GuideToolBorderBrush}" BorderThickness="0.74" />
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8.9,0,0,0">
                 <Button x:Name="SourceCrumb" Style="{StaticResource LiveCrumbButton}" Width="155.6"
@@ -47,14 +47,14 @@
                               Data="{x:Static local:OwnTVIcons.ChevronDown}"
                               Style="{StaticResource SheetActionIcon}" Width="8.9" Height="8.9"
                               Margin="0,0,5.9,0"
-                              Stroke="{StaticResource AccentBrush}" />
+                              Stroke="{DynamicResource AccentBrush}" />
                         <TextBlock Grid.Column="1" Text="Fonte" FontSize="9.6" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
+                                   Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
                         <TextBlock x:Name="SourceCount" Grid.Column="2" FontSize="8.1"
-                                   Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" />
+                                   Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                     </Grid>
                 </Button>
-                <TextBlock Text="›" FontSize="11.9" Foreground="{StaticResource DimTextBrush}"
+                <TextBlock Text="›" FontSize="11.9" Foreground="{DynamicResource DimTextBrush}"
                            VerticalAlignment="Center" Margin="5.9,0,5.9,0" />
                 <Button x:Name="CategoryCrumb" Style="{StaticResource LiveCrumbButton}" Width="170.4"
                         Click="OnCategoryCrumbClick">
@@ -68,14 +68,14 @@
                               Data="{x:Static local:OwnTVIcons.ChevronDown}"
                               Style="{StaticResource SheetActionIcon}" Width="8.9" Height="8.9"
                               Margin="0,0,5.9,0"
-                              Stroke="{StaticResource DimTextBrush}" />
+                              Stroke="{DynamicResource DimTextBrush}" />
                         <TextBlock Grid.Column="1" Text="Categoria" FontSize="9.6"
-                                   Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" />
+                                   Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                         <TextBlock x:Name="CategoryCount" Grid.Column="2" FontSize="8.1"
-                                   Foreground="{StaticResource DimTextBrush}" VerticalAlignment="Center" />
+                                   Foreground="{DynamicResource DimTextBrush}" VerticalAlignment="Center" />
                     </Grid>
                 </Button>
-                <TextBlock Text="›" FontSize="11.9" Foreground="{StaticResource DimTextBrush}"
+                <TextBlock Text="›" FontSize="11.9" Foreground="{DynamicResource DimTextBrush}"
                            VerticalAlignment="Center" Margin="5.9,0,5.9,0" />
                 <Button x:Name="ChannelCrumb" Style="{StaticResource LiveCrumbButton}" Width="170.4"
                         Click="OnChannelCrumbClick">
@@ -89,11 +89,11 @@
                               Data="{x:Static local:OwnTVIcons.ChevronDown}"
                               Style="{StaticResource SheetActionIcon}" Width="8.9" Height="8.9"
                               Margin="0,0,5.9,0"
-                              Stroke="{StaticResource DimTextBrush}" />
+                              Stroke="{DynamicResource DimTextBrush}" />
                         <TextBlock Grid.Column="1" Text="Canal" FontSize="9.6"
-                                   Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" />
+                                   Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                         <TextBlock x:Name="ChannelCount" Grid.Column="2" FontSize="8.1"
-                                   Foreground="{StaticResource DimTextBrush}" VerticalAlignment="Center" />
+                                   Foreground="{DynamicResource DimTextBrush}" VerticalAlignment="Center" />
                     </Grid>
                 </Button>
             </StackPanel>

@@ -5,7 +5,7 @@
         xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization"
         Title="OwnTV"
         Icon="/Resources/Brand/owntv_icon.ico"
-        Background="{StaticResource AppBackgroundBrush}"
+        Background="{DynamicResource AppBackgroundBrush}"
         WindowStyle="None"
         ResizeMode="NoResize"
         Width="1280"
@@ -34,12 +34,12 @@
                 </Setter.Value>
             </Setter>
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
         </Style>
 
         <Style x:Key="NavButtonActive" TargetType="{x:Type Button}" BasedOn="{StaticResource NavButton}">
-            <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
         </Style>
 
         <Style x:Key="NavButtonSoon" TargetType="{x:Type Button}" BasedOn="{StaticResource NavButton}">
@@ -60,7 +60,7 @@
                 </Setter.Value>
             </Setter>
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
         </Style>
 
         <Style x:Key="HeroIconButton" TargetType="{x:Type Button}" BasedOn="{StaticResource GeometryButton}">
@@ -114,7 +114,7 @@
                                 Background="{TemplateBinding Background}" />
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="DotBorder" Property="Background" Value="{StaticResource AccentHoverBrush}" />
+                                <Setter TargetName="DotBorder" Property="Background" Value="{DynamicResource AccentHoverBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -124,17 +124,17 @@
 
         <Style x:Key="DotButtonActive" TargetType="{x:Type Button}" BasedOn="{StaticResource DotButton}">
             <Setter Property="Width" Value="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0330729}" />
-            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
         </Style>
 
         <HierarchicalDataTemplate DataType="{x:Type local:ProviderNode}" ItemsSource="{Binding Categories}">
             <Border Padding="4,3" AutomationProperties.Name="{Binding Name}">
                 <StackPanel Orientation="Horizontal">
-                    <Path Data="{x:Static local:OwnTVIcons.Guide}" Stroke="{StaticResource AccentBrush}"
+                    <Path Data="{x:Static local:OwnTVIcons.Guide}" Stroke="{DynamicResource AccentBrush}"
                           Fill="Transparent" Stretch="Uniform" Width="14" Height="14" Margin="0,0,8,0" />
                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding ChannelCount, StringFormat=' ({0})'}"
-                               Foreground="{StaticResource MutedTextBrush}" />
+                               Foreground="{DynamicResource MutedTextBrush}" />
                 </StackPanel>
             </Border>
         </HierarchicalDataTemplate>
@@ -153,9 +153,9 @@
                            local:ChannelLogo.Request="{Binding Logo}" />
                     <TextBlock Text="{Binding Name}" Width="352" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding Kind}" Width="56" VerticalAlignment="Center"
-                               Foreground="{StaticResource MutedTextBrush}" />
+                               Foreground="{DynamicResource MutedTextBrush}" />
                     <TextBlock Text="{Binding StreamUrl}" VerticalAlignment="Center"
-                               Foreground="{StaticResource MutedTextBrush}" />
+                               Foreground="{DynamicResource MutedTextBrush}" />
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -163,7 +163,7 @@
 
     <Grid x:Name="WindowRoot">
         <Viewbox x:Name="ShellViewbox" Stretch="Uniform" StretchDirection="Both">
-            <Canvas x:Name="ShellSurface" Width="1280" Height="800" Background="{StaticResource AppBackgroundBrush}">
+            <Canvas x:Name="ShellSurface" Width="1280" Height="800" Background="{DynamicResource AppBackgroundBrush}">
 
                 <!-- Title bar: 0,0 1920x54. -->
                 <Border Canvas.Left="0" Canvas.Top="0"
@@ -183,7 +183,7 @@
                                    Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.10}"
                                    Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0222222}"
                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                   Foreground="{StaticResource MutedTextBrush}"
+                                   Foreground="{DynamicResource MutedTextBrush}"
                                    Text="{Binding [Common.Ready], Source={x:Static loc:TranslationSource.Instance}}" />
 
                         <TextBlock x:Name="TimingText"
@@ -192,7 +192,7 @@
                                    Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.104167}"
                                    Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0222222}"
                                    TextAlignment="Right" VerticalAlignment="Center"
-                                   Foreground="{StaticResource MutedTextBrush}" />
+                                   Foreground="{DynamicResource MutedTextBrush}" />
 
                         <Border Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.793859}"
                                 Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.00185185}"
@@ -436,13 +436,13 @@
                              Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.162963}"
                              Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.005625}"
                              Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.01}"
-                             Fill="{StaticResource AccentBrush}" />
+                             Fill="{DynamicResource AccentBrush}" />
                     <TextBlock x:Name="HeroEyebrow"
                                Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0740625}"
                                Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.152778}"
                                Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.025}"
                                VerticalAlignment="Center" FontSize="15" FontWeight="Bold"
-                               Foreground="{StaticResource AccentBrush}" />
+                               Foreground="{DynamicResource AccentBrush}" />
 
                     <TextBlock x:Name="HeroTitle"
                                MouseEnter="OnHeroPreviewEnter" MouseLeave="OnHeroPreviewLeave"
@@ -450,20 +450,20 @@
                                Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.194444}"
                                Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.101852}"
                                FontSize="68" FontWeight="Bold" TextTrimming="CharacterEllipsis"
-                               Foreground="{StaticResource TextBrush}" />
+                               Foreground="{DynamicResource TextBrush}" />
 
                     <TextBlock x:Name="HeroMetadata"
                                Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0710938}"
                                Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.30037}"
                                Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0375}"
-                               FontSize="14" VerticalAlignment="Center" Foreground="{StaticResource SoftTextBrush}" />
+                               FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource SoftTextBrush}" />
 
                     <TextBlock x:Name="HeroSynopsis"
                                Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0640625}"
                                Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.349074}"
                                Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.36}"
                                FontSize="12" LineHeight="19.26" TextWrapping="Wrap" TextTrimming="WordEllipsis"
-                               Foreground="{StaticResource SoftTextBrush}" />
+                               Foreground="{DynamicResource SoftTextBrush}" />
 
                     <!-- Hero actions: y524.98, h53.92. -->
                     <Button x:Name="HeroPlay" Style="{StaticResource BrandButton}" Padding="0"
@@ -526,12 +526,12 @@
                     <!-- Continuar a ver: title y629 (baseline 647.83), cards at x120/y666. -->
                     <TextBlock x:Name="RecentTitle" Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0625}"
                                Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.582407}"
-                               FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"
+                               FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
                                Text="{Binding [Home.KeepWatching], Source={x:Static loc:TranslationSource.Instance}}" />
                     <TextBlock x:Name="RecentCount"
                                Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.175}"
                                Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.582407}"
-                               FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                               FontSize="13" Foreground="{DynamicResource MutedTextBrush}" />
 
                     <ListBox x:Name="RecentList"
                              Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0625}"
@@ -576,7 +576,7 @@
                                                     <Thumb.Template>
                                                         <ControlTemplate TargetType="{x:Type Thumb}">
                                                             <Border CornerRadius="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionCornerRadiusConverter}, ConverterParameter=0.0025}"
-                                                                    Background="{StaticResource AccentBrush}" />
+                                                                    Background="{DynamicResource AccentBrush}" />
                                                         </ControlTemplate>
                                                     </Thumb.Template>
                                                 </Thumb>
@@ -614,8 +614,8 @@
                                             Margin="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.00625}">
                                     <Border Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.119792}"
                                             Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.117593}"
-                                            CornerRadius="8" Background="{StaticResource SurfaceBrush}"
-                                            BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="1"
+                                            CornerRadius="8" Background="{DynamicResource SurfaceBrush}"
+                                            BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
                                             ClipToBounds="True">
                                         <Grid>
                                             <Image Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
@@ -634,20 +634,20 @@
                                             </Border>
                                             <TextBlock Text="{Binding Category}" Margin="7,0,0,8"
                                                        VerticalAlignment="Bottom" FontSize="9"
-                                                       Foreground="{StaticResource SoftTextBrush}"
+                                                       Foreground="{DynamicResource SoftTextBrush}"
                                                        TextTrimming="CharacterEllipsis" />
                                             <Border VerticalAlignment="Bottom" HorizontalAlignment="Left"
                                                     Margin="1,0,0,4"
                                                     Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0598958}"
                                                     Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0037037}"
-                                                    Background="{StaticResource AccentBrush}" />
+                                                    Background="{DynamicResource AccentBrush}" />
                                         </Grid>
                                     </Border>
                                     <TextBlock Margin="2,9,0,0" Text="{Binding Name}" FontSize="11.5"
-                                               FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"
+                                               FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
                                                TextTrimming="CharacterEllipsis" />
                                     <TextBlock Margin="2,0,0,0" Text="{Binding WatchedText}" FontSize="10"
-                                               Foreground="{StaticResource MutedTextBrush}"
+                                               Foreground="{DynamicResource MutedTextBrush}"
                                                TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </DataTemplate>
@@ -675,7 +675,7 @@
                                  ToolTip="{Binding [Main.SearchToolTip], Source={x:Static loc:TranslationSource.Instance}}" />
                         <TextBlock x:Name="CountText" Grid.Column="1" Margin="16,0,0,0"
                                    VerticalAlignment="Center" FontWeight="SemiBold"
-                                   Foreground="{StaticResource MutedTextBrush}"
+                                   Foreground="{DynamicResource MutedTextBrush}"
                                    Text="{Binding [Main.ChannelsCountZero], Source={x:Static loc:TranslationSource.Instance}}" />
                     </Grid>
 
@@ -692,12 +692,12 @@
                         </TreeView.ItemContainerStyle>
                     </TreeView>
 
-                    <Border x:Name="EmptyState" Grid.Row="1" Background="{StaticResource AppBackgroundBrush}"
+                    <Border x:Name="EmptyState" Grid.Row="1" Background="{DynamicResource AppBackgroundBrush}"
                             Visibility="Collapsed">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock Text="{Binding [Main.EmptyTitle], Source={x:Static loc:TranslationSource.Instance}}"
                                        FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                            <TextBlock Margin="0,8,0,0" FontSize="14" Foreground="{StaticResource MutedTextBrush}"
+                            <TextBlock Margin="0,8,0,0" FontSize="14" Foreground="{DynamicResource MutedTextBrush}"
                                        HorizontalAlignment="Center"
                                        Text="{Binding [Main.EmptyHint], Source={x:Static loc:TranslationSource.Instance}}" />
                         </StackPanel>
@@ -746,16 +746,16 @@
                         Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.24}"
                         Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.055}"
                         Padding="14,8" CornerRadius="20"
-                        Background="{StaticResource SurfaceHoverBrush}"
-                        BorderBrush="{StaticResource AccentBrush}" BorderThickness="1">
+                        Background="{DynamicResource SurfaceHoverBrush}"
+                        BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
                     <StackPanel Orientation="Horizontal">
                         <ProgressBar IsIndeterminate="True" Width="18" Height="18" Margin="0,0,12,0"
-                                     Foreground="{StaticResource AccentBrush}" Background="{StaticResource SurfaceBrush}" />
+                                     Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource SurfaceBrush}" />
                         <StackPanel>
                             <TextBlock x:Name="ProgressTitle" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextBrush}" />
+                                       Foreground="{DynamicResource TextBrush}" />
                             <TextBlock x:Name="ProgressDetail" FontSize="11"
-                                       Foreground="{StaticResource MutedTextBrush}" />
+                                       Foreground="{DynamicResource MutedTextBrush}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>

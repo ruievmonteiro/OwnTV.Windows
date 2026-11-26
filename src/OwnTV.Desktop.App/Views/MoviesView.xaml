@@ -8,16 +8,16 @@
             <Setter Property="Height" Value="30" />
             <Setter Property="MinWidth" Value="30" />
             <Setter Property="Padding" Value="8,0" />
-            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-            <Setter Property="Foreground" Value="{StaticResource SoftTextBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SoftTextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FontFamily" Value="/Resources/Fonts/#Plus Jakarta Sans,Segoe UI" />
         </Style>
 
         <Style x:Key="VodPosterText" TargetType="{x:Type TextBlock}">
-            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             <Setter Property="FontSize" Value="11" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
@@ -59,21 +59,21 @@
                                 Visibility="{Binding RatingVisible}">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="{x:Static local:OwnTVIcons.Star}" Width="9" Height="9" Stretch="Uniform"
-                                      Fill="{StaticResource AccentBrush}" Margin="0,0,4,0" />
-                                <TextBlock Text="{Binding RatingText}" FontSize="9" Foreground="{StaticResource TextBrush}" />
+                                      Fill="{DynamicResource AccentBrush}" Margin="0,0,4,0" />
+                                <TextBlock Text="{Binding RatingText}" FontSize="9" Foreground="{DynamicResource TextBrush}" />
                             </StackPanel>
                         </Border>
                         <Path Data="{x:Static local:OwnTVIcons.FavoriteFilled}" Width="14" Height="14"
                               HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7" Stretch="Uniform"
-                              Fill="{StaticResource AccentBrush}" Visibility="{Binding FavoriteVisible}" />
+                              Fill="{DynamicResource AccentBrush}" Visibility="{Binding FavoriteVisible}" />
                         <ProgressBar Value="{Binding Progress}" Maximum="100" Height="3" Margin="0"
-                                     VerticalAlignment="Bottom" Foreground="{StaticResource AccentBrush}"
+                                     VerticalAlignment="Bottom" Foreground="{DynamicResource AccentBrush}"
                                      Background="Transparent" BorderThickness="0" Visibility="{Binding ProgressVisible}" />
                     </Grid>
                     <StackPanel Grid.Row="1" Margin="9,7,9,8">
                         <TextBlock Text="{Binding Name}" Style="{StaticResource VodPosterText}" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding Meta}" Style="{StaticResource VodPosterText}" Margin="0,3,0,0"
-                                   FontSize="9" Foreground="{StaticResource MutedTextBrush}" />
+                                   FontSize="9" Foreground="{DynamicResource MutedTextBrush}" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -104,15 +104,15 @@
                     <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding Category}" FontSize="9.5" Margin="0,4,0,0"
-                                   Foreground="{StaticResource AccentBrush}" TextTrimming="CharacterEllipsis" />
+                                   Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding Meta}" FontSize="9.5" Margin="0,3,0,0"
-                                   Foreground="{StaticResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
+                                   Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
                         <ProgressBar Value="{Binding Progress}" Maximum="100" Height="2.5" Margin="0,6,0,0"
-                                     Foreground="{StaticResource AccentBrush}" Background="Transparent"
+                                     Foreground="{DynamicResource AccentBrush}" Background="Transparent"
                                      BorderThickness="0" Visibility="{Binding ProgressVisible}" />
                     </StackPanel>
                     <Path Grid.Column="2" Data="{x:Static local:OwnTVIcons.FavoriteFilled}" Width="13" Height="13"
-                          Margin="10,0" Stretch="Uniform" Fill="{StaticResource AccentBrush}"
+                          Margin="10,0" Stretch="Uniform" Fill="{DynamicResource AccentBrush}"
                           Visibility="{Binding FavoriteVisible}" />
                 </Grid>
             </Border>
@@ -130,27 +130,27 @@
         <Grid Grid.Row="0" Margin="18,7,18,0">
             <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="TitleText" FontSize="19" FontWeight="SemiBold" />
-                <Ellipse Width="4" Height="4" Margin="8,12,0,0" Fill="{StaticResource AccentBrush}" />
+                <Ellipse Width="4" Height="4" Margin="8,12,0,0" Fill="{DynamicResource AccentBrush}" />
                 <TextBlock x:Name="SubtitleText" Margin="8,0,0,0" FontSize="9"
-                           Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" />
+                           Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
             </StackPanel>
             <TextBlock Text="{Binding [Movies.LibraryHint], Source={x:Static loc:TranslationSource.Instance}}"
                        HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="8.5"
-                       Foreground="{StaticResource DimTextBrush}" />
+                       Foreground="{DynamicResource DimTextBrush}" />
         </Grid>
 
         <Grid Grid.Row="1" Margin="18,0,18,0">
-            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="8" BorderBrush="{StaticResource SubtleBorderBrush}" />
+            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" BorderBrush="{DynamicResource SubtleBorderBrush}" />
             <Button x:Name="CrumbButton" Height="28" Margin="8,0,0,0" HorizontalAlignment="Left"
                     Style="{StaticResource SheetTreeButton}" Click="OnCategoriesClick">
                 <StackPanel Orientation="Horizontal">
                     <Path Data="{x:Static local:OwnTVIcons.ChevronLeft}" Width="9" Height="9" Stretch="Uniform"
-                          Stroke="{StaticResource AccentBrush}" Margin="0,0,7,0" />
+                          Stroke="{DynamicResource AccentBrush}" Margin="0,0,7,0" />
                     <TextBlock x:Name="CrumbText" FontSize="10" FontWeight="SemiBold" />
                 </StackPanel>
             </Button>
             <TextBlock x:Name="CountText" HorizontalAlignment="Right" Margin="0,0,10,0"
-                       VerticalAlignment="Center" FontSize="9" Foreground="{StaticResource MutedTextBrush}" />
+                       VerticalAlignment="Center" FontSize="9" Foreground="{DynamicResource MutedTextBrush}" />
         </Grid>
 
         <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="18,6,18,0">
@@ -167,12 +167,12 @@
             <Button x:Name="GridButton" Style="{StaticResource VodToolButton}" Margin="8,0,0,0" Click="OnGridClick"
                     ToolTip="{Binding [Movies.Grid], Source={x:Static loc:TranslationSource.Instance}}">
                 <Path Data="{x:Static local:OwnTVIcons.Grid}" Width="14" Height="14" Stretch="Uniform"
-                      Fill="{StaticResource AccentBrush}" />
+                      Fill="{DynamicResource AccentBrush}" />
             </Button>
             <Button x:Name="ListButton" Style="{StaticResource VodToolButton}" Margin="4,0,0,0" Click="OnListClick"
                     ToolTip="{Binding [Movies.List], Source={x:Static loc:TranslationSource.Instance}}">
                 <Path Data="{x:Static local:OwnTVIcons.Playlist}" Width="14" Height="14" Stretch="Uniform"
-                      Fill="{StaticResource SoftTextBrush}" />
+                      Fill="{DynamicResource SoftTextBrush}" />
             </Button>
             <Button Style="{StaticResource VodToolButton}" Margin="12,0,0,0" Click="OnCategoriesClick"
                     Content="{Binding [Movies.Categories], Source={x:Static loc:TranslationSource.Instance}}" />
@@ -212,11 +212,11 @@
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
             <TextBlock x:Name="EmptyText" Visibility="Collapsed" HorizontalAlignment="Center"
-                       VerticalAlignment="Center" FontSize="14" Foreground="{StaticResource MutedTextBrush}" />
+                       VerticalAlignment="Center" FontSize="14" Foreground="{DynamicResource MutedTextBrush}" />
 
             <Border x:Name="CategoryPanel" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top"
                     Width="310" MaxHeight="520" Margin="8,0,0,0" Padding="8" CornerRadius="9"
-                    Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource SubtleBorderBrush}"
+                    Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SubtleBorderBrush}"
                     BorderThickness="1" Panel.ZIndex="4">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -237,11 +237,11 @@
                                     </Grid.ColumnDefinitions>
                                     <Path Width="11" Height="11" Stretch="Uniform" Margin="0,0,8,0"
                                           Data="{x:Static local:OwnTVIcons.Folder}"
-                                          Fill="{StaticResource AccentBrush}" />
+                                          Fill="{DynamicResource AccentBrush}" />
                                     <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="11"
                                                TextTrimming="CharacterEllipsis" />
                                     <TextBlock Grid.Column="2" Text="{Binding Count}" FontSize="9"
-                                               Margin="8,0,0,0" Foreground="{StaticResource MutedTextBrush}" />
+                                               Margin="8,0,0,0" Foreground="{DynamicResource MutedTextBrush}" />
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

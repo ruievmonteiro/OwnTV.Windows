@@ -1,6 +1,4 @@
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Media.Effects;
@@ -8,14 +6,12 @@ using Microsoft.Win32;
 using OwnTV.Core.Ports;
 using Color = System.Windows.Media.Color;
 using FontFamily = System.Windows.Media.FontFamily;
-using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace OwnTV.Desktop.App.Theming;
 
 /// <summary>
 /// Applies catalog settings to the shared WPF resource brushes. Resources are referenced with
-/// StaticResource throughout the app, so the brush instances are mutated in place instead of
-/// being replaced.
+/// DynamicResource so entries can be replaced: XAML styles seal and freeze their brush instances.
 /// </summary>
 internal static class UiThemeService
 {
@@ -118,14 +114,15 @@ internal static class UiThemeService
 
     private static void ApplySheetEffect(GeneralSettings settings)
     {
-        if (System.Windows.Application.Current?.Resources["SettingsSheetBorder"] is not Style style)
+        var resources = System.Windows.Application.Current?.Resources;
+        if (resources is null)
         {
             return;
         }
 
         var blur = Math.Clamp(settings.GetInt("glass_blur"), 0, 24);
         var sharp = string.Equals(settings.Get("glass_look"), "sharp", StringComparison.OrdinalIgnoreCase);
-        var effect = new DropShadowEffect
+        resources["SettingsSheetEffect"] = new DropShadowEffect
         {
             Color = Colors.Black,
             Opacity = sharp ? 0.38 : 0.55,
@@ -133,14 +130,6 @@ internal static class UiThemeService
             ShadowDepth = sharp ? 6 : 18,
             Direction = 90,
         };
-        if (style.Setters.OfType<Setter>().FirstOrDefault(candidate => candidate.Property == UIElement.EffectProperty) is Setter setter)
-        {
-            setter.Value = effect;
-        }
-        else
-        {
-            style.Setters.Add(new Setter(UIElement.EffectProperty, effect));
-        }
     }
 
     private static void ApplyPicture(GeneralSettings settings, Color fallback)
@@ -180,46 +169,19 @@ internal static class UiThemeService
             return;
         }
 
-        var uiFamily = new FontFamily(Families.GetValueOrDefault(settings.Get("ui_font"), Families["system"]));
-        var popupFamily = new FontFamily(Families.GetValueOrDefault(settings.Get("popup_font"), Families["system"]));
-        var uiSize = Math.Clamp(settings.GetInt("font_size"), 10, 20);
-        var popupSize = Math.Clamp(settings.GetInt("popup_font_size"), 10, 20);
-
-        if (resources[typeof(Window)] is Style windowStyle)
-        {
-            SetSetter(windowStyle, TextElement.FontFamilyProperty, uiFamily);
-            SetSetter(windowStyle, TextElement.FontSizeProperty, (double)uiSize);
-        }
-        if (resources[typeof(TextBlock)] is Style textStyle)
-        {
-            SetSetter(textStyle, TextElement.FontFamilyProperty, uiFamily);
-            SetSetter(textStyle, TextElement.FontSizeProperty, (double)uiSize);
-        }
-        if (resources["SettingsSheetBorder"] is Style sheetStyle)
-        {
-            SetSetter(sheetStyle, TextElement.FontFamilyProperty, popupFamily);
-            SetSetter(sheetStyle, TextElement.FontSizeProperty, (double)popupSize);
-        }
-    }
-
-    private static void SetSetter(Style style, DependencyProperty property, object value)
-    {
-        var setter = style.Setters.OfType<Setter>().FirstOrDefault(candidate => candidate.Property == property);
-        if (setter is null)
-        {
-            style.Setters.Add(new Setter(property, value));
-        }
-        else
-        {
-            setter.Value = value;
-        }
+        resources["UiFontFamily"] = new FontFamily(Families.GetValueOrDefault(settings.Get("ui_font"), Families["system"]));
+        resources["PopupFontFamily"] = new FontFamily(Families.GetValueOrDefault(settings.Get("popup_font"), Families["system"]));
+        resources["UiFontSize"] = (double)Math.Clamp(settings.GetInt("font_size"), 10, 20);
+        resources["PopupFontSize"] = (double)Math.Clamp(settings.GetInt("popup_font_size"), 10, 20);
     }
 
     private static void SetBrush(string key, Color color)
     {
-        if (System.Windows.Application.Current?.Resources[key] is SolidColorBrush brush)
+        var resources = System.Windows.Application.Current?.Resources;
+        if (resources is not null)
         {
-            brush.Color = color;
+            // XAML styles seal and freeze their brushes, so the resource entry is replaced instead.
+            resources[key] = new SolidColorBrush(color);
         }
     }
 

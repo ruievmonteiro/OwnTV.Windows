@@ -21,9 +21,9 @@
                     Content="{x:Static local:OwnTVIcons.ChevronLeft}"
                     Style="{StaticResource GeometryButton}" Click="OnBack" Visibility="Collapsed" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock x:Name="PageTitle" FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" />
+                <TextBlock x:Name="PageTitle" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                 <TextBlock x:Name="PageHint" Margin="0,3,0,0" FontSize="12"
-                           Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                           Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" />
             </StackPanel>
             <TextBlock x:Name="Breadcrumb" Grid.Column="2" VerticalAlignment="Center"
                        Style="{StaticResource SettingsBreadcrumb}" />
@@ -38,11 +38,11 @@
             <Border Style="{StaticResource SettingsSearchBorder}" Margin="20,0,20,8">
                 <Grid>
                     <Path Data="{x:Static local:OwnTVIcons.Search}" Width="16" Height="16" Stretch="Uniform"
-                          Stroke="{StaticResource MutedTextBrush}" StrokeThickness="1.8" Fill="Transparent" />
+                          Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8" Fill="Transparent" />
                     <TextBox x:Name="SearchBox" Style="{StaticResource SettingsSearchBox}"
                              TextChanged="OnSearchChanged" />
                     <TextBlock x:Name="SearchCount" HorizontalAlignment="Right" VerticalAlignment="Center"
-                               Foreground="{StaticResource MutedTextBrush}" FontSize="11.5" />
+                               Foreground="{DynamicResource MutedTextBrush}" FontSize="11.5" />
                 </Grid>
             </Border>
             <ScrollViewer x:Name="RootScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="12,4,12,20">
@@ -90,7 +90,7 @@
                 </StackPanel>
             </ScrollViewer>
             <TextBlock x:Name="PlaylistStatusText" Grid.Row="2" Margin="24,0,24,8" TextWrapping="Wrap"
-                       Foreground="{StaticResource MutedTextBrush}" FontSize="11.5" />
+                       Foreground="{DynamicResource MutedTextBrush}" FontSize="11.5" />
         </Grid>
 
         <!-- Sources & guide › EPG sources: add button, one row per feed, then its actions sheet. -->
@@ -113,7 +113,7 @@
                 </StackPanel>
             </ScrollViewer>
             <TextBlock x:Name="EpgFeedStatusText" Grid.Row="2" Margin="24,0,24,8" TextWrapping="Wrap"
-                       Foreground="{StaticResource MutedTextBrush}" FontSize="11.5" />
+                       Foreground="{DynamicResource MutedTextBrush}" FontSize="11.5" />
         </Grid>
 
         <!-- Fontes e guia › Portal Stalker: connection settings and channel import. -->
@@ -151,7 +151,7 @@
                                 <TextBlock Style="{StaticResource SettingsRowValue}"
                                            Text="{Binding [Settings.Stalker.Refresh6h], Source={x:Static loc:TranslationSource.Instance}}" />
                                 <Path Data="{x:Static local:OwnTVIcons.ChevronDown}" Width="10" Height="10"
-                                      Margin="6,0,0,0" Stretch="Uniform" Stroke="{StaticResource MutedTextBrush}"
+                                      Margin="6,0,0,0" Stretch="Uniform" Stroke="{DynamicResource MutedTextBrush}"
                                       StrokeThickness="2" Fill="Transparent" />
                             </StackPanel>
                         </Grid>
@@ -187,16 +187,16 @@
                               Content="{Binding [Settings.Sources.ShowHidden], Source={x:Static loc:TranslationSource.Instance}}" />
                     <TextBlock Margin="0,12,0,0" TextWrapping="Wrap"
                                Text="{Binding [Settings.Sources.RegexLabel], Source={x:Static loc:TranslationSource.Instance}}"
-                               Foreground="{StaticResource MutedTextBrush}" />
+                               Foreground="{DynamicResource MutedTextBrush}" />
                     <TextBox x:Name="CategoryRegexBox" Height="32" Margin="0,4,0,0" Style="{StaticResource SoftInput}" />
-                    <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}"
+                    <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}"
                                Text="{Binding [Settings.Sources.RegexHint], Source={x:Static loc:TranslationSource.Instance}}" />
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <Button x:Name="TestRegexButton" Width="130" Height="30"
                                 Content="{Binding [Settings.Sources.TestRegex], Source={x:Static loc:TranslationSource.Instance}}"
                                 Click="OnTestCategoryRegex" />
                         <TextBlock x:Name="RegexResultText" Margin="10,0,0,0" VerticalAlignment="Center"
-                                   TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                                   TextWrapping="Wrap" Foreground="{DynamicResource MutedTextBrush}" />
                     </StackPanel>
                     <Button Content="{Binding [Common.Save], Source={x:Static loc:TranslationSource.Instance}}"
                             Width="130" Height="32" Margin="0,14,0,0" HorizontalAlignment="Left"
@@ -211,7 +211,7 @@
                 <StackPanel Margin="24,12" Width="680" MaxWidth="680" HorizontalAlignment="Left">
                     <CheckBox x:Name="ClockEnabledCheck"
                               Content="{Binding [Settings.App.ClockEnable], Source={x:Static loc:TranslationSource.Instance}}" />
-                    <TextBlock Margin="0,12,0,0" Foreground="{StaticResource MutedTextBrush}"
+                    <TextBlock Margin="0,12,0,0" Foreground="{DynamicResource MutedTextBrush}"
                                Text="{Binding [Settings.App.ClockSize], Source={x:Static loc:TranslationSource.Instance}}" />
                     <TextBox x:Name="ClockFontSizeBox" Width="80" Height="32" Margin="0,4,0,0"
                              HorizontalAlignment="Left" Style="{StaticResource SoftInput}" />
@@ -231,7 +231,7 @@
                     <TextBlock x:Name="UpdateModeText" Margin="0,12,0,0" TextWrapping="Wrap" />
                     <TextBlock Margin="0,10,0,0"
                                Text="{Binding [Settings.Updates.InstalledVersion], Source={x:Static loc:TranslationSource.Instance}}"
-                               Foreground="{StaticResource MutedTextBrush}" />
+                               Foreground="{DynamicResource MutedTextBrush}" />
                     <TextBlock x:Name="UpdateVersionText" FontWeight="SemiBold" />
                     <TextBlock x:Name="UpdateLastText" Margin="0,10,0,0" TextWrapping="Wrap" />
                     <Button Content="{Binding [Settings.Updates.OpenPage], Source={x:Static loc:TranslationSource.Instance}}"
@@ -248,16 +248,16 @@
                     <TextBlock Text="{Binding [Settings.App.VersionData], Source={x:Static loc:TranslationSource.Instance}}"
                                FontSize="16" FontWeight="SemiBold" />
                     <TextBlock Margin="0,12,0,0" Text="{Binding [Settings.App.Version], Source={x:Static loc:TranslationSource.Instance}}"
-                               Foreground="{StaticResource MutedTextBrush}" />
+                               Foreground="{DynamicResource MutedTextBrush}" />
                     <TextBlock x:Name="VersionText" FontWeight="SemiBold" />
                     <TextBlock Margin="0,10,0,0" Text="{Binding [Settings.App.DataMode], Source={x:Static loc:TranslationSource.Instance}}"
-                               Foreground="{StaticResource MutedTextBrush}" />
+                               Foreground="{DynamicResource MutedTextBrush}" />
                     <TextBlock x:Name="DataModeText" />
                     <TextBlock Margin="0,10,0,0" Text="{Binding [Settings.App.DataPath], Source={x:Static loc:TranslationSource.Instance}}"
-                               Foreground="{StaticResource MutedTextBrush}" />
+                               Foreground="{DynamicResource MutedTextBrush}" />
                     <TextBlock x:Name="DataPathText" TextWrapping="Wrap" />
                     <TextBlock Margin="0,10,0,0" Text="{Binding [Settings.App.LogosPath], Source={x:Static loc:TranslationSource.Instance}}"
-                               Foreground="{StaticResource MutedTextBrush}" />
+                               Foreground="{DynamicResource MutedTextBrush}" />
                     <TextBlock x:Name="LogosPathText" TextWrapping="Wrap" />
 
                     <TextBlock Margin="0,18,0,0" Text="{Binding [Settings.App.Catalog], Source={x:Static loc:TranslationSource.Instance}}"
@@ -314,15 +314,15 @@
         </Grid>
 
         <!-- Footer: status for the active settings action. -->
-        <Border Grid.Row="2" Padding="24,12" BorderBrush="{StaticResource SubtleBorderBrush}"
+        <Border Grid.Row="2" Padding="24,12" BorderBrush="{DynamicResource SubtleBorderBrush}"
                 BorderThickness="0,1,0,0">
             <TextBlock x:Name="FooterStatus" VerticalAlignment="Center" TextWrapping="Wrap"
-                       Foreground="{StaticResource MutedTextBrush}" FontSize="11.5" />
+                       Foreground="{DynamicResource MutedTextBrush}" FontSize="11.5" />
         </Border>
 
         <!-- Choice sheet, adapted from the mobile bottom sheet to a centred WPF overlay. -->
         <Grid x:Name="SheetOverlay" Grid.Row="0" Grid.RowSpan="3" Visibility="Collapsed">
-            <Rectangle Fill="{StaticResource SheetScrimBrush}" MouseDown="OnDismissSheet" />
+            <Rectangle Fill="{DynamicResource SheetScrimBrush}" MouseDown="OnDismissSheet" />
             <Border x:Name="SheetBorder" Style="{StaticResource SettingsSheetBorder}" Width="480" Height="520"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Grid>
@@ -339,13 +339,13 @@
                         <TextBlock x:Name="SheetText" Margin="0,3,0,0" Style="{StaticResource SheetSubtitleText}" />
                     </StackPanel>
                     <Border Grid.Row="1" Height="1" Margin="0,10,0,0"
-                            Background="{StaticResource SheetDividerBrush}" />
+                            Background="{DynamicResource SheetDividerBrush}" />
                     <ScrollViewer Grid.Row="2" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled">
                         <StackPanel x:Name="SheetChoices" />
                     </ScrollViewer>
                     <Border Grid.Row="3" Height="1" Margin="0,6,0,0"
-                            Background="{StaticResource SheetDividerBrush}" />
+                            Background="{DynamicResource SheetDividerBrush}" />
                     <Button Grid.Row="4" Margin="0,12,0,0" HorizontalAlignment="Right" Width="150" Height="36"
                             Style="{StaticResource SheetCloseButton}" Click="OnDismissSheet">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
