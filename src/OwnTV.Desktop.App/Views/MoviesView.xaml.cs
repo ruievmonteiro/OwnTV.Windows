@@ -100,11 +100,10 @@ public sealed partial class MoviesView : UserControl
         try
         {
             var snapshot = await _services.VodLibrary.LoadAsync(_kind, _category, _search, _sort).ConfigureAwait(true);
-            var filters = await _services.SourceFilterStore.LoadAsync().ConfigureAwait(true);
-            var regex = CategoryNameFilter.Compile(filters.CategoryRegex);
+            // The source REGEX is an allowlist already applied by SqliteVodQuery. Do not apply it
+            // here: hiding matching categories would cancel the allowlist and empty the library.
             var hiddenCategories = HiddenCategoryNames(_kind);
-            bool IsHidden(string category) => hiddenCategories.Contains(category) ||
-                (!filters.ShowHiddenCategories && CategoryNameFilter.IsMatch(category, regex));
+            bool IsHidden(string category) => hiddenCategories.Contains(category);
             var titles = snapshot.Titles
                 .Where(title => !IsHidden(title.CategoryName))
                 .ToList();

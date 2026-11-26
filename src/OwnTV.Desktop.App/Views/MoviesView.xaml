@@ -66,7 +66,7 @@
                         <Path Data="{x:Static local:OwnTVIcons.FavoriteFilled}" Width="14" Height="14"
                               HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7" Stretch="Uniform"
                               Fill="{DynamicResource AccentBrush}" Visibility="{Binding FavoriteVisible}" />
-                        <ProgressBar Value="{Binding Progress}" Maximum="100" Height="3" Margin="0"
+                        <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="100" Height="3" Margin="0"
                                      VerticalAlignment="Bottom" Foreground="{DynamicResource AccentBrush}"
                                      Background="Transparent" BorderThickness="0" Visibility="{Binding ProgressVisible}" />
                     </Grid>
@@ -107,7 +107,7 @@
                                    Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding Meta}" FontSize="9.5" Margin="0,3,0,0"
                                    Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
-                        <ProgressBar Value="{Binding Progress}" Maximum="100" Height="2.5" Margin="0,6,0,0"
+                        <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="100" Height="2.5" Margin="0,6,0,0"
                                      Foreground="{DynamicResource AccentBrush}" Background="Transparent"
                                      BorderThickness="0" Visibility="{Binding ProgressVisible}" />
                     </StackPanel>

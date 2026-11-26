@@ -47,7 +47,7 @@
                                         Content="{Binding [Common.Delete], Source={x:Static loc:TranslationSource.Instance}}" />
                             </StackPanel>
                             <ProgressBar Grid.Row="2" Grid.ColumnSpan="2" Height="2" Margin="0,6,0,0"
-                                         VerticalAlignment="Bottom" Value="{Binding Percent}"
+                                         VerticalAlignment="Bottom" Value="{Binding Percent, Mode=OneWay}"
                                          Maximum="100" Minimum="0" Foreground="{DynamicResource AccentBrush}"
                                          Background="Transparent" BorderThickness="0" />
                         </Grid>
