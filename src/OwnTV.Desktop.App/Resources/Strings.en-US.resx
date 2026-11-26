@@ -139,6 +139,9 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.App.ClockSize" xml:space="preserve"><value>Font size (18–56 px)</value></data>
   <data name="Settings.App.LocalSync" xml:space="preserve"><value>Local sync</value></data>
   <data name="Settings.Status.Saved" xml:space="preserve"><value>Settings saved.</value></data>
+  <data name="Settings.Status.ImportProgress" xml:space="preserve"><value>Importing: {0:N0} titles, {1:N0} pages</value></data>
+  <data name="Settings.Status.Cancelling" xml:space="preserve"><value>Cancelling…</value></data>
+  <data name="Settings.Status.ImportCancelled" xml:space="preserve"><value>Import cancelled.</value></data>
   <data name="Settings.Status.SaveFailed" xml:space="preserve"><value>Failed to save settings</value></data>
   <data name="Settings.Status.RefreshHoursInvalid" xml:space="preserve"><value>Enter a whole number of hours between 1 and 720.</value></data>
   <data name="Settings.Status.ClockSizeInvalid" xml:space="preserve"><value>Enter a whole-number font size between {0} and {1}.</value></data>

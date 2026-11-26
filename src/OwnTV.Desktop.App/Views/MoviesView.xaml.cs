@@ -165,8 +165,11 @@ public sealed partial class MoviesView : UserControl
         catch (Exception ex)
         {
             StatusMessage?.Invoke(this, ex.Message);
-            EmptyText.Visibility = Visibility.Visible;
-            EmptyText.Text = T.Get("Movies.LoadFailed");
+            if (EmptyText is not null)
+            {
+                EmptyText.Visibility = Visibility.Visible;
+                EmptyText.Text = T.Get("Movies.LoadFailed");
+            }
         }
         finally
         {

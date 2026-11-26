@@ -92,7 +92,9 @@ public sealed class VodLibraryLazyEpisodesTests
         public Task<VodCatalogBatch> ListAsync(VodKind kind, CancellationToken ct = default) =>
             throw new NotSupportedException();
 
-        public Task<VodCatalogBatch> ListAllAsync(CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<VodCatalogBatch> ListAllAsync(
+            CancellationToken ct = default,
+            IProgress<PlaylistImportProgress>? progress = null) => throw new NotSupportedException();
 
         public Task<IReadOnlyList<VodEpisode>> ListEpisodesAsync(string nativeId, CancellationToken ct = default)
         {

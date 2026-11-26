@@ -86,7 +86,9 @@ public interface IStalkerVodSource : IDisposable
     Task<VodCatalogBatch> ListAsync(VodKind kind, CancellationToken ct = default);
 
     /// <summary>Walks the VOD and series catalogues in one pass, splitting shows found among films.</summary>
-    Task<VodCatalogBatch> ListAllAsync(CancellationToken ct = default);
+    Task<VodCatalogBatch> ListAllAsync(
+        CancellationToken ct = default,
+        IProgress<PlaylistImportProgress>? progress = null);
 
     /// <summary>Reads one show's episodes on demand, as the mobile core does when a show is opened.</summary>
     Task<IReadOnlyList<VodEpisode>> ListEpisodesAsync(string nativeId, CancellationToken ct = default);

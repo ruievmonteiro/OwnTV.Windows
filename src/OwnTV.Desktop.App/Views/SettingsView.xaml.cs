@@ -117,6 +117,7 @@ public partial class SettingsView : UserControl
     private SourceTestResult? _testResult;
     private ConnectionLimitInfo? _testLimit;
     private CancellationTokenSource? _testCts;
+    private CancellationTokenSource? _importCts;
     private readonly HashSet<long> _syncingSources = new();
     private readonly Dictionary<long, CancellationTokenSource> _resyncCts = new();
     private readonly HashSet<long> _deletingSources = new();
@@ -1333,6 +1334,34 @@ public partial class SettingsView : UserControl
 
     private void SetStatus(string text) => FooterStatus.Text = text;
 
+    private IProgress<PlaylistImportProgress> StartImport(out CancellationToken token)
+    {
+        _importCts?.Dispose();
+        _importCts = new CancellationTokenSource();
+        token = _importCts.Token;
+        ImportCancelButton.Visibility = Visibility.Visible;
+        return new Progress<PlaylistImportProgress>(value =>
+        {
+            if (_importCts is not null)
+            {
+                SetStatus(T.Get("Settings.Status.ImportProgress", value.LinesRead, value.EntriesParsed));
+            }
+        });
+    }
+
+    private void FinishImport()
+    {
+        ImportCancelButton.Visibility = Visibility.Collapsed;
+        _importCts?.Dispose();
+        _importCts = null;
+    }
+
+    private void OnCancelImport(object sender, RoutedEventArgs e)
+    {
+        _importCts?.Cancel();
+        SetStatus(T.Get("Settings.Status.Cancelling"));
+    }
+
     private async Task LoadSourcesAsync()
     {
         await LoadEpgSourcesAsync();
@@ -1678,7 +1707,6 @@ public partial class SettingsView : UserControl
             : name.Trim();
         origin = origin.Trim();
         HideSheet();
-        IsEnabled = false;
         try
         {
             if (kind == "xtream")
@@ -1695,9 +1723,11 @@ public partial class SettingsView : UserControl
                     return;
                 }
 
+                var progress = StartImport(out var token);
+                AddPlaylistButton.IsEnabled = false;
                 SetStatus(T.Get("Settings.Playlists.Add.Importing", sourceName));
                 var result = await Task.Run(
-                    () => _services.ImportPlaylistAsync(sourceName, origin, ct: CancellationToken.None));
+                    () => _services.ImportPlaylistAsync(sourceName, origin, progress, token));
                 SetStatus(T.Get(
                     "Settings.Playlists.Add.Imported",
                     result.Channels.Channels,
@@ -1726,9 +1756,11 @@ public partial class SettingsView : UserControl
                 };
                 await _services.SaveEpgSettingsAsync(settings);
                 _settings = settings;
+                var progress = StartImport(out var token);
+                AddPlaylistButton.IsEnabled = false;
                 SetStatus(T.Get("Settings.Playlists.Add.Importing", sourceName));
                 var result = await Task.Run(
-                    () => _services.ImportStalkerLibraryAsync(sourceName, ct: CancellationToken.None));
+                    () => _services.ImportStalkerLibraryAsync(sourceName, progress, token));
                 SetStatus(T.Get(
                     "Settings.Playlists.Add.Imported",
                     result.Channels.Channels,
@@ -1740,6 +1772,10 @@ public partial class SettingsView : UserControl
             await LoadPlaylistsAsync();
             await LoadInfoAsync();
         }
+        catch (OperationCanceledException)
+        {
+            SetStatus(T.Get("Settings.Status.ImportCancelled"));
+        }
         catch (Exception ex)
         {
             AppLogger.Log(T.Get("Settings.Playlists.Add.Failed"), ex);
@@ -1747,7 +1783,8 @@ public partial class SettingsView : UserControl
         }
         finally
         {
-            IsEnabled = true;
+            AddPlaylistButton.IsEnabled = true;
+            FinishImport();
         }
     }
 
@@ -4309,13 +4346,14 @@ public partial class SettingsView : UserControl
             ? portal
             : SourceNameBox.Text.Trim();
 
-        IsEnabled = false;
+        var progress = StartImport(out var token);
+        StalkerImportButton.IsEnabled = false;
         try
         {
             await _services.SaveEpgSettingsAsync(settings);
             SetStatus(T.Get("Main.ImportingStalker"));
             var result = await Task.Run(
-                () => _services.ImportStalkerLibraryAsync(provider, ct: CancellationToken.None));
+                () => _services.ImportStalkerLibraryAsync(provider, progress, token));
             _settings = settings;
             SetStatus(T.Get(
                 "Main.StalkerLibraryResult",
@@ -4325,6 +4363,10 @@ public partial class SettingsView : UserControl
                 result.Vod.Episodes));
             await LoadInfoAsync();
         }
+        catch (OperationCanceledException)
+        {
+            SetStatus(T.Get("Settings.Status.ImportCancelled"));
+        }
         catch (Exception ex)
         {
             AppLogger.Log(T.Get("Main.StalkerImportFailed", ex.Message), ex);
@@ -4332,7 +4374,8 @@ public partial class SettingsView : UserControl
         }
         finally
         {
-            IsEnabled = true;
+            StalkerImportButton.IsEnabled = true;
+            FinishImport();
         }
     }
 

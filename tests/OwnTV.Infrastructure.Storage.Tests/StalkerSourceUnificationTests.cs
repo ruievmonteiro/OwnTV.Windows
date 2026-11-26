@@ -90,7 +90,9 @@ public sealed class StalkerSourceUnificationTests
         public Task<VodCatalogBatch> ListAsync(VodKind kind, CancellationToken ct = default) =>
             Task.FromResult(batch);
 
-        public Task<VodCatalogBatch> ListAllAsync(CancellationToken ct = default) =>
+        public Task<VodCatalogBatch> ListAllAsync(
+            CancellationToken ct = default,
+            IProgress<PlaylistImportProgress>? progress = null) =>
             Task.FromResult(batch);
 
         public Task<IReadOnlyList<VodEpisode>> ListEpisodesAsync(

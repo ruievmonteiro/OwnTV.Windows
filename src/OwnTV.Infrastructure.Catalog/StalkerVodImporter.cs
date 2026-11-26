@@ -19,7 +19,7 @@ public sealed class StalkerVodImporter(
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.SourceName);
 
-        var batch = await _source.ListAllAsync(ct).ConfigureAwait(false);
+        var batch = await _source.ListAllAsync(ct, request.Progress).ConfigureAwait(false);
         var warnings = batch.Warnings.ToList();
         if (batch.Titles.Count == 0)
         {

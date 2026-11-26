@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Threading;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 
@@ -43,13 +44,20 @@ public sealed class StalkerVodSource : IStalkerVodSource
     /// Like the mobile core, the listing is stored as-is: show episodes are fetched on demand when
     /// the show is opened, instead of issuing one info request per title during the whole sync.
     /// </summary>
-    public async Task<VodCatalogBatch> ListAllAsync(CancellationToken ct = default)
+    public async Task<VodCatalogBatch> ListAllAsync(
+        CancellationToken ct = default,
+        IProgress<PlaylistImportProgress>? progress = null)
     {
         var titles = new ConcurrentBag<VodTitle>();
         var warnings = new ConcurrentBag<string>();
         var seen = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
         using var pageGate = new SemaphoreSlim(MaxPageConcurrency);
         var pending = new List<(string CategoryId, string CategoryName, VodKind Kind, int Page)>();
+        var titlesRead = 0;
+        var pagesRead = 0;
+
+        void ReportProgress() => progress?.Report(new PlaylistImportProgress(
+            Volatile.Read(ref titlesRead), Volatile.Read(ref pagesRead), 0, null));
 
         foreach (var series in new[] { false, true })
         {
@@ -99,6 +107,9 @@ public sealed class StalkerVodSource : IStalkerVodSource
                 }
 
                 AddTitles(parsed.Titles, seen, titles);
+                Interlocked.Add(ref titlesRead, parsed.Titles.Count);
+                Interlocked.Increment(ref pagesRead);
+                ReportProgress();
 
                 var perPage = Math.Max(parsed.MaxPageItems, parsed.Titles.Count);
                 if (parsed.TotalItems <= 0 || perPage <= 0)
@@ -138,6 +149,11 @@ public sealed class StalkerVodSource : IStalkerVodSource
             }
 
             AddTitles(pageTitles, seen, titles);
+            Interlocked.Add(ref titlesRead, pageTitles.Count);
+            if (Interlocked.Increment(ref pagesRead) % 10 == 0)
+            {
+                ReportProgress();
+            }
         }
 
         await Task.WhenAll(pending.Select(FetchPageAsync)).ConfigureAwait(false);
