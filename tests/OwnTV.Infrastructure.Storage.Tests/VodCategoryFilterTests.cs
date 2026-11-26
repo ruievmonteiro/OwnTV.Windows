@@ -74,6 +74,63 @@ public sealed class VodCategoryFilterTests
             await query.CountMatchingCategoriesAsync("[", ct));
     }
 
+    [Fact]
+    public async Task UpgradedRegex_KeepsPortugueseVodVisible()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var source = await new CatalogWriter(temp.Database).EnsureSourceAsync(
+            new CatalogSourceDescriptor("Portal", "stalker", null), ct);
+        await new SqliteVodWriter(temp.Database).ReplaceSourceAsync(
+            source.Id,
+            "Portal",
+            [new VodTitle(new VodKey(source.Id, "m:1"), VodKind.Movie,
+                "Film", "VOD Portuguese", "https://host/m.mp4")],
+            [],
+            ct);
+        await new SqliteSourceFilterStore(temp.Database).SaveAsync(
+            new SourceFilterPreferences(@"(?:\bPT\b|\bportugal\b|\bportuguese\b)"), ct);
+
+        var movies = await new SqliteVodQuery(temp.Database)
+            .ListAsync(new VodFilter(VodKind.Movie, Limit: 240), ct);
+
+        Assert.Single(movies);
+        Assert.Equal("VOD Portuguese", movies[0].CategoryName);
+    }
+
+    [Fact]
+    public async Task Migration_UpgradesLegacyRegexToIncludePortuguese()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        const string legacy = @"(?:\bPT\b|\bportugal\b)";
+        const string upgraded = @"(?:\bPT\b|\bportugal\b|\bportuguese\b)";
+
+        await using (var connection = await temp.Database.OpenAsync(ct))
+        {
+            await using (var write = connection.CreateCommand())
+            {
+                write.CommandText = """
+                    INSERT INTO settings (key, value) VALUES ('sources.categoryRegex', $regex)
+                    ON CONFLICT (key) DO UPDATE SET value = excluded.value;
+                    """;
+                write.Parameters.AddWithValue("$regex", legacy);
+                await write.ExecuteNonQueryAsync(ct);
+            }
+
+            await using (var version = connection.CreateCommand())
+            {
+                version.CommandText = "PRAGMA user_version = 9;";
+                await version.ExecuteNonQueryAsync(ct);
+            }
+        }
+
+        await temp.Database.MigrateAsync(ct);
+
+        var preferences = await new SqliteSourceFilterStore(temp.Database).LoadAsync(ct);
+        Assert.Equal(upgraded, preferences.CategoryRegex);
+    }
+
     private static async Task SeedAsync(TempDatabase temp, CancellationToken ct)
     {
         var source = await new CatalogWriter(temp.Database).EnsureSourceAsync(

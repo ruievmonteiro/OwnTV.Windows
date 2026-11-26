@@ -309,6 +309,16 @@ internal static class Migrations
                 category_name TEXT PRIMARY KEY,
                 locked INTEGER NOT NULL DEFAULT 1
             ) WITHOUT ROWID;
+            """),
+
+        new(
+            10,
+            "filters: include Portuguese VOD categories in the legacy allowlist",
+            """
+            UPDATE settings
+               SET value = '(?:\bPT\b|\bportugal\b|\bportuguese\b)'
+             WHERE key = 'sources.categoryRegex'
+               AND value = '(?:\bPT\b|\bportugal\b)';
             """)
     ];
 }
