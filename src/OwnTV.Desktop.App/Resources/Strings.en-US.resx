@@ -187,6 +187,11 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Playlists.Default" xml:space="preserve"><value>Default playlist</value></data>
   <data name="Settings.Playlists.DefaultValue" xml:space="preserve"><value>Off</value></data>
   <data name="Settings.Playlists.Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Settings.Playlists.DeleteTitle" xml:space="preserve"><value>Delete playlist</value></data>
+  <data name="Settings.Playlists.DeleteConfirm" xml:space="preserve"><value>This will delete playlist &apos;{0}&apos; and all imported channels, movies, series and guide data. Continue?</value></data>
+  <data name="Settings.Playlists.Deleting" xml:space="preserve"><value>Deleting &apos;{0}&apos;...</value></data>
+  <data name="Settings.Playlists.Deleted" xml:space="preserve"><value>Playlist &apos;{0}&apos; deleted.</value></data>
+  <data name="Settings.Playlists.DeleteFailed" xml:space="preserve"><value>Failed to delete the playlist.</value></data>
   <data name="Settings.Playlists.CategoryFilter" xml:space="preserve"><value>Category filter</value></data>
   <data name="Settings.EpgSources.Add" xml:space="preserve"><value>Add EPG feed</value></data>
   <data name="Settings.EpgSources.AddHint" xml:space="preserve"><value>Unavailable in this build</value></data>

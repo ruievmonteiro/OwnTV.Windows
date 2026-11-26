@@ -639,6 +639,14 @@ public sealed class AppServices : IAsyncDisposable
     public async Task<int> ClearChannelsAsync(CancellationToken ct = default) =>
         await new CatalogWriter(Database).ClearAsync(ct).ConfigureAwait(false);
 
+    /// <summary>Deletes one playlist and all catalog data imported from it.</summary>
+    public async Task DeleteSourceAsync(long sourceId, CancellationToken ct = default)
+    {
+        await new CatalogWriter(Database).DeleteSourceAsync(sourceId, ct).ConfigureAwait(false);
+        CatalogChanged?.Invoke(this, EventArgs.Empty);
+        EpgChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public async Task<PlaylistImportResult> ImportStalkerChannelsAsync(
         string sourceName,
         CancellationToken ct = default) =>

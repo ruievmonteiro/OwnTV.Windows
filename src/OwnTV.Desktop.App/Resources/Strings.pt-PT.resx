@@ -187,6 +187,11 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Settings.Playlists.Default" xml:space="preserve"><value>Lista predefinida</value></data>
   <data name="Settings.Playlists.DefaultValue" xml:space="preserve"><value>Desativada</value></data>
   <data name="Settings.Playlists.Delete" xml:space="preserve"><value>Eliminar</value></data>
+  <data name="Settings.Playlists.DeleteTitle" xml:space="preserve"><value>Eliminar lista de reprodução</value></data>
+  <data name="Settings.Playlists.DeleteConfirm" xml:space="preserve"><value>Vais eliminar a lista &apos;{0}&apos; e todos os canais, filmes, séries e dados de guia importados. Continuar?</value></data>
+  <data name="Settings.Playlists.Deleting" xml:space="preserve"><value>A eliminar &apos;{0}&apos;...</value></data>
+  <data name="Settings.Playlists.Deleted" xml:space="preserve"><value>Lista &apos;{0}&apos; eliminada.</value></data>
+  <data name="Settings.Playlists.DeleteFailed" xml:space="preserve"><value>Falha ao eliminar a lista de reprodução.</value></data>
   <data name="Settings.Playlists.CategoryFilter" xml:space="preserve"><value>Filtro de categoria</value></data>
   <data name="Settings.EpgSources.Add" xml:space="preserve"><value>Adicionar feed EPG</value></data>
   <data name="Settings.EpgSources.AddHint" xml:space="preserve"><value>Indisponível nesta versão</value></data>

@@ -1065,7 +1065,7 @@ public partial class SettingsView : UserControl
             T.Get("Settings.Playlists.AutoRefreshValue"), OwnTVIcons.Clock);
         AddPlaylistSheetItem(T.Get("Settings.Playlists.Default"), row, null,
             T.Get("Settings.Playlists.DefaultValue"), OwnTVIcons.Star);
-        AddPlaylistSheetItem(T.Get("Settings.Playlists.Delete"), row, null,
+        AddPlaylistSheetItem(T.Get("Settings.Playlists.Delete"), row, OnDeleteSource,
             icon: OwnTVIcons.Delete);
 
         SheetOverlay.Visibility = Visibility.Visible;
@@ -1521,6 +1521,40 @@ public partial class SettingsView : UserControl
         finally
         {
             _services.ClearProgress();
+        }
+    }
+
+    private async void OnDeleteSource(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: SourceRow row })
+        {
+            return;
+        }
+
+        SheetOverlay.Visibility = Visibility.Collapsed;
+        var answer = MessageBox.Show(
+            Window.GetWindow(this),
+            T.Get("Settings.Playlists.DeleteConfirm", row.Name),
+            T.Get("Settings.Playlists.DeleteTitle"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        SetStatus(T.Get("Settings.Playlists.Deleting", row.Name));
+        try
+        {
+            await _services.DeleteSourceAsync(row.Id);
+            SetStatus(T.Get("Settings.Playlists.Deleted", row.Name));
+            await LoadSourcesAsync();
+            await LoadInfoAsync();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Playlists.DeleteFailed"), ex);
+            SetStatus(ex.Message);
         }
     }
 

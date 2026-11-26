@@ -98,13 +98,36 @@ public sealed class CatalogWriter(StorageDatabase database)
         return removed;
     }
 
+    /// <summary>
+    /// Deletes one source and everything imported from it. Profile state (favourites, history,
+    /// progress, downloads) is kept, like the category regex filter.
+    /// </summary>
     public async Task DeleteSourceAsync(long sourceId, CancellationToken ct = default)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        await using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM sources WHERE id = $id;";
-        command.Parameters.AddWithValue("$id", sourceId);
-        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        // vod_episodes and epg_programmes have no FK to sources, so remove them explicitly.
+        // Channels go first to keep the categories foreign key happy.
+        string[] deletes =
+        [
+            "DELETE FROM epg_programmes WHERE epg_source_id = $id;",
+            "DELETE FROM vod_episodes WHERE source_id = $id;",
+            "DELETE FROM channels WHERE source_id = $id;",
+            "DELETE FROM categories WHERE source_id = $id;",
+            "DELETE FROM vod_titles WHERE source_id = $id;",
+            "DELETE FROM sources WHERE id = $id;",
+        ];
+        foreach (var sql in deletes)
+        {
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = sql;
+            command.Parameters.AddWithValue("$id", sourceId);
+            await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
     }
 
     private static async Task<OwnTV.Core.Domain.Source> EnsureSourceAsync(
