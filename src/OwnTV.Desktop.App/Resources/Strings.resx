@@ -626,6 +626,8 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Movies.Empty" xml:space="preserve"><value>Ainda não há títulos. Importe uma playlist M3U ou sincronize o Stalker.</value></data>
   <data name="Movies.NoResults" xml:space="preserve"><value>Nenhum título corresponde à pesquisa.</value></data>
   <data name="Movies.LoadFailed" xml:space="preserve"><value>Não foi possível carregar a biblioteca.</value></data>
+  <data name="Movies.LoadingMore" xml:space="preserve"><value>A carregar mais títulos…</value></data>
+  <data name="Movies.RetryMore" xml:space="preserve"><value>Tentar novamente</value></data>
   <data name="Movies.PinTitle" xml:space="preserve"><value>Categoria bloqueada</value></data>
   <data name="Movies.PinHint" xml:space="preserve"><value>Introduza o PIN para abrir {0}.</value></data>
   <data name="Movies.PinWrong" xml:space="preserve"><value>PIN incorreto.</value></data>

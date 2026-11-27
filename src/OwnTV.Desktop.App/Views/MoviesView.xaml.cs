@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -12,6 +13,7 @@ using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
 using Button = System.Windows.Controls.Button;
 using HorizontalAlignment = System.Windows.HorizontalAlignment;
+using ListBox = System.Windows.Controls.ListBox;
 using WpfControl = System.Windows.Controls.Control;
 using IoPath = System.IO.Path;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
@@ -31,12 +33,15 @@ public sealed partial class MoviesView : UserControl
     private sealed record CategoryItem(string Key, string Name, int Count, bool Locked);
 
     private const double PosterColumnWidth = 162;
+    private const double GridRowHeight = 282;
+    private const double ListRowHeight = 90;
+    private const int PageSize = VodLibraryService.DefaultPageSize;
 
     private readonly AppServices _services;
     private readonly VodKind _kind;
     private readonly DispatcherTimer _searchTimer;
-    private readonly List<VodCard> _cards = [];
-    private readonly List<VodCard[]> _posterRows = [];
+    private readonly ObservableCollection<VodCard> _cards = [];
+    private readonly ObservableCollection<VodCard[]> _posterRows = [];
     private readonly Dictionary<VodKey, VodTitle> _titles = new();
     private int _posterColumns = 1;
     private MovieDetailView? _detail;
@@ -46,6 +51,13 @@ public sealed partial class MoviesView : UserControl
     private VodSort _sort = VodSort.Provider;
     private bool _grid = true;
     private bool _loading;
+    private bool _refreshRequested;
+    private bool _loadingMore;
+    private bool _hasMore;
+    private bool _pageFailed;
+    private int _offset;
+    private int _total;
+    private long _generation;
     private string _hiddenMovieCategories = "";
     private string _hiddenSeriesCategories = "";
     private string _metadataSource = "provider";
@@ -65,6 +77,8 @@ public sealed partial class MoviesView : UserControl
         _services = services;
         _kind = kind;
         InitializeComponent();
+        ListItems.ItemsSource = _cards;
+        PosterItems.ItemsSource = _posterRows;
         PosterItems.SizeChanged += OnPosterSizeChanged;
         SetView(services.GeneralSettings.Get("vod_view") != "list");
         _hiddenMovieCategories = services.GeneralSettings.Get("customize_hidden_movie");
@@ -101,14 +115,39 @@ public sealed partial class MoviesView : UserControl
     {
         if (_loading)
         {
+            _refreshRequested = true;
             return;
         }
 
+        do
+        {
+            _refreshRequested = false;
+            await RefreshCoreAsync().ConfigureAwait(true);
+        }
+        while (_refreshRequested);
+    }
+
+    private async Task RefreshCoreAsync()
+    {
+        var generation = ++_generation;
         _loading = true;
+        _offset = 0;
+        _total = 0;
+        _hasMore = false;
+        _pageFailed = false;
+        _loadingMore = false;
         HasSnapshot = false;
         try
         {
-            var snapshot = await _services.VodLibrary.LoadAsync(_kind, _category, _search, _sort).ConfigureAwait(true);
+            var snapshot = await _services.VodLibrary
+                .LoadPageAsync(_kind, _category, _search, _sort, 0, PageSize)
+                .ConfigureAwait(true);
+            if (generation != _generation)
+            {
+                return;
+            }
+
+            MorePanel.Visibility = Visibility.Collapsed;
             // The source REGEX is an allowlist already applied by SqliteVodQuery. Do not apply it
             // here: hiding matching categories would cancel the allowlist and empty the library.
             var hiddenCategories = HiddenCategoryNames(_kind);
@@ -126,14 +165,16 @@ public sealed partial class MoviesView : UserControl
                 _cards.Add(new VodCard(title, snapshot.Favorites.Contains(title.Key.Value), progress));
             }
 
-            ListItems.ItemsSource = _cards;
+            _total = snapshot.Total;
+            _offset = snapshot.Titles.Count;
+            _hasMore = snapshot.Titles.Count >= PageSize;
             UpdatePosterRows();
             EmptyText.Visibility = _cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             EmptyText.Text = T.Get(string.IsNullOrWhiteSpace(_search) ? "Movies.Empty" : "Movies.NoResults");
 
             var categories = new List<CategoryItem>
             {
-                new(VodCategoryKeys.All, T.Get("Movies.All"), titles.Count, false),
+                new(VodCategoryKeys.All, T.Get("Movies.All"), _total, false),
                 new(VodCategoryKeys.Favorites, T.Get("Movies.Favorites"), 0, false),
                 new(VodCategoryKeys.History, T.Get("Movies.History"), 0, false)
             };
@@ -162,8 +203,8 @@ public sealed partial class MoviesView : UserControl
                 CultureInfo.CurrentCulture,
                 "{0} · {1}",
                 label,
-                T.Get("Movies.Count", titles.Count));
-            CountText.Text = T.Get("Movies.Count", titles.Count);
+                T.Get("Movies.Count", _total));
+            CountText.Text = T.Get("Movies.Count", _total);
             SubtitleText.Text = string.Format(
                 CultureInfo.CurrentCulture,
                 "{0} · {1}",
@@ -182,8 +223,101 @@ public sealed partial class MoviesView : UserControl
         }
         finally
         {
-            _loading = false;
+            if (generation == _generation)
+            {
+                _loading = false;
+            }
         }
+    }
+
+    /// <summary>Appends the next page when the scroll position approaches the end of the list.</summary>
+    private async Task LoadMoreAsync()
+    {
+        if (_loading || _loadingMore || !HasSnapshot || !_hasMore || _pageFailed)
+        {
+            return;
+        }
+
+        _loadingMore = true;
+        var generation = _generation;
+        MoreText.Text = T.Get("Movies.LoadingMore");
+        RetryMoreButton.Visibility = Visibility.Collapsed;
+        MorePanel.Visibility = Visibility.Visible;
+        try
+        {
+            var snapshot = await _services.VodLibrary
+                .LoadPageAsync(_kind, _category, _search, _sort, _offset, PageSize)
+                .ConfigureAwait(true);
+            if (generation != _generation)
+            {
+                return;
+            }
+
+            var hidden = HiddenCategoryNames(_kind);
+            var added = new List<VodCard>();
+            foreach (var title in snapshot.Titles)
+            {
+                if (hidden.Contains(title.CategoryName) || _titles.ContainsKey(title.Key))
+                {
+                    continue;
+                }
+
+                snapshot.Progress.TryGetValue(title.Key.Value, out var progress);
+                _titles[title.Key] = title;
+                var card = new VodCard(title, snapshot.Favorites.Contains(title.Key.Value), progress);
+                _cards.Add(card);
+                added.Add(card);
+            }
+
+            _offset += snapshot.Titles.Count;
+            _hasMore = snapshot.Titles.Count >= PageSize;
+            AppendPosterRows(added);
+        }
+        catch (Exception ex)
+        {
+            if (generation != _generation)
+            {
+                return;
+            }
+
+            _pageFailed = true;
+            MoreText.Text = T.Get("Movies.LoadFailed");
+            RetryMoreButton.Visibility = Visibility.Visible;
+            AppLogger.Log("Failed to load more VOD titles.", ex);
+        }
+        finally
+        {
+            if (generation == _generation)
+            {
+                _loadingMore = false;
+                if (!_pageFailed)
+                {
+                    MorePanel.Visibility = Visibility.Collapsed;
+                }
+            }
+        }
+    }
+
+    private void OnLibraryScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.OriginalSource is not ScrollViewer viewer || sender is not ListBox list ||
+            !ReferenceEquals(list, _grid ? PosterItems : ListItems))
+        {
+            return;
+        }
+
+        var threshold = _grid ? GridRowHeight * 3 : ListRowHeight * 10;
+        if (viewer.VerticalOffset + viewer.ViewportHeight >= viewer.ScrollableHeight - threshold)
+        {
+            _ = LoadMoreAsync();
+        }
+    }
+
+    private async void OnRetryMoreClick(object sender, RoutedEventArgs e)
+    {
+        _pageFailed = false;
+        RetryMoreButton.Visibility = Visibility.Collapsed;
+        await LoadMoreAsync();
     }
 
     private void OnPosterSizeChanged(object sender, SizeChangedEventArgs e)
@@ -206,10 +340,48 @@ public sealed partial class MoviesView : UserControl
         for (var offset = 0; offset < _cards.Count; offset += _posterColumns)
         {
             var count = Math.Min(_posterColumns, _cards.Count - offset);
-            _posterRows.Add(_cards.GetRange(offset, count).ToArray());
+            _posterRows.Add(_cards.Skip(offset).Take(count).ToArray());
+        }
+    }
+
+    /// <summary>Extends the row collection in place so the scroll offset survives a page append.</summary>
+    private void AppendPosterRows(IReadOnlyList<VodCard> added)
+    {
+        if (added.Count == 0)
+        {
+            return;
         }
 
-        PosterItems.ItemsSource = _posterRows.Count == 0 ? null : _posterRows.ToArray();
+        var index = 0;
+        if (_posterRows.Count > 0)
+        {
+            var lastIndex = _posterRows.Count - 1;
+            var last = _posterRows[lastIndex];
+            if (last.Length < _posterColumns)
+            {
+                var take = Math.Min(_posterColumns - last.Length, added.Count);
+                var merged = new VodCard[last.Length + take];
+                Array.Copy(last, merged, last.Length);
+                for (var i = 0; i < take; i++)
+                {
+                    merged[last.Length + i] = added[index++];
+                }
+
+                _posterRows[lastIndex] = merged;
+            }
+        }
+
+        while (index < added.Count)
+        {
+            var count = Math.Min(_posterColumns, added.Count - index);
+            var row = new VodCard[count];
+            for (var i = 0; i < count; i++)
+            {
+                row[i] = added[index++];
+            }
+
+            _posterRows.Add(row);
+        }
     }
 
     private void RestoreLastItem()
@@ -240,7 +412,16 @@ public sealed partial class MoviesView : UserControl
                 return;
             }
 
-            var rowIndex = _posterRows.FindIndex(row => row.Any(item => ReferenceEquals(item, card)));
+            var rowIndex = -1;
+            for (var i = 0; i < _posterRows.Count; i++)
+            {
+                if (_posterRows[i].Any(item => ReferenceEquals(item, card)))
+                {
+                    rowIndex = i;
+                    break;
+                }
+            }
+
             if (rowIndex >= 0)
             {
                 PosterItems.ScrollIntoView(_posterRows[rowIndex]);

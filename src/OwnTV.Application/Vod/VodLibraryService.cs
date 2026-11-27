@@ -63,23 +63,48 @@ public sealed class VodLibraryService(
         _loaded = true;
     }
 
+    /// <summary>Page size used by the library grid when it loads the first batch.</summary>
+    public const int DefaultPageSize = 120;
+
     /// <summary>
     /// SQLite providers complete synchronously, so the whole snapshot is built on a worker thread.
     /// Callers resume on their own context with an already-materialized result.
     /// </summary>
-    public async Task<VodLibrarySnapshot> LoadAsync(
+    public Task<VodLibrarySnapshot> LoadAsync(
         VodKind kind,
         string category,
         string search,
         VodSort sort,
         CancellationToken ct = default) =>
-        await Task.Run(() => LoadCoreAsync(kind, category, search, sort, ct), ct).ConfigureAwait(false);
+        LoadPageAsync(kind, category, search, sort, 0, DefaultPageSize, ct);
+
+    /// <summary>
+    /// Loads one page of titles. Later pages keep the per-profile state but skip category loading.
+    /// The total is always the full filtered count so callers can tell when to stop paging.
+    /// </summary>
+    public async Task<VodLibrarySnapshot> LoadPageAsync(
+        VodKind kind,
+        string category,
+        string search,
+        VodSort sort,
+        int offset,
+        int limit,
+        CancellationToken ct = default)
+    {
+        var start = Math.Max(0, offset);
+        var size = Math.Clamp(limit, 1, 1000);
+        return await Task.Run(
+            () => LoadCoreAsync(kind, category, search, sort, start, size, ct),
+            ct).ConfigureAwait(false);
+    }
 
     private async Task<VodLibrarySnapshot> LoadCoreAsync(
         VodKind kind,
         string category,
         string search,
         VodSort sort,
+        int offset,
+        int limit,
         CancellationToken ct)
     {
         await EnsureLoadedAsync(ct).ConfigureAwait(false);
@@ -90,11 +115,13 @@ public sealed class VodLibraryService(
             search,
             sort,
             _profileId,
-            0,
-            240,
+            offset,
+            limit,
             _unlocked);
         var titles = await _query.ListAsync(filter, ct).ConfigureAwait(false);
-        var categories = await _query.ListCategoriesAsync(kind, ct).ConfigureAwait(false);
+        var categories = offset == 0
+            ? await _query.ListCategoriesAsync(kind, ct).ConfigureAwait(false)
+            : Array.Empty<VodCategoryInfo>();
         var favorites = await _store.ListFavoritesAsync(_profileId, kind, ct).ConfigureAwait(false);
         var progress = await _store.ListProgressAsync(_profileId, ct).ConfigureAwait(false);
         var hidden = await _store.ListHiddenAsync(_profileId, ct).ConfigureAwait(false);

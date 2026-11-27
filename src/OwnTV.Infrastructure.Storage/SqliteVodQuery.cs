@@ -31,7 +31,7 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
             command.CommandText += "\n  AND " + exclusion;
         }
 
-        command.CommandText += """
+        command.CommandText += "\n" + """
             GROUP BY t.category_name, t.provider_name, l.locked
             ORDER BY t.provider_name COLLATE NOCASE, t.category_name COLLATE NOCASE;
             """;

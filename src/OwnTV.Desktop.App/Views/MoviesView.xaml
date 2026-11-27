@@ -214,6 +214,7 @@
 
         <Grid Grid.Row="3" Margin="18,8,18,14">
             <ListBox x:Name="PosterItems" ItemTemplate="{StaticResource PosterRowTemplate}"
+                     ScrollViewer.ScrollChanged="OnLibraryScrollChanged"
                      ItemContainerStyle="{StaticResource VodRowContainer}"
                      Background="Transparent" BorderThickness="0" Focusable="False"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -228,6 +229,7 @@
                 </ListBox.ItemsPanel>
             </ListBox>
             <ListBox x:Name="ListItems" ItemTemplate="{StaticResource ListTemplate}" Visibility="Collapsed"
+                     ScrollViewer.ScrollChanged="OnLibraryScrollChanged"
                      ItemContainerStyle="{StaticResource VodRowContainer}"
                      Background="Transparent" BorderThickness="0" Focusable="False"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -243,6 +245,18 @@
             </ListBox>
             <TextBlock x:Name="EmptyText" Visibility="Collapsed" HorizontalAlignment="Center"
                        VerticalAlignment="Center" FontSize="14" Foreground="{DynamicResource MutedTextBrush}" />
+
+            <Border x:Name="MorePanel" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                    Margin="0,0,0,6" Padding="10,4" CornerRadius="6" Panel.ZIndex="5"
+                    Background="#E6121A1E" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="MoreText" FontSize="10" VerticalAlignment="Center"
+                               Foreground="{DynamicResource MutedTextBrush}" />
+                    <Button x:Name="RetryMoreButton" Style="{StaticResource VodToolButton}" Height="22"
+                            Margin="8,0,0,0" Padding="8,0" Visibility="Collapsed" Click="OnRetryMoreClick"
+                            Content="{Binding [Movies.RetryMore], Source={x:Static loc:TranslationSource.Instance}}" />
+                </StackPanel>
+            </Border>
 
             <Border x:Name="CategoryPanel" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top"
                     Width="310" MaxHeight="520" Margin="8,0,0,0" Padding="8" CornerRadius="9"
