@@ -302,6 +302,7 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Settings.EpgSources.UseLogos" xml:space="preserve"><value>Usar logótipos</value></data>
   <data name="Settings.EpgSources.AutoRefresh" xml:space="preserve"><value>Atualização automática</value></data>
   <data name="Settings.EpgSources.AutoRefreshHint" xml:space="preserve"><value>Escolhe com que frequência o guia é atualizado.</value></data>
+  <data name="Settings.EpgSources.AutoRefreshDisabledNoChannels" xml:space="preserve"><value>Atualização automática desabilitada por ausência de canais do filtro.</value></data>
   <data name="Settings.EpgSources.RefreshValue" xml:space="preserve"><value>A cada {0} horas</value></data>
   <data name="Settings.EpgSources.RefreshOff" xml:space="preserve"><value>Desativada</value></data>
   <data name="Settings.EpgSources.ManualDays" xml:space="preserve"><value>Dias manuais</value></data>
@@ -311,6 +312,7 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Settings.EpgSources.Status.Syncing" xml:space="preserve"><value>A sincronizar</value></data>
   <data name="Settings.EpgSources.Status.Error" xml:space="preserve"><value>Erro</value></data>
   <data name="Settings.EpgSources.Status.NotSynced" xml:space="preserve"><value>Não sincronizado</value></data>
+  <data name="Settings.EpgSources.Status.DisabledNoChannels" xml:space="preserve"><value>Sem canais do filtro</value></data>
   <data name="Settings.EpgSources.LogosSaved" xml:space="preserve"><value>Logótipos do EPG: {0}</value></data>
   <data name="Settings.EpgSources.RefreshSaved" xml:space="preserve"><value>Atualização automática: {0}</value></data>
   <data name="Settings.EpgSources.AddressesNote" xml:space="preserve"><value>Os endereços não são apresentados porque podem conter credenciais da conta.</value></data>
@@ -321,6 +323,7 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Settings.Sources.Epg.Connecting" xml:space="preserve"><value>A ligar ao servidor Stalker</value></data>
   <data name="Settings.Sources.Epg.Synced" xml:space="preserve"><value>Sincronizado</value></data>
   <data name="Settings.Sources.Epg.NotSynced" xml:space="preserve"><value>Não sincronizado</value></data>
+  <data name="Settings.Sources.Epg.DisabledNoChannels" xml:space="preserve"><value>Sem canais do filtro no EPG</value></data>
   <data name="Settings.Sources.Epg.Failed" xml:space="preserve"><value>Falha na sincronização</value></data>
   <data name="Settings.Sources.Epg.LastSync" xml:space="preserve"><value>Última sync: {0:dd/MM/yyyy HH:mm}</value></data>
   <data name="Settings.Sources.Epg.Never" xml:space="preserve"><value>Nunca sincronizado</value></data>

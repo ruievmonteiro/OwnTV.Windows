@@ -302,6 +302,7 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.EpgSources.UseLogos" xml:space="preserve"><value>Use channel logos</value></data>
   <data name="Settings.EpgSources.AutoRefresh" xml:space="preserve"><value>Auto refresh</value></data>
   <data name="Settings.EpgSources.AutoRefreshHint" xml:space="preserve"><value>Choose how often the guide is refreshed.</value></data>
+  <data name="Settings.EpgSources.AutoRefreshDisabledNoChannels" xml:space="preserve"><value>Automatic update disabled: no channels matched the filter.</value></data>
   <data name="Settings.EpgSources.RefreshValue" xml:space="preserve"><value>Every {0} hours</value></data>
   <data name="Settings.EpgSources.RefreshOff" xml:space="preserve"><value>Off</value></data>
   <data name="Settings.EpgSources.ManualDays" xml:space="preserve"><value>Manual days</value></data>
@@ -311,6 +312,7 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.EpgSources.Status.Syncing" xml:space="preserve"><value>Syncing</value></data>
   <data name="Settings.EpgSources.Status.Error" xml:space="preserve"><value>Error</value></data>
   <data name="Settings.EpgSources.Status.NotSynced" xml:space="preserve"><value>Not synced</value></data>
+  <data name="Settings.EpgSources.Status.DisabledNoChannels" xml:space="preserve"><value>No filtered channels</value></data>
   <data name="Settings.EpgSources.LogosSaved" xml:space="preserve"><value>EPG logos: {0}</value></data>
   <data name="Settings.EpgSources.RefreshSaved" xml:space="preserve"><value>Auto refresh: {0}</value></data>
   <data name="Settings.EpgSources.AddressesNote" xml:space="preserve"><value>Addresses are hidden because they can contain account credentials.</value></data>
@@ -321,6 +323,7 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Sources.Epg.Connecting" xml:space="preserve"><value>Connecting to Stalker server</value></data>
   <data name="Settings.Sources.Epg.Synced" xml:space="preserve"><value>Synced</value></data>
   <data name="Settings.Sources.Epg.NotSynced" xml:space="preserve"><value>Not synced</value></data>
+  <data name="Settings.Sources.Epg.DisabledNoChannels" xml:space="preserve"><value>No EPG channels matched the filter</value></data>
   <data name="Settings.Sources.Epg.Failed" xml:space="preserve"><value>Sync failed</value></data>
   <data name="Settings.Sources.Epg.LastSync" xml:space="preserve"><value>Last sync: {0:dd/MM/yyyy HH:mm}</value></data>
   <data name="Settings.Sources.Epg.Never" xml:space="preserve"><value>Never synced</value></data>

@@ -7,7 +7,8 @@ public enum EpgSyncStatus
     NotSynced = 0,
     Connecting = 1,
     Synced = 2,
-    Failed = 3
+    Failed = 3,
+    DisabledNoChannels = 4
 }
 
 public sealed record Source(

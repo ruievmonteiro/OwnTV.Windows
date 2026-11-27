@@ -2504,6 +2504,7 @@ public partial class SettingsView : UserControl
             EpgSyncStatus.Connecting => T.Get("Settings.Sources.Epg.Connecting"),
             EpgSyncStatus.Synced => T.Get("Settings.Sources.Epg.Synced"),
             EpgSyncStatus.Failed => T.Get("Settings.Sources.Epg.Failed"),
+            EpgSyncStatus.DisabledNoChannels => T.Get("Settings.Sources.Epg.DisabledNoChannels"),
             _ => T.Get("Settings.Sources.Epg.NotSynced")
         };
         var last = source.EpgLastSyncUtc is { } timestamp
@@ -2614,6 +2615,7 @@ public partial class SettingsView : UserControl
     {
         EpgSyncStatus.Connecting => T.Get("Settings.EpgSources.Status.Syncing"),
         EpgSyncStatus.Failed => T.Get("Settings.EpgSources.Status.Error"),
+        EpgSyncStatus.DisabledNoChannels => T.Get("Settings.EpgSources.Status.DisabledNoChannels"),
         EpgSyncStatus.Synced => T.Get("Settings.Playlists.Ok"),
         _ => T.Get("Settings.EpgSources.Status.NotSynced"),
     };
@@ -2693,7 +2695,9 @@ public partial class SettingsView : UserControl
 
         SheetEyebrow.Text = row.Name;
         SheetTitle.Text = T.Get("Settings.EpgSources.AutoRefresh");
-        SheetText.Text = T.Get("Settings.EpgSources.AutoRefreshHint");
+        SheetText.Text = row.Status == EpgSyncStatus.DisabledNoChannels
+            ? T.Get("Settings.EpgSources.AutoRefreshDisabledNoChannels")
+            : T.Get("Settings.EpgSources.AutoRefreshHint");
         SheetChoices.Children.Clear();
 
         AddEpgRefreshChoice(row, T.Get("Settings.EpgSources.RefreshOff"), 0);
@@ -2741,6 +2745,11 @@ public partial class SettingsView : UserControl
         {
             await _services.Sources.SaveEpgConfigAsync(
                 choice.Row.Id, enabled, hours, source.EpgUseLogos, CancellationToken.None);
+            if (enabled && source.EpgStatus == EpgSyncStatus.DisabledNoChannels)
+            {
+                await _services.Sources.SetEpgStatusAsync(
+                    choice.Row.Id, EpgSyncStatus.NotSynced, CancellationToken.None);
+            }
             await LoadEpgSourcesAsync();
             SetStatus(T.Get("Settings.EpgSources.RefreshSaved", EpgRefreshLabel(hours, enabled)));
         }
@@ -3696,7 +3705,17 @@ public partial class SettingsView : UserControl
                 2 => "high",
                 _ => "low",
             };
-            _ = SaveGeneralValuesAsync(("latency_profile", value));
+            var selectedCustom = int.TryParse(custom.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var entered) &&
+                                 entered > 0
+                ? LiveBufferPolicy.ClampCustom(entered)
+                : LiveBufferPolicy.DefaultCustomSecs;
+            custom.Text = selectedCustom.ToString(CultureInfo.InvariantCulture);
+            _ = SaveGeneralValuesAsync(
+                ("latency_profile", value),
+                ("live_latency", liveModes[Math.Clamp(live.SelectedIndex, 0, liveModes.Length - 1)]),
+                ("live_custom_secs", selectedCustom.ToString(CultureInfo.InvariantCulture)),
+                ("live_preroll_secs", prerollValues[Math.Clamp(preroll.SelectedIndex, 0, prerollValues.Length - 1)]
+                    .ToString(CultureInfo.InvariantCulture)));
         });
     }
 

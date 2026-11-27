@@ -535,6 +535,21 @@ public sealed class AppServices : IAsyncDisposable
                 .ConfigureAwait(false);
             return new EpgRefreshResult(keys.Count, written, sourceId);
         }
+        catch (StalkerEpgMappingException ex)
+        {
+            // The portal answered, but none of its channel ids belongs to the REGEX-filtered
+            // catalog. Keep the last counts and stop retrying until the user re-enables it.
+            AppLogger.Log(
+                $"EPG de '{source.Name}': sincronização automática desabilitada por ausência de canais do filtro.",
+                ex);
+            await Sources.SaveEpgConfigAsync(
+                sourceId, false, source.EpgRefreshHours, source.EpgUseLogos, CancellationToken.None)
+                .ConfigureAwait(false);
+            await Sources.SetEpgStatusAsync(
+                sourceId, EpgSyncStatus.DisabledNoChannels, CancellationToken.None)
+                .ConfigureAwait(false);
+            throw;
+        }
         catch (Exception ex)
         {
             AppLogger.Log($"Falha no refresh EPG de '{source.Name}'", ex);

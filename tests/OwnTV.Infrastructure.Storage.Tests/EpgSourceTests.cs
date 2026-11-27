@@ -63,6 +63,12 @@ public sealed class EpgSourceTests
         Assert.Equal(EpgSyncStatus.Failed, firstLoaded.EpgStatus);
         Assert.Equal(syncedAt.ToUnixTimeMilliseconds(), firstLoaded.EpgLastSyncUtc!.Value.ToUnixTimeMilliseconds());
 
+        await sources.SetEpgStatusAsync(
+            first, EpgSyncStatus.DisabledNoChannels, CancellationToken.None);
+        Assert.Equal(
+            EpgSyncStatus.DisabledNoChannels,
+            (await sources.GetAsync(first, CancellationToken.None))!.EpgStatus);
+
         var firstKeys = await channels.ListEpgKeysAsync(first, CancellationToken.None);
         Assert.Contains("news", firstKeys);
         Assert.DoesNotContain("adult", firstKeys);
