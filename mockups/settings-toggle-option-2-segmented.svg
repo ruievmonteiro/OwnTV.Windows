@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <!--
+    OwnTV - Definicoes: alternativa 2 para os interruptores (proposta visual).
+    1 unidade = 1 px. Autocontido: sem fontes, imagens ou filtros externos.
+    Referencia: App.xaml (SettingsChip = #0BFFFFFF + SubtleBorderBrush, raio 12)
+    e SettingsView.xaml.cs (OnOff / CreateValueView). Nenhum codigo alterado.
+  -->
+  <defs>
+    <linearGradient id="fundo-painel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#162024" />
+      <stop offset="1" stop-color="#10171B" />
+    </linearGradient>
+    <filter id="sombra-painel" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="18" stdDeviation="28" flood-color="#000000" flood-opacity="0.55" />
+    </filter>
+    <symbol id="ico-play" viewBox="0 0 24 24">
+      <path d="M8 5 L18 12 L8 19 Z" fill="none" stroke="#52DBC8" stroke-width="1.8"
+            stroke-linejoin="round" />
+    </symbol>
+    <symbol id="ico-refresh" viewBox="0 0 24 24">
+      <g fill="none" stroke="#52DBC8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 11 A8 8 0 1 0 17.7 17" /><path d="M20 5 V11 H14" />
+      </g>
+    </symbol>
+    <symbol id="ico-history" viewBox="0 0 24 24">
+      <g fill="none" stroke="#52DBC8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 12 A8 8 0 1 1 8 18.7" /><path d="M4 6 V12 H10" /><path d="M12 8 V12 L15 14" />
+      </g>
+    </symbol>
+  </defs>
+
+  <g id="fundo-palco">
+    <rect width="1920" height="1080" fill="#05080A" />
+    <rect width="120" height="1080" fill="#121A1C" />
+    <rect x="40" y="42" width="40" height="40" rx="12" fill="#2152DBC8" />
+    <path d="M52 58 L68 66 L52 74 Z" fill="#52DBC8" />
+  </g>
+
+  <g id="painel-definicoes">
+    <rect x="200" y="120" width="1080" height="720" rx="14" fill="url(#fundo-painel)"
+          stroke="#2AFFFFFF" stroke-width="1" filter="url(#sombra-painel)" />
+    <text x="248" y="172" fill="#52DBC8" font-family="'Plus Jakarta Sans','Segoe UI',sans-serif"
+          font-size="11" font-weight="700" letter-spacing="1">GERAL</text>
+    <text x="248" y="212" fill="#F1F5F3" font-family="'Plus Jakarta Sans','Segoe UI',sans-serif"
+          font-size="22" font-weight="600">Definições gerais</text>
+    <line x1="248" y1="240" x2="1232" y2="240" stroke="#14FFFFFF" stroke-width="1" />
+  </g>
+
+  <g id="linha-animacoes">
+    <rect x="248" y="292" width="40" height="40" rx="10" fill="#2152DBC8" />
+    <use href="#ico-refresh" x="257" y="301" width="22" height="22" />
+    <text x="308" y="310" fill="#F1F5F3" font-family="'Plus Jakarta Sans','Segoe UI',sans-serif"
+          font-size="14" font-weight="600">Animações</text>
+    <text x="308" y="332" fill="#6D7A75" font-family="'Plus Jakarta Sans','Segoe UI',sans-serif"
+          font-size="11">Transições da interface</text>
+    <g id="controle-ligado">
+      <rect x="1000" y="298" width="176" height="36" rx="8" fill="#0D1417"
+            stroke="#2AFFFFFF" stroke-width="1" />
+      <rect x="1004" y="302" width="84" height="28" rx="6" fill="#2152DBC8" />
+      <text x="1046" y="321" text-anchor="middle" fill="#52DBC8"
+            font-family="'Plus Jakarta Sans','Segoe UI',sans-serif"
+            font-size="11" font-weight="600">Ativado</text>
+      <text x="1132" y="321" text-anchor="middle" fill="#6D7A75"
+            font-family="'Plus Jakarta Sans','Segoe UI',sans-serif"
+            font-size="11">Desativado</text>
+    </g>
+    <line x1="248" y1="376" x2="1232" y2="376" stroke="#14FFFFFF" stroke-width="1" />
+  </g>
+
+  <g id="linha-reproducao-automatica">
+    <rect x="248" y="412" width="40" height="40" rx="10" fill="#2152DBC8" />
+    <use href="#ico-play" x="257" y="421" width="22" height="22" />
+    <text x="308" y="430" fill="#F1F5F3" font-family="'Plus Jakarta Sans','Segoe UI',sans-serif"
+          font-size="14" font-weight="600">Reprodução automática</text>
+    <text x="308" y="452" fill="#6D7A75" font-family="'Plus Jakarta Sans','Segoe UI',sans-serif"
+          font-size="11">Continuar após o fim</text>
+    <g id="controle-desligado">
+      <rect x="1000" y="418" width="176" height="36" rx="8" fill="#0D1417"
+            stroke="#2AFFFFFF" stroke-width="1" />
+      <rect x="1088" y="422" width="84" height="28" rx="6" fill="#1C262A" />
+      <text x="1046" y="441" text-anchor="middle" fill="#6D7A75"
+            font-family="'Plus Jakarta Sans','Segoe UI',sans-serif"
+            font-size="11">Ativado</text>
+      <text x="1130" y="441" text-anchor="middle" fill="#C9D3CF"
+            font-family="'Plus Jakarta Sans','Segoe UI',sans-serif"
+            font-size="11" font-weight="600">Desativado</text>
+    </g>
+    <line x1="248" y1="496" x2="1232" y2="496" stroke="#14FFFFFF" stroke-width="1" />
+  </g>
+
+  <g id="linha-historico">
+    <rect x="248" y="532" width="40" height="40" rx="10" fill="#2152DBC8" />
+    <use href="#ico-history" x="257" y="541" width="22" height="22" />
+    <text x="308" y="550" fill="#F1F5F3" font-family="'Plus Jakarta Sans','Segoe UI',sans-serif"
+          font-size="14" font-weight="600">Histórico de visualização</text>
+    <text x="308" y="572" fill="#6D7A75" font-family="'Plus Jakarta Sans','Segoe UI',sans-serif"
+          font-size="11">Guardar o que viste</text>
+    <g id="controle-foco">
+      <rect x="996" y="536" width="184" height="44" rx="10" fill="none"
+            stroke="#52DBC8" stroke-opacity="0.35" stroke-width="1" />
+      <rect x="1000" y="540" width="176" height="36" rx="8" fill="#0D1417"
+            stroke="#2AFFFFFF" stroke-width="1" />
+      <rect x="1004" y="544" width="84" height="28" rx="6" fill="#2152DBC8" />
+      <text x="1046" y="563" text-anchor="middle" fill="#52DBC8"
+            font-family="'Plus Jakarta Sans','Segoe UI',sans-serif"
+            font-size="11" font-weight="600">Ativado</text>
+      <text x="1132" y="563" text-anchor="middle" fill="#6D7A75"
+            font-family="'Plus Jakarta Sans','Segoe UI',sans-serif"
+            font-size="11">Desativado</text>
+    </g>
+  </g>
+
+  <g id="anotacoes" font-family="'Plus Jakarta Sans','Segoe UI',sans-serif">
+    <text x="1360" y="166" fill="#52DBC8" font-size="22" font-weight="600">2 · Segmentado</text>
+    <text x="1360" y="202" fill="#C9D3CF" font-size="13">Mantém as palavras, mas dentro de um controlo da app.</text>
+    <text x="1360" y="252" fill="#6D7A75" font-size="12">Segmento ativo</text>
+    <rect x="1360" y="266" width="72" height="28" rx="6" fill="#2152DBC8" />
+    <text x="1370" y="285" fill="#52DBC8" font-size="11" font-weight="600">Ativado</text>
+    <text x="1450" y="285" fill="#6D7A75" font-size="11">#2152DBC8</text>
+    <text x="1360" y="326" fill="#6D7A75" font-size="12">Segmento inativo</text>
+    <rect x="1360" y="340" width="72" height="28" rx="6" fill="#1C262A" />
+    <text x="1450" y="359" fill="#6D7A75" font-size="11">#1C262A · texto #6D7A75</text>
+    <text x="1360" y="396" fill="#6D7A75" font-size="12">Contentor</text>
+    <rect x="1360" y="410" width="176" height="36" rx="8" fill="#0D1417" stroke="#2AFFFFFF" stroke-width="1" />
+    <text x="1360" y="474" fill="#C9D3CF" font-size="12">176 × 36 · raio 8 · segmentos 84 × 28</text>
+    <text x="1360" y="498" fill="#C9D3CF" font-size="12">Foco: contorno #52DBC8 a 35% · +4 px</text>
+  </g>
+</svg>

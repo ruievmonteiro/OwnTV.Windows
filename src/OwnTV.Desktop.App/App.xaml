@@ -32,6 +32,11 @@
         <DropShadowEffect x:Key="ToolTipShadow" Color="#000000" Opacity="0.45" BlurRadius="12"
                           ShadowDepth="4" Direction="90" />
 
+        <!-- Settings switch tokens, mirrored from mockups/settings-toggle-option-1a-solid.svg. -->
+        <SolidColorBrush x:Key="SettingsSwitchThumbBrush" Color="#0B1416" />
+        <SolidColorBrush x:Key="SettingsSwitchFocusFillBrush" Color="#1A52DBC8" />
+        <SolidColorBrush x:Key="SettingsSwitchFocusBorderBrush" Color="#5952DBC8" />
+
         <Style TargetType="{x:Type Window}">
             <Setter Property="Background" Value="{DynamicResource AppBackgroundBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
@@ -582,10 +587,62 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
 
+        <!--
+            Settings switches: 52x28 track, 22px thumb, 6px focus ring.
+            The Content string (Ativado/Desativado) is kept for automation and state logic,
+            but the visual is the solid switch from the approved 1A mockup, without a check glyph.
+        -->
         <Style x:Key="SettingsToggle" TargetType="{x:Type CheckBox}">
-            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Width" Value="64" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type CheckBox}">
+                        <Grid x:Name="SwitchRoot" Width="64" Height="40" Background="Transparent">
+                            <Border x:Name="FocusRing" Width="64" Height="40" CornerRadius="20"
+                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Background="{DynamicResource SettingsSwitchFocusFillBrush}"
+                                    BorderBrush="{DynamicResource SettingsSwitchFocusBorderBrush}"
+                                    BorderThickness="1" Visibility="Collapsed" />
+                            <Grid Width="52" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Border x:Name="Track" Background="{DynamicResource SurfaceHoverBrush}"
+                                        BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
+                                        CornerRadius="14" SnapsToDevicePixels="True" />
+                                <Ellipse x:Name="Thumb" Width="22" Height="22" Margin="3,0,0,0"
+                                         HorizontalAlignment="Left" VerticalAlignment="Center"
+                                         Fill="{DynamicResource SoftTextBrush}" />
+                                <Ellipse x:Name="ThumbRing" Width="22" Height="22" Margin="3,0,0,0"
+                                         HorizontalAlignment="Left" VerticalAlignment="Center"
+                                         Fill="Transparent" Stroke="{DynamicResource AccentHoverBrush}"
+                                         StrokeThickness="1" Opacity="0.35" Visibility="Collapsed" />
+                            </Grid>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource SettingsSwitchThumbBrush}" />
+                                <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="Thumb" Property="Margin" Value="0,0,3,0" />
+                                <Setter TargetName="ThumbRing" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="ThumbRing" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="ThumbRing" Property="Margin" Value="0,0,3,0" />
+                            </Trigger>
+                            <Trigger Property="IsFocused" Value="True">
+                                <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="SwitchRoot" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="SettingsChip" TargetType="{x:Type Border}">
