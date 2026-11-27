@@ -77,7 +77,7 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
         var filter = new VodFilter(kind, category ?? string.Empty, search ?? string.Empty);
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         var excluded = await VodCategoryVisibility.ExcludedNamesAsync(connection, ct).ConfigureAwait(false);
-        var (sql, bindings) = BuildListSql(filter, includePaging: false, excluded);
+        var (sql, bindings) = BuildListSql(filter, includePaging: false, excluded, includeOrder: false);
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT COUNT(*) FROM (" + sql + ");";
         AddParameters(command, bindings);
@@ -201,7 +201,8 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
     private static (string Sql, List<(string Name, object Value)> Bindings) BuildListSql(
         VodFilter filter,
         bool includePaging,
-        IReadOnlySet<string> excluded)
+        IReadOnlySet<string> excluded,
+        bool includeOrder = true)
     {
         var sql = new StringBuilder(SelectColumns);
         var bindings = new List<(string, object)>();
@@ -270,7 +271,10 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
             VodSort.Added => "t.added_at_ms DESC, t.name_search",
             _ => "t.sort_key, t.source_id, t.native_id"
         };
-        sql.Append(" ORDER BY ").Append(order);
+        if (includeOrder)
+        {
+            sql.Append(" ORDER BY ").Append(order);
+        }
 
         if (includePaging)
         {

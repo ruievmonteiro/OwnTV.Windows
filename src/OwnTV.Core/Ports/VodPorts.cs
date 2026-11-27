@@ -143,6 +143,11 @@ public interface IVodLibraryStore
 
     Task<VodMetadata?> GetMetadataAsync(string itemKey, CancellationToken ct = default);
 
+    /// <summary>Bulk read used by the library grid to avoid one query per card.</summary>
+    Task<IReadOnlyDictionary<string, VodMetadata>> ListMetadataAsync(
+        IReadOnlyCollection<string> itemKeys,
+        CancellationToken ct = default);
+
     Task SaveMetadataAsync(VodMetadata metadata, CancellationToken ct = default);
 
     Task<IReadOnlySet<string>> ListLockedCategoriesAsync(CancellationToken ct = default);

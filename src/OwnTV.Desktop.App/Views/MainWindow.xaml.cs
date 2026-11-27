@@ -322,12 +322,12 @@ public partial class MainWindow : Window
             _ = _guideView.RefreshAsync();
         }
 
-        if (view == ShellView.Movies)
+        if (view == ShellView.Movies && !_moviesView.HasSnapshot)
         {
             _ = _moviesView.RefreshAsync();
         }
 
-        if (view == ShellView.Series)
+        if (view == ShellView.Series && !_seriesView.HasSnapshot)
         {
             _ = _seriesView.RefreshAsync();
         }

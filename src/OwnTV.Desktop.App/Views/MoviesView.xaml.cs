@@ -30,11 +30,15 @@ public sealed partial class MoviesView : UserControl
 {
     private sealed record CategoryItem(string Key, string Name, int Count, bool Locked);
 
+    private const double PosterColumnWidth = 162;
+
     private readonly AppServices _services;
     private readonly VodKind _kind;
     private readonly DispatcherTimer _searchTimer;
     private readonly List<VodCard> _cards = [];
+    private readonly List<VodCard[]> _posterRows = [];
     private readonly Dictionary<VodKey, VodTitle> _titles = new();
+    private int _posterColumns = 1;
     private MovieDetailView? _detail;
     private DownloadsView? _downloads;
     private string _category = VodCategoryKeys.All;
@@ -53,11 +57,15 @@ public sealed partial class MoviesView : UserControl
 
     public bool HasDownloads => _downloads is not null;
 
+    /// <summary>True after a snapshot was applied; the shell uses it to avoid duplicate loads.</summary>
+    public bool HasSnapshot { get; private set; }
+
     public MoviesView(AppServices services, VodKind kind)
     {
         _services = services;
         _kind = kind;
         InitializeComponent();
+        PosterItems.SizeChanged += OnPosterSizeChanged;
         SetView(services.GeneralSettings.Get("vod_view") != "list");
         _hiddenMovieCategories = services.GeneralSettings.Get("customize_hidden_movie");
         _hiddenSeriesCategories = services.GeneralSettings.Get("customize_hidden_series");
@@ -97,6 +105,7 @@ public sealed partial class MoviesView : UserControl
         }
 
         _loading = true;
+        HasSnapshot = false;
         try
         {
             var snapshot = await _services.VodLibrary.LoadAsync(_kind, _category, _search, _sort).ConfigureAwait(true);
@@ -117,8 +126,8 @@ public sealed partial class MoviesView : UserControl
                 _cards.Add(new VodCard(title, snapshot.Favorites.Contains(title.Key.Value), progress));
             }
 
-            PosterItems.ItemsSource = _cards.ToArray();
-            ListItems.ItemsSource = _cards.ToArray();
+            ListItems.ItemsSource = _cards;
+            UpdatePosterRows();
             EmptyText.Visibility = _cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             EmptyText.Text = T.Get(string.IsNullOrWhiteSpace(_search) ? "Movies.Empty" : "Movies.NoResults");
 
@@ -129,7 +138,7 @@ public sealed partial class MoviesView : UserControl
                 new(VodCategoryKeys.History, T.Get("Movies.History"), 0, false)
             };
 
-            var locked = await _services.VodLibrary.ListLockedCategoriesAsync().ConfigureAwait(true);
+            var locked = snapshot.LockedCategories;
             foreach (var category in snapshot.Categories
                 .Where(category => !IsHidden(category.Name))
                 .OrderBy(c => c.ProviderName).ThenBy(c => c.Name))
@@ -160,6 +169,7 @@ public sealed partial class MoviesView : UserControl
                 "{0} · {1}",
                 T.Get(_kind == VodKind.Movie ? "Movies.Title" : "Series.Title"),
                 label);
+            HasSnapshot = true;
         }
         catch (Exception ex)
         {
@@ -174,6 +184,32 @@ public sealed partial class MoviesView : UserControl
         {
             _loading = false;
         }
+    }
+
+    private void OnPosterSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.WidthChanged && _cards.Count > 0)
+        {
+            UpdatePosterRows();
+        }
+    }
+
+    /// <summary>
+    /// Groups cards into rows so a standard VirtualizingStackPanel can recycle them. A plain
+    /// WrapPanel generates every card up front, which stalls the dispatcher on large libraries.
+    /// </summary>
+    private void UpdatePosterRows()
+    {
+        var usable = Math.Max(0, PosterItems.ActualWidth - 22);
+        _posterColumns = Math.Max(1, (int)Math.Floor((usable + 10) / PosterColumnWidth));
+        _posterRows.Clear();
+        for (var offset = 0; offset < _cards.Count; offset += _posterColumns)
+        {
+            var count = Math.Min(_posterColumns, _cards.Count - offset);
+            _posterRows.Add(_cards.GetRange(offset, count).ToArray());
+        }
+
+        PosterItems.ItemsSource = _posterRows.Count == 0 ? null : _posterRows.ToArray();
     }
 
     private void RestoreLastItem()
@@ -196,11 +232,20 @@ public sealed partial class MoviesView : UserControl
             return;
         }
 
-        var items = _grid ? PosterItems : ListItems;
-        Dispatcher.BeginInvoke(() =>
+        Dispatcher.BeginInvoke(new Action(() =>
         {
-            (items.ItemContainerGenerator.ContainerFromItem(card) as FrameworkElement)?.BringIntoView();
-        });
+            if (!_grid)
+            {
+                ListItems.ScrollIntoView(card);
+                return;
+            }
+
+            var rowIndex = _posterRows.FindIndex(row => row.Any(item => ReferenceEquals(item, card)));
+            if (rowIndex >= 0)
+            {
+                PosterItems.ScrollIntoView(_posterRows[rowIndex]);
+            }
+        }), DispatcherPriority.Background);
     }
 
     private async Task PersistLastItemAsync(string key)

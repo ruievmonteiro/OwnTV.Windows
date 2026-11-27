@@ -181,23 +181,41 @@ public sealed class SqliteVodLibraryStore(StorageDatabase database) : IVodLibrar
         command.Parameters.AddWithValue("$key", itemKey);
 
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+        return await reader.ReadAsync(ct).ConfigureAwait(false) ? ReadMetadata(reader) : null;
+    }
+
+    public async Task<IReadOnlyDictionary<string, VodMetadata>> ListMetadataAsync(
+        IReadOnlyCollection<string> itemKeys,
+        CancellationToken ct = default)
+    {
+        var result = new Dictionary<string, VodMetadata>(StringComparer.Ordinal);
+        var keys = itemKeys.Distinct(StringComparer.Ordinal).ToArray();
+        foreach (var chunk in keys.Chunk(400))
         {
-            return null;
+            await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+            await using var command = connection.CreateCommand();
+            var parameters = chunk
+                .Select((_, index) => "$key" + index.ToString(CultureInfo.InvariantCulture))
+                .ToArray();
+            command.CommandText = $"""
+                SELECT item_key, tmdb_id, title_art_url, backdrop_url, overview, genres_json, cast_json,
+                       trailer_key, rating, year, fetched_at_ms
+                FROM vod_metadata WHERE item_key IN ({string.Join(", ", parameters)});
+                """;
+            for (var index = 0; index < chunk.Length; index++)
+            {
+                command.Parameters.AddWithValue(parameters[index], chunk[index]);
+            }
+
+            await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                var metadata = ReadMetadata(reader);
+                result[metadata.ItemKey] = metadata;
+            }
         }
 
-        return new VodMetadata(
-            reader.GetString(0),
-            NullableString(reader, 1),
-            NullableString(reader, 2),
-            NullableString(reader, 3),
-            NullableString(reader, 4),
-            NullableString(reader, 5),
-            NullableString(reader, 6),
-            NullableString(reader, 7),
-            reader.IsDBNull(8) ? null : reader.GetDouble(8),
-            reader.IsDBNull(9) ? null : reader.GetInt32(9),
-            reader.GetInt64(10));
+        return result;
     }
 
     public async Task SaveMetadataAsync(VodMetadata metadata, CancellationToken ct = default)
@@ -300,6 +318,19 @@ public sealed class SqliteVodLibraryStore(StorageDatabase database) : IVodLibrar
 
         return result;
     }
+
+    private static VodMetadata ReadMetadata(System.Data.Common.DbDataReader reader) => new(
+        reader.GetString(0),
+        NullableString(reader, 1),
+        NullableString(reader, 2),
+        NullableString(reader, 3),
+        NullableString(reader, 4),
+        NullableString(reader, 5),
+        NullableString(reader, 6),
+        NullableString(reader, 7),
+        reader.IsDBNull(8) ? null : reader.GetDouble(8),
+        reader.IsDBNull(9) ? null : reader.GetInt32(9),
+        reader.GetInt64(10));
 
     private static string? NullableString(System.Data.Common.DbDataReader reader, int index) =>
         reader.IsDBNull(index) ? null : reader.GetString(index);

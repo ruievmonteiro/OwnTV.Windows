@@ -19,6 +19,7 @@ public static class AppPaths
     public static string DatabasePath => Path.Combine(DataRoot, "owntv.db");
     public static string AssetsRoot => Path.Combine(DataRoot, "assets");
     public static string LogosRoot => Path.Combine(DataRoot, "logos");
+    public static string ArtworkRoot => Path.Combine(DataRoot, "artwork");
     public static string UpdatesRoot => Path.Combine(DataRoot, "updates");
     public static string LogPath => Path.Combine(DataRoot, "erros.log");
 }

@@ -32,7 +32,8 @@
             <Border Width="106" Margin="5" Cursor="Hand" MouseLeftButtonUp="OnMoreClick">
                 <Grid>
                     <Rectangle Height="150" Fill="#173033" />
-                    <Image Height="150" Stretch="UniformToFill" local:VodArtwork.Url="{Binding PosterUrl}" />
+                    <Image Height="150" Stretch="UniformToFill" local:VodArtwork.Url="{Binding PosterUrl}"
+                           local:VodArtwork.DecodeWidth="212" />
                     <TextBlock Text="{Binding Name}" Margin="0,154,0,0" FontSize="9.5" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource SoftTextBrush}" />
                 </Grid>
@@ -50,7 +51,8 @@
                     </Grid.ColumnDefinitions>
                     <Grid ClipToBounds="True" Width="70" Height="46">
                         <Rectangle Fill="#173033" />
-                        <Image Stretch="UniformToFill" local:VodArtwork.Url="{Binding StillUrl}" />
+                        <Image Stretch="UniformToFill" local:VodArtwork.Url="{Binding StillUrl}"
+                               local:VodArtwork.DecodeWidth="140" />
                     </Grid>
                     <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />

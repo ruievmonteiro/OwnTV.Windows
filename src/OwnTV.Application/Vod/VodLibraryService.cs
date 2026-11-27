@@ -10,7 +10,8 @@ public sealed record VodLibrarySnapshot(
     IReadOnlyDictionary<string, VodProgress> Progress,
     int Total,
     bool HasPin,
-    IReadOnlySet<string> UnlockedCategories);
+    IReadOnlySet<string> UnlockedCategories,
+    IReadOnlySet<string> LockedCategories);
 
 /// <summary>
 /// Application-level library state: merges catalog rows with per-profile state,
@@ -62,12 +63,24 @@ public sealed class VodLibraryService(
         _loaded = true;
     }
 
+    /// <summary>
+    /// SQLite providers complete synchronously, so the whole snapshot is built on a worker thread.
+    /// Callers resume on their own context with an already-materialized result.
+    /// </summary>
     public async Task<VodLibrarySnapshot> LoadAsync(
         VodKind kind,
         string category,
         string search,
         VodSort sort,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        await Task.Run(() => LoadCoreAsync(kind, category, search, sort, ct), ct).ConfigureAwait(false);
+
+    private async Task<VodLibrarySnapshot> LoadCoreAsync(
+        VodKind kind,
+        string category,
+        string search,
+        VodSort sort,
+        CancellationToken ct)
     {
         await EnsureLoadedAsync(ct).ConfigureAwait(false);
 
@@ -85,18 +98,17 @@ public sealed class VodLibraryService(
         var favorites = await _store.ListFavoritesAsync(_profileId, kind, ct).ConfigureAwait(false);
         var progress = await _store.ListProgressAsync(_profileId, ct).ConfigureAwait(false);
         var hidden = await _store.ListHiddenAsync(_profileId, ct).ConfigureAwait(false);
+        var locked = await _store.ListLockedCategoriesAsync(ct).ConfigureAwait(false);
 
-        var merged = new List<VodTitle>(titles.Count);
-        foreach (var title in titles)
+        var visible = titles.Where(title => !hidden.Contains(title.Key.Value)).ToArray();
+        var metadata = UseMetadata && visible.Length > 0
+            ? await _store.ListMetadataAsync(visible.Select(title => title.Key.Value).ToArray(), ct).ConfigureAwait(false)
+            : EmptyMetadata;
+        var merged = new List<VodTitle>(visible.Length);
+        foreach (var title in visible)
         {
-            if (hidden.Contains(title.Key.Value))
-            {
-                continue;
-            }
-            var metadata = UseMetadata
-                ? await _store.GetMetadataAsync(title.Key.Value, ct).ConfigureAwait(false)
-                : null;
-            merged.Add(ApplyMetadata(title, metadata));
+            metadata.TryGetValue(title.Key.Value, out var item);
+            merged.Add(ApplyMetadata(title, item));
         }
 
         var total = await _query.CountAsync(
@@ -112,8 +124,12 @@ public sealed class VodLibraryService(
             progress,
             total,
             HasPin,
-            _unlocked);
+            _unlocked,
+            locked);
     }
+
+    private static readonly IReadOnlyDictionary<string, VodMetadata> EmptyMetadata =
+        new Dictionary<string, VodMetadata>(StringComparer.Ordinal);
 
     public async Task<VodTitle?> GetAsync(VodKey key, CancellationToken ct = default)
     {
