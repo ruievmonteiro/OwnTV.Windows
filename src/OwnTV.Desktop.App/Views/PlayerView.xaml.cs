@@ -748,12 +748,24 @@ public partial class PlayerView : UserControl
             Math.Clamp(_playerGeneral.GetInt("subtitle_position"), 0, 150),
             Math.Clamp(_playerGeneral.GetInt("subtitle_background"), 0, 100),
             _volume,
-            ValueOr(_playerGeneral.Get("latency_profile"), "low"));
+            ValueOr(_playerGeneral.Get("latency_profile"), "low"),
+            ValueOr(_playerGeneral.Get("live_latency"), LiveBufferPolicy.Balanced),
+            Math.Clamp(
+                ValueOrInt(_playerGeneral.Get("live_custom_secs"), LiveBufferPolicy.DefaultCustomSecs),
+                LiveBufferPolicy.CustomMinSecs,
+                LiveBufferPolicy.CustomMaxSecs),
+            Math.Clamp(
+                ValueOrInt(_playerGeneral.Get("live_preroll_secs"), 0),
+                0,
+                LiveBufferPolicy.MaxPrerollSecs));
         SelectAspect(aspect);
     }
 
     private static string ValueOr(string value, string fallback) =>
         string.IsNullOrWhiteSpace(value) ? fallback : value;
+
+    private static int ValueOrInt(string value, int fallback) =>
+        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) ? parsed : fallback;
 
     private void OnGeneralSettingsChanged(object? sender, GeneralSettings settings)
     {

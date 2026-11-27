@@ -700,6 +700,13 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Player.Latency.Low" xml:space="preserve"><value>Low</value></data>
   <data name="Settings.Player.Latency.Medium" xml:space="preserve"><value>Medium</value></data>
   <data name="Settings.Player.Latency.High" xml:space="preserve"><value>High</value></data>
+  <data name="Settings.Player.Latency.Live.Title" xml:space="preserve"><value>Live channel buffer</value></data>
+  <data name="Settings.Player.Latency.Live.Profile" xml:space="preserve"><value>Live latency mode</value></data>
+  <data name="Settings.Player.Latency.Live.Balanced" xml:space="preserve"><value>Balanced</value></data>
+  <data name="Settings.Player.Latency.Live.Stable" xml:space="preserve"><value>Stable</value></data>
+  <data name="Settings.Player.Latency.Live.Custom" xml:space="preserve"><value>Custom</value></data>
+  <data name="Settings.Player.Latency.Live.CustomSecs" xml:space="preserve"><value>Custom seconds (1-60)</value></data>
+  <data name="Settings.Player.Latency.Live.Preroll" xml:space="preserve"><value>Pre-buffer (s)</value></data>
   <data name="Settings.Player.External.Title" xml:space="preserve"><value>External player</value></data>
   <data name="Settings.Player.External.Hint" xml:space="preserve"><value>When set, the selected formats open in that application instead of the built-in player.</value></data>
   <data name="Settings.Player.External.Application" xml:space="preserve"><value>Application</value></data>

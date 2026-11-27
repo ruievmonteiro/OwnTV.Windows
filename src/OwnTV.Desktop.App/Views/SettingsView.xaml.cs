@@ -7,6 +7,7 @@ using Microsoft.Win32;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using OwnTV.Core.Domain;
+using OwnTV.Core.Playback;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
 using Brush = System.Windows.Media.Brush;
@@ -3660,6 +3661,33 @@ public partial class SettingsView : UserControl
         };
         var profile = AddCombo(PlayerSections, T.Get("Settings.Player.Latency.Profile"), profiles,
             profiles[Math.Clamp(CanonicalIndex("latency_profile", _general.Get("latency_profile")), 0, profiles.Length - 1)]);
+
+        AddHeading(PlayerSections, T.Get("Settings.Player.Latency.Live.Title"));
+        var liveModes = new[] { LiveBufferPolicy.Balanced, LiveBufferPolicy.Low, LiveBufferPolicy.Stable, LiveBufferPolicy.Custom };
+        var liveLabels = new[]
+        {
+            T.Get("Settings.Player.Latency.Live.Balanced"),
+            T.Get("Settings.Player.Latency.Low"),
+            T.Get("Settings.Player.Latency.Live.Stable"),
+            T.Get("Settings.Player.Latency.Live.Custom"),
+        };
+        var storedMode = _general.Get("live_latency");
+        var live = AddCombo(PlayerSections, T.Get("Settings.Player.Latency.Live.Profile"), liveLabels,
+            liveLabels[Math.Clamp(Array.FindIndex(liveModes,
+                mode => string.Equals(mode, storedMode, StringComparison.OrdinalIgnoreCase)), 0, liveModes.Length - 1)]);
+        var storedCustom = _general.Get("live_custom_secs");
+        var customSecs = int.TryParse(storedCustom, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedCustom) &&
+                         parsedCustom > 0
+            ? LiveBufferPolicy.ClampCustom(parsedCustom)
+            : LiveBufferPolicy.DefaultCustomSecs;
+        var custom = AddField(PlayerSections, T.Get("Settings.Player.Latency.Live.CustomSecs"),
+            customSecs.ToString(CultureInfo.InvariantCulture));
+        var prerollValues = new[] { 0, 2, 5, 10 };
+        var prerollLabels = prerollValues.Select(value => value.ToString(CultureInfo.InvariantCulture)).ToArray();
+        var prerollSecs = LiveBufferPolicy.ClampPreroll(_general.GetInt("live_preroll_secs"));
+        var preroll = AddCombo(PlayerSections, T.Get("Settings.Player.Latency.Live.Preroll"), prerollLabels,
+            prerollLabels[Math.Clamp(Array.IndexOf(prerollValues, prerollSecs), 0, prerollValues.Length - 1)]);
+
         AddButton(PlayerSections, T.Get("Common.Save"), () =>
         {
             var value = profile.SelectedIndex switch

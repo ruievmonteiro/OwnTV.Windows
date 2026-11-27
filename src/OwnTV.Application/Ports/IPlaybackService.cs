@@ -35,11 +35,15 @@ public sealed record PlayerSettings(
     int SubtitlePosition,
     int SubtitleBackgroundPercent,
     int Volume,
-    string LatencyProfile)
+    string LatencyProfile,
+    string LiveLatency = "balanced",
+    int LiveCustomSecs = 8,
+    int LivePrerollSecs = 0)
 {
     public static PlayerSettings Default { get; } = new(
         "fit", 100, 50, 0, false, "auto", false, false, "auto",
-        100, "sans-serif", "#FFFFFF", 100, 0, 100, "low");
+        100, "sans-serif", "#FFFFFF", 100, 0, 100, "low",
+        "balanced", 8, 0);
 }
 
 /// <summary>Application-facing port. Implemented by OwnTV.Player.Mpv.</summary>

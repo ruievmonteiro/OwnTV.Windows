@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using OwnTV.Application.Ports;
+using OwnTV.Core.Playback;
 using OwnTV.Player.Mpv.Native;
 
 namespace OwnTV.Player.Mpv;
@@ -35,6 +36,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     private bool _endReached;
     private int _pendingStopCredits;
     private string? _error;
+    private string? _lastBufferLog;
     private long _lastPositionPublishTicks;
     private PlayerSettings _settings = PlayerSettings.Default;
 
@@ -306,10 +308,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         TrySetOption("audio-spdif", settings.Passthrough ? "ac3,dts,eac3,truehd,dts-hd" : "");
         TrySetOption("volume-max", settings.VolumeBoost ? "200" : "130");
 
-        var buffer = LatencyBuffer(settings);
-        TrySetOption("cache", !_isLive && settings.LatencyProfile == "low" ? "no" : "yes");
-        TrySetOption("cache-secs", buffer);
-        TrySetOption("demuxer-readahead-secs", buffer);
+        ApplyBufferSettings(settings);
     }
 
     private static string LatencyBuffer(PlayerSettings settings) => settings.LatencyProfile switch
@@ -318,6 +317,39 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         "medium" => "1.5",
         _ => "0.2",
     };
+
+    private void ApplyBufferSettings(PlayerSettings settings)
+    {
+        if (_isLive)
+        {
+            var live = LiveBufferPolicy.Resolve(settings.LiveLatency, settings.LiveCustomSecs, settings.LivePrerollSecs);
+            var preroll = LiveBufferPolicy.ClampPreroll(settings.LivePrerollSecs);
+            var bufferLog = $"{settings.LiveLatency}|{live.Readahead}|{live.Cache}|{preroll}";
+            if (!string.Equals(bufferLog, _lastBufferLog, StringComparison.Ordinal))
+            {
+                _lastBufferLog = bufferLog;
+                _diagnostics.Event("buffer/live",
+                    $"mode={settings.LiveLatency} readahead={live.Readahead} cache={live.Cache} preroll={preroll}");
+            }
+
+            TrySetOption("cache", "yes");
+            TrySetOption("cache-secs", live.Cache.ToString(CultureInfo.InvariantCulture));
+            TrySetOption("demuxer-readahead-secs", live.Readahead.ToString(CultureInfo.InvariantCulture));
+            TrySetOption("cache-pause-initial", preroll > 0 ? "yes" : "no");
+            if (preroll > 0)
+            {
+                TrySetOption("cache-pause-wait", preroll.ToString(CultureInfo.InvariantCulture));
+            }
+
+            return;
+        }
+
+        var buffer = LatencyBuffer(settings);
+        TrySetOption("cache", settings.LatencyProfile == "low" ? "no" : "yes");
+        TrySetOption("cache-secs", buffer);
+        TrySetOption("demuxer-readahead-secs", buffer);
+        TrySetOption("cache-pause-initial", "no");
+    }
 
     private void ApplyRuntimeSettings()
     {
@@ -336,15 +368,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         TrySetProperty("volume", Math.Clamp(settings.Volume, 0, settings.VolumeBoost ? 200 : 130)
             .ToString("0.##", CultureInfo.InvariantCulture));
 
-        if (_isLive)
-        {
-            // Keep the readahead and cache equal: a low-latency choice must not be swallowed
-            // by a disabled cache, or a brief network gap becomes an immediate EOF.
-            var buffer = LatencyBuffer(settings);
-            TrySetOption("cache", "yes");
-            TrySetOption("cache-secs", buffer);
-            TrySetOption("demuxer-readahead-secs", buffer);
-        }
+        ApplyBufferSettings(settings);
     }
 
     private static string MapTrack(string value) => value switch
