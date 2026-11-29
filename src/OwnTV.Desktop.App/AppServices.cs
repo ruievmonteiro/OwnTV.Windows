@@ -334,8 +334,10 @@ public sealed class AppServices : IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(pin);
 
         var endpoint = new DeviceEndpoint(address, port, string.Empty);
-        var client = new HttpPairingClient(myPort: SyncServer.Port);
-        var info = await client.HelloAsync(endpoint, string.Empty, ct).ConfigureAwait(false);
+        var client = new HttpPairingClient(myPort: SyncServer.Port, mode: Preferences.Protocol);
+        // Core guards /sync/hello with the same PIN/secret as /sync/pair; legacy uses no credential here.
+        var credential = Preferences.Protocol == SyncProtocolMode.Core ? pin : string.Empty;
+        var info = await client.HelloAsync(endpoint, credential, ct).ConfigureAwait(false);
         var result = await client.PairAsync(
             endpoint,
             pin,

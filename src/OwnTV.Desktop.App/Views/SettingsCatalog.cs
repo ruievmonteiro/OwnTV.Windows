@@ -246,7 +246,6 @@ public static class SettingsCatalog
                     TranslationSource.Instance.Get("Settings.App.LanguagePortuguese"), OwnTVIcons.Translate, "leaf:language"),
                 I(R("clock", L("Relógio do overlay", "Overlay clock"), L("Mostrar relógio digital", "Show a digital clock"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Clock)),
                 R("clock_size", L("Tamanho do relógio", "Clock size"), L("Fonte do relógio no overlay", "Overlay clock font"), SettingValueKind.Opens, "36", OwnTVIcons.Edit, "leaf:clock"),
-                I(R("sync", L("Sincronização local", "Local sync"), L("Transferências entre dispositivos", "Transfers between devices"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Refresh)),
                 R("settings_lock", L("Bloquear definições", "Lock settings"), L("Proteger com PIN", "Protect with a PIN"), SettingValueKind.Opens, OnOff(false), OwnTVIcons.Lock, "leaf:app-lock"),
                 R("updates", L("Atualizações", "Updates"), L("Verificar e instalar", "Check and install"), SettingValueKind.Opens, "", OwnTVIcons.Refresh, "leaf:updates")),
             S(L("Rede", "Network"),

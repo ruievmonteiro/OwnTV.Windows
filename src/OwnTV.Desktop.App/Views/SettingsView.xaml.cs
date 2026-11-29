@@ -275,7 +275,6 @@ public partial class SettingsView : UserControl
         SetValue("ui_scale", _ui.ScalePercent + "%");
         SetValue("clock", OnOff(_overlay.ClockEnabled));
         SetValue("clock_size", _overlay.ClockFontSize.ToString(CultureInfo.InvariantCulture));
-        SetValue("sync", OnOff(_services.Preferences.AutoSyncEnabled));
         SetValue("language", T.Get("Settings.App.Language" + (IsPt ? "Portuguese" : "English")));
         SetValue("settings_lock", OnOff(_general.GetBool("settings_lock")));
         SetValue("profile_lock", OnOff(_general.GetBool("profile_lock")));
@@ -964,17 +963,6 @@ public partial class SettingsView : UserControl
                 await _services.SaveOverlaySettingsAsync(overlay);
                 _overlay = overlay;
                 ClockEnabledCheck.IsChecked = enabled;
-            }
-            else if (row.Key == "sync")
-            {
-                if (!await _services.SetAutoSyncAsync(enabled))
-                {
-                    enabled = !enabled;
-                    toggle.IsChecked = enabled;
-                    row.Value = OnOff(enabled);
-                    SetStatus(T.Get("Settings.Status.SaveFailed"));
-                    return;
-                }
             }
             else if (GeneralSwitchKeys.Contains(row.Key))
             {

@@ -553,6 +553,35 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Nav.Downloads" xml:space="preserve"><value>Downloads</value></data>
   <data name="Nav.Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="Nav.More" xml:space="preserve"><value>More</value></data>
+  <data name="More.YourThings" xml:space="preserve"><value>Your things</value></data>
+  <data name="More.AllPlaylists" xml:space="preserve"><value>All playlists</value></data>
+  <data name="More.PlaylistCount" xml:space="preserve"><value>{0} playlist(s)</value></data>
+  <data name="More.KeepSafe" xml:space="preserve"><value>Keep it safe</value></data>
+  <data name="More.AppGroup" xml:space="preserve"><value>App</value></data>
+  <data name="More.Favorites" xml:space="preserve"><value>Favorites</value></data>
+  <data name="More.History" xml:space="preserve"><value>History</value></data>
+  <data name="More.Backup" xml:space="preserve"><value>Backup &amp; restore</value></data>
+  <data name="More.LocalSync" xml:space="preserve"><value>Local sync</value></data>
+  <data name="More.ErrorLog" xml:space="preserve"><value>Error log</value></data>
+  <data name="More.About" xml:space="preserve"><value>About</value></data>
+  <data name="More.NotAvailable" xml:space="preserve"><value>N/A</value></data>
+  <data name="More.Description" xml:space="preserve"><value>Sync this PC with another OwnTV device on the same Wi-Fi.</value></data>
+  <data name="More.SyncMode" xml:space="preserve"><value>Allow pairing</value></data>
+  <data name="More.SyncModeHint" xml:space="preserve"><value>Show a PIN so another device can pair with this PC.</value></data>
+  <data name="More.SyncPin" xml:space="preserve"><value>This PC's PIN</value></data>
+  <data name="More.SyncConnect" xml:space="preserve"><value>Connect to a device</value></data>
+  <data name="More.SyncConnectHint" xml:space="preserve"><value>Find a device on the network or type its address and PIN.</value></data>
+  <data name="More.SyncAddress" xml:space="preserve"><value>Address</value></data>
+  <data name="More.SyncPort" xml:space="preserve"><value>Port</value></data>
+  <data name="More.SyncPinPrompt" xml:space="preserve"><value>PIN</value></data>
+  <data name="More.SyncAutoSync" xml:space="preserve"><value>Enable auto-sync with this device</value></data>
+  <data name="More.SyncDiscover" xml:space="preserve"><value>Find on network</value></data>
+  <data name="More.SyncPair" xml:space="preserve"><value>Pair</value></data>
+  <data name="More.SyncPaired" xml:space="preserve"><value>Paired devices</value></data>
+  <data name="More.SyncListen" xml:space="preserve"><value>Background auto-sync</value></data>
+  <data name="More.SyncListenHint" xml:space="preserve"><value>Sync even while More is closed.</value></data>
+  <data name="More.SyncBack" xml:space="preserve"><value>Back to More</value></data>
+  <data name="More.SyncBusy" xml:space="preserve"><value>Working…</value></data>
   <data name="Nav.Profile" xml:space="preserve"><value>Profile</value></data>
   <data name="Nav.ProfileHint" xml:space="preserve"><value>Profile is available at the bottom of the sidebar.</value></data>
   <data name="Nav.Soon" xml:space="preserve"><value>Coming soon</value></data>

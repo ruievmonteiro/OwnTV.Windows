@@ -33,6 +33,8 @@ public partial class MainWindow : Window
     private readonly MoviesView _moviesView;
     private readonly MoviesView _seriesView;
     private readonly SettingsView _settingsView;
+    private readonly MoreView _moreView;
+    private readonly LocalSyncView _localSyncView;
     private readonly PlayerView _playerView;
     private readonly List<HomeHero> _heroes = [];
     private List<ChannelNode> _channels = [];
@@ -72,6 +74,19 @@ public partial class MainWindow : Window
         _seriesView.StatusMessage += OnVodStatus;
         _settingsView = new SettingsView(services);
         SettingsPanel.Children.Add(_settingsView);
+        _moreView = new MoreView(services);
+        MorePanel.Children.Add(_moreView);
+        _moreView.SettingsRequested += OnMoreSettingsRequested;
+        _moreView.ProfilesRequested += OnMoreProfilesRequested;
+        _moreView.DownloadsRequested += OnMoreDownloadsRequested;
+        _moreView.BackupImportRequested += OnMoreBackupImportRequested;
+        _moreView.BackupExportRequested += OnMoreBackupExportRequested;
+        _moreView.LocalSyncRequested += OnMoreLocalSyncRequested;
+        _moreView.LogRequested += OnMoreLogRequested;
+        _moreView.AboutRequested += OnMoreAboutRequested;
+        _localSyncView = new LocalSyncView(services);
+        LocalSyncPanel.Children.Add(_localSyncView);
+        _localSyncView.BackRequested += OnLocalSyncBackRequested;
         _playerView = new PlayerView(services);
         WindowRoot.Children.Add(_playerView);
         _playerView.ChannelNeighbour = FindChannelNeighbour;
@@ -281,7 +296,9 @@ public partial class MainWindow : Window
         Guide,
         Movies,
         Series,
-        Settings
+        Settings,
+        More,
+        LocalSync
     }
 
     private void Navigate(ShellView view)
@@ -293,6 +310,12 @@ public partial class MainWindow : Window
             _navigatingFromPlayer = false;
         }
 
+        // The mobile app closes the pairing window when Local sync is left.
+        if (_view == ShellView.LocalSync && view != ShellView.LocalSync)
+        {
+            _localSyncView.StopHosting();
+        }
+
         _view = view;
         ShellViewbox.Visibility = Visibility.Visible;
         HomePanel.Visibility = view == ShellView.Home ? Visibility.Visible : Visibility.Collapsed;
@@ -302,6 +325,8 @@ public partial class MainWindow : Window
         MoviesPanel.Visibility = view == ShellView.Movies ? Visibility.Visible : Visibility.Collapsed;
         SeriesPanel.Visibility = view == ShellView.Series ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanel.Visibility = view == ShellView.Settings ? Visibility.Visible : Visibility.Collapsed;
+        MorePanel.Visibility = view == ShellView.More ? Visibility.Visible : Visibility.Collapsed;
+        LocalSyncPanel.Visibility = view == ShellView.LocalSync ? Visibility.Visible : Visibility.Collapsed;
 
         SetActive(NavSearch, view == ShellView.Search);
         SetActive(NavHome, view == ShellView.Home);
@@ -310,7 +335,7 @@ public partial class MainWindow : Window
         SetActive(NavMovies, view == ShellView.Movies);
         SetActive(NavSeries, view == ShellView.Series);
         SetActive(NavDownloads, view == ShellView.Movies && _moviesView.HasDownloads);
-        SetActive(NavMore, view == ShellView.Settings);
+        SetActive(NavMore, view is ShellView.More or ShellView.LocalSync);
 
         if (view == ShellView.Search)
         {
@@ -336,6 +361,16 @@ public partial class MainWindow : Window
         {
             _ = _settingsView.RefreshAsync();
         }
+
+        if (view == ShellView.More)
+        {
+            _ = _moreView.RefreshAsync();
+        }
+
+        if (view == ShellView.LocalSync)
+        {
+            _ = _localSyncView.RefreshAsync();
+        }
     }
 
     private void SetActive(Button button, bool active)
@@ -355,8 +390,45 @@ public partial class MainWindow : Window
 
     private void OnNavigateGuide(object sender, RoutedEventArgs e) => Navigate(ShellView.Guide);
 
-    private async void OnNavigateMore(object sender, RoutedEventArgs e) =>
-        await OpenSettingsAsync();
+    // More is a destination of its own, as in OwnTV Mobile; Settings is one of its rows.
+    private void OnNavigateMore(object sender, RoutedEventArgs e) => Navigate(ShellView.More);
+
+    private async void OnMoreSettingsRequested(object? sender, EventArgs e) => await OpenSettingsAsync();
+
+    private async void OnMoreProfilesRequested(object? sender, EventArgs e) => await OpenSettingsAsync("profiles");
+
+    private void OnMoreDownloadsRequested(object? sender, EventArgs e) =>
+        OnNavigateDownloads(this, new RoutedEventArgs());
+
+    private void OnMoreBackupImportRequested(object? sender, EventArgs e) =>
+        OnImportBackup(this, new RoutedEventArgs());
+
+    private void OnMoreBackupExportRequested(object? sender, EventArgs e) =>
+        OnExportBackup(this, new RoutedEventArgs());
+
+    private void OnMoreLocalSyncRequested(object? sender, EventArgs e) => Navigate(ShellView.LocalSync);
+
+    private void OnLocalSyncBackRequested(object? sender, EventArgs e) => Navigate(ShellView.More);
+
+    private void OnMoreLogRequested(object? sender, EventArgs e)
+    {
+        try
+        {
+            var path = AppPaths.LogPath;
+            if (!System.IO.File.Exists(path))
+            {
+                System.IO.File.WriteAllText(path, string.Empty);
+            }
+
+            AppServices.OpenFile(path);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = T.Get("Common.Error", ex.Message);
+        }
+    }
+
+    private void OnMoreAboutRequested(object? sender, EventArgs e) => OnAbout(this, new RoutedEventArgs());
 
     private async Task<bool> OpenSettingsAsync(string? route = null)
     {

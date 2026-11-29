@@ -553,6 +553,35 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Nav.Downloads" xml:space="preserve"><value>Transferências</value></data>
   <data name="Nav.Settings" xml:space="preserve"><value>Configurações</value></data>
   <data name="Nav.More" xml:space="preserve"><value>Mais</value></data>
+  <data name="More.YourThings" xml:space="preserve"><value>As tuas coisas</value></data>
+  <data name="More.AllPlaylists" xml:space="preserve"><value>Todas as listas</value></data>
+  <data name="More.PlaylistCount" xml:space="preserve"><value>{0} lista(s)</value></data>
+  <data name="More.KeepSafe" xml:space="preserve"><value>Manter seguro</value></data>
+  <data name="More.AppGroup" xml:space="preserve"><value>Aplicação</value></data>
+  <data name="More.Favorites" xml:space="preserve"><value>Favoritos</value></data>
+  <data name="More.History" xml:space="preserve"><value>Histórico</value></data>
+  <data name="More.Backup" xml:space="preserve"><value>Backup e restauro</value></data>
+  <data name="More.LocalSync" xml:space="preserve"><value>Sincronização local</value></data>
+  <data name="More.ErrorLog" xml:space="preserve"><value>Registo de erros</value></data>
+  <data name="More.About" xml:space="preserve"><value>Acerca</value></data>
+  <data name="More.NotAvailable" xml:space="preserve"><value>Indisponível</value></data>
+  <data name="More.Description" xml:space="preserve"><value>Sincroniza este PC com outro dispositivo OwnTV na mesma rede Wi-Fi.</value></data>
+  <data name="More.SyncMode" xml:space="preserve"><value>Permitir emparelhamento</value></data>
+  <data name="More.SyncModeHint" xml:space="preserve"><value>Mostra um PIN para o outro dispositivo ligar a este PC.</value></data>
+  <data name="More.SyncPin" xml:space="preserve"><value>PIN deste PC</value></data>
+  <data name="More.SyncConnect" xml:space="preserve"><value>Ligar a um dispositivo</value></data>
+  <data name="More.SyncConnectHint" xml:space="preserve"><value>Descobre um dispositivo na rede ou introduz o endereço e o PIN.</value></data>
+  <data name="More.SyncAddress" xml:space="preserve"><value>Endereço</value></data>
+  <data name="More.SyncPort" xml:space="preserve"><value>Porta</value></data>
+  <data name="More.SyncPinPrompt" xml:space="preserve"><value>PIN</value></data>
+  <data name="More.SyncAutoSync" xml:space="preserve"><value>Ativar auto-sync com este dispositivo</value></data>
+  <data name="More.SyncDiscover" xml:space="preserve"><value>Procurar na rede</value></data>
+  <data name="More.SyncPair" xml:space="preserve"><value>Emparelhar</value></data>
+  <data name="More.SyncPaired" xml:space="preserve"><value>Dispositivos emparelhados</value></data>
+  <data name="More.SyncListen" xml:space="preserve"><value>Auto-sync em segundo plano</value></data>
+  <data name="More.SyncListenHint" xml:space="preserve"><value>Permite sincronizar mesmo com o More fechado.</value></data>
+  <data name="More.SyncBack" xml:space="preserve"><value>Voltar ao More</value></data>
+  <data name="More.SyncBusy" xml:space="preserve"><value>A trabalhar…</value></data>
   <data name="Nav.Profile" xml:space="preserve"><value>Perfil</value></data>
   <data name="Nav.ProfileHint" xml:space="preserve"><value>O perfil está disponível no rodapé da barra lateral.</value></data>
   <data name="Nav.Soon" xml:space="preserve"><value>Em breve</value></data>

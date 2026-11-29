@@ -1,0 +1,113 @@
+<UserControl x:Class="OwnTV.Desktop.App.Views.LocalSyncView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization"
+             Background="Transparent">
+    <UserControl.Resources>
+        <Style x:Key="SyncSection" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="ExtraBold" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Margin" Value="4,18,0,8" />
+        </Style>
+        <Style x:Key="SyncCard" TargetType="{x:Type Border}">
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="Background" Value="#0BFFFFFF" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="22,10,22,24">
+            <Button HorizontalAlignment="Left" MinWidth="120" Height="30" Margin="0,0,0,12"
+                    Content="{Binding [More.SyncBack], Source={x:Static loc:TranslationSource.Instance}}"
+                    Click="OnBack" />
+
+            <TextBlock FontSize="16" FontWeight="ExtraBold"
+                       Text="{Binding [More.LocalSync], Source={x:Static loc:TranslationSource.Instance}}" />
+            <TextBlock Margin="0,4,0,12" FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}"
+                       Text="{Binding [More.Description], Source={x:Static loc:TranslationSource.Instance}}" />
+
+            <Border Style="{StaticResource SyncCard}">
+                <StackPanel>
+                    <CheckBox x:Name="HostingCheck" FontSize="13.5" FontWeight="SemiBold"
+                              Content="{Binding [More.SyncMode], Source={x:Static loc:TranslationSource.Instance}}"
+                              Click="OnHostingChanged" />
+                    <TextBlock Margin="20,4,0,0" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                               Text="{Binding [More.SyncModeHint], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <TextBlock x:Name="LocalPinText" Margin="20,8,0,0" FontSize="18" FontWeight="ExtraBold"
+                               Foreground="{DynamicResource AccentBrush}" Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SyncCard}">
+                <StackPanel>
+                    <TextBlock FontSize="13.5" FontWeight="SemiBold"
+                               Text="{Binding [More.SyncConnect], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <TextBlock Margin="0,3,0,10" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                               Text="{Binding [More.SyncConnectHint], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="120" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Column="0" Grid.Row="0" FontSize="11"
+                                   Foreground="{DynamicResource MutedTextBrush}"
+                                   Text="{Binding [More.SyncAddress], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <TextBlock Grid.Column="1" Grid.Row="0" Margin="8,0,0,0" FontSize="11"
+                                   Foreground="{DynamicResource MutedTextBrush}"
+                                   Text="{Binding [More.SyncPort], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <TextBlock Grid.Column="2" Grid.Row="0" Margin="8,0,0,0" FontSize="11"
+                                   Foreground="{DynamicResource MutedTextBrush}"
+                                   Text="{Binding [More.SyncPinPrompt], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <TextBox x:Name="AddressBox" Grid.Column="0" Grid.Row="1" Margin="0,4,8,0" />
+                        <TextBox x:Name="PortBox" Grid.Column="1" Grid.Row="1" Margin="0,4,8,0" />
+                        <TextBox x:Name="PinBox" Grid.Column="2" Grid.Row="1" Margin="0,4,0,0" />
+                    </Grid>
+                    <CheckBox x:Name="PairAutoSyncCheck" Margin="0,12,0,0" FontSize="11.5"
+                              Content="{Binding [More.SyncAutoSync], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                        <Button MinWidth="140" Height="30"
+                                Content="{Binding [More.SyncDiscover], Source={x:Static loc:TranslationSource.Instance}}"
+                                Click="OnDiscover" />
+                        <Button MinWidth="110" Height="30" Margin="8,0,0,0"
+                                Content="{Binding [More.SyncPair], Source={x:Static loc:TranslationSource.Instance}}"
+                                Click="OnPair" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SyncCard}">
+                <CheckBox x:Name="AutoSyncCheck" FontSize="13.5" FontWeight="SemiBold"
+                          Content="{Binding [More.SyncListen], Source={x:Static loc:TranslationSource.Instance}}"
+                          Click="OnAutoSyncChanged" />
+            </Border>
+            <TextBlock Margin="20,-2,0,0" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
+                       Text="{Binding [More.SyncListenHint], Source={x:Static loc:TranslationSource.Instance}}" />
+
+            <TextBlock Style="{StaticResource SyncSection}"
+                       Text="{Binding [More.SyncPaired], Source={x:Static loc:TranslationSource.Instance}}" />
+            <ListBox x:Name="DeviceList" Height="160" BorderThickness="0" Background="Transparent"
+                     DisplayMemberPath="Name" SelectionMode="Single" />
+            <StackPanel Margin="0,10,0,0" Orientation="Horizontal">
+                <Button MinWidth="140" Height="30"
+                        Content="{Binding [Sync.SyncNow], Source={x:Static loc:TranslationSource.Instance}}"
+                        Click="OnSyncNow" />
+                <Button MinWidth="110" Height="30" Margin="8,0,0,0"
+                        Content="{Binding [Sync.Remove], Source={x:Static loc:TranslationSource.Instance}}"
+                        Click="OnRemove" />
+            </StackPanel>
+
+            <TextBlock x:Name="StatusText" Margin="0,14,0,0" FontSize="12"
+                       Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
