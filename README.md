@@ -15,6 +15,24 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 | M5 | Polish, installer, updates | done (portable ZIP; updates disabled for private repo) |
 | M6 | Global category REGEX allowlist, source re-sync, PT-PT/EN-US UI | done |
 | M7 | Dark single-window shell, Home/Keep watching, UI scale | done |
+| M7.1 | More destination and Local sync leaf | done |
+| M8 | More counts and profile card (Switch + manager) | planned |
+| M9 | Favorites leaf (live + VOD, filters, persisted favorites) | planned |
+| M10 | Watch history leaf (live/VOD, resume, remove, clear) | planned |
+| M11 | Backup & restore leaf (last backup, selection, password, remote/share) | planned |
+| M12 | In-app error log viewer (export, clear, details) | planned |
+| M13 | About page and dedicated Downloads leaf | planned |
+| M14 | More parity hardening (navigation, PIN, i18n, tests, device validation) | planned |
+
+## More roadmap
+
+- **M8** feeds the More rows with real values: favorite/history/download counts, last backup, Local sync state, error count and version. The profile card gains **Switch** and opens its own manager instead of Settings › Profile.
+- **M9** builds the Favorites leaf: All · Live TV · Movies · Series filters, on-now channel rows, three-column posters and remove-from-favorites. Channel favorites need a persisted store and must join the backup/sync sections.
+- **M10** builds the History leaf: Live TV · Movies · Series tabs, newest first, watched/time-left lines, Resume/Remove actions and confirmed clear-all.
+- **M11** replaces the backup context menu with the canonical leaf: last backup, included sections, profile/section selection, encryption password, file export/import and outcomes. Remote backup, share and profile-clash resolution follow in the same phase.
+- **M12** replaces the external log file with an in-app viewer: typed entries, newest first, export, clear and expandable detail.
+- **M13** turns About into a page (version, update state, license, links, language) and promotes Downloads to its own leaf instead of the `MoviesView` sheet.
+- **M14** closes parity: back/navigation, PIN only on Settings, PT-PT/EN-US strings, tests, README and validation on a real Mobile device. Mobile's dev-only “Rebuild Trending” row stays out of scope.
 
 ## Layout
 
