@@ -15,7 +15,7 @@ public sealed class LocalSyncIntegrationTests
         Assert.False(string.IsNullOrWhiteSpace(pin));
 
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-        var pairing = new HttpPairingClient(http, myPort: 9100);
+        var pairing = new HttpPairingClient(http, myPort: 9100, mode: SyncProtocolMode.Legacy);
         var hello = await pairing.HelloAsync(peer.Endpoint, string.Empty, CancellationToken.None);
         Assert.Equal("pc", hello.DeviceId);
         Assert.False(string.IsNullOrWhiteSpace(hello.SessionPassword));
@@ -31,7 +31,7 @@ public sealed class LocalSyncIntegrationTests
         Assert.False(peer.Pairing.IsActive);
 
         var signer = new HmacRequestSigner();
-        var transport = new HttpAutoSyncTransport("phone", signer, http: http);
+        var transport = new HttpAutoSyncTransport("phone", signer, http: http, mode: SyncProtocolMode.Legacy);
         var capabilities = await transport.NegotiateAsync(
             peer.Endpoint,
             pair.Secret,
@@ -79,7 +79,7 @@ public sealed class LocalSyncIntegrationTests
         var pin = peer.Pairing.Begin();
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
 
-        var pair = await new HttpPairingClient(http, 9100)
+        var pair = await new HttpPairingClient(http, 9100, mode: SyncProtocolMode.Legacy)
             .PairAsync(peer.Endpoint, pin, "phone", "Telemóvel", CancellationToken.None);
 
         var signer = new HmacRequestSigner();
@@ -115,7 +115,7 @@ public sealed class LocalSyncIntegrationTests
 
         var pin = phone.Pairing.Begin();
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-        var pair = await new HttpPairingClient(http, pc.Server.Port)
+        var pair = await new HttpPairingClient(http, pc.Server.Port, mode: SyncProtocolMode.Legacy)
             .PairAsync(phone.Endpoint, pin, "pc", "PC OwnTV", CancellationToken.None);
 
         await pc.State.UpsertPairedAsync(
@@ -140,12 +140,59 @@ public sealed class LocalSyncIntegrationTests
             new OwnBackupPayloadCodec(),
             new HmacRequestSigner(),
             pc.Server.Port,
-            60_000);
+            60_000,
+            protocol: SyncProtocolMode.Legacy);
 
         try
         {
             var report = await coordinator.RunOnceAsync(CancellationToken.None);
 
+            Assert.True(report.Success, report.Error);
+            Assert.Equal(2, report.AppliedChanges);
+            Assert.Contains(pc.Payloads.Snapshot(BackupSection.Favorites), fact => fact.EntityKey == "fav:phone");
+            Assert.Contains(phone.Payloads.Snapshot(BackupSection.Favorites), fact => fact.EntityKey == "fav:pc");
+        }
+        finally
+        {
+            await coordinator.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task CoreProtocolConvergesBothPayloadStores()
+    {
+        using var pc = TestPeer.Create("pc", "PC OwnTV");
+        using var phone = TestPeer.Create("phone", "Telemóvel");
+
+        var pin = phone.Pairing.Begin();
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        var pairing = new HttpPairingClient(http, pc.Server.Port, mode: SyncProtocolMode.Core);
+        var hello = await pairing.HelloAsync(phone.Endpoint, pin, CancellationToken.None);
+        Assert.Equal(21, hello.PayloadVersion);
+
+        var pair = await pairing.PairAsync(phone.Endpoint, pin, "pc", "PC OwnTV", CancellationToken.None);
+        await pc.State.UpsertPairedAsync(
+            new PairedDevice("phone", "Telemóvel", pair.Secret, "127.0.0.1", phone.Server.Port, DateTimeOffset.UtcNow),
+            CancellationToken.None);
+
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        pc.Payloads.Seed(BackupSection.Favorites, new Fact("fav:pc", """{"from":"pc"}""", now - 1_000, "pc", false));
+        phone.Payloads.Seed(BackupSection.Favorites, new Fact("fav:phone", """{"from":"phone"}""", now - 2_000, "phone", false));
+
+        var coordinator = new SyncCoordinator(
+            pc.Identity,
+            pc.State,
+            pc.Payloads,
+            new MergeEngine(),
+            new OwnBackupPayloadCodec(),
+            new HmacRequestSigner(),
+            pc.Server.Port,
+            60_000,
+            protocol: SyncProtocolMode.Core);
+
+        try
+        {
+            var report = await coordinator.RunOnceAsync(CancellationToken.None);
             Assert.True(report.Success, report.Error);
             Assert.Equal(2, report.AppliedChanges);
             Assert.Contains(pc.Payloads.Snapshot(BackupSection.Favorites), fact => fact.EntityKey == "fav:phone");

@@ -1,8 +1,9 @@
 namespace OwnTV.Sync.Local;
 
 /// <summary>
-/// Wire contract shared by the desktop client and the peer endpoint.
-/// Requests are signed over <c>METHOD|path?query|time|nonce|sha256(body)</c>.
+/// Wire contracts for Local Sync. The legacy Windows v1 contract signs
+/// <c>METHOD|path?query|time|nonce|sha256(body)</c>; the canonical OwnTV_Core contract signs
+/// <c>METHOD|path|time|nonce|sha256(body)</c> and is the interoperability target.
 /// </summary>
 public static class SyncProtocol
 {
@@ -20,8 +21,33 @@ public static class SyncProtocol
     public const string NonceHeader = "X-OwnTV-Nonce";
     public const string SignatureHeader = "X-OwnTV-Signature";
     public const string SchemaHeader = "X-OwnTV-Schema";
+    public const string CredentialHeader = "X-Companion-Pin";
 
     public const int DefaultPort = 8710;
+
+    /// <summary>Core routes, verbatim from OwnTV_Core 1.0.72 (the version pinned by OwnTV_Mobile).</summary>
+    public const int CorePayloadVersion = 21;
+    public const int CoreManualPort = 8089;
+    public const int CoreAutoSyncPort = 8090;
+    public const string CoreHelloPath = "/sync/hello";
+    public const string CorePairPath = "/sync/pair";
+    public const string CoreAutoSyncAskPath = "/sync/auto-sync";
+    public const string CoreAutoHelloPath = "/sync/auto/hello";
+    public const string CoreAutoExportPath = "/sync/auto/export";
+    public const string CoreAutoImportPath = "/sync/auto/import";
+    public const string CoreAutoNoticePath = "/sync/auto/notice";
+    public const string CoreBackupDownloadPath = "/backup.own";
+    public const string CoreBackupUploadPath = "/backup";
+
+    public const string CoreDeviceHeader = "x-owntv-device";
+    public const string CoreTimeHeader = "x-owntv-time";
+    public const string CoreNonceHeader = "x-owntv-nonce";
+    public const string CoreSignatureHeader = "x-owntv-signature";
+
+    public const string ServiceType = "_owntv._tcp.";
+    public const string AutoServiceType = "_owntv-auto._tcp.";
+    public const string ServiceIdAttribute = "id";
+
     public const int MaxBodyBytes = 128 * 1024 * 1024;
     public const int MaxHeaderBytes = 16 * 1024;
 }

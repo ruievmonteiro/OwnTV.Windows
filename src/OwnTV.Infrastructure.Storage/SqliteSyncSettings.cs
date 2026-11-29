@@ -10,6 +10,7 @@ public sealed class SqliteSyncSettings(StorageDatabase database) : ISyncSettings
     private const string PortKey = "sync.port";
     private const string GapKey = "sync.gapMs";
     private const string SectionsKey = "sync.sections";
+    private const string ProtocolKey = "sync.protocol";
 
     private readonly StorageDatabase _database = database;
 
@@ -39,7 +40,11 @@ public sealed class SqliteSyncSettings(StorageDatabase database) : ISyncSettings
                 : defaults.GapMs,
             Sections: values.TryGetValue(SectionsKey, out var sections)
                 ? ParseSections(sections, defaults.Sections)
-                : defaults.Sections);
+                : defaults.Sections,
+            Protocol: values.TryGetValue(ProtocolKey, out var protocol) &&
+                      Enum.TryParse<SyncProtocolMode>(protocol, ignoreCase: true, out var parsedProtocol)
+                ? parsedProtocol
+                : defaults.Protocol);
     }
 
     public async Task SaveAsync(SyncPreferences preferences, CancellationToken ct)
@@ -69,7 +74,8 @@ public sealed class SqliteSyncSettings(StorageDatabase database) : ISyncSettings
                      (EnabledKey, preferences.AutoSyncEnabled ? "true" : "false"),
                      (PortKey, preferences.Port.ToString(System.Globalization.CultureInfo.InvariantCulture)),
                      (GapKey, Math.Max(15_000, preferences.GapMs).ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                     (SectionsKey, string.Join(',', preferences.Sections.Select(section => section.ToString())))
+                     (SectionsKey, string.Join(',', preferences.Sections.Select(section => section.ToString()))),
+                     (ProtocolKey, preferences.Protocol.ToString())
                  })
         {
             key.Value = name;

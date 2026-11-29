@@ -37,11 +37,27 @@ public sealed class HmacRequestSigner(TimeProvider? timeProvider = null) : IRequ
         return Convert.ToHexStringLower(signature);
     }
 
+    /// <summary>Signs the OwnTV_Core canonical form: the query string is not part of the payload.</summary>
+    public string SignCore(
+        string secret,
+        string method,
+        string path,
+        long timeUnixMs,
+        string nonce,
+        ReadOnlySpan<byte> body)
+    {
+        var query = path.IndexOf('?');
+        return Sign(secret, method, query >= 0 ? path[..query] : path, timeUnixMs, nonce, body);
+    }
+
     public string NewNonce() =>
         Convert.ToBase64String(RandomNumberGenerator.GetBytes(16))
             .Replace('+', '-')
             .Replace('/', '_')
             .TrimEnd('=');
+
+    /// <summary>The 32-character hex nonce used by OwnTV_Core.</summary>
+    public string NewCoreNonce() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
 
     public bool IsWithinWindow(long timeUnixMs, long nowUnixMs)
     {

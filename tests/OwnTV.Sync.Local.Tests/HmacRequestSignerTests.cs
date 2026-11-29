@@ -21,6 +21,18 @@ public sealed class HmacRequestSignerTests
         Assert.Matches("^[0-9a-f]+$", first);
     }
 
+    [Fact]
+    public void CoreSignatureIgnoresQueryAndUsesHexNonce()
+    {
+        var body = Encoding.UTF8.GetBytes("{}");
+        var signature = _signer.SignCore("secret", "GET", "/sync/auto/export?x=1", 1_700_000_000_000, "nonce", body);
+        var expected = _signer.Sign("secret", "GET", "/sync/auto/export", 1_700_000_000_000, "nonce", body);
+
+        Assert.Equal(expected, signature);
+        Assert.Equal(64, signature.Length);
+        Assert.Equal(32, _signer.NewCoreNonce().Length);
+    }
+
     [Theory]
     [InlineData("GET", "/a", 1_700_000_000_000, "nonce", "{}")]
     [InlineData("post", "/b", 1_700_000_000_000, "nonce", "{}")]

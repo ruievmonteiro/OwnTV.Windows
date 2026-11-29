@@ -7,6 +7,11 @@ namespace OwnTV.Sync.Local.Abstractions;
 public interface IRequestSigner
 {
     string Sign(string secret, string method, string path, long timeUnixMs, string nonce, ReadOnlySpan<byte> body);
+
+    /// <summary>OwnTV_Core form: the query string is excluded from the canonical message.</summary>
+    string SignCore(string secret, string method, string path, long timeUnixMs, string nonce, ReadOnlySpan<byte> body);
+
     string NewNonce();
+    string NewCoreNonce();
     bool IsWithinWindow(long timeUnixMs, long nowUnixMs);
 }

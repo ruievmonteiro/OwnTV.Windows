@@ -20,6 +20,7 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
     private readonly TimeProvider _time;
     private readonly long _gapMs;
     private readonly int _localPort;
+    private readonly SyncProtocolMode _protocol;
 
     private readonly StatusStream _status = new();
     private readonly SemaphoreSlim _runGate = new(1, 1);
@@ -39,7 +40,8 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
         long gapMs,
         TimeProvider? time = null,
         IDeviceDiscovery? discovery = null,
-        IAutoSyncTransport? transport = null)
+        IAutoSyncTransport? transport = null,
+        SyncProtocolMode protocol = SyncProtocolMode.Core)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(state);
@@ -56,7 +58,12 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
         _localPort = localPort;
         _gapMs = Math.Max(15_000, gapMs);
         _discovery = discovery;
-        _transport = transport ?? new HttpAutoSyncTransport(identity.DeviceId, signer, _time);
+        _protocol = protocol;
+        _transport = transport ?? new HttpAutoSyncTransport(
+            identity.DeviceId,
+            signer,
+            _time,
+            mode: protocol);
     }
 
     public IObservable<SyncStatus> Status => _status;
@@ -220,7 +227,7 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
         var envelope = await _transport.ExportAsync(endpoint, device.Secret, ct).ConfigureAwait(false);
         try
         {
-            remote = await _codec.ReadAsync(envelope.Content, password: null, ct).ConfigureAwait(false);
+            remote = await _codec.ReadAsync(envelope.Content, envelope.Password, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -240,12 +247,13 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
 
             Publish(SyncStage.Importing, device.DeviceId, device.Name);
             await using var outgoing = new MemoryStream();
-            await _codec.WriteAsync(merged, outgoing, password: null, ct).ConfigureAwait(false);
+            var password = _protocol == SyncProtocolMode.Core ? device.Secret : null;
+            await _codec.WriteAsync(merged, outgoing, password, ct).ConfigureAwait(false);
             outgoing.Position = 0;
             await _transport.ImportAsync(
                 endpoint,
                 device.Secret,
-                new BackupEnvelope(outgoing, device.Secret, merged.SchemaVersion),
+                new BackupEnvelope(outgoing, password ?? string.Empty, merged.SchemaVersion),
                 ct).ConfigureAwait(false);
         }
 

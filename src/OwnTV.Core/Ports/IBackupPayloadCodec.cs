@@ -4,6 +4,9 @@ public enum BackupFormat
 {
     PlainContainer,
     EncryptedContainer,
+
+    /// <summary>Unencrypted ZIP container written by OwnTV_Core.</summary>
+    ZipContainer,
     LegacyJson,
     Unknown
 }

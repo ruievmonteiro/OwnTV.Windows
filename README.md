@@ -37,6 +37,15 @@ tests/                         see tests/README.md
 
 The wordmark, icon and fonts under `src/OwnTV.Desktop.App/Resources` come from the [OwnTV reference project](https://github.com/ahXN00/OwnTV), which is licensed under GPL-3.0. See `THIRD_PARTY_NOTICES.md` for the full attribution.
 
+## Reference repositories
+
+The canonical OwnTV references for this client are always:
+
+- [OwnTV_Mobile](https://github.com/ahXN00/OwnTV_Mobile) — reference UI and feature parity for the phone client.
+- [OwnTV_Core](https://github.com/ahXN00/OwnTV_Core) — headless engine and canonical data contracts (catalog, EPG, playback, sync, backup).
+
+This Windows client reimplements those contracts in C#/WPF; the two repositories above are the reference for behaviour whenever local code and upstream differ.
+
 ## Build
 
 ```powershell
@@ -59,7 +68,7 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 .\src\OwnTV.Desktop.App\bin\Debug\net10.0-windows\OwnTV.Desktop.App.exe
 ```
 
-- The compact left rail switches between **Search**, **Home**, **Live TV**, **TV Guide** and **Settings**. Sports, Movies, Series and Downloads stay visible but disabled with an **Em breve** marker. The top-left clock shows the system time in `HH:mm`. Keyboard: `Ctrl+1` Home, `Ctrl+2` Live TV, `Ctrl+3` Guide, `Ctrl+4` Settings, `Ctrl+F` Search, `F5` reload.
+- The compact left rail switches between **Search**, **Home**, **Live TV**, **TV Guide**, **Movies**, **Series**, **Downloads**, **Settings** (via the ⋯/More button) and the active profile. Sports stays visible but disabled with an **Em breve** marker. The top-left clock shows the system time in `HH:mm`. Keyboard: `Ctrl+1` Home, `Ctrl+2` Live TV, `Ctrl+3` Guide, `Ctrl+4` Settings, `Ctrl+F` Search, `F5` reload.
 - **Home** builds its full-width hero from real catalog/EPG data and tracks opened channels in a local **Keep watching** carousel. Recent cards use short relative times (`Há 10 min`, `Há 2 horas`, `Há 5 dias`). The hero dots, mouse wheel and `Home`/`End` keys navigate it.
 - **TV Guide** shows the cached EPG; double-click a programme with a catch-up URL to play it.
 - **Configurações → Fontes** lists every catalog source. **Re-sincronizar** re-imports one source in place from its saved M3U file/URL or Stalker portal; hidden categories are never deleted.

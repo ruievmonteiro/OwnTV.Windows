@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -8,10 +9,13 @@ using OwnTV.Sync.Local.Abstractions;
 
 namespace OwnTV.Sync.Local;
 
-public readonly record struct SyncHttpResponse(int StatusCode, string ContentType, byte[] Body)
+public readonly record struct SyncHttpResponse(int StatusCode, string ContentType, byte[] Body, string? Schema = null)
 {
     public static SyncHttpResponse Json<T>(T value) =>
         new(200, "application/json", JsonSerializer.SerializeToUtf8Bytes(value));
+
+    public static SyncHttpResponse JsonCore<T>(T value) =>
+        new(200, "application/json", JsonSerializer.SerializeToUtf8Bytes(value), SyncProtocol.CorePayloadVersion.ToString(CultureInfo.InvariantCulture));
 
     public static SyncHttpResponse Empty(int statusCode = 204) =>
         new(statusCode, "text/plain", []);
@@ -71,6 +75,9 @@ public sealed class SyncEndpointHandler
     /// <summary>Set by the server once the listener is bound.</summary>
     public int Port { get; set; } = SyncProtocol.DefaultPort;
 
+    /// <summary>Wire contract advertised in responses; the handler serves both route sets.</summary>
+    public SyncProtocolMode Mode { get; set; } = SyncProtocolMode.Core;
+
     public long GapMs { get; set; } = 60_000;
 
     public async Task<SyncHttpResponse> HandleAsync(SyncHttpRequest request, CancellationToken ct)
@@ -85,6 +92,17 @@ public sealed class SyncEndpointHandler
             "GET" when request.Path == SyncProtocol.ExportPath => await ExportAsync(request, ct).ConfigureAwait(false),
             "POST" when request.Path == SyncProtocol.ImportPath => await ImportAsync(request, ct).ConfigureAwait(false),
             "POST" when request.Path == SyncProtocol.DisablePath => await DisableAsync(request, ct).ConfigureAwait(false),
+
+            // OwnTV_Core routes. Served alongside the legacy ones so one Windows build can
+            // interoperate with both generations during the transition.
+            "GET" when request.Path == SyncProtocol.CoreHelloPath => await CoreHelloAsync(request, ct).ConfigureAwait(false),
+            "POST" when request.Path == SyncProtocol.CorePairPath => await CorePairAsync(request, ct).ConfigureAwait(false),
+            "GET" when request.Path == SyncProtocol.CoreBackupDownloadPath => await CoreManualExportAsync(request, ct).ConfigureAwait(false),
+            "POST" when request.Path == SyncProtocol.CoreBackupUploadPath => await CoreManualImportAsync(request, ct).ConfigureAwait(false),
+            "GET" when request.Path == SyncProtocol.CoreAutoHelloPath => await CoreAutoHelloAsync(request, ct).ConfigureAwait(false),
+            "GET" when request.Path == SyncProtocol.CoreAutoExportPath => await CoreExportAsync(request, ct).ConfigureAwait(false),
+            "POST" when request.Path == SyncProtocol.CoreAutoImportPath => await CoreImportAsync(request, ct).ConfigureAwait(false),
+            "POST" when request.Path == SyncProtocol.CoreAutoNoticePath => await CoreNoticeAsync(request, ct).ConfigureAwait(false),
             _ => SyncHttpResponse.Error(404, "not found")
         };
     }
@@ -216,6 +234,244 @@ public sealed class SyncEndpointHandler
         return SyncHttpResponse.Empty();
     }
 
+    private async Task<SyncHttpResponse> CoreHelloAsync(SyncHttpRequest request, CancellationToken ct)
+    {
+        var credential = CredentialOf(request);
+        if (string.IsNullOrWhiteSpace(credential) || !await KnownCredentialAsync(credential, ct).ConfigureAwait(false))
+        {
+            return SyncHttpResponse.Error(401, "unauthorized");
+        }
+
+        return SyncHttpResponse.JsonCore(new CoreHelloResponse(
+            _identity.Name,
+            AppVersion,
+            SyncProtocol.CorePayloadVersion,
+            _identity.DeviceId,
+            _pairing.SessionSecret));
+    }
+
+    private async Task<SyncHttpResponse> CorePairAsync(SyncHttpRequest request, CancellationToken ct)
+    {
+        var pin = CredentialOf(request);
+        if (!_pairing.IsActive || string.IsNullOrWhiteSpace(pin) || !_pairing.Validate(pin))
+        {
+            return SyncHttpResponse.Error(401, "invalid pin");
+        }
+
+        var fields = ParseForm(request.Body);
+        var name = fields.GetValueOrDefault("name") ?? string.Empty;
+        var deviceId = fields.GetValueOrDefault("id") ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(deviceId) || string.IsNullOrWhiteSpace(name))
+        {
+            return SyncHttpResponse.Error(400, "invalid pairing request");
+        }
+
+        _pairing.Stop();
+
+        var secret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var port = int.TryParse(fields.GetValueOrDefault("port"), out var parsed) && parsed is > 0 and <= 65_535
+            ? parsed
+            : SyncProtocol.CoreAutoSyncPort;
+        await _state.UpsertPairedAsync(
+            new PairedDevice(deviceId, name, secret, NormalizeAddress(request.RemoteAddress), port, _time.GetUtcNow()),
+            ct).ConfigureAwait(false);
+
+        return SyncHttpResponse.JsonCore(new CorePairResponse(secret));
+    }
+
+    private async Task<SyncHttpResponse> CoreManualExportAsync(SyncHttpRequest request, CancellationToken ct)
+    {
+        var credential = CredentialOf(request);
+        if (string.IsNullOrWhiteSpace(credential) || !await KnownCredentialAsync(credential, ct).ConfigureAwait(false))
+        {
+            return SyncHttpResponse.Error(401, "unauthorized");
+        }
+
+        var payload = await _payloads.ExportAsync(ct).ConfigureAwait(false);
+        await using var buffer = new MemoryStream();
+        await _codec.WriteAsync(payload, buffer, password: null, ct).ConfigureAwait(false);
+        return new SyncHttpResponse(200, "application/octet-stream", buffer.ToArray());
+    }
+
+    private async Task<SyncHttpResponse> CoreManualImportAsync(SyncHttpRequest request, CancellationToken ct)
+    {
+        var credential = CredentialOf(request);
+        if (string.IsNullOrWhiteSpace(credential) || !await KnownCredentialAsync(credential, ct).ConfigureAwait(false))
+        {
+            return SyncHttpResponse.Error(401, "unauthorized");
+        }
+
+        try
+        {
+            var bytes = DecodeDataUrl(request.Body);
+            await using var body = new MemoryStream(bytes, writable: false);
+            var payload = await _codec.ReadAsync(body, password: null, ct).ConfigureAwait(false);
+            await _payloads.ApplyAsync(payload, ct).ConfigureAwait(false);
+            return SyncHttpResponse.JsonCore(new { items = payload.Sections.Values.Sum(section => section.Facts.Count) });
+        }
+        catch (Exception ex) when (ex is InvalidDataException or JsonException or FormatException)
+        {
+            return SyncHttpResponse.Error(400, "invalid payload");
+        }
+    }
+
+    private async Task<SyncHttpResponse> CoreAutoHelloAsync(SyncHttpRequest request, CancellationToken ct)
+    {
+        var caller = await AuthenticateCoreAsync(request, ct).ConfigureAwait(false);
+        if (caller is null)
+        {
+            return SyncHttpResponse.Error(401, "unauthorized");
+        }
+
+        var agreement = await _state.GetAgreementAsync(caller.DeviceId, ct).ConfigureAwait(false);
+        var sections = agreement is { Sections.Count: > 0 }
+            ? agreement.Sections.ToArray()
+            : Enum.GetValues<BackupSection>().Select(section => section.ToString()).ToArray();
+
+        return SyncHttpResponse.JsonCore(new CoreAutoHelloResponse(caller.DeviceId, caller.Name, sections));
+    }
+
+    private async Task<SyncHttpResponse> CoreExportAsync(SyncHttpRequest request, CancellationToken ct)
+    {
+        var caller = await AuthenticateCoreAsync(request, ct).ConfigureAwait(false);
+        if (caller is null)
+        {
+            return SyncHttpResponse.Error(401, "unauthorized");
+        }
+
+        var payload = await _payloads.ExportAsync(ct).ConfigureAwait(false);
+        await using var buffer = new MemoryStream();
+        await _codec.WriteAsync(payload, buffer, caller.Secret, ct).ConfigureAwait(false);
+        return new SyncHttpResponse(200, "application/octet-stream", buffer.ToArray());
+    }
+
+    private async Task<SyncHttpResponse> CoreImportAsync(SyncHttpRequest request, CancellationToken ct)
+    {
+        var caller = await AuthenticateCoreAsync(request, ct).ConfigureAwait(false);
+        if (caller is null)
+        {
+            return SyncHttpResponse.Error(401, "unauthorized");
+        }
+
+        try
+        {
+            await using var body = new MemoryStream(request.Body, writable: false);
+            var payload = await _codec.ReadAsync(body, caller.Secret, ct).ConfigureAwait(false);
+            await _payloads.ApplyAsync(payload, ct).ConfigureAwait(false);
+            return SyncHttpResponse.JsonCore(new { items = payload.Sections.Values.Sum(section => section.Facts.Count) });
+        }
+        catch (InvalidDataException)
+        {
+            return SyncHttpResponse.Error(400, "invalid payload");
+        }
+    }
+
+    private async Task<SyncHttpResponse> CoreNoticeAsync(SyncHttpRequest request, CancellationToken ct)
+    {
+        var caller = await AuthenticateCoreAsync(request, ct).ConfigureAwait(false);
+        if (caller is null)
+        {
+            return SyncHttpResponse.Error(401, "unauthorized");
+        }
+
+        await _state.RemoveAgreementAsync(caller.DeviceId, ct).ConfigureAwait(false);
+        return SyncHttpResponse.Empty();
+    }
+
+    private async Task<PairedDevice?> AuthenticateCoreAsync(SyncHttpRequest request, CancellationToken ct)
+    {
+        if (!request.Headers.TryGetValue(SyncProtocol.CoreDeviceHeader, out var deviceId) ||
+            !request.Headers.TryGetValue(SyncProtocol.CoreTimeHeader, out var timeText) ||
+            !request.Headers.TryGetValue(SyncProtocol.CoreNonceHeader, out var nonce) ||
+            !request.Headers.TryGetValue(SyncProtocol.CoreSignatureHeader, out var signature) ||
+            string.IsNullOrWhiteSpace(deviceId) ||
+            string.IsNullOrWhiteSpace(nonce) ||
+            string.IsNullOrWhiteSpace(signature) ||
+            !long.TryParse(timeText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var time))
+        {
+            return null;
+        }
+
+        var device = await _state.GetPairedAsync(deviceId, ct).ConfigureAwait(false);
+        if (device is null || !_signer.IsWithinWindow(time, _time.GetUtcNow().ToUnixTimeMilliseconds()))
+        {
+            return null;
+        }
+
+        var expected = _signer.SignCore(device.Secret, request.Method, request.Path, time, nonce, request.Body);
+        if (!HmacRequestSigner.FixedTimeEquals(expected, signature))
+        {
+            return null;
+        }
+
+        return await _state.TryRememberNonceAsync(nonce, _time.GetUtcNow().ToUnixTimeMilliseconds(), ct).ConfigureAwait(false)
+            ? device
+            : null;
+    }
+
+    private async Task<bool> KnownCredentialAsync(string credential, CancellationToken ct)
+    {
+        if (_pairing.Validate(credential))
+        {
+            return true;
+        }
+
+        var paired = await _state.ListPairedAsync(ct).ConfigureAwait(false);
+        return paired.Any(device => HmacRequestSigner.FixedTimeEquals(device.Secret, credential));
+    }
+
+    private static string CredentialOf(SyncHttpRequest request)
+    {
+        if (request.Headers.TryGetValue(SyncProtocol.CredentialHeader, out var header) && !string.IsNullOrWhiteSpace(header))
+        {
+            return header;
+        }
+
+        var query = request.RawTarget.Contains('?')
+            ? request.RawTarget[(request.RawTarget.IndexOf('?') + 1)..]
+            : string.Empty;
+        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = pair.Split('=', 2);
+            if (parts.Length == 2 && parts[0] == "pin")
+            {
+                return Uri.UnescapeDataString(parts[1]);
+            }
+        }
+
+        return string.Empty;
+    }
+
+    private static Dictionary<string, string> ParseForm(byte[] body)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pair in Encoding.UTF8.GetString(body).Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = pair.Split('=', 2);
+            if (parts.Length == 2)
+            {
+                result[Uri.UnescapeDataString(parts[0])] = Uri.UnescapeDataString(parts[1]);
+            }
+        }
+
+        return result;
+    }
+
+    private static byte[] DecodeDataUrl(byte[] body)
+    {
+        var text = Encoding.UTF8.GetString(body).Trim();
+        var comma = text.IndexOf(',');
+        if (!text.StartsWith("data:", StringComparison.OrdinalIgnoreCase) || comma < 0)
+        {
+            return body;
+        }
+
+        var payload = text[(comma + 1)..];
+        return text[..comma].EndsWith(";base64", StringComparison.OrdinalIgnoreCase)
+            ? Convert.FromBase64String(payload)
+            : Encoding.UTF8.GetBytes(payload);
+    }
+
     private async Task<PairedDevice?> AuthenticateAsync(SyncHttpRequest request, CancellationToken ct)
     {
         if (!request.Headers.TryGetValue(SyncProtocol.DeviceHeader, out var deviceId) ||
@@ -294,6 +550,21 @@ public sealed class SyncEndpointHandler
         [property: JsonPropertyName("secret")] string Secret,
         [property: JsonPropertyName("deviceId")] string DeviceId,
         [property: JsonPropertyName("name")] string Name);
+
+    private sealed record CoreHelloResponse(
+        [property: JsonPropertyName("name")] string Name,
+        [property: JsonPropertyName("app")] string App,
+        [property: JsonPropertyName("payload")] int Payload,
+        [property: JsonPropertyName("device")] string Device,
+        [property: JsonPropertyName("session")] string Session);
+
+    private sealed record CorePairResponse(
+        [property: JsonPropertyName("secret")] string Secret);
+
+    private sealed record CoreAutoHelloResponse(
+        [property: JsonPropertyName("device")] string Device,
+        [property: JsonPropertyName("name")] string Name,
+        [property: JsonPropertyName("sections")] string[] Sections);
 
     private sealed record CapabilitiesResponse(
         [property: JsonPropertyName("version")] int Version,

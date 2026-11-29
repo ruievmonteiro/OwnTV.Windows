@@ -230,6 +230,7 @@ public sealed class LocalSyncServer : IAsyncDisposable
                      $"Content-Type: {response.ContentType}\r\n" +
                      $"Content-Length: {response.Body.Length}\r\n" +
                      "Cache-Control: no-store\r\n" +
+                     (response.Schema is null ? string.Empty : $"{SyncProtocol.SchemaHeader}: {response.Schema}\r\n") +
                      "Connection: close\r\n\r\n";
 
         await stream.WriteAsync(Encoding.ASCII.GetBytes(header), ct).ConfigureAwait(false);

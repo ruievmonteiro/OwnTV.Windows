@@ -48,6 +48,7 @@ public sealed class AppServices : IAsyncDisposable
 {
     private readonly CancellationTokenSource _lifetime = new();
     private readonly HmacRequestSigner _signer = new();
+    private readonly MdnsDeviceDiscovery _mdns = new();
     private readonly OwnBackupPayloadCodec _codec = new();
     private readonly MergeEngine _merge = new();
     private readonly AssetFileStore _assets = new(AppPaths.AssetsRoot);
@@ -164,6 +165,8 @@ public sealed class AppServices : IAsyncDisposable
         SyncPayloads = new SqliteSyncPayloadStore(database);
         Pairing = new PairingState();
         Discovery = new UdpDeviceDiscovery();
+        _mdns = new MdnsDeviceDiscovery();
+        DiscoveryForSync = new CompositeDeviceDiscovery([Discovery, _mdns]);
 
         Preferences = SyncSettingsStore.LoadAsync().GetAwaiter().GetResult();
         SyncHandler = new SyncEndpointHandler(
@@ -175,7 +178,8 @@ public sealed class AppServices : IAsyncDisposable
             Pairing)
         {
             Port = Preferences.Port,
-            GapMs = Preferences.GapMs
+            GapMs = Preferences.GapMs,
+            Mode = Preferences.Protocol
         };
         SyncServer = new LocalSyncServer(SyncHandler, Preferences.Port);
         Sync = new SyncCoordinator(
@@ -187,7 +191,8 @@ public sealed class AppServices : IAsyncDisposable
             _signer,
             Preferences.Port,
             Preferences.GapMs,
-            discovery: Discovery);
+            discovery: DiscoveryForSync,
+            protocol: Preferences.Protocol);
     }
 
     /// <summary>Raised when catalog visibility or provider contents change outside MainWindow.</summary>
@@ -259,6 +264,8 @@ public sealed class AppServices : IAsyncDisposable
     public ISyncPayloadStore SyncPayloads { get; }
     public PairingState Pairing { get; }
     public UdpDeviceDiscovery Discovery { get; }
+
+    public CompositeDeviceDiscovery DiscoveryForSync { get; }
     public SyncEndpointHandler SyncHandler { get; }
     public LocalSyncServer SyncServer { get; }
     public SyncCoordinator Sync { get; }
@@ -286,7 +293,7 @@ public sealed class AppServices : IAsyncDisposable
             return;
         }
 
-        Discovery.Advertise(DeviceIdentity.Name, SyncServer.Port, DeviceIdentity.DeviceId);
+        DiscoveryForSync.Advertise(DeviceIdentity.Name, SyncServer.Port, DeviceIdentity.DeviceId);
         SyncHandler.Port = SyncServer.Port;
 
         if (Preferences.AutoSyncEnabled)
@@ -1189,6 +1196,7 @@ public sealed class AppServices : IAsyncDisposable
         await _lifetime.CancelAsync().ConfigureAwait(false);
         await Sync.StopBackgroundAsync().ConfigureAwait(false);
         await Discovery.DisposeAsync().ConfigureAwait(false);
+        await _mdns.DisposeAsync().ConfigureAwait(false);
         await SyncServer.DisposeAsync().ConfigureAwait(false);
         _stalkerPortal?.Dispose();
         StalkerVod?.Dispose();
