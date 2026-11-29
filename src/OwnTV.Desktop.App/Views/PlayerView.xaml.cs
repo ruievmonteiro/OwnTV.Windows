@@ -96,7 +96,11 @@ public partial class PlayerView : UserControl
     private Action<VodPlaybackSnapshot>? _vodProgress;
     private Func<CancellationToken, Task<bool>>? _vodNext;
     private int _playbackGeneration;
-    private long _lastVodReportMs;
+    private long _lastVodReportTicks;
+    private bool _timelineDragging;
+    private long _scrubTargetSeconds;
+    private long _lastScrubSeekTicks;
+    private bool _resumeAfterScrub;
     private bool _favorite;
     private string _aspect = "fit";
     private double _videoWidth;
@@ -210,7 +214,10 @@ public partial class PlayerView : UserControl
         _vodStartSeconds = Math.Max(0, vodStartSeconds);
         _vodProgress = vodProgress;
         _vodNext = vodNext;
-        _lastVodReportMs = 0;
+        _lastVodReportTicks = 0;
+        _timelineDragging = false;
+        _lastScrubSeekTicks = 0;
+        _resumeAfterScrub = false;
         _needsFresh = false;
         _stopped = false;
         _reportedError = null;
@@ -1059,7 +1066,7 @@ public partial class PlayerView : UserControl
 
     private void ReportVodProgress(bool force)
     {
-        if (!_vodMode || _vodItemKey is null || _vodProgress is null)
+        if (!_vodMode || _vodItemKey is null || _vodProgress is null || (_timelineDragging && !force))
         {
             return;
         }
@@ -1067,22 +1074,41 @@ public partial class PlayerView : UserControl
         var positionMs = (long)Math.Max(0, _state.Position.TotalMilliseconds);
         var durationMs = (long)Math.Max(0, _state.Duration.TotalMilliseconds);
         var now = Environment.TickCount64;
-        if (!force && durationMs > 0 && positionMs - _lastVodReportMs < 2000)
+        if (!force && durationMs > 0 && now - _lastVodReportTicks < 2000)
         {
             return;
         }
 
-        _lastVodReportMs = positionMs;
+        _lastVodReportTicks = now;
         _vodProgress(new VodPlaybackSnapshot(positionMs, durationMs, _state.EndReached));
+    }
+
+    private void ReportVodProgressAt(long positionMs, long durationMs)
+    {
+        if (!_vodMode || _vodItemKey is null || _vodProgress is null)
+        {
+            return;
+        }
+
+        _lastVodReportTicks = Environment.TickCount64;
+        _vodProgress(new VodPlaybackSnapshot(positionMs, durationMs, EndReached: false));
     }
 
     private void UpdateTimeline()
     {
+        TimelineSlider.IsHitTestVisible = _vodMode && _started && _state.Duration > TimeSpan.Zero;
         if (_state.Duration > TimeSpan.Zero)
         {
-            var ratio = _state.Position.TotalSeconds / Math.Max(0.1, _state.Duration.TotalSeconds);
-            TimelineSlider.Value = Math.Clamp(ratio * 100, 0, 100);
-            ElapsedText.Text = FormatTime(_state.Position);
+            if (!_timelineDragging)
+            {
+                var ratio = _state.Position.TotalSeconds / Math.Max(0.1, _state.Duration.TotalSeconds);
+                TimelineSlider.Value = Math.Clamp(ratio * 100, 0, 100);
+            }
+
+            var elapsed = _timelineDragging
+                ? TimeSpan.FromSeconds(_scrubTargetSeconds)
+                : _state.Position;
+            ElapsedText.Text = FormatTime(elapsed);
             DurationText.Text = FormatTime(_state.Duration);
         }
         else
@@ -1341,12 +1367,106 @@ public partial class PlayerView : UserControl
 
     private void OnTimelineSeekStart(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (!_pauseSeek || !_started || _paused)
+        if (!_started || !_vodMode || _state.Duration <= TimeSpan.Zero)
         {
             return;
         }
 
-        _player.SetPausedAsync(true, CancellationToken.None).FireAndForget();
+        e.Handled = true;
+        _timelineDragging = true;
+        _lastScrubSeekTicks = 0;
+        _resumeAfterScrub = _pauseSeek && !_paused && !_userPaused;
+        if (_resumeAfterScrub)
+        {
+            _player.SetPausedAsync(true, CancellationToken.None).FireAndForget();
+        }
+
+        TimelineSlider.CaptureMouse();
+        UpdateScrubTarget(e.GetPosition(TimelineSlider));
+        ShowOverlay();
+    }
+
+    private void OnTimelineDrag(object sender, MouseEventArgs e)
+    {
+        if (!_timelineDragging)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        UpdateScrubTarget(e.GetPosition(TimelineSlider));
+    }
+
+    private void OnTimelineSeekEnd(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (!_timelineDragging)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        EndTimelineSeek();
+    }
+
+    private void OnTimelineLostCapture(object sender, MouseEventArgs e) => EndTimelineSeek();
+
+    private void OnTimelineValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_timelineDragging)
+        {
+            ElapsedText.Text = FormatTime(TimeSpan.FromSeconds(_scrubTargetSeconds));
+        }
+    }
+
+    private void UpdateScrubTarget(Point pointer)
+    {
+        var width = TimelineSlider.ActualWidth;
+        if (width <= 0 || _state.Duration <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        var ratio = Math.Clamp(pointer.X / width, 0, 1);
+        _scrubTargetSeconds = (long)Math.Round(ratio * _state.Duration.TotalSeconds);
+        TimelineSlider.Value = ratio * 100;
+        RequestScrubSeek(force: false);
+    }
+
+    private void RequestScrubSeek(bool force)
+    {
+        var now = Environment.TickCount64;
+        if (!force && now - _lastScrubSeekTicks < 100)
+        {
+            return;
+        }
+
+        _lastScrubSeekTicks = now;
+        _player.SeekToAsync(_scrubTargetSeconds, CancellationToken.None).FireAndForget();
+    }
+
+    private void EndTimelineSeek()
+    {
+        if (!_timelineDragging)
+        {
+            return;
+        }
+
+        _timelineDragging = false;
+        if (TimelineSlider.IsMouseCaptured)
+        {
+            TimelineSlider.ReleaseMouseCapture();
+        }
+
+        RequestScrubSeek(force: true);
+        ReportVodProgressAt(
+            (long)Math.Round(_scrubTargetSeconds * 1000d),
+            (long)Math.Max(0, _state.Duration.TotalMilliseconds));
+        if (_resumeAfterScrub && !_userPaused)
+        {
+            _player.SetPausedAsync(false, CancellationToken.None).FireAndForget();
+        }
+
+        _resumeAfterScrub = false;
         ShowOverlay();
     }
 

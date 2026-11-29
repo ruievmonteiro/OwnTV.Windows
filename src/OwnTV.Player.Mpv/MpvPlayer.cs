@@ -166,6 +166,13 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
             ct);
     }
 
+    public Task SeekToAsync(long seconds, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var target = Math.Max(0, seconds).ToString(CultureInfo.InvariantCulture);
+        return Task.Run(() => Check(Command("seek", target, "absolute"), "seek"), ct);
+    }
+
     public Task SetVolumeAsync(double volume, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

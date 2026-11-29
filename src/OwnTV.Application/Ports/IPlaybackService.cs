@@ -58,5 +58,6 @@ public interface IPlaybackService
     Task StopAsync(CancellationToken ct);
     Task SetPausedAsync(bool paused, CancellationToken ct);
     Task SeekAsync(long seconds, CancellationToken ct);
+    Task SeekToAsync(long seconds, CancellationToken ct);
     Task SetVolumeAsync(double volume, CancellationToken ct);
 }
