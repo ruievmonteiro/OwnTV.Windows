@@ -528,7 +528,7 @@ public partial class SettingsView : UserControl
 
             var dynamic = leaf.Slug is "playlists" or "epg-sources" or "stalker" or "source-filters"
                 or "clock" or "updates" or "app-info" or "customize" or "metadata"
-                or "open-subtitles" or "delete-subtitles" or "latency" or "external-player"
+                or "open-subtitles" or "delete-subtitles" or "latency" or "playback" or "external-player"
                 or "subtitle-appearance" || LiveSlugs.Contains(leaf.Slug)
                 || AppSlugs.Contains(leaf.Slug) || ProfileSlugs.Contains(leaf.Slug);
             LeafPanel.Visibility = dynamic ? Visibility.Collapsed : Visibility.Visible;
@@ -3907,6 +3907,9 @@ public partial class SettingsView : UserControl
                 case "latency":
                     LoadLatencyPanel();
                     break;
+                case "playback":
+                    LoadPlaybackPanel();
+                    break;
                 case "external-player":
                     LoadExternalPlayerPanel();
                     break;
@@ -3980,6 +3983,39 @@ public partial class SettingsView : UserControl
                 ("live_custom_secs", selectedCustom.ToString(CultureInfo.InvariantCulture)),
                 ("live_preroll_secs", prerollValues[Math.Clamp(preroll.SelectedIndex, 0, prerollValues.Length - 1)]
                     .ToString(CultureInfo.InvariantCulture)));
+        });
+    }
+
+    private void LoadPlaybackPanel()
+    {
+        AddHeading(PlayerSections, T.Get("Settings.Player.Playback.Title"));
+        AddNote(PlayerSections, T.Get("Settings.Player.Playback.Hint"));
+        var speeds = PlaybackSpeed.Steps.Select(PlaybackSpeed.Format).ToList();
+        var speed = AddCombo(
+            PlayerSections,
+            T.Get("Settings.Player.Playback.Speed"),
+            speeds,
+            PlaybackSpeed.Format(PlaybackSpeed.Parse(_general.Get("playback_speed"))));
+        var skipIntro = AddCheck(
+            PlayerSections,
+            T.Get("Settings.Player.Playback.SkipIntro"),
+            _general.GetBool("skip_intro"));
+        var introKey = AddPasswordField(PlayerSections, T.Get("Settings.Player.Playback.IntroKey"));
+
+        AddButton(PlayerSections, T.Get("Common.Save"), () =>
+        {
+            var values = new List<(string Key, string Value)>
+            {
+                ("playback_speed", PlaybackSpeed.Steps[Math.Clamp(speed.SelectedIndex, 0, speeds.Count - 1)]
+                    .ToString("0.##", CultureInfo.InvariantCulture)),
+                ("skip_intro", skipIntro.IsChecked == true ? "true" : "false"),
+            };
+            if (!string.IsNullOrWhiteSpace(introKey.Password))
+            {
+                values.Add(("introdb_key", introKey.Password.Trim()));
+            }
+
+            _ = SaveGeneralValuesAsync([.. values]);
         });
     }
 

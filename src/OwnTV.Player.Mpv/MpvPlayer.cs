@@ -37,11 +37,19 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     private int _pendingStopCredits;
     private string? _error;
     private string? _lastBufferLog;
+    private string? _bufferInfo;
     private long _lastPositionPublishTicks;
     private PlayerSettings _settings = PlayerSettings.Default;
+    private PlaybackRequest? _request;
+    private MpvStartRung _startRung = MpvStartRung.Default;
+    private double _speed = PlaybackSpeed.Default;
+    private IReadOnlyList<SkipSegment> _skipSegments = Array.Empty<SkipSegment>();
+    private long _lastSkippedStartMs = -1;
 
     public MpvPlayer(IPlaybackDiagnostics? diagnostics = null) =>
         _diagnostics = diagnostics ?? NullPlaybackDiagnostics.Instance;
+
+    public PlaybackCapabilities Capabilities { get; } = new();
 
     public nint HostHandle
     {
@@ -75,6 +83,44 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(request);
+        var drm = DrmPolicy.Parse(request.DrmScheme);
+        if (DrmPolicy.IsUnsupported(drm))
+        {
+            // Never fall back to an unprotected URL. mpv has no DRM path, so the only safe
+            // outcome is an explicit refusal with a code the UI can localise. Any stream that
+            // was playing is stopped so the refusal never leaves unprotected video on screen.
+            var stopCurrent = false;
+            lock (_gate)
+            {
+                stopCurrent = _initialized && _hasFile;
+                _request = null;
+                _startRung = MpvStartRung.Default;
+                _hasFile = false;
+                _endReached = false;
+                _error = DrmPolicy.UnsupportedErrorCode;
+                _pendingStopCredits = stopCurrent ? 1 : 0;
+            }
+
+            if (stopCurrent)
+            {
+                _ = Task.Run(() =>
+                {
+                    try
+                    {
+                        Command("stop");
+                    }
+                    catch (Exception ex)
+                    {
+                        _diagnostics.Error("drm/stop", ex);
+                    }
+                }, CancellationToken.None);
+            }
+
+            _diagnostics.Event("drm/refused", DrmPolicy.Name(drm));
+            PublishState();
+            return Task.CompletedTask;
+        }
+
         _diagnostics.Event("open/begin", request.StartPositionSeconds is { } start
             ? $"start={start.ToString(CultureInfo.InvariantCulture)}"
             : "start=none");
@@ -85,6 +131,10 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
             // while a dispatcher callback waits for the UI thread to become available.
             lock (_gate)
             {
+                _request = request;
+                _startRung = MpvStartRung.Default;
+                _speed = PlaybackSpeed.Clamp(request.Speed ?? _settings.Speed);
+                _lastSkippedStartMs = -1;
                 if (!_initialized)
                 {
                     EnsureCreated();
@@ -111,6 +161,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     ApplyStartupSettings();
                 }
 
+                ApplyLadderOptions();
                 SetOption("user-agent", string.IsNullOrWhiteSpace(request.UserAgent)
                     ? "OwnTV/1.0"
                     : request.UserAgent);
@@ -118,6 +169,10 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 if (!string.IsNullOrWhiteSpace(request.HttpProxy))
                 {
                     SetOption("http-proxy", request.HttpProxy);
+                }
+                else
+                {
+                    TrySetOption("http-proxy", "");
                 }
 
                 // A live feed must not park on its last frame; the app handles the EOF instead.
@@ -139,13 +194,8 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 ApplyRuntimeSettings();
             }
 
-            var result = request.StartPositionSeconds is > 0
-                ? Command(
-                    "loadfile", request.Url, "replace", "-1",
-                    "start=" + request.StartPositionSeconds.Value.ToString(CultureInfo.InvariantCulture))
-                : Command("loadfile", request.Url, "replace");
-            Check(result, "loadfile");
-            _diagnostics.Event("open/loaded", $"result={result}");
+            LoadCurrent(request);
+            _diagnostics.Event("open/loaded", "rung=" + MpvStartLadder.Label(_startRung));
             PublishState();
         }, ct);
     }
@@ -182,6 +232,39 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         var value = Math.Clamp(volume, 0, 200).ToString("0.##", CultureInfo.InvariantCulture);
         return Task.Run(() => SetProperty("volume", value), ct);
+    }
+
+    /// <summary>Sets the mpv playback rate. The value is clamped and kept in <see cref="PlayerSettings"/>.</summary>
+    public Task SetSpeedAsync(double rate, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var value = PlaybackSpeed.Clamp(rate);
+        return Task.Run(() =>
+        {
+            lock (_gate)
+            {
+                _speed = value;
+                _settings = _settings with { Speed = value };
+                TrySetProperty("speed", value.ToString("0.##", CultureInfo.InvariantCulture));
+            }
+
+            PublishState();
+        }, ct);
+    }
+
+    /// <summary>Installs read-only skip segments for the current item; an empty list clears them.</summary>
+    public Task SetSkipSegmentsAsync(IReadOnlyList<SkipSegment> segments, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var copy = segments?.ToArray() ?? Array.Empty<SkipSegment>();
+        return Task.Run(() =>
+        {
+            lock (_gate)
+            {
+                _skipSegments = copy;
+                _lastSkippedStartMs = -1;
+            }
+        }, ct);
     }
 
     public Task SetMutedAsync(bool muted, CancellationToken ct)
@@ -318,8 +401,20 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
             : "0");
         TrySetOption("audio-spdif", settings.Passthrough ? "ac3,dts,eac3,truehd,dts-hd" : "");
         TrySetOption("volume-max", settings.VolumeBoost ? "200" : "130");
+        // A previous ladder rung must not leak into a new stream.
+        TrySetOption("hwdec", "auto-safe");
+        TrySetOption("demuxer-lavf-o", "");
+        TrySetOption("cache-pause-wait", "0");
 
         ApplyBufferSettings(settings);
+    }
+
+    private void ApplyLadderOptions()
+    {
+        foreach (var (name, value) in MpvStartLadder.OptionsFor(_startRung))
+        {
+            TrySetOption(name, value);
+        }
     }
 
     private static string LatencyBuffer(PlayerSettings settings) => settings.LatencyProfile switch
@@ -343,6 +438,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     $"mode={settings.LiveLatency} readahead={live.Readahead} cache={live.Cache} preroll={preroll}");
             }
 
+            _bufferInfo = $"{settings.LiveLatency} · {live.Readahead}/{live.Cache}s";
             TrySetOption("cache", "yes");
             TrySetOption("cache-secs", live.Cache.ToString(CultureInfo.InvariantCulture));
             TrySetOption("demuxer-readahead-secs", live.Readahead.ToString(CultureInfo.InvariantCulture));
@@ -356,6 +452,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         }
 
         var buffer = LatencyBuffer(settings);
+        _bufferInfo = $"{settings.LatencyProfile} · {buffer}s";
         TrySetOption("cache", settings.LatencyProfile == "low" ? "no" : "yes");
         TrySetOption("cache-secs", buffer);
         TrySetOption("demuxer-readahead-secs", buffer);
@@ -378,6 +475,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         TrySetProperty("sub-border-size", (settings.SubtitleBackgroundPercent / 25d).ToString("0.##", CultureInfo.InvariantCulture));
         TrySetProperty("volume", Math.Clamp(settings.Volume, 0, settings.VolumeBoost ? 200 : 130)
             .ToString("0.##", CultureInfo.InvariantCulture));
+        TrySetProperty("speed", _speed.ToString("0.##", CultureInfo.InvariantCulture));
 
         ApplyBufferSettings(settings);
     }
@@ -440,12 +538,23 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         var handle = MpvNative.Create();
         if (handle == IntPtr.Zero || handle == new IntPtr(-1))
         {
-            throw new InvalidOperationException("mpv_create failed");
+            throw new MpvUnavailableException();
         }
 
         var safe = new MpvHandle();
         safe.Assign(handle);
         _handle = safe;
+    }
+
+    /// <summary>Loads the current URL without changing headers, buffers or ladder options.</summary>
+    private void LoadCurrent(PlaybackRequest request)
+    {
+        var result = request.StartPositionSeconds is > 0
+            ? Command(
+                "loadfile", request.Url, "replace", "-1",
+                "start=" + request.StartPositionSeconds.Value.ToString(CultureInfo.InvariantCulture))
+            : Command("loadfile", request.Url, "replace");
+        Check(result, "loadfile");
     }
 
     private void ObserveProperties()
@@ -459,6 +568,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         Check(MpvNative.ObserveProperty(handle, 6, "path", (int)MpvFormat.String), "observe path");
         Check(MpvNative.ObserveProperty(handle, 7, "eof-reached", (int)MpvFormat.Flag), "observe eof-reached");
         Check(MpvNative.ObserveProperty(handle, 8, "core-idle", (int)MpvFormat.Flag), "observe core-idle");
+        Check(MpvNative.ObserveProperty(handle, 9, "speed", (int)MpvFormat.Double), "observe speed");
     }
 
     private void StartEventLoop()
@@ -535,6 +645,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     case MpvEventId.EndFile:
                         var reason = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 0);
                         var error = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 4);
+                        PlaybackRequest? retry = null;
                         lock (_gate)
                         {
                             var ownStop = reason == MpvPlaybackError.ReasonStop && _pendingStopCredits > 0;
@@ -543,14 +654,54 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                                 _pendingStopCredits--;
                             }
 
-                            _hasFile = false;
-                            _endReached = reason == MpvPlaybackError.ReasonEof && !ownStop;
-                            _error = reason == MpvPlaybackError.ReasonStop || ownStop
+                            var mapped = reason == MpvPlaybackError.ReasonStop || ownStop
                                 ? null
                                 : MpvPlaybackError.FromEndFile(reason, error);
+                            var next = mapped is not null && reason != MpvPlaybackError.ReasonEof && !ownStop
+                                ? MpvStartLadder.Next(_startRung, mapped)
+                                : null;
+                            if (next is { } rung && _request is { } current)
+                            {
+                                var previous = _startRung;
+                                _startRung = rung;
+                                _error = null;
+                                _endReached = false;
+                                _hasFile = true;
+                                _lastSkippedStartMs = -1;
+                                ApplyLadderOptions();
+                                retry = current;
+                                _diagnostics.Event("ladder/retry",
+                                    $"from={MpvStartLadder.Label(previous)} to={MpvStartLadder.Label(rung)} " +
+                                    $"error={mapped}");
+                            }
+                            else
+                            {
+                                _hasFile = false;
+                                _endReached = reason == MpvPlaybackError.ReasonEof && !ownStop;
+                                // A DRM refusal stops the previous stream; keep its error code
+                                // instead of letting the credited STOP clear it.
+                                _error = mapped ??
+                                    (ownStop && _error == DrmPolicy.UnsupportedErrorCode
+                                        ? DrmPolicy.UnsupportedErrorCode
+                                        : null);
+                            }
+
                             _diagnostics.Event("end-file",
                                 $"reason={reason} error={error} ({MpvNative.DescribeError(error)}) " +
-                                $"own-stop={(ownStop ? 1 : 0)} eof={(_endReached ? 1 : 0)} mapped={_error ?? "none"}");
+                                $"own-stop={(ownStop ? 1 : 0)} eof={(_endReached ? 1 : 0)} mapped={_error ?? "none"} " +
+                                $"retry={(retry is null ? 0 : 1)}");
+                        }
+
+                        if (retry is not null)
+                        {
+                            try
+                            {
+                                LoadCurrent(retry);
+                            }
+                            catch (Exception ex)
+                            {
+                                _diagnostics.Error("ladder/retry", ex);
+                            }
                         }
 
                         PublishState();
@@ -588,6 +739,8 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         }
 
         var publish = true;
+        long? skipTo = null;
+        var paused = false;
         lock (_gate)
         {
             switch (name)
@@ -600,6 +753,22 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     {
                         _lastPositionPublishTicks = now;
                     }
+
+                    paused = _paused;
+                    var positionMs = (long)Math.Max(0, _position.TotalMilliseconds);
+                    var segment = _skipSegments.FirstOrDefault(s =>
+                        s.Kind is SkipKind.Intro or SkipKind.Recap &&
+                        positionMs >= s.StartMs && positionMs < s.EndMs);
+                    if (segment is not null && segment.StartMs != _lastSkippedStartMs)
+                    {
+                        skipTo = segment.EndMs;
+                        _lastSkippedStartMs = segment.StartMs;
+                    }
+                    else if (_skipSegments.All(s => positionMs < s.StartMs || positionMs >= s.EndMs))
+                    {
+                        _lastSkippedStartMs = -1;
+                    }
+
                     break;
                 case "duration" when property.Format == (int)MpvFormat.Double:
                     _duration = TimeSpan.FromSeconds(Marshal.PtrToStructure<double>(property.Data));
@@ -622,11 +791,23 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 case "video-params/h" when property.Format == (int)MpvFormat.Int64:
                     _height = (int)Marshal.ReadInt64(property.Data);
                     break;
+                case "speed" when property.Format == (int)MpvFormat.Double:
+                    _speed = PlaybackSpeed.Clamp(Marshal.PtrToStructure<double>(property.Data));
+                    break;
                 case "path" when property.Format == (int)MpvFormat.String:
                     // Event property strings are owned by mpv and freed with the next event.
                     // Calling mpv_free here causes an access violation on channel changes.
                     _hasFile = Marshal.ReadIntPtr(property.Data) != IntPtr.Zero;
                     break;
+            }
+        }
+
+        if (skipTo is { } target && !paused)
+        {
+            var seconds = (target / 1000d).ToString("0.###", CultureInfo.InvariantCulture);
+            if (Command("seek", seconds, "absolute") >= 0)
+            {
+                _diagnostics.Event("skip/auto", $"to={seconds}s");
             }
         }
 
@@ -649,7 +830,11 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 _width,
                 _height,
                 _error,
-                _endReached);
+                _endReached,
+                Capabilities.Engine,
+                _speed,
+                MpvStartLadder.Label(_startRung),
+                _bufferInfo);
         }
 
         // Observers can marshal to the UI thread. Never call them while holding _gate.
@@ -733,6 +918,17 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
             var detail = MpvNative.DescribeError(result);
             _diagnostics.Error("mpv-command", new InvalidOperationException($"{operation}: {detail}"));
             throw new InvalidOperationException($"{operation}: {detail}");
+        }
+    }
+
+    /// <summary>Thrown when libmpv cannot create a player; the UI shows an explicit refusal.</summary>
+    public sealed class MpvUnavailableException : InvalidOperationException
+    {
+        public const string Code = "mpv.unavailable";
+
+        public MpvUnavailableException()
+            : base("mpv_create failed")
+        {
         }
     }
 

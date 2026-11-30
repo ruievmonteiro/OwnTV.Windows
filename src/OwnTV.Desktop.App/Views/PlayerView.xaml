@@ -582,14 +582,28 @@
                                         <Button x:Name="SourcesButton" Style="{StaticResource PlayerIconButton}"
                                                 Content="{x:Static local:OwnTVIcons.Playlist}"
                                                 Click="OnSources" ToolTip="{Binding [Player.Sources], Source={x:Static loc:TranslationSource.Instance}}" />
+                                        <Button x:Name="SkipIntroButton" Style="{StaticResource PlayerIconButton}"
+                                                Content="{x:Static local:OwnTVIcons.Forward}" Click="OnSkipIntro"
+                                                IsEnabled="False"
+                                                ToolTip="{Binding [Player.SkipIntro], Source={x:Static loc:TranslationSource.Instance}}" />
                                     </StackPanel>
 
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center"
-                                                VerticalAlignment="Center" IsHitTestVisible="False">
-                                        <Border Padding="8,2" CornerRadius="6" Background="#14FFFFFF" Margin="0,0,6,0">
-                                            <TextBlock Text="1.0×" Foreground="#C8FFFFFF" FontWeight="SemiBold"
+                                                VerticalAlignment="Center">
+                                        <Button x:Name="SpeedButton" Padding="8,2" Margin="0,0,6,0" Cursor="Hand"
+                                                Click="OnSpeed" Background="#14FFFFFF" BorderThickness="0"
+                                                ToolTip="{Binding [Player.Speed], Source={x:Static loc:TranslationSource.Instance}}">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="{x:Type Button}">
+                                                    <Border Background="{TemplateBinding Background}" CornerRadius="6"
+                                                            Padding="{TemplateBinding Padding}">
+                                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                            <TextBlock x:Name="SpeedText" Text="1×" Foreground="#C8FFFFFF" FontWeight="SemiBold"
                                                        FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}" />
-                                        </Border>
+                                        </Button>
                                         <Border Padding="8,2" CornerRadius="6" Background="#14FFFFFF">
                                             <TextBlock Text="AUTO" Foreground="#C8FFFFFF" FontWeight="SemiBold"
                                                        FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}" />
@@ -598,6 +612,14 @@
 
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right"
                                                 VerticalAlignment="Center" Margin="0,0,2,0">
+                                        <Button x:Name="RewindButton" Style="{StaticResource PlayerIconButton}"
+                                                Content="{x:Static local:OwnTVIcons.Rewind}" Click="OnTimeshiftBackward"
+                                                IsEnabled="False"
+                                                ToolTip="{Binding [Player.TimeshiftBackward], Source={x:Static loc:TranslationSource.Instance}}" />
+                                        <Button x:Name="ForwardButton" Style="{StaticResource PlayerIconButton}"
+                                                Content="{x:Static local:OwnTVIcons.Forward}" Click="OnTimeshiftForward"
+                                                IsEnabled="False"
+                                                ToolTip="{Binding [Player.TimeshiftForward], Source={x:Static loc:TranslationSource.Instance}}" />
                                         <Button x:Name="GoLiveButton" Content="GO LIVE" Click="OnGoLive"
                                                 Padding="10,3" Margin="0,0,6,0" Cursor="Hand"
                                                 ToolTip="{Binding [Player.GoLive], Source={x:Static loc:TranslationSource.Instance}}"
@@ -666,7 +688,7 @@
                     <Border x:Name="StreamInfoPanel" Style="{StaticResource PlayerPanel}"
                             HorizontalAlignment="Center" VerticalAlignment="Bottom"
                             Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.38}"
-                            Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.25}"
+                            Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.29}"
                             >
                         <Border.Margin>
                             <MultiBinding Converter="{StaticResource RatioMarginConverter}" ConverterParameter="bottom:0.09">
@@ -696,21 +718,25 @@
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoEngine], Source={x:Static loc:TranslationSource.Instance}}" />
                                 <TextBlock Grid.Row="1" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoVideo], Source={x:Static loc:TranslationSource.Instance}}" />
                                 <TextBlock Grid.Row="2" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoDecoder], Source={x:Static loc:TranslationSource.Instance}}" />
                                 <TextBlock Grid.Row="3" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoAudioOut], Source={x:Static loc:TranslationSource.Instance}}" />
                                 <TextBlock Grid.Row="4" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoBuffer], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White"
+                                <TextBlock Grid.Row="5" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoRung], Source={x:Static loc:TranslationSource.Instance}}" />
+                                <TextBlock x:Name="InfoEngineText" Grid.Row="0" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White"
                                            Text="{Binding [Player.InfoEngineValue], Source={x:Static loc:TranslationSource.Instance}}" />
                                 <TextBlock x:Name="InfoVideoText" Grid.Row="1" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White" />
                                 <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White"
                                            Text="{Binding [Player.InfoDecoderValue], Source={x:Static loc:TranslationSource.Instance}}" />
                                 <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White"
                                            Text="{Binding [Player.InfoAudioOutValue], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White"
+                                <TextBlock x:Name="InfoBufferText" Grid.Row="4" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White"
                                            Text="{Binding [Player.InfoBufferValue], Source={x:Static loc:TranslationSource.Instance}}" />
+                                <TextBlock x:Name="InfoRungText" Grid.Row="5" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White"
+                                           Text="{Binding [Player.InfoRungDefault], Source={x:Static loc:TranslationSource.Instance}}" />
                             </Grid>
                         </Grid>
                     </Border>

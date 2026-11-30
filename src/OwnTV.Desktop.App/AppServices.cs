@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Reflection;
+using OwnTV.Application.Playback;
 using OwnTV.Application.Ports;
 using OwnTV.Application.Profiles;
 using OwnTV.Application.Vod;
@@ -57,6 +58,7 @@ public sealed class AppServices : IAsyncDisposable
     private readonly AssetFileStore _assets = new(AppPaths.AssetsRoot);
     private HttpClient _playlistClient = null!;
     private HttpClient _f2Client = null!;
+    private HttpClient _introClient = null!;
     private readonly GitHubReleaseSource _updateSource = new();
     private readonly UpdateDownloader _updateDownloader = new();
     private StalkerPortalSource? _stalkerPortal;
@@ -225,8 +227,11 @@ public sealed class AppServices : IAsyncDisposable
     {
         var previousPlaylist = _playlistClient;
         var previousF2 = _f2Client;
+        var previousIntro = _introClient;
         _playlistClient = NetworkClientFactory.Create(Proxy, Dns);
         _f2Client = NetworkClientFactory.Create(Proxy, Dns);
+        _introClient = NetworkClientFactory.Create(Proxy, Dns);
+        IntroDb = new TheIntroDbClient(_introClient);
         Xtream = new XtreamClient(_f2Client);
         XmltvEpg = new XmltvEpgSource(_f2Client);
         XtreamImporter = new XtreamCatalogImporter(Xtream, Database);
@@ -241,6 +246,7 @@ public sealed class AppServices : IAsyncDisposable
         }
         previousPlaylist?.Dispose();
         previousF2?.Dispose();
+        previousIntro?.Dispose();
     }
 
     /// <summary>Raised when catalog visibility or provider contents change outside MainWindow.</summary>
@@ -295,6 +301,9 @@ public sealed class AppServices : IAsyncDisposable
     public ProxyConfig Proxy { get; private set; }
     public DnsConfig Dns { get; private set; }
     public string? MpvProxy => Proxy.ToMpvProxy();
+
+    /// <summary>Read-only TheIntroDB client; direct from this device, never through a relay.</summary>
+    public TheIntroDbClient IntroDb { get; private set; } = null!;
     public IStalkerPortalSource StalkerPortal { get; private set; }
     public IStalkerCatalogImporter StalkerImporter { get; private set; }
     public IPlaybackUrlResolver PlaybackResolver { get; private set; }
@@ -1737,6 +1746,7 @@ public sealed class AppServices : IAsyncDisposable
         await VodDownload.DisposeAsync().ConfigureAwait(false);
         (PlaybackResolver as IDisposable)?.Dispose();
         _playlistClient.Dispose();
+        _introClient.Dispose();
         _updateSource.Dispose();
         _lifetime.Dispose();
     }

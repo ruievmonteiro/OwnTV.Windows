@@ -75,7 +75,8 @@ public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImp
                         CatchupType: entry.CatchupType,
                         CatchupCorrectionMin: entry.CatchupCorrectionMin,
                         EpgChannelId: entry.EpgChannelId,
-                        DirectSource: entry.DirectSource)))
+                        DirectSource: entry.DirectSource,
+                        DrmScheme: entry.DrmScheme)))
                 {
                     skipped++;
                     continue;
@@ -169,7 +170,8 @@ public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImp
                         CatchupType: entry.CatchupType,
                         CatchupCorrectionMin: entry.CatchupCorrectionMin,
                         EpgChannelId: entry.EpgChannelId,
-                        DirectSource: entry.DirectSource)))
+                        DirectSource: entry.DirectSource,
+                        DrmScheme: entry.DrmScheme)))
                 {
                     skipped++;
                     continue;

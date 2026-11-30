@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using OwnTV.Core.Domain;
+using OwnTV.Core.Playback;
 using OwnTV.Core.Ports;
 
 namespace OwnTV.Infrastructure.Storage;
@@ -215,7 +216,7 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
         var sql = new StringBuilder("""
             SELECT c.source_id, c.native_id, c.name, c.category_id, c.stream_url, c.logo_url, c.is_radio, c.sort_key,
                    c.catchup, c.catchup_days, c.catchup_source, c.catchup_type,
-                   c.catchup_correction_min, c.epg_channel_id, c.direct_source
+                   c.catchup_correction_min, c.epg_channel_id, c.direct_source, c.drm_scheme
             FROM channels c
             WHERE c.deleted = 0
             """);
@@ -270,7 +271,8 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
                         reader.IsDBNull(11) ? null : reader.GetString(11),
                         reader.GetInt32(12),
                         reader.IsDBNull(13) ? null : reader.GetString(13),
-                        reader.IsDBNull(14) ? null : reader.GetString(14)),
+                        reader.IsDBNull(14) ? null : reader.GetString(14),
+                        reader.IsDBNull(15) ? null : DrmPolicy.ParseScheme(reader.GetString(15))),
                     reader.GetString(7)));
             }
         }

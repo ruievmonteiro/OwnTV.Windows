@@ -949,4 +949,17 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Leaf.ProfilePinInSettings" xml:space="preserve"><value>O perfil {0} tem PIN. Mude de perfil em Definições.</value></data>
   <data name="Leaf.LastBackup" xml:space="preserve"><value>Último backup</value></data>
   <data name="Leaf.BackupSections" xml:space="preserve"><value>Secções incluídas</value></data>
+  <data name="Player.Speed" xml:space="preserve"><value>Velocidade</value></data>
+  <data name="Player.SkipIntro" xml:space="preserve"><value>Saltar introdução</value></data>
+  <data name="Player.TimeshiftBackward" xml:space="preserve"><value>Recuar no guia</value></data>
+  <data name="Player.TimeshiftForward" xml:space="preserve"><value>Avançar no guia</value></data>
+  <data name="Player.InfoRung" xml:space="preserve"><value>Arranque mpv</value></data>
+  <data name="Player.InfoRungDefault" xml:space="preserve"><value>Normal</value></data>
+  <data name="Error.DrmUnsupported" xml:space="preserve"><value>fluxo protegido por DRM: o mpv não pode reproduzir este conteúdo</value></data>
+  <data name="Error.MpvUnavailable" xml:space="preserve"><value>mpv não está disponível neste dispositivo</value></data>
+  <data name="Settings.Player.Playback.Title" xml:space="preserve"><value>Velocidade e saltos</value></data>
+  <data name="Settings.Player.Playback.Hint" xml:space="preserve"><value>A velocidade é guardada e aplicada no próximo vídeo. A chave TheIntroDB é opcional.</value></data>
+  <data name="Settings.Player.Playback.Speed" xml:space="preserve"><value>Velocidade predefinida</value></data>
+  <data name="Settings.Player.Playback.SkipIntro" xml:space="preserve"><value>Saltar introduções automaticamente</value></data>
+  <data name="Settings.Player.Playback.IntroKey" xml:space="preserve"><value>Chave TheIntroDB (opcional)</value></data>
 </root>

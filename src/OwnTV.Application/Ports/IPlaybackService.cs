@@ -1,5 +1,19 @@
+using OwnTV.Core.Playback;
+
 namespace OwnTV.Application.Ports;
 
+/// <summary>Optional VOD metadata used only by read-only, client-side skip lookups.</summary>
+public enum SkipKind
+{
+    Intro,
+    Recap,
+    Credits,
+    Preview,
+}
+
+public sealed record SkipSegment(SkipKind Kind, long StartMs, long EndMs);
+
+/// <summary>New F3 members are optional so F0–F2 callers keep compiling unchanged.</summary>
 public sealed record PlaybackRequest(
     string Url,
     string? UserAgent,
@@ -7,7 +21,12 @@ public sealed record PlaybackRequest(
     long? StartPositionSeconds,
     string? Title,
     bool IsLive = false,
-    string? HttpProxy = null);
+    string? HttpProxy = null,
+    double? Speed = null,
+    string? DrmScheme = null,
+    int? TmdbId = null,
+    int? Season = null,
+    int? Episode = null);
 
 public sealed record PlaybackState(
     bool IsPlaying,
@@ -17,7 +36,19 @@ public sealed record PlaybackState(
     int Width,
     int Height,
     string? Error,
-    bool EndReached = false);
+    bool EndReached = false,
+    string Engine = "mpv",
+    double Speed = 1.0,
+    string? StartRung = null,
+    string? BufferInfo = null);
+
+/// <summary>What the single mpv engine can do. There is no second engine to advertise.</summary>
+public sealed record PlaybackCapabilities(
+    string Engine = "mpv",
+    bool SupportsSpeed = true,
+    bool SupportsSkipSegments = true,
+    bool SupportsTimeshift = true,
+    bool SupportsDrm = false);
 
 /// <summary>Player preferences persisted as general settings and applied to the native engine.</summary>
 public sealed record PlayerSettings(
@@ -39,12 +70,13 @@ public sealed record PlayerSettings(
     string LatencyProfile,
     string LiveLatency = "balanced",
     int LiveCustomSecs = 8,
-    int LivePrerollSecs = 0)
+    int LivePrerollSecs = 0,
+    double Speed = 1.0)
 {
     public static PlayerSettings Default { get; } = new(
         "fit", 100, 50, 0, false, "auto", false, false, "auto",
         100, "sans-serif", "#FFFFFF", 100, 0, 100, "low",
-        "balanced", 8, 0);
+        "balanced", 8, 0, PlaybackSpeed.Default);
 }
 
 /// <summary>Application-facing port. Implemented by OwnTV.Player.Mpv.</summary>
@@ -53,6 +85,7 @@ public interface IPlaybackService
     /// <summary>HWND of the native child window supplied by the WPF host.</summary>
     nint HostHandle { get; set; }
 
+    PlaybackCapabilities Capabilities { get; }
     IObservable<PlaybackState> State { get; }
     Task ApplySettingsAsync(PlayerSettings settings, CancellationToken ct);
     Task OpenAsync(PlaybackRequest request, CancellationToken ct);
@@ -61,4 +94,6 @@ public interface IPlaybackService
     Task SeekAsync(long seconds, CancellationToken ct);
     Task SeekToAsync(long seconds, CancellationToken ct);
     Task SetVolumeAsync(double volume, CancellationToken ct);
+    Task SetSpeedAsync(double rate, CancellationToken ct);
+    Task SetSkipSegmentsAsync(IReadOnlyList<SkipSegment> segments, CancellationToken ct);
 }

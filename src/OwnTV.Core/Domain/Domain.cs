@@ -50,7 +50,8 @@ public sealed record Channel(
     string? CatchupType = null,
     int CatchupCorrectionMin = 0,
     string? EpgChannelId = null,
-    string? DirectSource = null);
+    string? DirectSource = null,
+    string? DrmScheme = null);
 
 public sealed record Programme(
     string ChannelKey,

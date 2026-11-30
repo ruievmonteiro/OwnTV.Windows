@@ -949,4 +949,17 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Leaf.ProfilePinInSettings" xml:space="preserve"><value>{0} has a PIN. Switch profiles in Settings.</value></data>
   <data name="Leaf.LastBackup" xml:space="preserve"><value>Last backup</value></data>
   <data name="Leaf.BackupSections" xml:space="preserve"><value>Included sections</value></data>
+  <data name="Player.Speed" xml:space="preserve"><value>Speed</value></data>
+  <data name="Player.SkipIntro" xml:space="preserve"><value>Skip intro</value></data>
+  <data name="Player.TimeshiftBackward" xml:space="preserve"><value>Rewind in guide</value></data>
+  <data name="Player.TimeshiftForward" xml:space="preserve"><value>Forward in guide</value></data>
+  <data name="Player.InfoRung" xml:space="preserve"><value>mpv start mode</value></data>
+  <data name="Player.InfoRungDefault" xml:space="preserve"><value>Default</value></data>
+  <data name="Error.DrmUnsupported" xml:space="preserve"><value>DRM-protected stream: mpv cannot play this content</value></data>
+  <data name="Error.MpvUnavailable" xml:space="preserve"><value>mpv is not available on this device</value></data>
+  <data name="Settings.Player.Playback.Title" xml:space="preserve"><value>Speed and skips</value></data>
+  <data name="Settings.Player.Playback.Hint" xml:space="preserve"><value>Speed is saved and applied to the next video. The TheIntroDB key is optional.</value></data>
+  <data name="Settings.Player.Playback.Speed" xml:space="preserve"><value>Default speed</value></data>
+  <data name="Settings.Player.Playback.SkipIntro" xml:space="preserve"><value>Skip intros automatically</value></data>
+  <data name="Settings.Player.Playback.IntroKey" xml:space="preserve"><value>TheIntroDB key (optional)</value></data>
 </root>

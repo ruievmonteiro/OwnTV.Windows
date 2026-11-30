@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using OwnTV.Core.Playback;
 
 namespace OwnTV.Infrastructure.Catalog;
 
@@ -21,7 +22,8 @@ public sealed record M3uEntry(
     string? CatchupType = null,
     int CatchupCorrectionMin = 0,
     string? EpgChannelId = null,
-    string? DirectSource = null)
+    string? DirectSource = null,
+    string? DrmScheme = null)
 {
     /// <summary><c>type/tvg-type="series"</c> or a series group — per-episode entries grouped into shows.</summary>
     public bool IsSeries =>
@@ -164,8 +166,29 @@ public static partial class M3uPlaylistParser
                         pending.GroupTitle = string.IsNullOrWhiteSpace(group) ? pending.GroupTitle : group;
                     }
                 }
+                else if (text.StartsWith("#KODIPROP:", StringComparison.OrdinalIgnoreCase) && pending is not null)
+                {
+                    // Only the scheme is retained. licence_key/key ids must never reach the catalog.
+                    var property = text["#KODIPROP:".Length..].Trim();
+                    var separator = property.IndexOf('=');
+                    if (separator > 0)
+                    {
+                        var name = property[..separator].Trim();
+                        var dot = name.LastIndexOf('.');
+                        if (dot >= 0)
+                        {
+                            name = name[(dot + 1)..];
+                        }
 
-                // #EXTM3U, #EXTVLCOPT, #KODIPROP and #EXT-X-* carry no channel data.
+                        var declaration = DrmPolicy.FromKodiProperty(name, property[(separator + 1)..].Trim());
+                        if (declaration is not null)
+                        {
+                            pending.DrmScheme = DrmPolicy.Name(declaration.Scheme);
+                        }
+                    }
+                }
+
+                // #EXTM3U, #EXTVLCOPT, #EXT-X-* and Kodi properties carry no channel data.
                 continue;
             }
 
@@ -263,7 +286,8 @@ public static partial class M3uPlaylistParser
             catchupDays,
             catchupCorrection,
             epgChannelId,
-            directSource);
+            directSource,
+            null);
     }
 
     /// <summary>Finds the comma that terminates the attribute list, ignoring quoted commas.</summary>
@@ -348,9 +372,11 @@ public static partial class M3uPlaylistParser
         string? catchupDays,
         string? catchupCorrection,
         string? epgChannelId,
-        string? directSource)
+        string? directSource,
+        string? drmScheme)
     {
         internal string? GroupTitle { get; set; } = groupTitle;
+        internal string? DrmScheme { get; set; } = drmScheme;
 
         internal M3uEntry ToEntry(string url, string? inheritedGroup)
         {
@@ -377,7 +403,8 @@ public static partial class M3uPlaylistParser
                 catchupType,
                 Integer(catchupCorrection),
                 Blank(epgChannelId),
-                Blank(directSource));
+                Blank(directSource),
+                Blank(DrmScheme));
         }
 
         private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

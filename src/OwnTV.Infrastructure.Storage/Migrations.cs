@@ -373,6 +373,13 @@ internal static class Migrations
                 last_error TEXT,
                 sort_order INTEGER NOT NULL DEFAULT 0
             );
+            """),
+
+        new(
+            13,
+            "f3: DRM scheme declaration without key material",
+            """
+            ALTER TABLE channels ADD COLUMN drm_scheme TEXT;
             """)
     ];
 }

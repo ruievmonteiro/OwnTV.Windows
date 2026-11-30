@@ -186,6 +186,7 @@ public static class SettingsCatalog
                 I(R("resume", L("Retomar", "Resume"), L("Continuar onde ficou", "Continue where you left off"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.History)),
                 I(R("pause_seek", L("Pausa ao procurar", "Pause on seek"), L("Durante a procura", "While scrubbing"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Pause)),
                 R("latency", L("Latência ao vivo", "Live latency"), L("Atraso do fluxo", "Stream delay"), SettingValueKind.Opens, L("Baixa", "Low"), OwnTVIcons.LiveTv, "leaf:latency"),
+                R("playback", L("Velocidade e saltos", "Speed and skips"), L("Reprodução e TheIntroDB", "Playback and TheIntroDB"), SettingValueKind.Opens, L("1×", "1×"), OwnTVIcons.Play, "leaf:playback"),
                 R("external_player", L("Reprodutor externo", "External player"), L("Aplicação para certos formatos", "App for certain formats"), SettingValueKind.Opens, L("Desativado", "Off"), OwnTVIcons.Expand, "leaf:external-player")),
             S(L("Controlos", "Controls"),
                 I(R("gestures", L("Gestos", "Gestures"), L("Roda: volume · Shift+roda: brilho", "Wheel: volume · Shift+wheel: brightness"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Tune)),
@@ -372,6 +373,10 @@ public static class SettingsCatalog
             R("subtitle_local_search", L("Pesquisar legendas locais", "Search local subtitles"), L("Junto do vídeo", "Next to the video"), SettingValueKind.Action, L("Pesquisar", "Search"), OwnTVIcons.Search, "leaf:open-subtitles"));
         LeafRows("delete-subtitles", L("Apagar legendas", "Delete subtitles"), L("Conteúdo", "Content"), OwnTVIcons.Close,
             R("delete_subtitle_files", L("Legendas guardadas", "Saved subtitles"), L("Ficheiros locais", "Local files"), SettingValueKind.Action, L("Apagar", "Delete"), OwnTVIcons.Close, "leaf:delete-subtitles"));
+        Leaf("playback", L("Velocidade e saltos", "Speed and skips"), L("Reprodutor", "Player"), OwnTVIcons.Play,
+            L("Velocidade|Predefinição", "Speed|Default"),
+            L("Saltar introduções|Ativado", "Skip intros|Enabled"),
+            L("Chave TheIntroDB|Opcional", "TheIntroDB key|Optional"));
         Leaf("external-player", L("Reprodutor externo", "External player"), L("Reprodutor", "Player"), OwnTVIcons.Expand,
             L("Aplicação|Selecionar app", "Application|Pick app"),
             L("Formatos|Extensions", "Formats|Extensions"));

@@ -58,12 +58,12 @@ public sealed class CatalogImportSession : IDisposable
                 source_id, native_id, name, name_search, sort_key, category_id,
                 stream_url, logo_url, is_radio, version_ms, version_device, deleted,
                 catchup, catchup_days, catchup_source, catchup_type,
-                catchup_correction_min, epg_channel_id, direct_source)
+                catchup_correction_min, epg_channel_id, direct_source, drm_scheme)
             VALUES (
                 $source, $native, $name, $search, $sort, $category,
                 $url, $logo, $radio, $version, '', 0,
                 $catchup, $catchupDays, $catchupSource, $catchupType,
-                $catchupCorrection, $epgId, $direct)
+                $catchupCorrection, $epgId, $direct, $drm)
             ON CONFLICT (source_id, native_id) DO UPDATE SET
                 name = excluded.name,
                 name_search = excluded.name_search,
@@ -80,14 +80,15 @@ public sealed class CatalogImportSession : IDisposable
                 catchup_type = excluded.catchup_type,
                 catchup_correction_min = excluded.catchup_correction_min,
                 epg_channel_id = excluded.epg_channel_id,
-                direct_source = excluded.direct_source
+                direct_source = excluded.direct_source,
+                drm_scheme = excluded.drm_scheme
             WHERE excluded.version_ms >= channels.version_ms;
             """;
         foreach (var name in new[]
                  {
                      "$source", "$native", "$name", "$search", "$sort", "$category", "$url", "$logo",
                      "$radio", "$version", "$catchup", "$catchupDays", "$catchupSource", "$catchupType",
-                     "$catchupCorrection", "$epgId", "$direct"
+                     "$catchupCorrection", "$epgId", "$direct", "$drm"
                  })
         {
             _insertChannel.Parameters.AddWithValue(name, name == "$source" ? sourceId : (object)DBNull.Value);
@@ -131,6 +132,7 @@ public sealed class CatalogImportSession : IDisposable
         parameters["$catchupCorrection"].Value = draft.CatchupCorrectionMin;
         parameters["$epgId"].Value = (object?)draft.EpgChannelId ?? DBNull.Value;
         parameters["$direct"].Value = (object?)draft.DirectSource ?? DBNull.Value;
+        parameters["$drm"].Value = (object?)draft.DrmScheme ?? DBNull.Value;
 
         _insertChannel.ExecuteNonQuery();
         _written++;

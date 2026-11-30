@@ -13,6 +13,7 @@ using OwnTV.Application;
 using OwnTV.Application.Ports;
 using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
+using OwnTV.Core.F2;
 using OwnTV.Core.Playback;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Interop;
@@ -107,6 +108,9 @@ public partial class PlayerView : UserControl
     private double _videoHeight;
     private GeneralSettings _playerGeneral = new();
     private PlayerSettings _playerSettings = PlayerSettings.Default;
+    private double _speed = PlaybackSpeed.Default;
+    private IReadOnlyList<SkipSegment> _skipSegments = Array.Empty<SkipSegment>();
+    private int _timeshiftOffsetSeconds;
     private int _seekStep = 10;
     private int _volumeStep = 5;
     private int _volume = 100;
@@ -226,6 +230,9 @@ public partial class PlayerView : UserControl
         _lastAutoReloadTicks = 0;
         _reconnectPolicy.Reset();
         _reconnecting = false;
+        _timeshiftOffsetSeconds = 0;
+        _skipSegments = Array.Empty<SkipSegment>();
+        UpdateSkipButton();
         SetReconnecting(false);
 
         ApplyMetadata();
@@ -660,6 +667,9 @@ public partial class PlayerView : UserControl
         InfoVideoText.Text = _state.Width > 0 && _state.Height > 0
             ? $"{_state.Width} × {_state.Height}"
             : T.Get("Player.InfoPending");
+        InfoEngineText.Text = T.Get("Player.InfoEngineValue");
+        InfoBufferText.Text = T.Get("Player.InfoBufferValue");
+        InfoRungText.Text = T.Get("Player.InfoRungDefault");
         ErrorPanel.Visibility = Visibility.Collapsed;
     }
 
@@ -686,12 +696,15 @@ public partial class PlayerView : UserControl
             }
 
             await _player.ApplySettingsAsync(_playerSettings, CancellationToken.None);
+            await LoadSkipSegmentsAsync(CancellationToken.None);
             var start = _vodMode && _resume && _vodStartSeconds > 0 ? _vodStartSeconds : (long?)null;
             await _player.OpenAsync(
                 new PlaybackRequest(
                     _playback.Url, _playback.UserAgent, _playback.Referer, start, _title,
                     IsLive: !_vodMode && _channel is not null,
-                    HttpProxy: _services.MpvProxy),
+                    HttpProxy: _services.MpvProxy,
+                    Speed: _speed,
+                    DrmScheme: _channel?.DrmScheme),
                 CancellationToken.None);
             _needsFresh = false;
             _started = true;
@@ -704,9 +717,123 @@ public partial class PlayerView : UserControl
         {
             _stopped = true;
             AppLogger.Log("Failed to start playback", ex);
-            ShowError(T.Get("Common.Error", ex.Message));
+            ShowError(ex is MpvPlayer.MpvUnavailableException
+                ? T.Get("Error.MpvUnavailable")
+                : T.Get("Common.Error", ex.Message));
             UpdateTransportButton();
         }
+    }
+
+    // ---------------------------------------------------------------- F3 playback helpers
+
+    /// <summary>
+    /// Optional read-only TheIntroDB lookup for VOD. A missing key, metadata or network answer is
+    /// silent; playback continues with no skip segments. The key is only sent as a Bearer header.
+    /// </summary>
+    private async Task LoadSkipSegmentsAsync(CancellationToken ct)
+    {
+        _skipSegments = Array.Empty<SkipSegment>();
+        UpdateSkipButton();
+        await _player.SetSkipSegmentsAsync(_skipSegments, ct);
+        if (!_vodMode || _vodItemKey is null || !_playerGeneral.GetBool("skip_intro"))
+        {
+            return;
+        }
+
+        try
+        {
+            var key = VodKey.Parse(_vodItemKey);
+            var metadata = await _services.VodLibraryStore.GetMetadataAsync(key.Value, ct);
+            if (!int.TryParse(metadata?.TmdbId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var tmdbId) ||
+                tmdbId <= 0)
+            {
+                return;
+            }
+
+            // Episodes are keyed by their own native id but TMDB numbers are stored on the row;
+            // the series row has no duration, so read both before asking TheIntroDB.
+            var episode = await _services.VodQuery.GetEpisodeAsync(key.NativeId, ct);
+            var title = await _services.VodLibrary.GetAsync(key, ct);
+            var durationMs = (episode?.DurationSecs ?? title?.DurationSecs ?? 0) * 1000L;
+            var segments = await _services.IntroDb.SegmentsAsync(
+                tmdbId,
+                episode?.SeasonNumber,
+                episode?.EpisodeNumber,
+                durationMs,
+                _playerGeneral.Get("introdb_key"),
+                ct);
+            _skipSegments = segments;
+            await _player.SetSkipSegmentsAsync(segments, ct);
+            UpdateSkipButton();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Verbose("TheIntroDB lookup skipped: " + ex.Message);
+        }
+    }
+
+    private void UpdateSkipButton()
+    {
+        if (SkipIntroButton is null)
+        {
+            return;
+        }
+
+        var positionMs = (long)Math.Max(0, _state.Position.TotalMilliseconds);
+        var segment = _skipSegments.FirstOrDefault(s => positionMs >= s.StartMs && positionMs < s.EndMs);
+        SkipIntroButton.IsEnabled = segment is not null;
+        SkipIntroButton.Tag = segment?.EndMs;
+    }
+
+    private async void OnSkipIntro(object sender, RoutedEventArgs e)
+    {
+        if (SkipIntroButton.Tag is not long endMs)
+        {
+            return;
+        }
+
+        try
+        {
+            await _player.SeekToAsync(endMs / 1000, CancellationToken.None);
+            AppLogger.Verbose($"Skipped to {endMs} ms.");
+            ShowOverlay();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to skip segment", ex);
+        }
+    }
+
+    private async void OnSpeed(object sender, RoutedEventArgs e)
+    {
+        var direction = Keyboard.Modifiers == ModifierKeys.Shift ? -1 : 1;
+        try
+        {
+            await ApplySpeedAsync(PlaybackSpeed.Step(_speed, direction));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to change playback speed", ex);
+        }
+    }
+
+    private async Task ApplySpeedAsync(double rate)
+    {
+        _speed = PlaybackSpeed.Clamp(rate);
+        _playerSettings = _playerSettings with { Speed = _speed };
+        SpeedText.Text = PlaybackSpeed.Format(_speed);
+        await _player.SetSpeedAsync(_speed, CancellationToken.None);
+        if (_persistChoices)
+        {
+            await _services.SaveGeneralSettingAsync(
+                "playback_speed", _speed.ToString("0.##", CultureInfo.InvariantCulture));
+        }
+
+        ShowOverlay();
     }
 
     // ---------------------------------------------------------------- Persisted player preferences
@@ -721,6 +848,7 @@ public partial class PlayerView : UserControl
         _autoplay = _playerGeneral.GetBool("autoplay");
         _resume = _playerGeneral.GetBool("resume");
         _persistChoices = _playerGeneral.GetBool("persist_choices");
+        _speed = PlaybackSpeed.Parse(_playerGeneral.Get("playback_speed"));
         _volume = Math.Clamp(_playerGeneral.GetInt("volume"), 0, _playerGeneral.GetBool("volume_boost") ? 200 : 130);
         _brightness = Math.Clamp(_playerGeneral.GetInt("brightness"), 0, 100);
         _subtitleTrack = ValueOr(_playerGeneral.Get("subtitle_track"), "auto");
@@ -765,8 +893,10 @@ public partial class PlayerView : UserControl
             Math.Clamp(
                 ValueOrInt(_playerGeneral.Get("live_preroll_secs"), 0),
                 0,
-                LiveBufferPolicy.MaxPrerollSecs));
+                LiveBufferPolicy.MaxPrerollSecs),
+            _speed);
         SelectAspect(aspect);
+        SpeedText.Text = PlaybackSpeed.Format(_speed);
     }
 
     private static string ValueOr(string value, string fallback) =>
@@ -932,12 +1062,24 @@ public partial class PlayerView : UserControl
             enabled = source is not null && (_channel.Catchup || source.CatchupDays > 0 ||
                 string.Equals(source.Kind, "xtream", StringComparison.OrdinalIgnoreCase));
         }
-        await Dispatcher.InvokeAsync(() => CatchupButton.IsEnabled = enabled);
+        await Dispatcher.InvokeAsync(() =>
+        {
+            CatchupButton.IsEnabled = enabled;
+            RewindButton.IsEnabled = enabled;
+            ForwardButton.IsEnabled = enabled;
+        });
     }
 
-    private async void OnCatchup(object sender, RoutedEventArgs e)
+    private async void OnCatchup(object sender, RoutedEventArgs e) => await PlayCatchupAsync(0);
+
+    private async void OnTimeshiftBackward(object sender, RoutedEventArgs e) => await StepTimeshiftAsync(1);
+
+    private async void OnTimeshiftForward(object sender, RoutedEventArgs e) => await StepTimeshiftAsync(-1);
+
+    /// <summary>Moves back or forward through F2's catch-up jumps, ending at live.</summary>
+    private async Task StepTimeshiftAsync(int direction)
     {
-        if (_channel is null || _services is null)
+        if (_channel is null || _vodMode)
         {
             return;
         }
@@ -947,21 +1089,60 @@ public partial class PlayerView : UserControl
         {
             return;
         }
+
+        var days = Math.Max(Math.Max(source.CatchupDays, _channel.CatchupDays), 7);
+        var options = CatchupJumps.OptionsFor(days * 24 * 3600);
+        var offset = direction > 0
+            ? options.FirstOrDefault(o => o > _timeshiftOffsetSeconds, int.MaxValue)
+            : options.LastOrDefault(o => o < _timeshiftOffsetSeconds, 0);
+        if (direction < 0 && offset == 0)
+        {
+            await GoLiveAsync();
+            return;
+        }
+
+        if (offset == int.MaxValue)
+        {
+            ShowError(T.Get("Player.CatchupUnavailable"));
+            return;
+        }
+
+        await PlayCatchupAsync(offset);
+    }
+
+    private async Task PlayCatchupAsync(int offsetSeconds)
+    {
+        if (_channel is null)
+        {
+            return;
+        }
+
+        var source = await _services.Sources.GetAsync(_channel.Id.SourceId, CancellationToken.None);
+        if (source is null)
+        {
+            return;
+        }
+
         var key = _channel.Id.NativeId.Split('#')[0];
         var now = DateTimeOffset.UtcNow;
+        var instant = CatchupJumps.InstantFor(offsetSeconds, now);
         var programmes = await _services.Programmes.ListAsync(
             new GuideWindow([key], now.AddDays(-7), now.AddHours(3)), CancellationToken.None);
         var current = programmes
-            .Where(p => p.StartUtc <= now && p.EndUtc > now)
+            .Where(p => p.StartUtc <= instant && p.EndUtc > instant)
             .OrderByDescending(p => p.StartUtc)
-            .FirstOrDefault();
+            .FirstOrDefault()
+            ?? programmes
+                .Where(p => p.StartUtc <= now && p.EndUtc > now)
+                .OrderByDescending(p => p.StartUtc)
+                .FirstOrDefault();
         if (current is null)
         {
             ShowError(T.Get("Player.CatchupUnavailable"));
             return;
         }
 
-        var url = _services.Catchup.Resolve(source, _channel, current, now);
+        var url = _services.Catchup.Resolve(source, _channel, current, instant);
         if (string.IsNullOrWhiteSpace(url))
         {
             ShowError(T.Get("Player.CatchupUnavailable"));
@@ -969,8 +1150,10 @@ public partial class PlayerView : UserControl
         }
 
         _playback = new ResolvedPlayback(url, source.UserAgent, source.Referer);
+        _timeshiftOffsetSeconds = offsetSeconds;
         _needsFresh = false;
         await StartPlaybackCoreAsync();
+        ShowOverlay();
     }
 
     private void ShowError(string message)
@@ -1062,6 +1245,21 @@ public partial class PlayerView : UserControl
                 InfoVideoText.Text = $"{state.Width} × {state.Height}";
             }
 
+            if (Math.Abs(state.Speed - _speed) > 0.001)
+            {
+                _speed = PlaybackSpeed.Clamp(state.Speed);
+                SpeedText.Text = PlaybackSpeed.Format(_speed);
+            }
+
+            UpdateSkipButton();
+            InfoEngineText.Text = string.IsNullOrWhiteSpace(state.Engine) ? "mpv" : state.Engine;
+            InfoBufferText.Text = string.IsNullOrWhiteSpace(state.BufferInfo)
+                ? T.Get("Player.InfoPending")
+                : state.BufferInfo;
+            InfoRungText.Text = string.IsNullOrWhiteSpace(state.StartRung)
+                ? T.Get("Player.InfoRungDefault")
+                : state.StartRung;
+
             LiveBadge.Visibility = state.Duration <= TimeSpan.Zero ? Visibility.Visible : Visibility.Collapsed;
             UpdateTimeline();
             if (_vodMode && state.Duration > TimeSpan.Zero)
@@ -1111,6 +1309,8 @@ public partial class PlayerView : UserControl
         MpvPlaybackError.NoData => T.Get("Error.StreamNoData"),
         MpvPlaybackError.Unsupported => T.Get("Error.StreamUnsupported"),
         MpvPlaybackError.Network => T.Get("Error.StreamNetwork"),
+        DrmPolicy.UnsupportedErrorCode => T.Get("Error.DrmUnsupported"),
+        MpvPlayer.MpvUnavailableException.Code => T.Get("Error.MpvUnavailable"),
         _ when error.StartsWith(MpvPlaybackError.MpvPrefix, StringComparison.Ordinal) =>
             T.Get("Error.StreamMpv", error[MpvPlaybackError.MpvPrefix.Length..]),
         _ => error
@@ -1535,10 +1735,13 @@ public partial class PlayerView : UserControl
         }
     }
 
-    private async void OnGoLive(object sender, RoutedEventArgs e)
+    private async void OnGoLive(object sender, RoutedEventArgs e) => await GoLiveAsync();
+
+    private async Task GoLiveAsync()
     {
         _needsFresh = true;
         _userPaused = false;
+        _timeshiftOffsetSeconds = 0;
         await StartPlaybackAsync();
         ShowOverlay();
     }

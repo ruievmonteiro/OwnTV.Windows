@@ -20,3 +20,15 @@ The brand assets above come from the TV repository. The behavioural and data-con
 - <https://github.com/ahXN00/OwnTV_Core> — headless engine and canonical contracts.
 
 See `README.md` ("Reference repositories") for how these references are used.
+
+## mpv / libmpv
+
+- Project: <https://mpv.io/> — source: <https://github.com/mpv-player/mpv> (GPL-2.0-or-later).
+- Windows build provider: <https://github.com/shinchiro/mpv-winbuild-cmake>, pinned in `native/mpv/README.md`. `mpv-2.dll` is fetched at build time and is not committed to this repository.
+- The player uses libmpv through P/Invoke only; no code from a second media engine is included.
+
+## TheIntroDB
+
+- Service: <https://theintrodb.com/> — API: <https://api.theintrodb.org/v4>.
+- The Windows client performs a read-only `/v4/media` lookup directly from the device. It sends only the TMDB id, optional season/episode, file duration and, when the viewer supplied one, their key as a `Bearer` header. No server relays the request, no credential is bundled in this repository, and lookup failures never affect playback.
+- Skip data is used under TheIntroDB's published client-side terms; see <https://theintrodb.com/terms> for the current terms.
