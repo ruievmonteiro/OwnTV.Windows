@@ -748,6 +748,9 @@ public sealed partial class MoviesView : UserControl
         }
     }
 
+    /// <summary>Opens a title from the More leaves without duplicating the detail sheet.</summary>
+    public void Open(VodTitle title) => ShowDetail(title);
+
     private void CloseDownloads()
     {
         DetailHost.Children.Clear();

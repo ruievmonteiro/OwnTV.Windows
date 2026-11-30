@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private readonly MoviesView _seriesView;
     private readonly SettingsView _settingsView;
     private readonly MoreView _moreView;
+    private readonly MoreLeafView _moreLeafView;
     private readonly LocalSyncView _localSyncView;
     private readonly PlayerView _playerView;
     private readonly List<HomeHero> _heroes = [];
@@ -44,7 +45,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _reload;
     private bool _loadedOnce;
     private int _heroIndex;
-    private string? _favoriteKey;
+    private readonly HashSet<string> _favoriteKeys = new(StringComparer.Ordinal);
     private ShellView _view = ShellView.Home;
     private ShellView _returnView = ShellView.Home;
     private Channel? _currentChannel;
@@ -79,11 +80,18 @@ public partial class MainWindow : Window
         _moreView.SettingsRequested += OnMoreSettingsRequested;
         _moreView.ProfilesRequested += OnMoreProfilesRequested;
         _moreView.DownloadsRequested += OnMoreDownloadsRequested;
-        _moreView.BackupImportRequested += OnMoreBackupImportRequested;
-        _moreView.BackupExportRequested += OnMoreBackupExportRequested;
+        _moreView.FavoritesRequested += OnMoreFavoritesRequested;
+        _moreView.HistoryRequested += OnMoreHistoryRequested;
+        _moreView.BackupRequested += OnMoreBackupRequested;
         _moreView.LocalSyncRequested += OnMoreLocalSyncRequested;
         _moreView.LogRequested += OnMoreLogRequested;
         _moreView.AboutRequested += OnMoreAboutRequested;
+        _moreLeafView = new MoreLeafView(services);
+        MoreLeafPanel.Children.Add(_moreLeafView);
+        _moreLeafView.BackRequested += OnMoreLeafBackRequested;
+        _moreLeafView.TitleRequested += OnMoreLeafTitleRequested;
+        _moreLeafView.ChannelRequested += OnMoreLeafChannelRequested;
+        _moreLeafView.BackupImportRequested += OnMoreBackupImportRequested;
         _localSyncView = new LocalSyncView(services);
         LocalSyncPanel.Children.Add(_localSyncView);
         _localSyncView.BackRequested += OnLocalSyncBackRequested;
@@ -91,10 +99,22 @@ public partial class MainWindow : Window
         WindowRoot.Children.Add(_playerView);
         _playerView.ChannelNeighbour = FindChannelNeighbour;
         _playerView.ChannelRequested = channel => _ = OpenChannelAsync(channel, GetCategory(channel));
-        _playerView.IsFavorite = channel => string.Equals(_favoriteKey, WatchKey(channel), StringComparison.Ordinal);
-        _playerView.FavoriteChanged = (channel, favorite) =>
+        _playerView.IsFavorite = channel => _favoriteKeys.Contains(WatchKey(channel));
+        _playerView.FavoriteChanged = async (channel, favorite) =>
         {
-            _favoriteKey = favorite ? WatchKey(channel) : null;
+            var key = WatchKey(channel);
+            if (favorite)
+            {
+                _favoriteKeys.Add(key);
+            }
+            else
+            {
+                _favoriteKeys.Remove(key);
+            }
+
+            await _services.ChannelFavorites
+                .SetAsync(_services.CurrentProfile?.Id ?? 1, key, channel.Name, favorite)
+                .ConfigureAwait(true);
             StatusText.Text = T.Get(favorite ? "Home.FavoriteOn" : "Home.FavoriteOff");
             ShowHero();
         };
@@ -148,6 +168,14 @@ public partial class MainWindow : Window
         try
         {
             var profile = await new SqliteProfileRepository(_services.Database).CurrentAsync(CancellationToken.None);
+            _favoriteKeys.Clear();
+            foreach (var favorite in await _services.ChannelFavorites
+                         .ListAsync(profile?.Id ?? 1, CancellationToken.None)
+                         .ConfigureAwait(true))
+            {
+                _favoriteKeys.Add(favorite.Key);
+            }
+
             var first = profile?.Name?.TrimStart().FirstOrDefault();
             if (first is { } initial)
             {
@@ -177,6 +205,10 @@ public partial class MainWindow : Window
         else if (_view == ShellView.Series)
         {
             _ = _seriesView.RefreshAsync();
+        }
+        else if (_view == ShellView.MoreLeaf)
+        {
+            _ = _moreLeafView.RefreshAsync();
         }
     }
 
@@ -298,7 +330,8 @@ public partial class MainWindow : Window
         Series,
         Settings,
         More,
-        LocalSync
+        LocalSync,
+        MoreLeaf
     }
 
     private void Navigate(ShellView view)
@@ -327,6 +360,7 @@ public partial class MainWindow : Window
         SettingsPanel.Visibility = view == ShellView.Settings ? Visibility.Visible : Visibility.Collapsed;
         MorePanel.Visibility = view == ShellView.More ? Visibility.Visible : Visibility.Collapsed;
         LocalSyncPanel.Visibility = view == ShellView.LocalSync ? Visibility.Visible : Visibility.Collapsed;
+        MoreLeafPanel.Visibility = view == ShellView.MoreLeaf ? Visibility.Visible : Visibility.Collapsed;
 
         SetActive(NavSearch, view == ShellView.Search);
         SetActive(NavHome, view == ShellView.Home);
@@ -335,7 +369,7 @@ public partial class MainWindow : Window
         SetActive(NavMovies, view == ShellView.Movies);
         SetActive(NavSeries, view == ShellView.Series);
         SetActive(NavDownloads, view == ShellView.Movies && _moviesView.HasDownloads);
-        SetActive(NavMore, view is ShellView.More or ShellView.LocalSync);
+        SetActive(NavMore, view is ShellView.More or ShellView.LocalSync or ShellView.MoreLeaf);
 
         if (view == ShellView.Search)
         {
@@ -395,40 +429,44 @@ public partial class MainWindow : Window
 
     private async void OnMoreSettingsRequested(object? sender, EventArgs e) => await OpenSettingsAsync();
 
-    private async void OnMoreProfilesRequested(object? sender, EventArgs e) => await OpenSettingsAsync("profiles");
+    private void OnMoreProfilesRequested(object? sender, EventArgs e) => OpenMoreLeaf(MoreLeafKind.Profiles);
 
-    private void OnMoreDownloadsRequested(object? sender, EventArgs e) =>
-        OnNavigateDownloads(this, new RoutedEventArgs());
+    private void OnMoreFavoritesRequested(object? sender, EventArgs e) => OpenMoreLeaf(MoreLeafKind.Favorites);
+
+    private void OnMoreHistoryRequested(object? sender, EventArgs e) => OpenMoreLeaf(MoreLeafKind.History);
+
+    private void OnMoreBackupRequested(object? sender, EventArgs e) => OpenMoreLeaf(MoreLeafKind.Backup);
+
+    private void OnMoreDownloadsRequested(object? sender, EventArgs e) => OpenMoreLeaf(MoreLeafKind.Downloads);
+
+    private void OpenMoreLeaf(MoreLeafKind kind)
+    {
+        Navigate(ShellView.MoreLeaf);
+        _moreLeafView.Show(kind);
+    }
+
+    private void OnMoreLeafBackRequested(object? sender, EventArgs e) => Navigate(ShellView.More);
+
+    private void OnMoreLeafTitleRequested(object? sender, VodTitle title)
+    {
+        var view = title.Kind == VodKind.Movie ? _moviesView : _seriesView;
+        Navigate(title.Kind == VodKind.Movie ? ShellView.Movies : ShellView.Series);
+        view.Open(title);
+    }
+
+    private async void OnMoreLeafChannelRequested(object? sender, Channel channel) =>
+        await OpenChannelAsync(channel, GetCategory(channel));
 
     private void OnMoreBackupImportRequested(object? sender, EventArgs e) =>
         OnImportBackup(this, new RoutedEventArgs());
-
-    private void OnMoreBackupExportRequested(object? sender, EventArgs e) =>
-        OnExportBackup(this, new RoutedEventArgs());
 
     private void OnMoreLocalSyncRequested(object? sender, EventArgs e) => Navigate(ShellView.LocalSync);
 
     private void OnLocalSyncBackRequested(object? sender, EventArgs e) => Navigate(ShellView.More);
 
-    private void OnMoreLogRequested(object? sender, EventArgs e)
-    {
-        try
-        {
-            var path = AppPaths.LogPath;
-            if (!System.IO.File.Exists(path))
-            {
-                System.IO.File.WriteAllText(path, string.Empty);
-            }
+    private void OnMoreLogRequested(object? sender, EventArgs e) => OpenMoreLeaf(MoreLeafKind.ErrorLog);
 
-            AppServices.OpenFile(path);
-        }
-        catch (Exception ex)
-        {
-            StatusText.Text = T.Get("Common.Error", ex.Message);
-        }
-    }
-
-    private void OnMoreAboutRequested(object? sender, EventArgs e) => OnAbout(this, new RoutedEventArgs());
+    private void OnMoreAboutRequested(object? sender, EventArgs e) => OpenMoreLeaf(MoreLeafKind.About);
 
     private async Task<bool> OpenSettingsAsync(string? route = null)
     {
@@ -859,7 +897,7 @@ public partial class MainWindow : Window
         HeroSynopsis.Text = hero.Synopsis;
         HeroPlay.IsEnabled = hero.Channel is not null;
         ChannelLogo.SetRequest(HeroLogo, hero.Logo);
-        HeroFavorite.Content = string.Equals(_favoriteKey, hero.Channel is null ? null : WatchKey(hero.Channel), StringComparison.Ordinal)
+        HeroFavorite.Content = hero.Channel is { } heroChannel && _favoriteKeys.Contains(WatchKey(heroChannel))
             ? OwnTVIcons.FavoriteFilled
             : OwnTVIcons.FavoriteOutline;
 
@@ -906,7 +944,7 @@ public partial class MainWindow : Window
             MessageBoxImage.Information);
     }
 
-    private void OnHeroFavorite(object sender, RoutedEventArgs e)
+    private async void OnHeroFavorite(object sender, RoutedEventArgs e)
     {
         var hero = _heroes.ElementAtOrDefault(_heroIndex);
         if (hero?.Channel is null)
@@ -914,9 +952,22 @@ public partial class MainWindow : Window
             return;
         }
 
-        var key = WatchKey(hero.Channel);
-        _favoriteKey = string.Equals(_favoriteKey, key, StringComparison.Ordinal) ? null : key;
-        StatusText.Text = T.Get(_favoriteKey is null ? "Home.FavoriteOff" : "Home.FavoriteOn");
+        var channel = hero.Channel;
+        var key = WatchKey(channel);
+        var favorite = !_favoriteKeys.Contains(key);
+        if (favorite)
+        {
+            _favoriteKeys.Add(key);
+        }
+        else
+        {
+            _favoriteKeys.Remove(key);
+        }
+
+        await _services.ChannelFavorites
+            .SetAsync(_services.CurrentProfile?.Id ?? 1, key, channel.Name, favorite)
+            .ConfigureAwait(true);
+        StatusText.Text = T.Get(favorite ? "Home.FavoriteOn" : "Home.FavoriteOff");
         ShowHero();
     }
 
@@ -1329,7 +1380,12 @@ public partial class MainWindow : Window
             }
         }
 
-        if (e.Key == Key.F5)
+        if (e.Key == Key.Escape && _view == ShellView.MoreLeaf)
+        {
+            Navigate(ShellView.More);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F5)
         {
             _ = ReloadAsync();
             e.Handled = true;

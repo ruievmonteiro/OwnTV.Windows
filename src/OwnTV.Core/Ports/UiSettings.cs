@@ -33,5 +33,7 @@ public interface IWatchHistoryStore
 
     Task<IReadOnlyList<WatchHistoryEntry>> ListAsync(int limit, CancellationToken ct = default);
 
+    Task RemoveAsync(string key, CancellationToken ct = default);
+
     Task ClearAsync(CancellationToken ct = default);
 }

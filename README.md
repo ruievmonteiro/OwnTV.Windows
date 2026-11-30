@@ -16,23 +16,27 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 | M6 | Global category REGEX allowlist, source re-sync, PT-PT/EN-US UI | done |
 | M7 | Dark single-window shell, Home/Keep watching, UI scale | done |
 | M7.1 | More destination and Local sync leaf | done |
-| M8 | More counts and profile card (Switch + manager) | planned |
-| M9 | Favorites leaf (live + VOD, filters, persisted favorites) | planned |
-| M10 | Watch history leaf (live/VOD, resume, remove, clear) | planned |
-| M11 | Backup & restore leaf (last backup, selection, password, remote/share) | planned |
-| M12 | In-app error log viewer (export, clear, details) | planned |
-| M13 | About page and dedicated Downloads leaf | planned |
-| M14 | More parity hardening (navigation, PIN, i18n, tests, device validation) | planned |
+| M8 | More counts and profile card (Switch + manager) | done |
+| M9 | Favorites leaf (live + VOD, filters, persisted favorites) | done |
+| M10 | Watch history leaf (live/VOD, resume, remove, clear) | done |
+| M11 | Backup & restore leaf (last backup, selection, password, remote/share) | done |
+| M12 | In-app error log viewer (export, clear, details) | done |
+| M13 | About page and dedicated Downloads leaf | done |
+| M14 | More parity hardening (navigation, PIN, i18n, tests, device validation) | done (LAN device check pending) |
 
 ## More roadmap
 
-- **M8** feeds the More rows with real values: favorite/history/download counts, last backup, Local sync state, error count and version. The profile card gains **Switch** and opens its own manager instead of Settings › Profile.
-- **M9** builds the Favorites leaf: All · Live TV · Movies · Series filters, on-now channel rows, three-column posters and remove-from-favorites. Channel favorites need a persisted store and must join the backup/sync sections.
-- **M10** builds the History leaf: Live TV · Movies · Series tabs, newest first, watched/time-left lines, Resume/Remove actions and confirmed clear-all.
-- **M11** replaces the backup context menu with the canonical leaf: last backup, included sections, profile/section selection, encryption password, file export/import and outcomes. Remote backup, share and profile-clash resolution follow in the same phase.
-- **M12** replaces the external log file with an in-app viewer: typed entries, newest first, export, clear and expandable detail.
+- **M8** feeds the More rows with real values: favorite/history/download counts, last backup, Local sync state, error count and version. The profile card gains **Switch** and opens its own manager; PIN entry stays in Settings.
+- **M9** builds the Favorites leaf: All · Live TV · Movies · Series filters, on-now channel rows and remove-from-favorites. Channel favorites are stored as `Favorites` sync facts (`live:{profile}:{channel}`), so they travel in `.own` backups and Local sync.
+- **M10** builds the History leaf: Live TV · Movies · Series filters, newest first, watched/resume lines, play/remove actions and confirmed clear-all. Removal is per entry; live history is local-only.
+- **M11** replaces the backup context menu with the canonical leaf: last backup, included sections, encryption password, file export/import, one-shot remote sync and share (copies the path and reveals the file). Profile/fact clashes use the existing timestamp-then-device-id merge rule.
+- **M12** replaces the external log file with an in-app viewer: typed `VERBOSE/INFO/WARNING/ERROR` lines, newest first, export, clear and expandable detail. Legacy untyped lines are still readable.
 - **M13** turns About into a page (version, update state, license, links, language) and promotes Downloads to its own leaf instead of the `MoviesView` sheet.
-- **M14** closes parity: back/navigation, PIN only on Settings, PT-PT/EN-US strings, tests, README and validation on a real Mobile device. Mobile's dev-only “Rebuild Trending” row stays out of scope.
+- **M14** closes parity: every More leaf has Back/Escape, PT-PT/EN-US strings are aligned, persistence tests cover favorites and history, and the README documents the contract. Validation on a real Mobile device is the remaining manual gate. Mobile's dev-only “Rebuild Trending” row stays out of scope.
+
+### Manual validation gate
+
+With a real Mobile device on the same LAN: pair from **More → Local sync**, run **Sync now** PC → Mobile and Mobile → PC, confirm mDNS discovery, replay a nonce to confirm rejection, and round-trip a `.own` backup in Core and legacy formats. In F1 also check that a live favourite and a VOD favourite survive backup/restore, that Profile switching never asks for a PIN outside Settings, and that every More leaf returns with Back/Escape.
 
 ## Layout
 
@@ -114,8 +118,8 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 
 ## Backups (M3)
 
-- **Ficheiro → Exportar backup .own…** writes the replicated facts plus stored assets to a `.own` file. Leave "Sem palavra-passe" checked for a plain container, or enter a password for AES-256-GCM encryption.
-- **Ficheiro → Importar backup .own…** reads plain, encrypted or legacy JSON backups, merges facts with the usual version rules and extracts assets to `%LOCALAPPDATA%\OwnTV\assets`. Encrypted files prompt for the password.
+- **More → Backup & restore** (also under **Ficheiro**) writes the replicated facts plus stored assets to a `.own` file. Leave "Sem palavra-passe" checked for a plain container, or enter a password for AES-256-GCM encryption; section checkboxes select which facts are included.
+- The same leaf imports plain, encrypted or legacy JSON backups, merges facts with the usual version rules and extracts assets to `%LOCALAPPDATA%\OwnTV\assets`. Encrypted files prompt for the password. **Sync now** runs the one-shot remote sync; **Share** copies the last backup path and reveals the file.
 - Asset names are validated (`wallpaper/`, `subtitles/`, `avatars/`, `backup.json`); traversal, absolute paths and drive prefixes are rejected before any file is written.
 
 ## EPG and catch-up (M4)

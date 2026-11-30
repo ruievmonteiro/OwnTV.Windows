@@ -169,6 +169,28 @@ public sealed class SqliteVodLibraryStore(StorageDatabase database) : IVodLibrar
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
+    public async Task RemoveHistoryAsync(long profileId, string itemKey, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(itemKey);
+
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM vod_history WHERE profile_id = $profile AND item_key = $key;";
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.Parameters.AddWithValue("$key", itemKey);
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task ClearHistoryAsync(long profileId, VodKind kind, CancellationToken ct = default)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM vod_history WHERE profile_id = $profile AND kind = $kind;";
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.Parameters.AddWithValue("$kind", (int)kind);
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
     public async Task<VodMetadata?> GetMetadataAsync(string itemKey, CancellationToken ct = default)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);

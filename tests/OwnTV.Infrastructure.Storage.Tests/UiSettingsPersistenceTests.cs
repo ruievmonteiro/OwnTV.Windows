@@ -61,6 +61,28 @@ public sealed class UiSettingsPersistenceTests
         Assert.Empty(await store.ListAsync(10, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task WatchHistoryListsBeyondFiftyAndRemovesOneEntry()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        var store = new SqliteWatchHistory(temp.Database);
+        var ct = CancellationToken.None;
+        var start = DateTimeOffset.UtcNow.AddMinutes(-60);
+
+        for (var index = 0; index < 60; index++)
+        {
+            await store.RecordAsync(Channel($"channel-{index}"), "News", start.AddSeconds(index), ct);
+        }
+
+        Assert.Equal(60, (await store.ListAsync(500, ct)).Count);
+
+        await store.RemoveAsync("1:channel-7", ct);
+        var history = await store.ListAsync(500, ct);
+        Assert.Equal(59, history.Count);
+        Assert.DoesNotContain(history, entry => entry.Key == "1:channel-7");
+        Assert.Contains(history, entry => entry.Key == "1:channel-8");
+    }
+
     private static Channel Channel(string nativeId) => new(
         new ChannelId(1, nativeId),
         nativeId,

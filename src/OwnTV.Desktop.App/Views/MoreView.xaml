@@ -84,7 +84,7 @@
                                    Foreground="{DynamicResource MutedTextBrush}" />
                     </StackPanel>
                     <Button Grid.Column="2" VerticalAlignment="Center" MinWidth="92" Height="30"
-                            Content="{Binding [Nav.Settings], Source={x:Static loc:TranslationSource.Instance}}"
+                            Content="{Binding [Leaf.Switch], Source={x:Static loc:TranslationSource.Instance}}"
                             Tag="{x:Static local:OwnTVIcons.Person}"
                             Style="{StaticResource MoreRow}" FontSize="11.5" Click="OnProfiles" />
                 </Grid>
@@ -93,36 +93,34 @@
             <Button Style="{StaticResource MoreRow}" Margin="0,12,0,0"
                     Content="{Binding [Nav.Settings], Source={x:Static loc:TranslationSource.Instance}}"
                     Tag="{x:Static local:OwnTVIcons.Settings}" Click="OnSettings" />
-            <Button Style="{StaticResource MoreRow}"
+            <Button x:Name="DownloadsRow" Style="{StaticResource MoreRow}"
                     Content="{Binding [Nav.Downloads], Source={x:Static loc:TranslationSource.Instance}}"
                     Tag="{x:Static local:OwnTVIcons.Downloads}" Click="OnDownloads" />
 
             <TextBlock Style="{StaticResource MoreSection}"
                        Text="{Binding [More.YourThings], Source={x:Static loc:TranslationSource.Instance}}" />
-            <Button Style="{StaticResource MoreRow}"
+            <Button x:Name="FavoritesRow" Style="{StaticResource MoreRow}"
                     Content="{Binding [More.Favorites], Source={x:Static loc:TranslationSource.Instance}}"
-                    ToolTip="{Binding [More.NotAvailable], Source={x:Static loc:TranslationSource.Instance}}"
-                    Tag="{x:Static local:OwnTVIcons.FavoriteOutline}" IsEnabled="False" />
-            <Button Style="{StaticResource MoreRow}"
+                    Tag="{x:Static local:OwnTVIcons.FavoriteOutline}" Click="OnFavorites" />
+            <Button x:Name="HistoryRow" Style="{StaticResource MoreRow}"
                     Content="{Binding [More.History], Source={x:Static loc:TranslationSource.Instance}}"
-                    ToolTip="{Binding [More.NotAvailable], Source={x:Static loc:TranslationSource.Instance}}"
-                    Tag="{x:Static local:OwnTVIcons.History}" IsEnabled="False" />
+                    Tag="{x:Static local:OwnTVIcons.History}" Click="OnHistory" />
 
             <TextBlock Style="{StaticResource MoreSection}"
                        Text="{Binding [More.KeepSafe], Source={x:Static loc:TranslationSource.Instance}}" />
-            <Button Style="{StaticResource MoreRow}"
+            <Button x:Name="BackupRow" Style="{StaticResource MoreRow}"
                     Content="{Binding [More.Backup], Source={x:Static loc:TranslationSource.Instance}}"
                     Tag="{x:Static local:OwnTVIcons.Downloads}" Click="OnBackup" />
-            <Button Style="{StaticResource MoreRow}"
+            <Button x:Name="SyncRow" Style="{StaticResource MoreRow}"
                     Content="{Binding [More.LocalSync], Source={x:Static loc:TranslationSource.Instance}}"
                     Tag="{x:Static local:OwnTVIcons.Refresh}" Click="OnLocalSync" />
 
             <TextBlock Style="{StaticResource MoreSection}"
                        Text="{Binding [More.AppGroup], Source={x:Static loc:TranslationSource.Instance}}" />
-            <Button Style="{StaticResource MoreRow}"
+            <Button x:Name="LogRow" Style="{StaticResource MoreRow}"
                     Content="{Binding [More.ErrorLog], Source={x:Static loc:TranslationSource.Instance}}"
                     Tag="{x:Static local:OwnTVIcons.Edit}" Click="OnLog" />
-            <Button Style="{StaticResource MoreRow}"
+            <Button x:Name="AboutRow" Style="{StaticResource MoreRow}"
                     Content="{Binding [More.About], Source={x:Static loc:TranslationSource.Instance}}"
                     Tag="{x:Static local:OwnTVIcons.Info}" Click="OnAbout" />
         </StackPanel>

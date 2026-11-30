@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Net.NetworkInformation;
@@ -159,6 +160,7 @@ public sealed class AppServices : IAsyncDisposable
         VodDownload.InitializeAsync().GetAwaiter().GetResult();
 
         DeviceIdentity = new SqliteDeviceIdentity(database);
+        ChannelFavorites = new SqliteChannelFavoriteStore(database, DeviceIdentity);
         SyncSettingsStore = new SqliteSyncSettings(database);
         SourceFilterStore = new SqliteSourceFilterStore(database);
         SyncState = new SqliteSyncStateStore(database);
@@ -238,6 +240,7 @@ public sealed class AppServices : IAsyncDisposable
     public ISourceConnectionTestStore SourceConnectionTestStore { get; }
     public SourceConnectionTester ConnectionTester { get; }
     public IWatchHistoryStore WatchHistory { get; }
+    public IChannelFavoriteStore ChannelFavorites { get; }
     public IRecordingScheduleStore RecordingScheduleStore { get; }
     public ProfileManager Profiles { get; }
     public Profile? CurrentProfile { get; private set; }
@@ -1134,14 +1137,36 @@ public sealed class AppServices : IAsyncDisposable
         }
     }
 
-    public async Task ExportBackupAsync(string path, string? password, CancellationToken ct = default)
+    public Task ExportBackupAsync(string path, string? password, CancellationToken ct = default) =>
+        ExportBackupAsync(path, password, null, ct);
+
+    public async Task ExportBackupAsync(
+        string path,
+        string? password,
+        IReadOnlySet<BackupSection>? sections,
+        CancellationToken ct = default)
     {
         var facts = await SyncPayloads.ExportAsync(ct).ConfigureAwait(false);
+        var chosen = sections is null
+            ? facts.Sections
+            : facts.Sections
+                .Where(pair => sections.Contains(pair.Key))
+                .ToDictionary(pair => pair.Key, pair => pair.Value);
         var assets = await _assets.LoadAsync(ct).ConfigureAwait(false);
-        var payload = new BackupPayload(facts.SchemaVersion, facts.Sections, assets);
+        var payload = new BackupPayload(facts.SchemaVersion, chosen, assets);
 
         await using var stream = File.Create(path);
         await _codec.WriteAsync(payload, stream, password, ct).ConfigureAwait(false);
+
+        await SaveGeneralSettingAsync(
+            "backup.last_at_ms",
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture),
+            ct).ConfigureAwait(false);
+        await SaveGeneralSettingAsync(
+            "backup.last_sections",
+            string.Join(',', chosen.Keys.Select(section => section.ToString())),
+            ct).ConfigureAwait(false);
+        await SaveGeneralSettingAsync("backup.last_path", path, ct).ConfigureAwait(false);
     }
 
     private async Task<(FileStream Stream, BackupFormat Format)> OpenBackupAsync(

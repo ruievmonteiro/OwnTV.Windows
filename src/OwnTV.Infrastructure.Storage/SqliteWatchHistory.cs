@@ -39,7 +39,7 @@ public sealed class SqliteWatchHistory(StorageDatabase database) : IWatchHistory
 
     public async Task<IReadOnlyList<WatchHistoryEntry>> ListAsync(int limit, CancellationToken ct = default)
     {
-        var take = Math.Clamp(limit, 1, 50);
+        var take = Math.Clamp(limit, 1, 500);
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = """
@@ -63,6 +63,17 @@ public sealed class SqliteWatchHistory(StorageDatabase database) : IWatchHistory
         }
 
         return items;
+    }
+
+    public async Task RemoveAsync(string key, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM watch_history WHERE channel_key = $key;";
+        command.Parameters.AddWithValue("$key", key);
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     public async Task ClearAsync(CancellationToken ct = default)

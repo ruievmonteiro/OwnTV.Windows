@@ -3,6 +3,15 @@ using System.IO;
 
 namespace OwnTV.Desktop.App;
 
+/// <summary>Severity written into every log line so the in-app viewer can colour and filter rows.</summary>
+public enum LogLevel
+{
+    Verbose,
+    Info,
+    Warning,
+    Error
+}
+
 /// <summary>Appends actionable diagnostics to a bounded file under the app data directory.</summary>
 public static class AppLogger
 {
@@ -18,9 +27,16 @@ public static class AppLogger
     {
         if (Detailed)
         {
-            Log(message);
+            Write(LogLevel.Verbose, message, null);
         }
     }
+
+    public static void Info(string message) => Write(LogLevel.Info, message, null);
+
+    public static void Warning(string message) => Write(LogLevel.Warning, message, null);
+
+    public static void Error(string message, Exception? exception = null) =>
+        Write(LogLevel.Error, message, exception);
 
     public static void Clear()
     {
@@ -37,14 +53,18 @@ public static class AppLogger
         }
     }
 
-    public static void Log(string message, Exception? exception = null)
+    public static void Log(string message, Exception? exception = null) =>
+        Write(exception is null ? LogLevel.Info : LogLevel.Error, message, exception);
+
+    private static void Write(LogLevel level, string message, Exception? exception)
     {
         try
         {
             var line = string.Concat(
                 DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+                " | ", level,
                 " | ", message,
-                exception is null ? string.Empty : " | " + exception,
+                exception is null ? " | " : " | " + exception,
                 Environment.NewLine);
 
             lock (Gate)

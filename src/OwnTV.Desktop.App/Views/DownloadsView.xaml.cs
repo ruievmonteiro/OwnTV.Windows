@@ -38,17 +38,18 @@ public sealed partial class DownloadsView : UserControl
     }
 
     private readonly AppServices _services;
-    private readonly Action _close;
+    private readonly Action? _close;
 
     private static TranslationSource T => TranslationSource.Instance;
 
     public event EventHandler<string>? PlaybackRequested;
 
-    public DownloadsView(AppServices services, Action close)
+    public DownloadsView(AppServices services, Action? close = null)
     {
         _services = services;
         _close = close;
         InitializeComponent();
+        CloseButton.Visibility = close is null ? Visibility.Collapsed : Visibility.Visible;
         _services.VodDownload.Changed += OnChanged;
         Refresh();
         T.LanguageChanged += OnLanguageChanged;
@@ -85,7 +86,7 @@ public sealed partial class DownloadsView : UserControl
         Items.ItemsSource = rows;
     }
 
-    private void OnClose(object sender, RoutedEventArgs e) => _close();
+    private void OnClose(object sender, RoutedEventArgs e) => _close?.Invoke();
 
     private VodDownload? GetItem(object sender) =>
         (sender as FrameworkElement)?.DataContext is DownloadRow row ? row.Item : null;

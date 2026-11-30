@@ -843,4 +843,60 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.ProfileLock.HasPin" xml:space="preserve"><value>The current profile has a PIN.</value></data>
   <data name="Settings.ProfileLock.NoPin" xml:space="preserve"><value>The current profile has no PIN. Set one when editing the profile.</value></data>
   <data name="Settings.ProfileLock.Enable" xml:space="preserve"><value>Enable profile lock</value></data>
+  <data name="Leaf.All" xml:space="preserve"><value>All</value></data>
+  <data name="Leaf.Live" xml:space="preserve"><value>Live TV</value></data>
+  <data name="Leaf.Movies" xml:space="preserve"><value>Movies</value></data>
+  <data name="Leaf.Series" xml:space="preserve"><value>Series</value></data>
+  <data name="Leaf.Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Leaf.Clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="Leaf.Export" xml:space="preserve"><value>Export</value></data>
+  <data name="Leaf.FavoritesHint" xml:space="preserve"><value>Live channels and saved titles in one place.</value></data>
+  <data name="Leaf.HistoryHint" xml:space="preserve"><value>What you watched and where you stopped.</value></data>
+  <data name="Leaf.BackupHint" xml:space="preserve"><value>Choose sections and save a .own copy.</value></data>
+  <data name="Leaf.ErrorHint" xml:space="preserve"><value>Local diagnostics without leaving the app.</value></data>
+  <data name="Leaf.AboutHint" xml:space="preserve"><value>Version, updates and language.</value></data>
+  <data name="Leaf.DownloadsHint" xml:space="preserve"><value>Local copies of movies and series.</value></data>
+  <data name="Leaf.ProfilesHint" xml:space="preserve"><value>Switch profiles without opening Settings.</value></data>
+  <data name="Leaf.Switch" xml:space="preserve"><value>Switch</value></data>
+  <data name="Leaf.LiveChannel" xml:space="preserve"><value>Live channel</value></data>
+  <data name="Leaf.Watched" xml:space="preserve"><value>Watched {0}{1}</value></data>
+  <data name="Leaf.ResumeAt" xml:space="preserve"><value> · resume at {0}</value></data>
+  <data name="Leaf.Count" xml:space="preserve"><value>{0}</value></data>
+  <data name="Leaf.Never" xml:space="preserve"><value>Never</value></data>
+  <data name="Leaf.Included" xml:space="preserve"><value>Included: {0}</value></data>
+  <data name="Leaf.Version" xml:space="preserve"><value>OwnTV {0}</value></data>
+  <data name="Leaf.UpdatesOn" xml:space="preserve"><value>Automatic updates are enabled.</value></data>
+  <data name="Leaf.UpdatesOff" xml:space="preserve"><value>Automatic updates are disabled. Releases: {0}</value></data>
+  <data name="Leaf.License" xml:space="preserve"><value>Open source. See THIRD_PARTY_NOTICES.md.</value></data>
+  <data name="Leaf.Links" xml:space="preserve"><value>Project: github.com/ruievmonteiro/OwnTV.Windows</value></data>
+  <data name="Leaf.Language" xml:space="preserve"><value>Interface language</value></data>
+  <data name="Leaf.SyncState" xml:space="preserve"><value>{0} device(s) · {1}</value></data>
+  <data name="Leaf.SyncOn" xml:space="preserve"><value>Service running</value></data>
+  <data name="Leaf.SyncOff" xml:space="preserve"><value>Service stopped</value></data>
+  <data name="Leaf.LogCount" xml:space="preserve"><value>{0} entries</value></data>
+  <data name="Leaf.Removed" xml:space="preserve"><value>Removed: {0}</value></data>
+  <data name="Leaf.ClearConfirm" xml:space="preserve"><value>Clear all history on this device?</value></data>
+  <data name="Leaf.Cleared" xml:space="preserve"><value>History cleared.</value></data>
+  <data name="Leaf.SelectSection" xml:space="preserve"><value>Select at least one section.</value></data>
+  <data name="Leaf.CurrentProfile" xml:space="preserve"><value>★ {0}</value></data>
+  <data name="Leaf.ProfileSwitched" xml:space="preserve"><value>Profile switched.</value></data>
+  <data name="Leaf.ProfileAdded" xml:space="preserve"><value>Profile created: {0}</value></data>
+  <data name="Leaf.ProfileDeleted" xml:space="preserve"><value>Profile deleted: {0}</value></data>
+  <data name="Leaf.ProfileNameRequired" xml:space="preserve"><value>Enter a profile name.</value></data>
+  <data name="Leaf.DeleteProfileConfirm" xml:space="preserve"><value>Delete profile {0}?</value></data>
+  <data name="Leaf.AddProfile" xml:space="preserve"><value>New profile</value></data>
+  <data name="Leaf.KidsProfile" xml:space="preserve"><value>Kids profile</value></data>
+  <data name="Leaf.Add" xml:space="preserve"><value>Add</value></data>
+  <data name="Leaf.Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Leaf.RemoteBackup" xml:space="preserve"><value>Sync now</value></data>
+  <data name="Leaf.ShareBackup" xml:space="preserve"><value>Share</value></data>
+  <data name="Leaf.RemoteRunning" xml:space="preserve"><value>Syncing with paired devices…</value></data>
+  <data name="Leaf.RemoteOk" xml:space="preserve"><value>Sync complete: {0} change(s), {1} conflict(s).</value></data>
+  <data name="Leaf.RemoteFailed" xml:space="preserve"><value>Sync failed: {0}</value></data>
+  <data name="Leaf.ShareMissing" xml:space="preserve"><value>No local copy to share yet.</value></data>
+  <data name="Leaf.Shared" xml:space="preserve"><value>Path copied: {0}</value></data>
+  <data name="Leaf.SelectProfile" xml:space="preserve"><value>Select a profile from the list.</value></data>
+  <data name="Leaf.ProfilePinInSettings" xml:space="preserve"><value>{0} has a PIN. Switch profiles in Settings.</value></data>
+  <data name="Leaf.LastBackup" xml:space="preserve"><value>Last backup</value></data>
+  <data name="Leaf.BackupSections" xml:space="preserve"><value>Included sections</value></data>
 </root>

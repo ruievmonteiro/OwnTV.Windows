@@ -141,6 +141,10 @@ public interface IVodLibraryStore
 
     Task RecordHistoryAsync(long profileId, VodKind kind, string itemKey, CancellationToken ct = default);
 
+    Task RemoveHistoryAsync(long profileId, string itemKey, CancellationToken ct = default);
+
+    Task ClearHistoryAsync(long profileId, VodKind kind, CancellationToken ct = default);
+
     Task<VodMetadata?> GetMetadataAsync(string itemKey, CancellationToken ct = default);
 
     /// <summary>Bulk read used by the library grid to avoid one query per card.</summary>
