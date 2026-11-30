@@ -169,6 +169,11 @@ public sealed class AppServices : IAsyncDisposable
         DiscoveryForSync = new CompositeDeviceDiscovery([Discovery, _mdns]);
 
         Preferences = SyncSettingsStore.LoadAsync().GetAwaiter().GetResult();
+        // Core hosts its companion routes on 8089. This is what a Mobile peer records at pairing,
+        // so listening on the Windows-only 8710 made both "Sync now" buttons unreachable.
+        var serverPort = Preferences.Protocol == SyncProtocolMode.Core
+            ? SyncProtocol.CoreManualPort
+            : Preferences.Port;
         SyncHandler = new SyncEndpointHandler(
             DeviceIdentity,
             SyncState,
@@ -177,11 +182,16 @@ public sealed class AppServices : IAsyncDisposable
             _signer,
             Pairing)
         {
-            Port = Preferences.Port,
+            Port = serverPort,
             GapMs = Preferences.GapMs,
             Mode = Preferences.Protocol
         };
-        SyncServer = new LocalSyncServer(SyncHandler, Preferences.Port);
+        SyncServer = new LocalSyncServer(SyncHandler, serverPort);
+        if (Preferences.Protocol == SyncProtocolMode.Core)
+        {
+            AutoSyncServer = new LocalSyncServer(SyncHandler, SyncProtocol.CoreAutoSyncPort);
+        }
+
         Sync = new SyncCoordinator(
             DeviceIdentity,
             SyncState,
@@ -189,7 +199,7 @@ public sealed class AppServices : IAsyncDisposable
             _merge,
             _codec,
             _signer,
-            Preferences.Port,
+            serverPort,
             Preferences.GapMs,
             discovery: DiscoveryForSync,
             protocol: Preferences.Protocol);
@@ -268,6 +278,7 @@ public sealed class AppServices : IAsyncDisposable
     public CompositeDeviceDiscovery DiscoveryForSync { get; }
     public SyncEndpointHandler SyncHandler { get; }
     public LocalSyncServer SyncServer { get; }
+    public LocalSyncServer? AutoSyncServer { get; }
     public SyncCoordinator Sync { get; }
 
     public SyncPreferences Preferences { get; private set; }
@@ -291,6 +302,18 @@ public sealed class AppServices : IAsyncDisposable
             // A port conflict must not prevent the catalog from working; pairing by address
             // is then unavailable until the port is freed.
             return;
+        }
+
+        if (AutoSyncServer is not null)
+        {
+            try
+            {
+                AutoSyncServer.Start();
+            }
+            catch (SocketException)
+            {
+                // Manual sync still works; the signed listener just stays down on 8090.
+            }
         }
 
         DiscoveryForSync.Advertise(DeviceIdentity.Name, SyncServer.Port, DeviceIdentity.DeviceId);
@@ -333,7 +356,11 @@ public sealed class AppServices : IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(address);
         ArgumentException.ThrowIfNullOrWhiteSpace(pin);
 
-        var endpoint = new DeviceEndpoint(address, port, string.Empty);
+        // Discovery may surface the Core auto listener (8090); pairing and manual sync live on 8089.
+        var manualPort = Preferences.Protocol == SyncProtocolMode.Core && port == SyncProtocol.CoreAutoSyncPort
+            ? SyncProtocol.CoreManualPort
+            : port;
+        var endpoint = new DeviceEndpoint(address, manualPort, string.Empty);
         var client = new HttpPairingClient(myPort: SyncServer.Port, mode: Preferences.Protocol);
         // Core guards /sync/hello with the same PIN/secret as /sync/pair; legacy uses no credential here.
         var credential = Preferences.Protocol == SyncProtocolMode.Core ? pin : string.Empty;
@@ -346,11 +373,11 @@ public sealed class AppServices : IAsyncDisposable
             ct).ConfigureAwait(false);
 
         var paired = new PairedDevice(
-            result.DeviceId,
-            result.Name,
+            info.DeviceId,
+            info.Name,
             result.Secret,
             address,
-            port,
+            manualPort,
             DateTimeOffset.UtcNow);
         await SyncState.UpsertPairedAsync(paired, ct).ConfigureAwait(false);
 
@@ -1200,6 +1227,10 @@ public sealed class AppServices : IAsyncDisposable
         await Discovery.DisposeAsync().ConfigureAwait(false);
         await _mdns.DisposeAsync().ConfigureAwait(false);
         await SyncServer.DisposeAsync().ConfigureAwait(false);
+        if (AutoSyncServer is not null)
+        {
+            await AutoSyncServer.DisposeAsync().ConfigureAwait(false);
+        }
         _stalkerPortal?.Dispose();
         StalkerVod?.Dispose();
         await VodDownload.DisposeAsync().ConfigureAwait(false);

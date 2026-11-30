@@ -171,6 +171,7 @@ public sealed class LocalSyncIntegrationTests
         Assert.Equal(21, hello.PayloadVersion);
 
         var pair = await pairing.PairAsync(phone.Endpoint, pin, "pc", "PC OwnTV", CancellationToken.None);
+        Assert.Equal("phone", pair.DeviceId);
         await pc.State.UpsertPairedAsync(
             new PairedDevice("phone", "Telemóvel", pair.Secret, "127.0.0.1", phone.Server.Port, DateTimeOffset.UtcNow),
             CancellationToken.None);

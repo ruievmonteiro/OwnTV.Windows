@@ -1,3 +1,5 @@
+using OwnTV.Core.Ports;
+
 namespace OwnTV.Sync.Local;
 
 /// <summary>
@@ -50,4 +52,33 @@ public static class SyncProtocol
 
     public const int MaxBodyBytes = 128 * 1024 * 1024;
     public const int MaxHeaderBytes = 16 * 1024;
+
+    /// <summary>
+    /// Parses a section name from either generation. Core uses SCREAMING_SNAKE_CASE with different
+    /// names for Playlists and ManualReorder, so a raw Enum.TryParse silently drops them.
+    /// </summary>
+    public static bool TryParseSection(string? name, out BackupSection section)
+    {
+        switch (name?.Trim().ToUpperInvariant())
+        {
+            case "SOURCES":
+            case "PLAYLISTS":
+                section = BackupSection.Playlists;
+                return true;
+            case "MANUAL_REORDER":
+            case "MANUALREORDER":
+                section = BackupSection.ManualReorder;
+                return true;
+            default:
+                return Enum.TryParse(name, ignoreCase: true, out section);
+        }
+    }
+
+    /// <summary>The name OwnTV_Core writes on the wire for a Windows BackupSection.</summary>
+    public static string ToCoreSectionName(BackupSection section) => section switch
+    {
+        BackupSection.Playlists => "SOURCES",
+        BackupSection.ManualReorder => "MANUAL_REORDER",
+        _ => section.ToString().ToUpperInvariant()
+    };
 }

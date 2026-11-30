@@ -21,6 +21,12 @@ public sealed class PairingState
     private int _attempts;
     private bool _active;
 
+    /// <summary>
+    /// Stable secret for Core's manual sync container. Unlike the PIN window it survives pairing,
+    /// so a `/sync/hello` answer and the `/backup.own` it opens always use the same key.
+    /// </summary>
+    public string HostingSecret { get; } = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+
     public PairingState(TimeProvider? time = null) => _time = time ?? TimeProvider.System;
 
     public bool IsActive

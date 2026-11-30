@@ -99,6 +99,7 @@ public sealed class SyncEndpointHandler
             "POST" when request.Path == SyncProtocol.CorePairPath => await CorePairAsync(request, ct).ConfigureAwait(false),
             "GET" when request.Path == SyncProtocol.CoreBackupDownloadPath => await CoreManualExportAsync(request, ct).ConfigureAwait(false),
             "POST" when request.Path == SyncProtocol.CoreBackupUploadPath => await CoreManualImportAsync(request, ct).ConfigureAwait(false),
+            "POST" when request.Path == SyncProtocol.CoreAutoSyncAskPath => await CoreAutoSyncAskAsync(request, ct).ConfigureAwait(false),
             "GET" when request.Path == SyncProtocol.CoreAutoHelloPath => await CoreAutoHelloAsync(request, ct).ConfigureAwait(false),
             "GET" when request.Path == SyncProtocol.CoreAutoExportPath => await CoreExportAsync(request, ct).ConfigureAwait(false),
             "POST" when request.Path == SyncProtocol.CoreAutoImportPath => await CoreImportAsync(request, ct).ConfigureAwait(false),
@@ -247,7 +248,7 @@ public sealed class SyncEndpointHandler
             AppVersion,
             SyncProtocol.CorePayloadVersion,
             _identity.DeviceId,
-            _pairing.SessionSecret));
+            _pairing.HostingSecret));
     }
 
     private async Task<SyncHttpResponse> CorePairAsync(SyncHttpRequest request, CancellationToken ct)
@@ -269,13 +270,17 @@ public sealed class SyncEndpointHandler
         _pairing.Stop();
 
         var secret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        // Core pairs on the companion port. The auto listener has a different port and is only
+        // advertised after an agreement; a paired device recorded with 8090 cannot reach /backup.own.
         var port = int.TryParse(fields.GetValueOrDefault("port"), out var parsed) && parsed is > 0 and <= 65_535
             ? parsed
-            : SyncProtocol.CoreAutoSyncPort;
+            : SyncProtocol.CoreManualPort;
         await _state.UpsertPairedAsync(
             new PairedDevice(deviceId, name, secret, NormalizeAddress(request.RemoteAddress), port, _time.GetUtcNow()),
             ct).ConfigureAwait(false);
 
+        // No agreement here: Core only records one after /sync/auto-sync, when the person on this
+        // device has accepted. Pairing alone must not open the signed 8090 listener.
         return SyncHttpResponse.JsonCore(new CorePairResponse(secret));
     }
 
@@ -289,7 +294,8 @@ public sealed class SyncEndpointHandler
 
         var payload = await _payloads.ExportAsync(ct).ConfigureAwait(false);
         await using var buffer = new MemoryStream();
-        await _codec.WriteAsync(payload, buffer, password: null, ct).ConfigureAwait(false);
+        // The key handed out by /sync/hello must open what /backup.own serves.
+        await _codec.WriteAsync(payload, buffer, _pairing.HostingSecret, ct).ConfigureAwait(false);
         return new SyncHttpResponse(200, "application/octet-stream", buffer.ToArray());
     }
 
@@ -305,7 +311,8 @@ public sealed class SyncEndpointHandler
         {
             var bytes = DecodeDataUrl(request.Body);
             await using var body = new MemoryStream(bytes, writable: false);
-            var payload = await _codec.ReadAsync(body, password: null, ct).ConfigureAwait(false);
+            // Core seals a pushed container with the pairing secret, which is also the credential.
+            var payload = await _codec.ReadAsync(body, credential, ct).ConfigureAwait(false);
             await _payloads.ApplyAsync(payload, ct).ConfigureAwait(false);
             return SyncHttpResponse.JsonCore(new { items = payload.Sections.Values.Sum(section => section.Facts.Count) });
         }
@@ -313,6 +320,59 @@ public sealed class SyncEndpointHandler
         {
             return SyncHttpResponse.Error(400, "invalid payload");
         }
+    }
+
+    /// <summary>
+    /// Core's consent step: a paired device asks for automatic sync on the companion port. Until the
+    /// Windows shell has a consent sheet, an already paired caller is granted; the agreement still
+    /// gates every signed request on 8090.
+    /// </summary>
+    private async Task<SyncHttpResponse> CoreAutoSyncAskAsync(SyncHttpRequest request, CancellationToken ct)
+    {
+        var credential = CredentialOf(request);
+        var device = await PairedByCredentialAsync(credential, ct).ConfigureAwait(false);
+        if (device is null)
+        {
+            return SyncHttpResponse.Error(401, "unauthorized");
+        }
+
+        CoreAutoSyncAskRequest? ask;
+        try
+        {
+            ask = JsonSerializer.Deserialize<CoreAutoSyncAskRequest>(request.Body, Json);
+        }
+        catch (JsonException)
+        {
+            return SyncHttpResponse.Error(400, "invalid body");
+        }
+
+        var sections = (ask?.Sections ?? [])
+            .Select(name => SyncProtocol.TryParseSection(name, out var parsed) ? parsed : (BackupSection?)null)
+            .Where(section => section is not null)
+            .Select(section => section!.Value)
+            .ToHashSet();
+        if (sections.Count == 0)
+        {
+            sections = Enum.GetValues<BackupSection>().ToHashSet();
+        }
+
+        await _state.UpsertAgreementAsync(
+            new AutoSyncAgreement(
+                device.DeviceId,
+                sections.Select(SyncProtocol.ToCoreSectionName).ToHashSet(StringComparer.Ordinal),
+                0,
+                ask?.Profile ?? string.Empty,
+                GapMs,
+                0,
+                0,
+                0),
+            ct).ConfigureAwait(false);
+
+        return SyncHttpResponse.JsonCore(new CoreAutoSyncAskResponse(
+            true,
+            Enum.GetValues<BackupSection>().Select(SyncProtocol.ToCoreSectionName).ToArray(),
+            SyncProtocol.CoreAutoSyncPort,
+            _identity.Name));
     }
 
     private async Task<SyncHttpResponse> CoreAutoHelloAsync(SyncHttpRequest request, CancellationToken ct)
@@ -324,11 +384,16 @@ public sealed class SyncEndpointHandler
         }
 
         var agreement = await _state.GetAgreementAsync(caller.DeviceId, ct).ConfigureAwait(false);
-        var sections = agreement is { Sections.Count: > 0 }
-            ? agreement.Sections.ToArray()
-            : Enum.GetValues<BackupSection>().Select(section => section.ToString()).ToArray();
+        if (agreement is null || agreement.Sections.Count == 0)
+        {
+            return SyncHttpResponse.Error(403, "no-agreement");
+        }
 
-        return SyncHttpResponse.JsonCore(new CoreAutoHelloResponse(caller.DeviceId, caller.Name, sections));
+        return SyncHttpResponse.JsonCore(new CoreAutoHelloResponse(
+            caller.DeviceId,
+            caller.Name,
+            agreement.Sections.ToArray(),
+            SyncProtocol.CoreAutoSyncPort));
     }
 
     private async Task<SyncHttpResponse> CoreExportAsync(SyncHttpRequest request, CancellationToken ct)
@@ -339,7 +404,13 @@ public sealed class SyncEndpointHandler
             return SyncHttpResponse.Error(401, "unauthorized");
         }
 
-        var payload = await _payloads.ExportAsync(ct).ConfigureAwait(false);
+        var agreement = await _state.GetAgreementAsync(caller.DeviceId, ct).ConfigureAwait(false);
+        if (agreement is null)
+        {
+            return SyncHttpResponse.Error(403, "no-agreement");
+        }
+
+        var payload = LimitSections(await _payloads.ExportAsync(ct).ConfigureAwait(false), agreement.Sections);
         await using var buffer = new MemoryStream();
         await _codec.WriteAsync(payload, buffer, caller.Secret, ct).ConfigureAwait(false);
         return new SyncHttpResponse(200, "application/octet-stream", buffer.ToArray());
@@ -353,11 +424,17 @@ public sealed class SyncEndpointHandler
             return SyncHttpResponse.Error(401, "unauthorized");
         }
 
+        var agreement = await _state.GetAgreementAsync(caller.DeviceId, ct).ConfigureAwait(false);
+        if (agreement is null)
+        {
+            return SyncHttpResponse.Error(403, "no-agreement");
+        }
+
         try
         {
             await using var body = new MemoryStream(request.Body, writable: false);
             var payload = await _codec.ReadAsync(body, caller.Secret, ct).ConfigureAwait(false);
-            await _payloads.ApplyAsync(payload, ct).ConfigureAwait(false);
+            await _payloads.ApplyAsync(LimitSections(payload, agreement.Sections), ct).ConfigureAwait(false);
             return SyncHttpResponse.JsonCore(new { items = payload.Sections.Values.Sum(section => section.Facts.Count) });
         }
         catch (InvalidDataException)
@@ -409,15 +486,33 @@ public sealed class SyncEndpointHandler
             : null;
     }
 
-    private async Task<bool> KnownCredentialAsync(string credential, CancellationToken ct)
+    private async Task<bool> KnownCredentialAsync(string credential, CancellationToken ct) =>
+        _pairing.Validate(credential) ||
+        (await PairedByCredentialAsync(credential, ct).ConfigureAwait(false)) is not null;
+
+    private async Task<PairedDevice?> PairedByCredentialAsync(string credential, CancellationToken ct)
     {
-        if (_pairing.Validate(credential))
+        if (string.IsNullOrWhiteSpace(credential))
         {
-            return true;
+            return null;
         }
 
         var paired = await _state.ListPairedAsync(ct).ConfigureAwait(false);
-        return paired.Any(device => HmacRequestSigner.FixedTimeEquals(device.Secret, credential));
+        return paired.FirstOrDefault(device => HmacRequestSigner.FixedTimeEquals(device.Secret, credential));
+    }
+
+    private static BackupPayload LimitSections(BackupPayload payload, IEnumerable<string> names)
+    {
+        var allowed = names
+            .Select(name => SyncProtocol.TryParseSection(name, out var parsed) ? parsed : (BackupSection?)null)
+            .Where(section => section is not null)
+            .Select(section => section!.Value)
+            .ToHashSet();
+
+        var sections = payload.Sections
+            .Where(section => allowed.Contains(section.Key))
+            .ToDictionary(section => section.Key, section => section.Value);
+        return new BackupPayload(payload.SchemaVersion, sections, payload.Assets);
     }
 
     private static string CredentialOf(SyncHttpRequest request)
@@ -564,7 +659,23 @@ public sealed class SyncEndpointHandler
     private sealed record CoreAutoHelloResponse(
         [property: JsonPropertyName("device")] string Device,
         [property: JsonPropertyName("name")] string Name,
-        [property: JsonPropertyName("sections")] string[] Sections);
+        [property: JsonPropertyName("sections")] string[] Sections,
+        [property: JsonPropertyName("port")] int Port);
+
+    private sealed class CoreAutoSyncAskRequest
+    {
+        [JsonPropertyName("sections")]
+        public string[] Sections { get; set; } = [];
+
+        [JsonPropertyName("profile")]
+        public string? Profile { get; set; }
+    }
+
+    private sealed record CoreAutoSyncAskResponse(
+        [property: JsonPropertyName("accepted")] bool Accepted,
+        [property: JsonPropertyName("sections")] string[] Sections,
+        [property: JsonPropertyName("autoPort")] int AutoPort,
+        [property: JsonPropertyName("profile")] string Profile);
 
     private sealed record CapabilitiesResponse(
         [property: JsonPropertyName("version")] int Version,

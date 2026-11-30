@@ -105,10 +105,10 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 
 ## Local Sync (M2)
 
-- **Sincronização → Emparelhar…** opens the pairing dialog: enter the peer IP/port/PIN, or use **Procurar na rede** (UDP discovery). **Mostrar PIN deste PC** opens a five-minute window for the inverse direction.
-- **Sincronização → Dispositivos emparelhados…** lists peers, removes them or runs a sync on demand.
-- **Sincronização → Auto-sync** toggles the background loop; due agreements are synced every 10 s with a configurable gap (default 60 s).
-- The local endpoint listens on `http://<LAN-IP>:8710` (no admin URL ACL needed). All sync routes except `/hello` and `/pair` require HMAC-SHA256 signatures, a fresh nonce and a device known to `paired_devices`.
+- **More → Local sync** (also in the legacy ⋯ menu) opens the pairing dialog: enter the peer IP/port/PIN, or use **Procurar na rede** (UDP/mDNS discovery). **Mostrar PIN deste PC** opens a five-minute window for the inverse direction.
+- Paired devices are listed on the same leaf; each can be removed or synced on demand.
+- **Auto-sync** toggles the background loop; due agreements are synced every 10 s with a configurable gap (default 60 s).
+- In Core mode the companion endpoint listens on `http://<LAN-IP>:8089` and the signed auto listener on `8090`; legacy mode keeps `8710` (no admin URL ACL needed). Core manual sync opens the `/backup.own` container with the session key from `/sync/hello` and seals `/backup` uploads with the pairing secret. Signed auto routes require an agreement created through `/sync/auto-sync`; legacy routes require HMAC-SHA256, a fresh nonce and a known `paired_devices` row.
 - Merge rules: newest `updatedAt` wins, tombstones win ties, remaining ties go to the higher `deviceId`, tombstones older than 30 days are pruned.
 - Payloads use the `.own` container. The plain form (`OWNTVBK1` + length + JSON) is also the sync wire format; encrypted files use `OWNTVENC1` + AES-256-GCM with PBKDF2-HMAC-SHA256 (100k iterations) and legacy headless JSON is accepted on import.
 

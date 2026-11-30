@@ -30,7 +30,7 @@ public partial class LocalSyncView : UserControl
     {
         _services = services;
         InitializeComponent();
-        PortBox.Text = SyncProtocol.DefaultPort.ToString(CultureInfo.InvariantCulture);
+        PortBox.Text = _services.SyncServer.Port.ToString(CultureInfo.InvariantCulture);
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         T.LanguageChanged += OnLanguageChanged;

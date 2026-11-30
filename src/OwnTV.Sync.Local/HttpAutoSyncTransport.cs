@@ -17,6 +17,7 @@ public sealed class HttpAutoSyncTransport : IAutoSyncTransport
     private readonly string _myDeviceId;
     private readonly IRedactedTrace? _trace;
     private readonly SyncProtocolMode _mode;
+    private readonly Dictionary<string, string> _coreSessions = new(StringComparer.Ordinal);
 
     public HttpAutoSyncTransport(
         string myDeviceId,
@@ -44,22 +45,27 @@ public sealed class HttpAutoSyncTransport : IAutoSyncTransport
     {
         if (_mode == SyncProtocolMode.Core)
         {
-            var uri = HttpPairingClient.BuildUri(endpoint, SyncProtocol.CoreAutoHelloPath);
-            using var request = CreateCoreSigned(HttpMethod.Get, uri, secret, []);
+            // Core's "sync now" walks the companion routes, not the auto-sync ones. The hello hands
+            // out the session key that seals the container served at /backup.own; keep it for the
+            // export that follows this negotiation.
+            var uri = HttpPairingClient.BuildUri(endpoint, SyncProtocol.CoreHelloPath);
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.TryAddWithoutValidation(SyncProtocol.CredentialHeader, secret);
             using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
 
             var dto = await response.Content.ReadFromJsonAsync<CoreHelloDto>(ct).ConfigureAwait(false)
                 ?? throw new InvalidOperationException("Negociação sem resposta.");
+            if (string.IsNullOrWhiteSpace(dto.Session))
+            {
+                throw new InvalidOperationException("O dispositivo remoto não devolveu a chave da sessão.");
+            }
 
+            _coreSessions[endpoint.DeviceId] = dto.Session;
             return new ProtocolCapabilities(
-                SyncProtocol.Version,
-                dto.Sections
-                    .Select(section => Enum.TryParse<BackupSection>(section, out var parsed) ? parsed : (BackupSection?)null)
-                    .Where(section => section is not null)
-                    .Select(section => section!.Value)
-                    .ToHashSet(),
-                endpoint.Port,
+                dto.Payload > 0 ? dto.Payload : SyncProtocol.CorePayloadVersion,
+                Enum.GetValues<BackupSection>().ToHashSet(),
+                dto.Port is > 0 and <= 65_535 ? dto.Port : endpoint.Port,
                 mine.GapMs);
         }
 
@@ -81,11 +87,17 @@ public sealed class HttpAutoSyncTransport : IAutoSyncTransport
 
     public async Task<BackupEnvelope> ExportAsync(DeviceEndpoint endpoint, string secret, CancellationToken ct)
     {
-        var path = _mode == SyncProtocolMode.Core ? SyncProtocol.CoreAutoExportPath : SyncProtocol.ExportPath;
+        var path = _mode == SyncProtocolMode.Core ? SyncProtocol.CoreBackupDownloadPath : SyncProtocol.ExportPath;
         var uri = HttpPairingClient.BuildUri(endpoint, path);
-        using var request = _mode == SyncProtocolMode.Core
-            ? CreateCoreSigned(HttpMethod.Get, uri, secret, [])
-            : CreateSigned(HttpMethod.Get, uri, secret, []);
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        if (_mode == SyncProtocolMode.Core)
+        {
+            request.Headers.TryAddWithoutValidation(SyncProtocol.CredentialHeader, secret);
+        }
+        else
+        {
+            CreateSignedHeaders(request, uri, secret, []);
+        }
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
 
@@ -98,7 +110,7 @@ public sealed class HttpAutoSyncTransport : IAutoSyncTransport
         _trace?.Write(TraceDirection.Response, path, ReadOnlySpan<byte>.Empty);
         return new BackupEnvelope(
             content,
-            _mode == SyncProtocolMode.Core ? secret : string.Empty,
+            _mode == SyncProtocolMode.Core ? _coreSessions.GetValueOrDefault(endpoint.DeviceId, secret) : string.Empty,
             schema);
     }
 
@@ -107,18 +119,27 @@ public sealed class HttpAutoSyncTransport : IAutoSyncTransport
         ArgumentNullException.ThrowIfNull(payload);
 
         var bytes = await ReadAllAsync(payload.Content, ct).ConfigureAwait(false);
-        var path = _mode == SyncProtocolMode.Core ? SyncProtocol.CoreAutoImportPath : SyncProtocol.ImportPath;
+        var path = _mode == SyncProtocolMode.Core ? SyncProtocol.CoreBackupUploadPath : SyncProtocol.ImportPath;
         var uri = HttpPairingClient.BuildUri(endpoint, path);
 
-        using var request = _mode == SyncProtocolMode.Core
-            ? CreateCoreSigned(HttpMethod.Post, uri, secret, bytes)
-            : CreateSigned(HttpMethod.Post, uri, secret, bytes);
-        request.Content = new ByteArrayContent(bytes);
-        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-        request.Headers.TryAddWithoutValidation(
-            SyncProtocol.SchemaHeader,
-            (_mode == SyncProtocolMode.Core ? SyncProtocol.CorePayloadVersion : payload.SchemaVersion)
-                .ToString(System.Globalization.CultureInfo.InvariantCulture));
+        using var request = new HttpRequestMessage(HttpMethod.Post, uri);
+        if (_mode == SyncProtocolMode.Core)
+        {
+            // Core's /backup takes a data URL, not a raw HMAC-signed body, and the pairing secret
+            // is both the credential and the key the sender sealed the container with.
+            request.Headers.TryAddWithoutValidation(SyncProtocol.CredentialHeader, secret);
+            var dataUrl = "data:application/octet-stream;base64," + Convert.ToBase64String(bytes);
+            request.Content = new StringContent(dataUrl, Encoding.UTF8, "text/plain");
+        }
+        else
+        {
+            CreateSignedHeaders(request, uri, secret, bytes);
+            request.Content = new ByteArrayContent(bytes);
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            request.Headers.TryAddWithoutValidation(
+                SyncProtocol.SchemaHeader,
+                payload.SchemaVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
 
         using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -126,20 +147,14 @@ public sealed class HttpAutoSyncTransport : IAutoSyncTransport
 
     public async Task NotifyDisabledAsync(DeviceEndpoint endpoint, string secret, CancellationToken ct)
     {
-        var path = _mode == SyncProtocolMode.Core ? SyncProtocol.CoreAutoNoticePath : SyncProtocol.DisablePath;
-        var uri = HttpPairingClient.BuildUri(endpoint, path);
-        var body = _mode == SyncProtocolMode.Core
-            ? Encoding.UTF8.GetBytes("{\"type\":\"turned-off\"}")
-            : [];
-
-        using var request = _mode == SyncProtocolMode.Core
-            ? CreateCoreSigned(HttpMethod.Post, uri, secret, body)
-            : CreateSigned(HttpMethod.Post, uri, secret, body);
+        // Core's manual sync has no "turned off" notice; the agreement removal is local.
         if (_mode == SyncProtocolMode.Core)
         {
-            request.Content = new ByteArrayContent(body);
-            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            return;
         }
+
+        var uri = HttpPairingClient.BuildUri(endpoint, SyncProtocol.DisablePath);
+        using var request = CreateSigned(HttpMethod.Post, uri, secret, []);
 
         using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -147,37 +162,24 @@ public sealed class HttpAutoSyncTransport : IAutoSyncTransport
 
     private HttpRequestMessage CreateSigned(HttpMethod method, string uri, string secret, byte[] body)
     {
+        var request = new HttpRequestMessage(method, new Uri(uri));
+        CreateSignedHeaders(request, uri, secret, body);
+        return request;
+    }
+
+    private void CreateSignedHeaders(HttpRequestMessage request, string uri, string secret, byte[] body)
+    {
         var parsed = new Uri(uri);
         var time = _time.GetUtcNow().ToUnixTimeMilliseconds();
         var nonce = _signer.NewNonce();
-        var signature = _signer.Sign(secret, method.Method, parsed.PathAndQuery, time, nonce, body);
+        var signature = _signer.Sign(secret, request.Method.Method, parsed.PathAndQuery, time, nonce, body);
 
         _trace?.Write(TraceDirection.Request, parsed.PathAndQuery, body);
 
-        var request = new HttpRequestMessage(method, parsed);
         request.Headers.Add(SyncProtocol.DeviceHeader, _myDeviceId);
         request.Headers.Add(SyncProtocol.TimeHeader, time.ToString(System.Globalization.CultureInfo.InvariantCulture));
         request.Headers.Add(SyncProtocol.NonceHeader, nonce);
         request.Headers.Add(SyncProtocol.SignatureHeader, signature);
-        return request;
-    }
-
-    private HttpRequestMessage CreateCoreSigned(HttpMethod method, string uri, string secret, byte[] body)
-    {
-        var parsed = new Uri(uri);
-        var time = _time.GetUtcNow().ToUnixTimeMilliseconds();
-        var nonce = _signer.NewCoreNonce();
-        var signature = _signer.SignCore(secret, method.Method, parsed.AbsolutePath, time, nonce, body);
-
-        _trace?.Write(TraceDirection.Request, parsed.AbsolutePath, body);
-
-        var request = new HttpRequestMessage(method, parsed);
-        request.Headers.Add(SyncProtocol.CoreDeviceHeader, _myDeviceId);
-        request.Headers.Add(SyncProtocol.CoreTimeHeader, time.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        request.Headers.Add(SyncProtocol.CoreNonceHeader, nonce);
-        request.Headers.Add(SyncProtocol.CoreSignatureHeader, signature);
-        request.Headers.TryAddWithoutValidation(SyncProtocol.SchemaHeader, SyncProtocol.CorePayloadVersion.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        return request;
     }
 
     private static int ReadSchema(HttpResponseMessage response, int fallback) =>
@@ -206,8 +208,17 @@ public sealed class HttpAutoSyncTransport : IAutoSyncTransport
         [JsonPropertyName("name")]
         public string Name { get; set; } = string.Empty;
 
-        [JsonPropertyName("sections")]
-        public string[] Sections { get; set; } = [];
+        [JsonPropertyName("app")]
+        public string App { get; set; } = string.Empty;
+
+        [JsonPropertyName("payload")]
+        public int Payload { get; set; }
+
+        [JsonPropertyName("session")]
+        public string Session { get; set; } = string.Empty;
+
+        [JsonPropertyName("port")]
+        public int Port { get; set; }
     }
 
     private sealed class CapabilitiesDto

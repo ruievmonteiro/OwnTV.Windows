@@ -15,6 +15,8 @@ public sealed class HttpPairingClient : IPairingClient
     private readonly HttpClient _http;
     private readonly int _myPort;
     private readonly SyncProtocolMode _mode;
+    private string _remoteDeviceId = string.Empty;
+    private string _remoteName = string.Empty;
 
     public HttpPairingClient(
         HttpClient? http = null,
@@ -59,6 +61,8 @@ public sealed class HttpPairingClient : IPairingClient
                 throw new InvalidOperationException("Resposta de hello inválida.");
             }
 
+            _remoteDeviceId = core.Device;
+            _remoteName = core.Name ?? "Dispositivo OwnTV";
             return new RemoteDeviceInfo(
                 core.Name ?? "Dispositivo OwnTV",
                 core.App ?? "?",
@@ -131,7 +135,10 @@ public sealed class HttpPairingClient : IPairingClient
                 throw new InvalidOperationException("O dispositivo remoto não devolveu um segredo.");
             }
 
-            return new PairingResult(core.Secret, endpoint.DeviceId, myName);
+            return new PairingResult(
+                core.Secret,
+                string.IsNullOrWhiteSpace(_remoteDeviceId) ? endpoint.DeviceId : _remoteDeviceId,
+                string.IsNullOrWhiteSpace(_remoteName) ? endpoint.DeviceId : _remoteName);
         }
 
         var request = new PairRequestDto

@@ -201,14 +201,15 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
         var endpoint = await ResolveEndpointAsync(device, ct).ConfigureAwait(false);
 
         Publish(SyncStage.Negotiating, device.DeviceId, device.Name);
+        var expectedVersion = _protocol == SyncProtocolMode.Core ? SyncProtocol.CorePayloadVersion : SyncProtocol.Version;
         var mine = new ProtocolCapabilities(
-            SyncProtocol.Version,
+            expectedVersion,
             Enum.GetValues<BackupSection>().ToHashSet(),
             _localPort,
             _gapMs);
 
         var their = await _transport.NegotiateAsync(endpoint, device.Secret, mine, ct).ConfigureAwait(false);
-        if (their.Version != SyncProtocol.Version)
+        if (their.Version != expectedVersion)
         {
             throw new InvalidOperationException($"Versão de protocolo incompatível ({their.Version}).");
         }
@@ -242,7 +243,8 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
 
         if (merge.Changes.Count > 0)
         {
-            var merged = BuildPayload(local.SchemaVersion, merge.Changes);
+            var schemaVersion = _protocol == SyncProtocolMode.Core ? SyncProtocol.CorePayloadVersion : local.SchemaVersion;
+            var merged = BuildPayload(schemaVersion, merge.Changes);
             await _payloads.ApplyAsync(merged, ct).ConfigureAwait(false);
 
             Publish(SyncStage.Importing, device.DeviceId, device.Name);
@@ -305,7 +307,7 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
 
         allowed.IntersectWith(
             agreement.Sections
-                .Select(section => Enum.TryParse<BackupSection>(section, ignoreCase: true, out var parsed) ? parsed : (BackupSection?)null)
+                .Select(section => SyncProtocol.TryParseSection(section, out var parsed) ? parsed : (BackupSection?)null)
                 .Where(section => section is not null)
                 .Select(section => section!.Value));
 
