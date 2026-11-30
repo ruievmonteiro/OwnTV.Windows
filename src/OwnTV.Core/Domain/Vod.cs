@@ -20,18 +20,27 @@ public readonly record struct VodKey(long SourceId, string NativeId)
 {
     public string Value => string.Concat(SourceId.ToString(System.Globalization.CultureInfo.InvariantCulture), ":", NativeId);
 
-    public static VodKey Parse(string value)
+    public static VodKey Parse(string value) =>
+        TryParse(value, out var key) ? key : throw new FormatException("Invalid VOD key: " + value);
+
+    public static bool TryParse(string? value, out VodKey key)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        key = default;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return false;
+        }
+
         var separator = value.IndexOf(':');
         if (separator <= 0 || separator == value.Length - 1 ||
             !long.TryParse(value.AsSpan(0, separator), System.Globalization.NumberStyles.Integer,
                 System.Globalization.CultureInfo.InvariantCulture, out var sourceId))
         {
-            throw new FormatException("Invalid VOD key: " + value);
+            return false;
         }
 
-        return new VodKey(sourceId, value[(separator + 1)..]);
+        key = new VodKey(sourceId, value[(separator + 1)..]);
+        return true;
     }
 
     public override string ToString() => Value;
@@ -140,4 +149,8 @@ public sealed record VodDownload(
     string? Error = null,
     long BytesDone = 0,
     long? BytesTotal = null,
-    long AddedAtMs = 0);
+    long AddedAtMs = 0,
+    string? Provider = null,
+    long SpeedBytesPerSec = 0,
+    long? EtaSeconds = null,
+    int Connections = 1);

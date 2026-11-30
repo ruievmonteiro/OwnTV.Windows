@@ -1,3 +1,4 @@
+using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
 using OwnTV.Desktop.App.Localization;
 
@@ -12,7 +13,14 @@ public sealed record HomeHero(
     LogoRequest Logo,
     Channel? Channel,
     string? Category,
-    int Index);
+    int Index,
+    VodTitle? Vod = null,
+    VodEpisode? Episode = null,
+    string? TrailerKey = null,
+    string? TrailerUrl = null)
+{
+    public bool HasTrailer => !string.IsNullOrWhiteSpace(TrailerUrl);
+}
 
 /// <summary>One 16:9 tile in the Home carousel.</summary>
 public sealed record RecentChannel(
@@ -21,6 +29,37 @@ public sealed record RecentChannel(
     string Category,
     string WatchedText,
     LogoRequest Logo);
+
+/// <summary>Binding-friendly VOD tile for the two Home library rows.</summary>
+public sealed class HomeVodCard
+{
+    public HomeVodCard(HomeVodTile tile)
+    {
+        Tile = tile;
+        ResumeSeconds = tile.ResumeSeconds;
+        Progress = tile.Progress;
+        Logo = new LogoRequest(tile.ImageUrl, tile.Name);
+    }
+
+    public HomeVodTile Tile { get; }
+
+    public string Name => Tile.Name;
+
+    public string Subtitle => Tile.Subtitle;
+
+    public double Progress { get; }
+
+    public LogoRequest Logo { get; }
+
+    public long ResumeSeconds { get; }
+
+    public string ResumeText => ResumeSeconds <= 0
+        ? TranslationSource.Instance.Get("Movies.StartOver")
+        : string.Format(
+            System.Globalization.CultureInfo.CurrentCulture,
+            TranslationSource.Instance.Get("Movies.Resume"),
+            TimeSpan.FromSeconds(ResumeSeconds).ToString(@"mm\:ss"));
+}
 
 public static class WatchedLabel
 {

@@ -10,6 +10,7 @@ using System.Windows.Threading;
 using System.Windows.Interop;
 using Microsoft.Win32;
 using OwnTV.Application.Ports;
+using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
@@ -146,6 +147,8 @@ public partial class MainWindow : Window
         _services.UiPreferencesChanged += OnUiPreferencesChanged;
         _services.GeneralSettingsChanged += OnGeneralSettingsChanged;
         _services.ProfilesChanged += OnProfilesChanged;
+        _services.RecordingManager.ReminderDue += OnReminderDue;
+        _services.RecordingManager.RecordingChanged += OnRecordingChanged;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -161,6 +164,31 @@ public partial class MainWindow : Window
         Navigate(ShellView.Home);
         await LoadProfileAsync();
         await ReloadAsync();
+        _services.RecordingManager.ChannelLookup = key =>
+            _channelsByKey.TryGetValue(key, out var node) ? node.Channel : null;
+        _services.RecordingManager.Start();
+    }
+
+    private void OnReminderDue(object? sender, OwnTV.Core.Ports.RecordingSchedule schedule) =>
+        Dispatcher.BeginInvoke(() => StatusText.Text = string.Format(
+            CultureInfo.CurrentCulture,
+            T.Get("Home.ReminderDue"),
+            schedule.ChannelName,
+            schedule.Title));
+
+    private void OnRecordingChanged(object? sender, OwnTV.Core.Ports.LocalRecording recording)
+    {
+        if (recording.State is OwnTV.Core.Ports.LocalRecordingState.Recording or
+            OwnTV.Core.Ports.LocalRecordingState.Refused)
+        {
+            Dispatcher.BeginInvoke(() => StatusText.Text = string.Format(
+                CultureInfo.CurrentCulture,
+                T.Get("Home.RecordingChanged"),
+                recording.Title,
+                ServiceErrors.Format(recording.Error) is { Length: > 0 } error
+                    ? error
+                    : T.Get("Home.RecordingActive")));
+        }
     }
 
     private async Task LoadProfileAsync()
@@ -505,7 +533,10 @@ public partial class MainWindow : Window
 
     private void OnVodStatus(object? sender, string message) => StatusText.Text = message;
 
-    private async void OnVodPlaybackRequested(object? sender, VodPlaybackRequest request)
+    private async void OnVodPlaybackRequested(object? sender, VodPlaybackRequest request) =>
+        await OpenVodPlaybackAsync(request);
+
+    private async Task OpenVodPlaybackAsync(VodPlaybackRequest request)
     {
         try
         {
@@ -761,6 +792,13 @@ public partial class MainWindow : Window
         RecentList.ItemsSource = recent;
         RecentCount.Text = recent.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
+        var vodRows = await _services.HomeLibrary
+            .BuildAsync(_services.VodLibrary.ProfileId, 8, ct)
+            .ConfigureAwait(true);
+        VodContinueList.ItemsSource = vodRows.Continue.Select(tile => new HomeVodCard(tile)).ToArray();
+        VodFavoritesList.ItemsSource = vodRows.Favorites.Select(tile => new HomeVodCard(tile)).ToArray();
+        VodContinueCount.Text = vodRows.Continue.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
         var candidates = recent.Select(item => item.Channel).ToList();
         candidates.AddRange(_channels.Where(node => !node.Channel.IsRadio).Select(node => node.Channel));
         candidates = candidates.DistinctBy(WatchKey).Take(5).ToList();
@@ -769,6 +807,13 @@ public partial class MainWindow : Window
         for (var i = 0; i < candidates.Count; i++)
         {
             _heroes.Add(await BuildHeroAsync(candidates[i], i, ct).ConfigureAwait(true));
+        }
+
+        var trailerTile = vodRows.Continue.Concat(vodRows.Favorites)
+            .FirstOrDefault(tile => !string.IsNullOrWhiteSpace(tile.TrailerKey));
+        if (trailerTile is not null)
+        {
+            _heroes.Add(BuildVodHero(trailerTile, _heroes.Count));
         }
 
         _heroIndex = 0;
@@ -812,8 +857,38 @@ public partial class MainWindow : Window
             index);
     }
 
+    private HomeHero BuildVodHero(HomeVodTile tile, int index)
+    {
+        var url = string.IsNullOrWhiteSpace(tile.TrailerKey)
+            ? null
+            : "https://www.youtube.com/watch?v=" + Uri.EscapeDataString(tile.TrailerKey!);
+        return new HomeHero(
+            T.Get("Home.FeaturedVod"),
+            tile.Name,
+            tile.Subtitle,
+            string.IsNullOrWhiteSpace(tile.Title.Plot)
+                ? T.Get("Home.NoSynopsis")
+                : tile.Title.Plot,
+            new LogoRequest(tile.ImageUrl, tile.Name),
+            null,
+            tile.Title.CategoryName,
+            index,
+            tile.Title,
+            tile.Episode,
+            tile.TrailerKey,
+            url);
+    }
+
     private void OnGeneralSettingsChanged(object? sender, GeneralSettings settings)
     {
+        _services.VodDownload.MaxConnectionsPerDownload = Math.Clamp(
+            settings.GetInt("download_connections"),
+            1,
+            OwnTV.Core.Download.ConnectionRamp.MaxConnections);
+        _services.VodDownload.DefaultProviderCap = Math.Clamp(
+            settings.GetInt("download_provider_cap"),
+            1,
+            OwnTV.Core.Download.ConnectionRamp.MaxConnections);
         ApplyHomeSettings();
         _liveView.SetLogosEnabled(settings.GetBool("channel_logos"));
         var order = settings.Get("live_category_order");
@@ -849,6 +924,15 @@ public partial class MainWindow : Window
         RecentTitle.Visibility = rowVisibility;
         RecentCount.Visibility = rowVisibility;
         RecentList.Visibility = rowVisibility;
+
+        var vodVisibility = general.GetBool("home_movies_row") || general.GetBool("home_series_row")
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        VodContinueTitle.Visibility = vodVisibility;
+        VodContinueCount.Visibility = vodVisibility;
+        VodContinueList.Visibility = vodVisibility;
+        VodFavoritesTitle.Visibility = vodVisibility;
+        VodFavoritesList.Visibility = vodVisibility;
     }
 
     private void OnHeroPreviewEnter(object sender, System.Windows.Input.MouseEventArgs e)
@@ -895,7 +979,10 @@ public partial class MainWindow : Window
         HeroTitle.Text = hero.Title;
         HeroMetadata.Text = hero.Metadata;
         HeroSynopsis.Text = hero.Synopsis;
-        HeroPlay.IsEnabled = hero.Channel is not null;
+        HeroPlay.IsEnabled = hero.Channel is not null || hero.Vod is not null;
+        HeroTrailer.IsEnabled = hero.HasTrailer;
+        HeroTrailer.Opacity = hero.HasTrailer ? 1 : 0.45;
+        HeroFavorite.IsEnabled = hero.Channel is not null;
         ChannelLogo.SetRequest(HeroLogo, hero.Logo);
         HeroFavorite.Content = hero.Channel is { } heroChannel && _favoriteKeys.Contains(WatchKey(heroChannel))
             ? OwnTVIcons.FavoriteFilled
@@ -925,6 +1012,100 @@ public partial class MainWindow : Window
         if (hero?.Channel is not null)
         {
             await OpenChannelAsync(hero.Channel, hero.Category);
+        }
+        else if (hero?.Vod is not null)
+        {
+            await PlayVodAsync(hero.Vod, hero.Episode, -1);
+        }
+    }
+
+    private async void OnHeroTrailer(object sender, RoutedEventArgs e)
+    {
+        var hero = _heroes.ElementAtOrDefault(_heroIndex);
+        if (hero?.TrailerUrl is null)
+        {
+            StatusText.Text = T.Get("Movies.NoTrailer");
+            return;
+        }
+
+        await OpenVodPlaybackAsync(new VodPlaybackRequest(
+            new ResolvedPlayback(hero.TrailerUrl, null, null),
+            (hero.Vod?.Name ?? hero.Title) + " · " + T.Get("Movies.Trailer"),
+            (hero.Vod?.Key.Value ?? "home") + ":trailer",
+            0,
+            _ => { },
+            null));
+    }
+
+    private static HomeVodCard? GetVodCard(object sender) =>
+        (sender as FrameworkElement)?.DataContext as HomeVodCard;
+
+    private async void OnVodTileActivated(object sender, MouseButtonEventArgs e) =>
+        await PlayVodTileAsync(GetVodCard(sender));
+
+    private async void OnVodTileKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            await PlayVodTileAsync(GetVodCard(sender));
+        }
+    }
+
+    private async Task PlayVodTileAsync(HomeVodCard? card)
+    {
+        if (card is null)
+        {
+            return;
+        }
+
+        var start = card.Tile.Episode is null
+            ? card.ResumeSeconds
+            : 0;
+        await PlayVodAsync(card.Tile.Title, card.Tile.Episode, start);
+    }
+
+    private async Task PlayVodAsync(VodTitle title, VodEpisode? episode, long startSeconds)
+    {
+        try
+        {
+            var streamUrl = episode?.StreamUrl ?? title.StreamUrl;
+            var itemKey = episode is null
+                ? title.Key.Value
+                : title.Key.Value + ":" + episode.NativeId;
+            var resume = startSeconds >= 0
+                ? startSeconds
+                : Math.Max(0, await _services.VodLibrary.GetResumeSecondsAsync(itemKey).ConfigureAwait(true) - 10);
+            var playback = await _services.VodPlaybackResolver.ResolveAsync(streamUrl).ConfigureAwait(true);
+            await _services.VodLibrary.RecordHistoryAsync(title).ConfigureAwait(true);
+            await OpenVodPlaybackAsync(new VodPlaybackRequest(
+                playback,
+                episode is null ? title.Name : title.Name + " · " + episode.Name,
+                itemKey,
+                resume,
+                snapshot => SaveVodProgress(itemKey, snapshot),
+                ct => _services.VodPlaybackResolver.ResolveAsync(streamUrl, ct)));
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = T.Get("Common.Error", ex.Message);
+        }
+    }
+
+    private void SaveVodProgress(string itemKey, VodPlaybackSnapshot snapshot)
+    {
+        if (snapshot.DurationMs <= 0)
+        {
+            return;
+        }
+
+        if (snapshot.PositionMs >= snapshot.DurationMs * 0.95 || snapshot.EndReached)
+        {
+            _ = _services.VodLibrary.ClearProgressAsync(itemKey);
+        }
+        else
+        {
+            _ = _services.VodLibrary.SaveProgressAsync(itemKey, snapshot.PositionMs, snapshot.DurationMs);
         }
     }
 

@@ -380,6 +380,41 @@ internal static class Migrations
             "f3: DRM scheme declaration without key material",
             """
             ALTER TABLE channels ADD COLUMN drm_scheme TEXT;
+            """),
+
+        new(
+            14,
+            "f5: download ramp state, capture scheduling and reminder fire log",
+            """
+            ALTER TABLE vod_downloads ADD COLUMN provider TEXT;
+            ALTER TABLE vod_downloads ADD COLUMN speed_bps INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE vod_downloads ADD COLUMN eta_seconds INTEGER;
+            ALTER TABLE vod_downloads ADD COLUMN connections INTEGER NOT NULL DEFAULT 1;
+
+            ALTER TABLE recording_schedules ADD COLUMN capture INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE recording_schedules ADD COLUMN lead_minutes INTEGER NOT NULL DEFAULT 5;
+
+            CREATE TABLE IF NOT EXISTS local_recordings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                schedule_id INTEGER NOT NULL,
+                channel_key TEXT NOT NULL,
+                channel_name TEXT NOT NULL,
+                title TEXT NOT NULL,
+                target_path TEXT NOT NULL,
+                state INTEGER NOT NULL,
+                error TEXT,
+                start_utc_ms INTEGER NOT NULL,
+                end_utc_ms INTEGER NOT NULL,
+                bytes INTEGER NOT NULL DEFAULT 0,
+                updated_at_utc_ms INTEGER NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS ix_local_recordings_start ON local_recordings(start_utc_ms);
+
+            CREATE TABLE IF NOT EXISTS reminder_fired (
+                schedule_id INTEGER PRIMARY KEY,
+                fired_at_utc_ms INTEGER NOT NULL
+            );
             """)
     ];
 }

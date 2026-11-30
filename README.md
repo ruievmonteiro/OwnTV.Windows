@@ -35,7 +35,7 @@ Core is the source of truth; this client reimplements its contracts in C#/WPF. A
 | F2 · Sources/EPG/catch-up | Real Xtream, extra EPG feeds with priority/fill/logos/refresh, per-playlist quirks (Referer, HLS, TZ, give-up), proxy/DNS, `guide_catchup` and the player catch-up button | done — see [Sources, EPG and catch-up (F2)](#sources-epg-and-catch-up-f2) |
 | F3 · Engine/playback | mpv-only engine contract, internal fallback ladder, playback speed, skip intro via TheIntroDB, DRM classification with explicit refusal, timeshift/rewind and live buffer | done — see [Playback engine (F3)](#playback-engine-f3); manual validation items still pending listed there; no WinRT, Media Foundation or second engine |
 | F4 · Player/UX | Dynamic stream info from real mpv properties, local subtitle styling/timing, PiP/mini/floating, equivalent gestures | F4a done — see [Player info and subtitles (F4a)](#player-info-and-subtitles-f4a); F4b (window/gestures) planned; OpenSubtitles deferred |
-| F5 · Library/Home | VOD rows on Home from history, hero trailer, specials, multi-connection download limits, recording engine with stream capture and reminder alerts | planned |
+| F5 · Library/Home | VOD rows on Home from history, hero trailer, specials, multi-connection download limits, recording engine with stream capture and reminder alerts | done — see [Library, downloads and recording (F5)](#library-downloads-and-recording-f5); manual validation items still pending |
 | F6 · Profiles/i18n | Real filter for the kids profile (not just a label), consistent PIN/category lock, remove remaining “N/A” leaves, expand PT-PT/EN-US to 26 languages from Core strings | in progress — F6a (More M8–M14) done; rest planned |
 | F7 · Sports | Sports Hub (scores/calendar/leagues), game pages, alerts and multiview | planned |
 | F8 · Validation/rollout | Windows × Mobile 1.0.72 interoperability matrix (1.0.73 when released), per-feature flags, sync/backup/playback E2E, supported-version docs | planned |
@@ -234,6 +234,23 @@ These are manual gates; automated coverage exists for parsing, normalisation, cl
 
 - Confirm every Info row against a real stream: HLS and local files, HDR10/HLG/SDR, interlaced content, hardware and software decoder rungs, passthrough vs PCM, and a live cache value under network load.
 - Confirm subtitle timing survives replay and profile switching, that ±0.5 s steps are observed back from mpv, and that the default appearance leaves existing subtitle styling untouched.
+
+## Library, downloads and recording (F5)
+
+- Home's **Continuar a ver · Filmes e séries** and **Favoritos de filmes e séries** rows come from the active profile's real VOD progress, history and favourites. Episode cards keep the series key for playback and show their resume point; the rows follow the `home_movies_row` / `home_series_row` switches. A cached TMDB trailer key adds one VOD hero with a working **Trailer** button; without a key the button stays disabled.
+- Series episodes follow Core 1.0.72's `EpisodeOrder`: regular seasons in order first, then season 0 as **Especial** at the end. This applies to cached and freshly fetched Stalker episodes and to the detail page label; **Play** on an untouched show opens the first regular episode, not a later special.
+- Downloads stay one transfer at a time. A provider that advertises `Accept-Ranges: bytes` may open several byte-range connections for that one item; the ramp adds a connection only while each one still improves the measured rate, up to 8 per transfer and a default cap of 4 per provider. Settings expose both ceilings (`download_connections`, `download_provider_cap`). A server that ignores `Range` falls back to a single connection. HTTP 429/458 pauses with a visible retry countdown and retries up to three times; speed, ETA and connection count are persisted and shown in **Downloads**.
+- A schedule from **Mais → Reprodução → Agendar gravação** is either a reminder (`Capture=false`) at 0, 1 or 5 minutes before the programme, or a local capture (`Capture=true`) written directly to `recordings/*.ts`. Captures refuse DRM-declared channels and Stalker single-use play links, keep a 500 MB free-space reserve, discard captures below 32 KB, stop at the programme end and never store a token, key or credential. The scheduler polls every 15 s; reminders fire once through `reminder_fired`. Migration 14 adds the ramp columns, schedule columns, `local_recordings` and `reminder_fired`.
+- F5 reimplements Core 1.0.72's `HomeFeed`, `ConnectionRamp`, `TransferRate`, `RecordingRules`, `ReminderSchedule` and `EpisodeOrder` algorithms in C#. No DRM path, second playback engine, notification server, account or WorkerOwnTV service was added. `backup.json` v28, F2 Windows facts and `payload=21` are unchanged; all new strings are PT-PT/EN-US.
+
+### Pending validation (F5)
+
+These are manual gates; automated coverage exists for the pure rules, the new stores and the download engine, but the following still need a real device/provider:
+
+- Open Home with real VOD history/favourites and a cached TMDB key: confirm the two rows show the right titles, episode labels and resume points, that double-click resumes the same item, and that the VOD hero's **Trailer** plays in mpv while a hero without a key keeps the button disabled.
+- Open a series with season 0 entries (including one fetched late from Stalker): confirm Specials appear after the last regular season and that **Play** starts at the first regular episode.
+- Queue two downloads on a provider that allows ranges and one that does not: confirm only one file transfers at a time, the ramp never exceeds the configured/provider ceilings, a stream that ignores `Range` restarts cleanly, and pause/resume keeps a usable file. Throttle the provider until it answers 429/458 and confirm the countdown and bounded retries.
+- Schedule a reminder and a real capture from the guide: confirm the prompt appears once at the chosen lead, the `.ts` file appears under `recordings/` and stops with the programme, and that a DRM channel or a Stalker-sourced channel is explicitly refused without writing a partial file. Check the capture and refusal rows in **Mais → Reprodução → Gravações**.
 
 ## Stalker live channels (M4.1)
 

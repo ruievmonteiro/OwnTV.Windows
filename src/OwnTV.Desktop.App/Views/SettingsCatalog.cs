@@ -238,7 +238,11 @@ public static class SettingsCatalog
                 R("recordings", L("Gravações", "Recordings"), L("Programas gravados", "Recorded programmes"), SettingValueKind.Opens, "0", OwnTVIcons.Rec, "leaf:recordings"),
                 R("schedule", L("Agendar gravação", "Schedule recording"), L("A partir do guia", "From the guide"), SettingValueKind.Opens, "", OwnTVIcons.Calendar, "leaf:schedule"),
                 R("storage", L("Pasta das transferências", "Download folder"), L("Onde guardar vídeos", "Where videos are saved"), SettingValueKind.Opens, "", OwnTVIcons.Folder, "leaf:storage"),
-                I(R("wifi_only", L("Transferir só por Wi-Fi", "Download over Wi-Fi only"), L("Evitar dados móveis", "Avoid mobile data"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Downloads)))));
+                I(R("wifi_only", L("Transferir só por Wi-Fi", "Download over Wi-Fi only"), L("Evitar dados móveis", "Avoid mobile data"), SettingValueKind.Switch, OnOff(false), OwnTVIcons.Downloads)),
+                I(R("reminder_lead", L("Antecedência do lembrete", "Reminder lead"), L("Antes do programa", "Before the programme"), SettingValueKind.Choice, L("5 min", "5 min"), OwnTVIcons.Calendar, null,
+                    L("Ao início", "At start"), L("1 min", "1 min"), L("5 min", "5 min"))),
+                I(R("download_connections", L("Ligações por transferência", "Connections per download"), L("Aceleração por intervalos", "Ramp up while it helps"), SettingValueKind.Stepper, "8", OwnTVIcons.Downloads)),
+                I(R("download_provider_cap", L("Limite por fornecedor", "Provider cap"), L("Respeitar o servidor", "Respect the server"), SettingValueKind.Stepper, "4", OwnTVIcons.Downloads)))));
 
         groups.Add(Group("app", L("Aplicação", "App"), L("Idioma, rede e atualizações", "Language, network and updates"), OwnTVIcons.Info,
             S(L("Aplicação", "Application"),

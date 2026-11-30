@@ -15,12 +15,13 @@ public sealed partial class DownloadsView : UserControl
 {
     private sealed class DownloadRow
     {
-        public DownloadRow(VodDownload item, string state, string action, double percent)
+        public DownloadRow(VodDownload item, string state, string action, double percent, int order)
         {
             Item = item;
             StateText = state;
             ActionText = action;
             Percent = percent;
+            Order = order.ToString(CultureInfo.CurrentCulture);
             SizeText = item.BytesTotal is { } total && total > 0
                 ? string.Format(
                     CultureInfo.CurrentCulture,
@@ -35,6 +36,35 @@ public sealed partial class DownloadsView : UserControl
         public string ActionText { get; }
         public double Percent { get; }
         public string SizeText { get; }
+        public string Order { get; }
+
+        public string SpeedText => Item.SpeedBytesPerSec is > 0
+            ? string.Format(
+                CultureInfo.CurrentCulture,
+                "{0} · {1} conn",
+                FormatBytes(Item.SpeedBytesPerSec) + "/s",
+                Math.Max(1, Item.Connections))
+            : string.Empty;
+
+        public string EtaText => Item.EtaSeconds is { } eta && eta > 0
+            ? T.Get("Movies.DownloadEta", FormatDuration(eta))
+            : string.Empty;
+
+        public string ErrorText => ServiceErrors.Format(Item.Error);
+
+        private static string FormatBytes(long bytes) => bytes switch
+        {
+            >= 1_073_741_824 => string.Format(CultureInfo.CurrentCulture, "{0:0.0} GB", bytes / 1073741824.0),
+            >= 1_048_576 => string.Format(CultureInfo.CurrentCulture, "{0:0.0} MB", bytes / 1048576.0),
+            _ => string.Format(CultureInfo.CurrentCulture, "{0:0} KB", bytes / 1024.0)
+        };
+
+        private static string FormatDuration(long seconds) => seconds switch
+        {
+            < 60 => string.Format(CultureInfo.CurrentCulture, "{0}s", seconds),
+            < 3600 => string.Format(CultureInfo.CurrentCulture, "{0}m {1}s", seconds / 60, seconds % 60),
+            _ => string.Format(CultureInfo.CurrentCulture, "{0}h {1}m", seconds / 3600, seconds % 3600 / 60)
+        };
     }
 
     private readonly AppServices _services;
@@ -60,11 +90,24 @@ public sealed partial class DownloadsView : UserControl
         };
     }
 
-    private void OnChanged(object? sender, EventArgs e) => Refresh();
+    private void OnChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.CheckAccess())
+        {
+            Refresh();
+        }
+        else
+        {
+            Dispatcher.Invoke(Refresh);
+        }
+    }
 
     private void Refresh()
     {
-        var rows = _services.VodDownload.Downloads.Select(item =>
+        var rows = _services.VodDownload.Downloads
+            .OrderByDescending(item => item.AddedAtMs)
+            .ThenByDescending(item => item.Id)
+            .Select((item, index) =>
         {
             var state = item.State switch
             {
@@ -80,7 +123,7 @@ public sealed partial class DownloadsView : UserControl
             var percent = item.BytesTotal is { } total && total > 0
                 ? Math.Clamp(100.0 * item.BytesDone / total, 0, 100)
                 : 0;
-            return new DownloadRow(item, state, action, percent);
+            return new DownloadRow(item, state, action, percent, index + 1);
         }).ToArray();
 
         Items.ItemsSource = rows;

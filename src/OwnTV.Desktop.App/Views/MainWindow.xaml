@@ -486,7 +486,7 @@
                             Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.486093}"
                             Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0833333}"
                             Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0499259}"
-                            IsEnabled="False"
+                            Click="OnHeroTrailer"
                             Content="{Binding [Home.Trailer], Source={x:Static loc:TranslationSource.Instance}}"
                             ToolTip="{Binding [Home.TrailerHint], Source={x:Static loc:TranslationSource.Instance}}" />
                     <Button x:Name="HeroInfo" Style="{StaticResource HeroIconButton}"
@@ -650,6 +650,114 @@
                                                Foreground="{DynamicResource MutedTextBrush}"
                                                TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- F5: VOD rows from real library state. -->
+                    <TextBlock x:Name="VodContinueTitle"
+                               Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0625}"
+                               Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.807}"
+                               FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
+                               Text="{Binding [Home.ContinueVod], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <TextBlock x:Name="VodContinueCount"
+                               Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.23}"
+                               Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.807}"
+                               FontSize="11" Foreground="{DynamicResource MutedTextBrush}" />
+                    <ListBox x:Name="VodContinueList"
+                             Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0625}"
+                             Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.832}"
+                             Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.9375}"
+                             Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.062}"
+                             Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             MouseDoubleClick="OnVodTileActivated" KeyDown="OnVodTileKeyDown">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel Orientation="Horizontal" IsVirtualizing="True" VirtualizationMode="Recycling" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.105}"
+                                        Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.052}"
+                                        Margin="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.005}"
+                                        CornerRadius="6" Background="{DynamicResource SurfaceBrush}"
+                                        BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1" ClipToBounds="True"
+                                        ToolTip="{Binding ResumeText}">
+                                    <Grid>
+                                        <Image Stretch="UniformToFill" Opacity="0.55"
+                                               local:ChannelLogo.Request="{Binding Logo}" />
+                                        <Border VerticalAlignment="Bottom" Height="22">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                    <GradientStop Color="#0005080A" Offset="0" />
+                                                    <GradientStop Color="#EE040E0B" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Bottom" Margin="6,0,4,2">
+                                            <TextBlock Text="{Binding Name}" FontSize="10" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Subtitle}" FontSize="9"
+                                                       Foreground="{DynamicResource SoftTextBrush}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <ProgressBar VerticalAlignment="Bottom" Height="2"
+                                                     Minimum="0" Maximum="100" Value="{Binding Progress}"
+                                                     Foreground="{DynamicResource AccentBrush}"
+                                                     Background="#22FFFFFF" BorderThickness="0" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock x:Name="VodFavoritesTitle"
+                               Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0625}"
+                               Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.902}"
+                               FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
+                               Text="{Binding [Home.FavoriteVod], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <ListBox x:Name="VodFavoritesList"
+                             Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0625}"
+                             Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.927}"
+                             Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.9375}"
+                             Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.062}"
+                             Background="Transparent" BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             MouseDoubleClick="OnVodTileActivated" KeyDown="OnVodTileKeyDown">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel Orientation="Horizontal" IsVirtualizing="True" VirtualizationMode="Recycling" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.105}"
+                                        Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.052}"
+                                        Margin="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.005}"
+                                        CornerRadius="6" Background="{DynamicResource SurfaceBrush}"
+                                        BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1" ClipToBounds="True">
+                                    <Grid>
+                                        <Image Stretch="UniformToFill" Opacity="0.55"
+                                               local:ChannelLogo.Request="{Binding Logo}" />
+                                        <Border VerticalAlignment="Bottom" Height="22">
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                    <GradientStop Color="#0005080A" Offset="0" />
+                                                    <GradientStop Color="#EE040E0B" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Bottom" Margin="6,0,4,2">
+                                            <TextBlock Text="{Binding Name}" FontSize="10" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Subtitle}" FontSize="9"
+                                                       Foreground="{DynamicResource SoftTextBrush}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

@@ -14,8 +14,9 @@ public sealed class SqliteRecordingScheduleStore(StorageDatabase database) : IRe
         await using var command = connection.CreateCommand();
         command.CommandText = """
             INSERT INTO recording_schedules
-                (channel_key, channel_name, title, start_utc_ms, end_utc_ms, logo_url, created_at_utc_ms)
-            VALUES ($key, $channel, $title, $start, $end, $logo, $created);
+                (channel_key, channel_name, title, start_utc_ms, end_utc_ms, logo_url,
+                 created_at_utc_ms, capture, lead_minutes)
+            VALUES ($key, $channel, $title, $start, $end, $logo, $created, $capture, $lead);
             SELECT last_insert_rowid();
             """;
         command.Parameters.AddWithValue("$key", schedule.ChannelKey);
@@ -25,6 +26,8 @@ public sealed class SqliteRecordingScheduleStore(StorageDatabase database) : IRe
         command.Parameters.AddWithValue("$end", schedule.EndUtcMs);
         command.Parameters.AddWithValue("$logo", (object?)schedule.LogoUrl ?? DBNull.Value);
         command.Parameters.AddWithValue("$created", schedule.CreatedAtUtcMs);
+        command.Parameters.AddWithValue("$capture", schedule.Capture ? 1 : 0);
+        command.Parameters.AddWithValue("$lead", schedule.LeadMinutes);
         var id = Convert.ToInt64(await command.ExecuteScalarAsync(ct).ConfigureAwait(false));
         return schedule with { Id = id };
     }
@@ -34,7 +37,8 @@ public sealed class SqliteRecordingScheduleStore(StorageDatabase database) : IRe
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT id, channel_key, channel_name, title, start_utc_ms, end_utc_ms, logo_url, created_at_utc_ms
+            SELECT id, channel_key, channel_name, title, start_utc_ms, end_utc_ms, logo_url,
+                   created_at_utc_ms, capture, lead_minutes
             FROM recording_schedules
             ORDER BY start_utc_ms;
             """;
@@ -51,7 +55,9 @@ public sealed class SqliteRecordingScheduleStore(StorageDatabase database) : IRe
                 reader.GetInt64(4),
                 reader.GetInt64(5),
                 reader.IsDBNull(6) ? null : reader.GetString(6),
-                reader.GetInt64(7)));
+                reader.GetInt64(7),
+                reader.GetInt32(8) != 0,
+                reader.GetInt32(9)));
         }
 
         return items;

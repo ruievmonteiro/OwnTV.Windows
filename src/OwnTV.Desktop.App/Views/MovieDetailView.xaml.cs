@@ -8,6 +8,14 @@ using UserControl = System.Windows.Controls.UserControl;
 
 namespace OwnTV.Desktop.App.Views;
 
+/// <summary>Episode row with a localized season label; Specials keep season 0 but sort last.</summary>
+public sealed record EpisodeCard(
+    VodEpisode Episode,
+    string Name,
+    string EpisodeNumber,
+    string? StillUrl,
+    string SeasonLabel);
+
 /// <summary>Detail page for one movie or series, mirroring the mobile MoviePage.</summary>
 public sealed partial class MovieDetailView : UserControl
 {
@@ -95,9 +103,17 @@ public sealed partial class MovieDetailView : UserControl
         if (_title.Kind == VodKind.Series)
         {
             var episodes = await _services.VodLibrary.ListEpisodesAsync(_title.Key);
-            EpisodeItems.ItemsSource = episodes;
-            EpisodeTitle.Visibility = episodes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            EpisodeItems.Visibility = episodes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            var cards = episodes.Select(episode => new EpisodeCard(
+                episode,
+                episode.Name,
+                episode.EpisodeNumber.ToString(CultureInfo.CurrentCulture),
+                episode.StillUrl,
+                episode.SeasonNumber == 0
+                    ? T.Get("Movies.Special")
+                    : "S" + episode.SeasonNumber.ToString(CultureInfo.CurrentCulture))).ToArray();
+            EpisodeItems.ItemsSource = cards;
+            EpisodeTitle.Visibility = cards.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            EpisodeItems.Visibility = cards.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             EpisodeTitle.Text = T.Get("Movies.Episodes");
         }
 
@@ -168,9 +184,9 @@ public sealed partial class MovieDetailView : UserControl
 
     private async void OnEpisodeClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is VodEpisode episode)
+        if ((sender as FrameworkElement)?.DataContext is EpisodeCard card)
         {
-            await _play(_title, episode, 0);
+            await _play(_title, card.Episode, 0);
         }
     }
 }

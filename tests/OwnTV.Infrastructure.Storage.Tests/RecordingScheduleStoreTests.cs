@@ -24,4 +24,20 @@ public sealed class RecordingScheduleStoreTests
         await store.RemoveAsync(added.Id, ct);
         Assert.Empty(await store.ListAsync(ct));
     }
+
+    [Fact]
+    public async Task CaptureFlagAndLeadMinutesRoundTrip()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        var store = new SqliteRecordingScheduleStore(temp.Database);
+        var ct = TestContext.Current.CancellationToken;
+        var added = await store.AddAsync(new RecordingSchedule(
+            0, "1:42", "Canal 1", "Jogo", 1_700_000_000_000, 1_700_000_600_000,
+            null, 0, true, 1), ct);
+
+        var item = Assert.Single(await store.ListAsync(ct));
+        Assert.True(item.Capture);
+        Assert.Equal(1, item.LeadMinutes);
+        Assert.Equal(added.Id, item.Id);
+    }
 }

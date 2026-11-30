@@ -57,7 +57,7 @@
                     <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         <TextBlock FontSize="9" Foreground="{DynamicResource MutedTextBrush}" Margin="0,3,0,0">
-                            <Run Text="S" /><Run Text="{Binding SeasonNumber}" /><Run Text=" · E" /><Run Text="{Binding EpisodeNumber}" />
+                            <Run Text="{Binding SeasonLabel}" /><Run Text=" · E" /><Run Text="{Binding EpisodeNumber}" />
                         </TextBlock>
                     </StackPanel>
                     <Path Grid.Column="2" Data="{x:Static local:OwnTVIcons.Play}" Width="12" Height="12"

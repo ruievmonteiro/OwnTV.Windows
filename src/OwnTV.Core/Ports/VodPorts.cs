@@ -109,7 +109,12 @@ public interface IVodDownloadService
 
     IReadOnlyList<VodDownload> Downloads { get; }
 
-    Task<VodDownload> EnqueueAsync(string itemKey, string title, string url, CancellationToken ct = default);
+    Task<VodDownload> EnqueueAsync(
+        string itemKey,
+        string title,
+        string url,
+        CancellationToken ct = default,
+        string? provider = null);
 
     Task PauseAsync(long id, CancellationToken ct = default);
 

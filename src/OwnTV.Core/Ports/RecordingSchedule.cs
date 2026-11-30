@@ -1,8 +1,8 @@
 namespace OwnTV.Core.Ports;
 
 /// <summary>
-/// A local reminder for a future programme. Windows has no capture service, so a schedule is kept
-/// as data only; the user is responsible for opening the channel when it starts.
+/// A local programme schedule. A row without <see cref="Capture"/> is a reminder; a capture row
+/// records the stream to a local <c>.ts</c> file and never holds credentials or key material.
 /// </summary>
 public sealed record RecordingSchedule(
     long Id,
@@ -12,7 +12,9 @@ public sealed record RecordingSchedule(
     long StartUtcMs,
     long EndUtcMs,
     string? LogoUrl = null,
-    long CreatedAtUtcMs = 0);
+    long CreatedAtUtcMs = 0,
+    bool Capture = false,
+    int LeadMinutes = 5);
 
 public interface IRecordingScheduleStore
 {

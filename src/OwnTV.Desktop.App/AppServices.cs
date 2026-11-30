@@ -7,6 +7,7 @@ using System.Net.Sockets;
 using System.Reflection;
 using OwnTV.Application.Playback;
 using OwnTV.Application.Ports;
+using OwnTV.Application.Recording;
 using OwnTV.Application.Profiles;
 using OwnTV.Application.Vod;
 using OwnTV.Backup.Own;
@@ -155,6 +156,7 @@ public sealed class AppServices : IAsyncDisposable
         {
             ProfileId = CurrentProfile?.Id ?? 1,
         };
+        HomeLibrary = new HomeLibraryService(VodQuery, VodLibraryStore);
         Profiles.Changed += OnProfilesChanged;
         VodLibrary.MetadataSource = GeneralSettings.Get("metadata_source");
         TmdbVod.Language = GeneralSettings.Get("metadata_language");
@@ -169,9 +171,35 @@ public sealed class AppServices : IAsyncDisposable
             IsMeteredConnection = () => !NetworkInterface.GetAllNetworkInterfaces().Any(network =>
                 network.OperationalStatus == OperationalStatus.Up &&
                 network.NetworkInterfaceType == NetworkInterfaceType.Wireless80211),
-            MeteredError = T.Get("Settings.Watch.WifiWait"),
+            MeteredError = OwnTV.Core.Download.DownloadErrors.Metered,
         };
+        VodDownload.MaxConnectionsPerDownload = Math.Clamp(
+            GeneralSettings.GetInt("download_connections"),
+            1,
+            OwnTV.Core.Download.ConnectionRamp.MaxConnections);
+        VodDownload.DefaultProviderCap = Math.Clamp(
+            GeneralSettings.GetInt("download_provider_cap"),
+            1,
+            OwnTV.Core.Download.ConnectionRamp.MaxConnections);
         VodDownload.InitializeAsync().GetAwaiter().GetResult();
+
+        RecordingsDirectory = Path.Combine(
+            Path.GetDirectoryName(Database.Path) ?? AppContext.BaseDirectory,
+            "recordings");
+        var recordingStore = new SqliteRecordingStore(database);
+        RecordingStore = recordingStore;
+        var recordingEngine = new RecordingEngine(
+            recordingStore,
+            PlaybackResolver,
+            RecordingsDirectory);
+        RecordingManager = new RecordingManager(
+            RecordingScheduleStore,
+            recordingStore,
+            recordingStore,
+            recordingEngine)
+        {
+            OnError = ex => AppLogger.Log("Recording scheduler failed", ex)
+        };
 
         DeviceIdentity = new SqliteDeviceIdentity(database);
         ChannelFavorites = new SqliteChannelFavoriteStore(database, DeviceIdentity);
@@ -317,8 +345,12 @@ public sealed class AppServices : IAsyncDisposable
     public IStalkerVodSource StalkerVod { get; private set; }
     public TmdbVodClient TmdbVod { get; }
     public VodLibraryService VodLibrary { get; }
+    public HomeLibraryService HomeLibrary { get; }
     public VodDownloadService VodDownload { get; }
     public string DownloadsDirectory { get; }
+    public IRecordingStore RecordingStore { get; }
+    public RecordingManager RecordingManager { get; }
+    public string RecordingsDirectory { get; }
     public IVodPlaybackResolver VodPlaybackResolver { get; private set; }
 
     public IUpdateSettingsStore UpdateSettingsStore { get; }
@@ -1744,6 +1776,7 @@ public sealed class AppServices : IAsyncDisposable
         _stalkerPortal?.Dispose();
         StalkerVod?.Dispose();
         await VodDownload.DisposeAsync().ConfigureAwait(false);
+        await RecordingManager.DisposeAsync().ConfigureAwait(false);
         (PlaybackResolver as IDisposable)?.Dispose();
         _playlistClient.Dispose();
         _introClient.Dispose();

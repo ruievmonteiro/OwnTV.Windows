@@ -646,7 +646,7 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Home.KeepWatching" xml:space="preserve"><value>Keep watching</value></data>
   <data name="Home.OpenNow" xml:space="preserve"><value>Watch now</value></data>
   <data name="Home.Trailer" xml:space="preserve"><value>Trailer</value></data>
-  <data name="Home.TrailerHint" xml:space="preserve"><value>Coming soon</value></data>
+  <data name="Home.TrailerHint" xml:space="preserve"><value>Play trailer</value></data>
   <data name="Home.Featured" xml:space="preserve"><value>Featured · {0}</value></data>
   <data name="Home.HeroMetadata" xml:space="preserve"><value>{0} · {1}</value></data>
   <data name="Home.NoSynopsis" xml:space="preserve"><value>No synopsis is available for this programme.</value></data>
@@ -995,4 +995,34 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Player.Playback.Speed" xml:space="preserve"><value>Default speed</value></data>
   <data name="Settings.Player.Playback.SkipIntro" xml:space="preserve"><value>Skip intros automatically</value></data>
   <data name="Settings.Player.Playback.IntroKey" xml:space="preserve"><value>TheIntroDB key (optional)</value></data>
+  <data name="Home.ContinueVod" xml:space="preserve"><value>Keep watching · Movies and series</value></data>
+  <data name="Home.FavoriteVod" xml:space="preserve"><value>Movie and series favourites</value></data>
+  <data name="Home.FeaturedVod" xml:space="preserve"><value>Featured · VOD</value></data>
+  <data name="Home.ReminderDue" xml:space="preserve"><value>Reminder: {0} · {1}</value></data>
+  <data name="Home.RecordingChanged" xml:space="preserve"><value>Recording: {0} · {1}</value></data>
+  <data name="Home.RecordingActive" xml:space="preserve"><value>recording</value></data>
+  <data name="Movies.DownloadEta" xml:space="preserve"><value>About {0} left</value></data>
+  <data name="Movies.Special" xml:space="preserve"><value>Special</value></data>
+  <data name="Settings.Watch.Schedule.RemindNow" xml:space="preserve"><value>Remind at start</value></data>
+  <data name="Settings.Watch.Schedule.Remind1" xml:space="preserve"><value>Remind 1 min before</value></data>
+  <data name="Settings.Watch.Schedule.Remind5" xml:space="preserve"><value>Remind 5 min before</value></data>
+  <data name="Settings.Watch.Schedule.Record" xml:space="preserve"><value>Record programme</value></data>
+  <data name="Settings.Watch.Recordings.Captures" xml:space="preserve"><value>Local captures</value></data>
+  <data name="Settings.Watch.Recordings.Active" xml:space="preserve"><value>Recording</value></data>
+  <data name="Settings.Watch.Recordings.Done" xml:space="preserve"><value>Completed</value></data>
+  <data name="Settings.Watch.Recordings.Refused" xml:space="preserve"><value>Refused</value></data>
+  <data name="Settings.Watch.Recordings.Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="Recording.Error.ChannelMissing" xml:space="preserve"><value>The channel is no longer in the catalogue.</value></data>
+  <data name="Recording.Error.Drm" xml:space="preserve"><value>DRM-protected stream: {0}.</value></data>
+  <data name="Recording.Error.ProviderLink" xml:space="preserve"><value>The provider requires a short-lived playback link.</value></data>
+  <data name="Recording.Error.NoSpace" xml:space="preserve"><value>Not enough free space (500 MB reserved).</value></data>
+  <data name="Recording.Error.NotHttp" xml:space="preserve"><value>The stream is not a plain HTTP(S) URL.</value></data>
+  <data name="Recording.Error.ResolveFailed" xml:space="preserve"><value>Could not resolve the stream: {0}</value></data>
+  <data name="Recording.Error.TooShort" xml:space="preserve"><value>The capture is too short to be a recording.</value></data>
+  <data name="Recording.Error.StoppedEarly" xml:space="preserve"><value>The capture stopped before any data arrived.</value></data>
+  <data name="Recording.Error.CaptureFailed" xml:space="preserve"><value>Capture failed: {0}</value></data>
+  <data name="Download.Error.Retry" xml:space="preserve"><value>HTTP {0} · retry in {1} s</value></data>
+  <data name="Download.Error.ConnectionRefusal" xml:space="preserve"><value>HTTP {0} while opening a connection</value></data>
+  <data name="Download.Error.NoRanges" xml:space="preserve"><value>The provider does not honour byte ranges.</value></data>
+  <data name="Download.Error.Metered" xml:space="preserve"><value>Waiting for Wi-Fi.</value></data>
 </root>

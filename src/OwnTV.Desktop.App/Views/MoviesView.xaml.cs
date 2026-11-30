@@ -1044,7 +1044,11 @@ public sealed partial class MoviesView : UserControl
             return;
         }
 
-        await _services.VodDownload.EnqueueAsync(title.Key.Value, title.Name, title.StreamUrl);
+        await _services.VodDownload.EnqueueAsync(
+            title.Key.Value,
+            title.Name,
+            title.StreamUrl,
+            provider: title.ProviderName);
         StatusMessage?.Invoke(this, T.Get("Movies.DownloadQueued"));
     }
 

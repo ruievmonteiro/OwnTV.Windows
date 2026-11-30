@@ -10,6 +10,7 @@ using OwnTV.Core.Domain;
 using OwnTV.Core.F2;
 using OwnTV.Core.Playback;
 using OwnTV.Core.Ports;
+using OwnTV.Core.Reminder;
 using OwnTV.Desktop.App.Localization;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
@@ -86,6 +87,8 @@ public partial class SettingsView : UserControl
         ["subtitle_size"] = new(50, 250, 10),
         ["subtitle_position"] = new(0, 150, 5),
         ["subtitle_background"] = new(-1, 100, 10),
+        ["download_connections"] = new(1, 8, 1),
+        ["download_provider_cap"] = new(1, 8, 1),
     };
 
     private static readonly HashSet<string> GeneralStepKeys = new(GeneralStepRanges.Keys, StringComparer.Ordinal);
@@ -111,6 +114,7 @@ public partial class SettingsView : UserControl
         ["subtitle_font"] = ["sans-serif", "serif", "monospace"],
         ["subtitle_color"] = ["", "#FFFFFF", "#FFFF00", "#00FFFF", "#00FF00"],
         ["subtitle_anchor"] = SubtitleStyle.Anchors.ToArray(),
+        ["reminder_lead"] = ["0", "1", "5"],
     };
 
     private static readonly HashSet<string> GeneralChoiceKeys = new(GeneralChoiceCanonicals.Keys, StringComparer.Ordinal);
@@ -4319,21 +4323,50 @@ public partial class SettingsView : UserControl
         if (schedules.Count == 0)
         {
             AddNote(LiveSections, T.Get("Settings.Watch.Recordings.Empty"));
-            return;
         }
 
         foreach (var schedule in schedules)
         {
+            var kind = schedule.Capture
+                ? T.Get("Settings.Watch.Schedule.Record")
+                : string.Format(CultureInfo.CurrentCulture, T.Get("Settings.Watch.Schedule.RemindMinutes"), schedule.LeadMinutes);
             var label = string.Format(
                 CultureInfo.CurrentCulture,
-                "{0} · {1} · {2}",
+                "{0} · {1} · {2} · {3}",
                 DateTimeOffset.FromUnixTimeMilliseconds(schedule.StartUtcMs).ToLocalTime(),
                 schedule.ChannelName,
-                schedule.Title);
+                schedule.Title,
+                kind);
             AddLiveAction(label, T.Get("Settings.Watch.Recordings.Remove"), () =>
             {
                 _ = RemoveScheduleAsync(schedule.Id);
             });
+        }
+
+        var recordings = _services.RecordingManager.Recordings;
+        if (recordings.Count == 0)
+        {
+            return;
+        }
+
+        AddHeading(LiveSections, T.Get("Settings.Watch.Recordings.Captures"));
+        foreach (var recording in recordings.Take(12))
+        {
+            var state = recording.State switch
+            {
+                LocalRecordingState.Recording => T.Get("Settings.Watch.Recordings.Active"),
+                LocalRecordingState.Completed => T.Get("Settings.Watch.Recordings.Done"),
+                LocalRecordingState.Refused => T.Get("Settings.Watch.Recordings.Refused"),
+                _ => T.Get("Settings.Watch.Recordings.Failed")
+            };
+            var label = string.Format(
+                CultureInfo.CurrentCulture,
+                "{0} · {1} · {2} · {3}",
+                recording.Title,
+                state,
+                recording.Bytes / 1048576.0,
+                ServiceErrors.Format(recording.Error));
+            AddNote(LiveSections, label.TrimEnd(' ', '·'));
         }
     }
 
@@ -4394,12 +4427,18 @@ public partial class SettingsView : UserControl
                 programme.StartUtc.ToLocalTime(),
                 channel.Name,
                 programme.Title);
-            AddLiveAction(label, T.Get("Settings.Watch.Schedule.Add"), () =>
-                _ = AddScheduleAsync(channel, programme));
+            AddLiveAction(label, T.Get("Settings.Watch.Schedule.RemindNow"), () =>
+                _ = AddScheduleAsync(channel, programme, false, 0));
+            AddLiveAction(label, T.Get("Settings.Watch.Schedule.Remind1"), () =>
+                _ = AddScheduleAsync(channel, programme, false, 1));
+            AddLiveAction(label, T.Get("Settings.Watch.Schedule.Remind5"), () =>
+                _ = AddScheduleAsync(channel, programme, false, 5));
+            AddLiveAction(label, T.Get("Settings.Watch.Schedule.Record"), () =>
+                _ = AddScheduleAsync(channel, programme, true, ReminderSchedule.NormalizeLead(_general.GetInt("reminder_lead"))));
         }
     }
 
-    private async Task AddScheduleAsync(GuideChannel channel, Programme programme)
+    private async Task AddScheduleAsync(GuideChannel channel, Programme programme, bool capture, int leadMinutes)
     {
         try
         {
@@ -4411,7 +4450,9 @@ public partial class SettingsView : UserControl
                 programme.StartUtc.ToUnixTimeMilliseconds(),
                 programme.EndUtc.ToUnixTimeMilliseconds(),
                 channel.LogoUrl,
-                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                capture,
+                leadMinutes));
             SetStatus(T.Get("Settings.Watch.Schedule.Added"));
         }
         catch (Exception ex)

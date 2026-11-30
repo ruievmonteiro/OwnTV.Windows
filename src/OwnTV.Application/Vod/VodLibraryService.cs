@@ -208,7 +208,7 @@ public sealed class VodLibraryService(
             _writer is null ||
             !seriesKey.NativeId.StartsWith("s:", StringComparison.Ordinal))
         {
-            return cached;
+            return EpisodeOrder.Sort(cached);
         }
 
         var fetched = await _stalker
@@ -219,7 +219,7 @@ public sealed class VodLibraryService(
             return cached;
         }
 
-        var episodes = fetched.Select(e => e with { SeriesKey = seriesKey }).ToArray();
+        var episodes = EpisodeOrder.Sort(fetched.Select(e => e with { SeriesKey = seriesKey }));
         await _writer.UpsertEpisodesAsync(seriesKey.SourceId, episodes, ct).ConfigureAwait(false);
         return episodes;
     }

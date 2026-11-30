@@ -14,7 +14,12 @@ public sealed class SqliteVodDownloadStore(StorageDatabase database) : IVodDownl
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT * FROM vod_downloads ORDER BY added_at_ms DESC, id DESC;";
+        command.CommandText = """
+            SELECT id, item_key, title, url, target_path, state, error, bytes_done,
+                   bytes_total, added_at_ms, provider, speed_bps, eta_seconds, connections
+            FROM vod_downloads
+            ORDER BY added_at_ms DESC, id DESC;
+            """;
 
         var result = new List<VodDownload>();
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -30,7 +35,11 @@ public sealed class SqliteVodDownloadStore(StorageDatabase database) : IVodDownl
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT * FROM vod_downloads WHERE id = $id;";
+        command.CommandText = """
+            SELECT id, item_key, title, url, target_path, state, error, bytes_done,
+                   bytes_total, added_at_ms, provider, speed_bps, eta_seconds, connections
+            FROM vod_downloads WHERE id = $id;
+            """;
         command.Parameters.AddWithValue("$id", id);
 
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -43,8 +52,11 @@ public sealed class SqliteVodDownloadStore(StorageDatabase database) : IVodDownl
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO vod_downloads (item_key, title, url, target_path, state, error, bytes_done, bytes_total, added_at_ms)
-            VALUES ($key, $title, $url, $target, $state, $error, $done, $total, $added)
+            INSERT INTO vod_downloads
+                (item_key, title, url, target_path, state, error, bytes_done, bytes_total,
+                 added_at_ms, provider, speed_bps, eta_seconds, connections)
+            VALUES ($key, $title, $url, $target, $state, $error, $done, $total, $added,
+                    $provider, $speed, $eta, $connections)
             RETURNING id;
             """;
         Add(command, download);
@@ -58,14 +70,19 @@ public sealed class SqliteVodDownloadStore(StorageDatabase database) : IVodDownl
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            UPDATE vod_downloads SET state = $state, error = $error, bytes_done = $done, bytes_total = $total
-            WHERE id = $id;
+            UPDATE vod_downloads
+               SET state = $state, error = $error, bytes_done = $done, bytes_total = $total,
+                   speed_bps = $speed, eta_seconds = $eta, connections = $connections
+             WHERE id = $id;
             """;
         command.Parameters.AddWithValue("$id", download.Id);
         command.Parameters.AddWithValue("$state", (int)download.State);
         command.Parameters.AddWithValue("$error", (object?)download.Error ?? DBNull.Value);
         command.Parameters.AddWithValue("$done", download.BytesDone);
         command.Parameters.AddWithValue("$total", (object?)download.BytesTotal ?? DBNull.Value);
+        command.Parameters.AddWithValue("$speed", download.SpeedBytesPerSec);
+        command.Parameters.AddWithValue("$eta", (object?)download.EtaSeconds ?? DBNull.Value);
+        command.Parameters.AddWithValue("$connections", Math.Clamp(download.Connections, 0, 8));
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
@@ -89,6 +106,10 @@ public sealed class SqliteVodDownloadStore(StorageDatabase database) : IVodDownl
         command.Parameters.AddWithValue("$done", download.BytesDone);
         command.Parameters.AddWithValue("$total", (object?)download.BytesTotal ?? DBNull.Value);
         command.Parameters.AddWithValue("$added", download.AddedAtMs == 0 ? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : download.AddedAtMs);
+        command.Parameters.AddWithValue("$provider", (object?)download.Provider ?? DBNull.Value);
+        command.Parameters.AddWithValue("$speed", download.SpeedBytesPerSec);
+        command.Parameters.AddWithValue("$eta", (object?)download.EtaSeconds ?? DBNull.Value);
+        command.Parameters.AddWithValue("$connections", Math.Clamp(download.Connections, 0, 8));
     }
 
     private static VodDownload Read(System.Data.Common.DbDataReader reader) => new(
@@ -101,5 +122,9 @@ public sealed class SqliteVodDownloadStore(StorageDatabase database) : IVodDownl
         reader.IsDBNull(6) ? null : reader.GetString(6),
         reader.GetInt64(7),
         reader.IsDBNull(8) ? null : reader.GetInt64(8),
-        reader.GetInt64(9));
+        reader.GetInt64(9),
+        reader.IsDBNull(10) ? null : reader.GetString(10),
+        reader.GetInt64(11),
+        reader.IsDBNull(12) ? null : reader.GetInt64(12),
+        reader.GetInt32(13));
 }
