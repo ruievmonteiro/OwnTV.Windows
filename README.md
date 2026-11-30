@@ -30,7 +30,7 @@ Core is the source of truth; this client reimplements its contracts in C#/WPF. A
 
 | Phase | Scope | State |
 | --- | --- | --- |
-| F0 · Protocol | Canonical Core→Windows spec: `/sync/*` vs `/owntv/v1/*`, ports `8710/8711` vs `8090` + `_owntv._tcp.` NSD, `method|path|time|nonce\|sha256(body)` signing with lowercase headers, `OWNTVBK1`/field-AES-GCM/PBKDF2 210k vs `OWNTVENC1`/100k; schema negotiation, temporary dual adapter and golden fixtures from Core (1.0.72 pinned / 1.0.73 unreleased) | blocking — code and Core 1.0.72 golden fixtures done (real paired Mobile); canonical spec and 1.0.73 fixtures pending |
+| F0 · Protocol | Canonical OwnTV_Core 1.0.72 → Windows contract: ports `8089`/`8090`, `_owntv._tcp.`/`_owntv-auto._tcp.` NSD, `method|path|time|nonce\|sha256(body)` signing with lowercase headers, `OWNTVBK1`/`container-aes-gcm`/PBKDF2 210k, schema `21`, and golden fixtures from a real paired Mobile | done — spec in [Core protocol contract (F0)](#core-protocol-contract-f0); 1.0.73 out of scope |
 | F1 · Sync/backup/data | Core-compatible import/export, VER+ dry-run/diff before merge, per-section auto-sync agreements (favorites, history, resume, playlists, settings), tombstones, merge/replace/keep both, profiles in use | planned |
 | F2 · Sources/EPG/catch-up | Real Xtream (`SettingsView.xaml.cs:1713`), extra EPG feeds with priority/fill/logos/refresh, per-playlist quirks (Referer, HLS, TZ, give-up), proxy/DNS, enable `guide_catchup` and the player catch-up button | planned |
 | F3 · Engine/playback | `PlaybackEngine` contract plus a second engine (evaluate Media Foundation/WinRT) with a fallback ladder, playback speed, skip intro via TheIntroDB, DRM (PlayReady/ClearKey mapping and explicit refusal), timeshift/rewind and live buffer | planned |
@@ -38,7 +38,7 @@ Core is the source of truth; this client reimplements its contracts in C#/WPF. A
 | F5 · Library/Home | VOD rows on Home from history, hero trailer, specials, multi-connection download limits, recording engine with stream capture and reminder alerts | planned |
 | F6 · Profiles/i18n | Real filter for the kids profile (not just a label), consistent PIN/category lock, remove remaining “N/A” leaves, expand PT-PT/EN-US to 26 languages from Core strings | in progress — F6a (More M8–M14) done; rest planned |
 | F7 · Sports | Sports Hub (scores/calendar/leagues), game pages, alerts and multiview | planned |
-| F8 · Validation/rollout | Windows × Mobile 1.0.72/1.0.73 interoperability matrix, per-feature flags, sync/backup/playback E2E, supported-version docs | planned |
+| F8 · Validation/rollout | Windows × Mobile 1.0.72 interoperability matrix (1.0.73 when released), per-feature flags, sync/backup/playback E2E, supported-version docs | planned |
 
 F6a is the More work previously labelled F1; the M8–M14 rows below belong to F6a, not to phase F1.
 
@@ -82,7 +82,7 @@ The wordmark, icon and fonts under `src/OwnTV.Desktop.App/Resources` come from t
 The canonical OwnTV references for this client are always:
 
 - [OwnTV_Mobile](https://github.com/ahXN00/OwnTV_Mobile) — reference UI and feature parity for the phone client.
-- [OwnTV_Core](https://github.com/ahXN00/OwnTV_Core) — headless engine and canonical data contracts (catalog, EPG, playback, sync, backup).
+- [OwnTV_Core](https://github.com/ahXN00/OwnTV_Core) — headless engine and canonical data contracts (catalog, EPG, playback, sync, backup); the Windows sync contract is pinned to tag `core-1.0.72`.
 
 This Windows client reimplements those contracts in C#/WPF; the two repositories above are the reference for behaviour whenever local code and upstream differ.
 
@@ -130,9 +130,46 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 - **More → Local sync** (also in the legacy ⋯ menu) opens the pairing dialog: enter the peer IP/port/PIN, or use **Procurar na rede** (UDP/mDNS discovery). **Mostrar PIN deste PC** opens a five-minute window for the inverse direction.
 - Paired devices are listed on the same leaf; each can be removed or synced on demand.
 - **Auto-sync** toggles the background loop; due agreements are synced every 10 s with a configurable gap (default 60 s).
-- In Core mode the companion endpoint listens on `http://<LAN-IP>:8089` and the signed auto listener on `8090`; legacy mode keeps `8710` (no admin URL ACL needed). Core manual sync opens the `/backup.own` container with the session key from `/sync/hello` and seals `/backup` uploads with the pairing secret. Signed auto routes require an agreement created through `/sync/auto-sync`; legacy routes require HMAC-SHA256, a fresh nonce and a known `paired_devices` row.
+- The companion endpoint listens on `http://<LAN-IP>:8089` and the signed auto listener on `8090`. Manual sync opens the `/backup.own` container with the session key from `/sync/hello` and seals `/backup` uploads with the pairing secret. Signed auto routes require an agreement created through `/sync/auto-sync`; see [Core protocol contract (F0)](#core-protocol-contract-f0) for routes, headers, signing and refusals.
 - Merge rules: newest `updatedAt` wins, tombstones win ties, remaining ties go to the higher `deviceId`, tombstones older than 30 days are pruned.
-- Payloads use the `.own` container. The plain form (`OWNTVBK1` + length + JSON) is also the sync wire format; encrypted files use `OWNTVENC1` + AES-256-GCM with PBKDF2-HMAC-SHA256 (100k iterations) and legacy headless JSON is accepted on import.
+- Payloads are `.own` containers: a plain ZIP (`PK\x03\x04`) with `backup.json` at the root, or `OWNTVBK1` + big-endian header length + plaintext KDF header + `iv ‖ AES-256-GCM(ZIP)` with PBKDF2-HMAC-SHA256 (210k iterations). See [Core protocol contract (F0)](#core-protocol-contract-f0).
+
+## Core protocol contract (F0)
+
+Canonical source: OwnTV_Core tag `core-1.0.72` (`core/src/main/java/tv/own/owntv/core/{companion,sync/local,backup}`), the version pinned by OwnTV_Mobile 1.1.2. Every rule below is corroborated by the sanitised golden capture in `tests/OwnTV.Sync.Local.Tests/Fixtures/f53d48f0-074e-417d-9c4b-14f19854e4ab/probe.json`, taken with `--protocol-probe` from an already paired Pixel 7a. The older `/owntv/v1/*` contract, port `8710`, `OWNTVENC1`/100k containers and the temporary dual adapter are not part of this client.
+
+### Transport and discovery
+
+- Manual companion listener: `http://<lan-ip>:8089` (`CompanionLink.DEFAULT_PORT`). Automatic sync has its own listener on `8090` (`AUTO_SYNC_PORT`), open only with at least one agreement, only for LAN peers, and only while OwnTV is in front with "keep listening" on or the Local sync page has Sync mode on.
+- mDNS/NSD announces `_owntv._tcp.` (manual) and `_owntv-auto._tcp.` (auto). The instance name is capped at 40 characters and the TXT record carries only `id`, the lasting device identity — never a PIN, pairing secret or session key. Discovery is a convenience: entering the address manually always works, including on networks that block mDNS.
+- Core lowercases incoming header names. The credential travels in `x-companion-pin`, never in the query string or a QR code. Bodies are bounded to 16 MiB for `/backup`, `/background`, `/m3u` and `/sync/auto/import`, and to 64 KiB for form posts; oversized bodies get `413`, an empty backup `400`, a wrong credential `401`, an unknown route `404`.
+
+### Manual sync routes (8089)
+
+| Method | Path | Credential | Contract |
+| --- | --- | --- | --- |
+| `GET` | `/sync/hello` | PIN or paired secret | JSON `name`, `app`, `payload: 21`, `device`, `session`. The session is a fresh 64-hex passphrase published only once the prepared container exists, and it opens exactly what `/backup.own` serves. |
+| `POST` | `/sync/pair` | PIN only | Form `name=<name>&id=<deviceId>`; answers `{"secret":"<64-hex>"}`. A secret cannot mint another secret; pairing the same id again updates that row instead of adding a twin. |
+| `POST` | `/sync/auto-sync` | Paired secret | JSON `sections`, `timing`, `profile`. The person on the hosting device answers; on yes the reply is `accepted`, this side's `sections`, `autoPort: 8090` and `profile`. A bare PIN has no identity and gets `401`. |
+| `GET` | `/backup.own` (`/backup.json` alias) | PIN or paired secret | The raw `.own` container with `Content-Disposition: attachment; filename="owntv-backup.own"`, `Cache-Control: no-store` and `Connection: close`. |
+| `POST` | `/backup` | PIN or paired secret | `data:application/octet-stream;base64,<container>` as `text/plain`; the receiver tries every known secret before falling back to no password, so playlist logins are not silently dropped. |
+
+- Any issued secret is accepted in place of the PIN on every route except `/sync/pair`. PIN comparison is length-checked and constant-time; the tenth consecutive failure closes the listener (fixed 500 ms delay per failure, reset by any correct PIN).
+- Schema is reported by `payload` in `/sync/hello`; Core 1.0.72 does not gate any route on `x-owntv-schema`. The Mobile client sends it as a hint (`21`), and the capture records it, but the contract is the `payload` field.
+
+### Automatic sync routes (8090)
+
+- `GET /sync/auto/hello` → `device`, `name`, `port: 8090`, `sections`. `GET /sync/auto/export` → container sealed with the pairing secret. `POST /sync/auto/import` → `items`. `POST /sync/auto/notice` → `ok`, sent with body `{"type":"turned-off"}`. The automatic-sync listener never serves pairing, PIN or backup-upload routes.
+- Every request is signed: `signature = hex(HMAC-SHA256(secret, METHOD|path|time|nonce|hex(SHA256(body))))`, with the method uppercased, the path taken without its query string, and lowercase hex throughout. Nonces are 32 hex characters. The headers are `x-owntv-device` (caller id), `x-owntv-time` (Unix ms), `x-owntv-nonce` and `x-owntv-signature`; the secret itself is never sent.
+- The host refuses a time more than five minutes from its clock, a nonce already seen in that window, an unknown device id and a mismatched signature. JSON refusals are `401 unpaired`, `400 bad-request` (stale or replay), `403 no-agreement`, `403 not-lan` and `409 busy`. Agreements are read per request, so switching one off takes effect on the very next call.
+- Each side enforces its own section set: outgoing and incoming are independent, import is always a MERGE and applies `my sections ∩ sections in file`. The other device's hardware settings, PINs and download switch never travel. Default sections are `FAVORITES`, `HISTORY`, `RESUME`, `CUSTOMIZE`, `MANUAL_REORDER`; timing is `IMMEDIATELY`, `HOURS_6` (default), `HOURS_24` or `DAYS_7`, with failures backing off from 15 minutes and doubling, capped by the configured gap and one day.
+
+### Backup container and data shape
+
+- Without a passphrase the container is a plain ZIP (`PK\x03\x04`) with `backup.json` at the root plus `wallpaper/`, `subtitles/` and `avatars/` assets. With a passphrase it is `OWNTVBK1` + a 4-byte big-endian header length + a plaintext UTF-8 header + `iv(12) ‖ AES-256-GCM(ZIP, 128-bit tag)`.
+- Header JSON: `{"scheme":"container-aes-gcm","kdf":"PBKDF2WithHmacSHA256","iterations":210000,"salt":"<16-byte base64>"}`, capped at 8 KiB. The same passphrase seals individual secret fields as `{"iv","ct"}` under `field-aes-gcm`; a wrong passphrase fails the GCM tag check before any database write. Format detection sniffs the leading bytes, never the file extension.
+- Wire section names are `SOURCES`, `CUSTOMIZE`, `FAVORITES`, `HISTORY`, `RESUME`, `MANUAL_REORDER`, `SETTINGS`. The inner `backup.json` is schema v28; `payload: 21` is the separate sync-compatibility number reported by `/sync/hello`.
+- Compatibility notes for F1: the local session key is currently 32 hex characters versus Core's 64, and the local upload cap is 128 MiB versus Core's 16 MiB (64 KiB for forms). Neither changes the wire format; both should be aligned with Core before the full interoperability matrix in F8.
 
 ## Backups (M3)
 
