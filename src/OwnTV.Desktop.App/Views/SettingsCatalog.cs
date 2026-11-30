@@ -135,19 +135,15 @@ public static class SettingsCatalog
                 R("profile_add", L("Adicionar perfil", "Add a profile"), L("Cria um perfil novo", "Create a new profile"), SettingValueKind.Opens, L("Adicionar", "Add"), OwnTVIcons.Add, "leaf:profiles"),
                 R("profile_one", L("Perfil atual", "Current profile"), L("Em utilização", "In use"), SettingValueKind.Opens, "", OwnTVIcons.Profile, "leaf:profiles"),
                 R("profile_lock", L("Bloquear definições", "Lock settings"), L("Pedir PIN do perfil ao abrir", "Ask for the profile PIN on open"), SettingValueKind.Opens, OnOff(false), OwnTVIcons.Lock, "leaf:profile-lock"),
-                R("profile_parental", L("Controlo parental", "Parental controls"), L("Perfis infantis e PIN", "Kids profiles and PIN"), SettingValueKind.Opens, "", OwnTVIcons.Lock, "leaf:profiles"))));
+                R("profile_parental", L("Controlo parental", "Parental controls"), L("Perfis infantis e categorias bloqueadas", "Kids profiles and locked categories"), SettingValueKind.Opens, "", OwnTVIcons.Lock, "leaf:parental"))));
 
         groups.Add(Group("sources", L("Fontes e guia", "Sources & guide"), L("Playlists, EPG e catch-up", "Playlists, EPG and catch-up"), OwnTVIcons.Playlist,
             S(L("Fontes", "Sources"),
                 R("playlists", L("Listas de reprodução", "Playlists"), L("Importa e gere fontes", "Import and manage sources"), SettingValueKind.Opens, "0", OwnTVIcons.Layers, "leaf:playlists"),
                 R("epg_sources", L("Fontes de EPG", "EPG sources"), L("Portais e guias", "Portals and guides"), SettingValueKind.Opens, "0", OwnTVIcons.Guide, "leaf:epg-sources")),
             S(L("Guia e catch-up", "Guide & catch-up"),
-                R("epg_offset", L("Desvio horário do EPG", "EPG time offset"), L("Ajusta os horários do guia · N/A no Windows", "Shift guide times · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Clock),
-                R("reminders", L("Lembretes", "Reminders"), L("Avisos antes dos programas · N/A no Windows", "Alerts before programmes · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Bell),
-                R("reminder_lead", L("Antecedência do lembrete", "Reminder lead"), L("Quando avisar · N/A no Windows", "When to alert · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Clock),
-                R("guide_days", L("Dias no guia", "Guide days"), L("Histórico mantido · N/A no Windows", "History kept · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Calendar),
-                R("catchup", L("Catch-up", "Catch-up"), L("Fuso horário e reprodutor · N/A no Windows", "Timezone and player · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Catchup),
-                R("catchup_sources", L("Catch-up por lista", "Catch-up per playlist"), L("Substituições por fonte", "Per-source overrides"), SettingValueKind.Opens, "0", OwnTVIcons.Layers, "leaf:catchup-sources"))));
+                R("reminders", L("Lembretes e gravações", "Reminders & recordings"), L("Agendar a partir do guia", "Schedule from the guide"), SettingValueKind.Opens, "", OwnTVIcons.Bell, "leaf:schedule"),
+                R("catchup", L("Catch-up por lista", "Catch-up per playlist"), L("Fuso horário e reprodutor por fonte", "Timezone and player per source"), SettingValueKind.Opens, "0", OwnTVIcons.Layers, "leaf:catchup-sources"))));
 
         groups.Add(Group("appearance", L("Aparência", "Appearance"), L("Tema, cores e transições", "Theme, colours and transitions"), OwnTVIcons.Palette,
             S(null,
@@ -165,7 +161,6 @@ public static class SettingsCatalog
 
         groups.Add(Group("layout", L("Layout", "Layout"), L("Navegação, Início e listas", "Navigation, Home and lists"), OwnTVIcons.Grid,
             S(null,
-                R("navigation", L("Navegação", "Navigation"), L("Etiquetas e menu · N/A no Windows", "Labels and menu · N/A on Windows"), SettingValueKind.Choice, "N/A", OwnTVIcons.More),
                 I(R("live_opens_in", L("Ao vivo abre em", "Live opens in"), L("Vista de lista ou guia", "List or guide view"), SettingValueKind.Segmented, L("Lista", "List"), OwnTVIcons.LiveTv, null, L("Lista", "List"), L("Guia", "Guide"))),
                 I(R("vod_view", L("Vista de filmes e séries", "VOD view"), L("Grelha ou lista", "Grid or list"), SettingValueKind.Segmented, L("Grelha", "Grid"), OwnTVIcons.Grid, null, L("Lista", "List"), L("Grelha", "Grid"))),
                 R("home", L("Ecrã inicial", "Home screen"), L("Linhas visíveis e ordem", "Visible rows and order"), SettingValueKind.Opens, "4", OwnTVIcons.Home, "leaf:home"),
@@ -221,8 +216,6 @@ public static class SettingsCatalog
             S(L("Canais", "Channels"),
                 I(R("channel_numbers", L("Números de canal", "Channel numbers"), L("Mostrar no ecrã", "Show on screen"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.LiveTv)),
                 I(R("channel_logos", L("Logótipos dos canais", "Channel logos"), L("Imagens no guia", "Images in the guide"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Playlist)),
-                R("live_preview", L("Pré-visualização ao vivo", "Live preview"), L("Miniatura no guia", "Thumbnail in the guide"), SettingValueKind.Opens, L("N/A", "N/A"), OwnTVIcons.LiveTv, "leaf:live-preview"),
-                R("preview_sound", L("Som da pré-visualização", "Preview sound"), L("Áudio na miniatura", "Audio in the thumbnail"), SettingValueKind.Opens, L("N/A", "N/A"), OwnTVIcons.VolumeLow, "leaf:live-preview"),
                 R("category_order", L("Ordem das categorias", "Category order"), L("Organizar canais", "Organise channels"), SettingValueKind.Opens, "", OwnTVIcons.Playlist, "leaf:category-order")),
             S(L("Guia", "Guide"),
                 R("guide_density", L("Densidade do guia", "Guide density"), L("Tamanho das linhas", "Row size"), SettingValueKind.Opens, "100%", OwnTVIcons.Guide, "leaf:guide-density"),
@@ -329,6 +322,9 @@ public static class SettingsCatalog
             L("Lista|Adicionar, editar e trocar", "List|Add, edit and switch"));
         Leaf("profile-lock", L("Bloquear definições", "Lock settings"), L("Perfil", "Profile"), OwnTVIcons.Lock,
             L("PIN do perfil|Ativar e desativar", "Profile PIN|Enable and disable"));
+        LeafRows("parental", L("Controlo parental", "Parental controls"), L("Perfil", "Profile"), OwnTVIcons.Lock,
+            I(R("parental_profiles", L("Perfis infantis", "Kids profiles"), L("Filtrar categorias", "Filter categories"), SettingValueKind.Opens, "", OwnTVIcons.Profile, "leaf:profiles")),
+            I(R("parental_lock", L("Bloquear definições", "Lock settings"), L("PIN do perfil", "Profile PIN"), SettingValueKind.Opens, "", OwnTVIcons.Lock, "leaf:profile-lock")));
         LeafRows("highlight", L("Realce de seleção", "Selection highlight"), L("Aparência", "Appearance"), OwnTVIcons.Star,
             I(R("highlight_thickness", L("Espessura", "Thickness"), L("Anel de foco", "Focus ring"), SettingValueKind.Stepper, "3", OwnTVIcons.Star)),
             I(R("highlight_color", L("Cor", "Colour"), L("Cor do anel", "Ring colour"), SettingValueKind.Segmented, L("Turquesa", "Teal"), OwnTVIcons.Palette, null,

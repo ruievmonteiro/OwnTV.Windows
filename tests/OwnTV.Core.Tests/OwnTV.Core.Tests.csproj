@@ -8,6 +8,9 @@
     <PackageReference Include="xunit.v3" Version="4.0.3" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\..\src\OwnTV.Desktop.App\Localization\AppLanguages.cs" Link="AppLanguages.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\OwnTV.Core\OwnTV.Core.csproj" />
     <ProjectReference Include="..\..\src\OwnTV.Infrastructure.Catalog\OwnTV.Infrastructure.Catalog.csproj" />
   </ItemGroup>

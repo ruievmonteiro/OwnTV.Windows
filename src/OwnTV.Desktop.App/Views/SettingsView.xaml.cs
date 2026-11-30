@@ -67,7 +67,7 @@ public partial class SettingsView : UserControl
 
     private static readonly HashSet<string> ProfileSlugs = new(StringComparer.Ordinal)
     {
-        "profiles", "profile-lock",
+        "profiles", "profile-lock", "parental",
     };
 
     private static readonly Dictionary<string, StepRange> GeneralStepRanges = new(StringComparer.Ordinal)
@@ -281,7 +281,7 @@ public partial class SettingsView : UserControl
         SetValue("ui_scale", _ui.ScalePercent + "%");
         SetValue("clock", OnOff(_overlay.ClockEnabled));
         SetValue("clock_size", _overlay.ClockFontSize.ToString(CultureInfo.InvariantCulture));
-        SetValue("language", T.Get("Settings.App.Language" + (IsPt ? "Portuguese" : "English")));
+        SetValue("language", AppLanguages.DisplayName(_services.Language.Culture));
         SetValue("settings_lock", OnOff(_general.GetBool("settings_lock")));
         SetValue("profile_lock", OnOff(_general.GetBool("profile_lock")));
         SetValue("measured_stats", OnOff(_general.GetBool("measured_stats")));
@@ -594,6 +594,7 @@ public partial class SettingsView : UserControl
                     break;
                 case "profiles":
                 case "profile-lock":
+                case "parental":
                     _ = LoadProfilesAsync(leaf.Slug);
                     break;
                 default:
@@ -1155,10 +1156,9 @@ public partial class SettingsView : UserControl
             row.Value = value;
             if (row.Key == "language")
             {
-                var culture = value.Contains("Português", StringComparison.OrdinalIgnoreCase) ||
-                              value.Contains("Portuguese", StringComparison.OrdinalIgnoreCase)
-                    ? AppLanguages.Portuguese
-                    : AppLanguages.English;
+                var culture = AppLanguages.Languages.FirstOrDefault(language =>
+                    string.Equals(language.Endonym, value, StringComparison.OrdinalIgnoreCase))?.Culture
+                    ?? AppLanguages.Normalize(value);
                 try
                 {
                     await _services.SaveLanguageAsync(culture);
@@ -3140,16 +3140,17 @@ public partial class SettingsView : UserControl
         if (slug == "language")
         {
             AddHeading(AppSections, T.Get("Settings.App.LanguageHint"));
-            var languages = new[]
-            {
-                T.Get("Settings.App.LanguagePortuguese"),
-                T.Get("Settings.App.LanguageEnglish"),
-            };
-            var combo = AddCombo(AppSections, T.Get("Settings.App.Language"), languages,
-                IsPt ? languages[0] : languages[1]);
+            var names = AppLanguages.Languages.Select(language => language.Endonym).ToArray();
+            var selected = Array.FindIndex(names, name =>
+                string.Equals(name, AppLanguages.DisplayName(_services.Language.Culture), StringComparison.OrdinalIgnoreCase));
+            var combo = AddCombo(AppSections, T.Get("Settings.App.Language"), names,
+                selected >= 0 ? names[selected] : names[0]);
             AddButton(AppSections, T.Get("Common.Save"), () =>
             {
-                var culture = combo.SelectedIndex == 0 ? AppLanguages.Portuguese : AppLanguages.English;
+                var index = Array.FindIndex(names, name => string.Equals(name, combo.SelectedItem as string, StringComparison.OrdinalIgnoreCase));
+                var culture = index >= 0
+                    ? AppLanguages.Languages[index].Culture
+                    : AppLanguages.Languages[0].Culture;
                 _ = SaveLanguageAsync(culture);
             });
             return;
@@ -3309,6 +3310,22 @@ public partial class SettingsView : UserControl
     {
         ProfileSections.Children.Clear();
         _general = _services.GeneralSettings;
+
+        if (slug == "parental")
+        {
+            AddHeading(ProfileSections, T.Get("Settings.Parental.Title"));
+            AddNote(ProfileSections, T.Get("Settings.Parental.Hint"));
+            var allProfiles = await _services.Profiles.ListAsync();
+            var locked = await _services.VodLibrary.ListLockedCategoriesAsync();
+            AddNote(ProfileSections, string.Format(
+                CultureInfo.CurrentCulture,
+                T.Get("Settings.Parental.Counts"),
+                allProfiles.Count(profile => profile.IsKids),
+                locked.Count));
+            AddButton(ProfileSections, T.Get("Settings.Parental.Manage"), () => OpenRoute("leaf:profiles"));
+            AddButton(ProfileSections, T.Get("Settings.Parental.LockSettings"), () => OpenRoute("leaf:profile-lock"));
+            return;
+        }
 
         if (slug == "profile-lock")
         {

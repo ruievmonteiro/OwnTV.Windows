@@ -128,6 +128,7 @@ public partial class App : WpfApplication
         if (_services is not null)
         {
             _services.GeneralSettingsChanged -= OnGeneralSettingsChanged;
+            _services.ResetLocks();
         }
         _services?.DisposeAsync().GetAwaiter().GetResult();
         _services = null;

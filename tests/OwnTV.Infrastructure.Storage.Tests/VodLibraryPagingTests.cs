@@ -44,17 +44,19 @@ public sealed class VodLibraryPagingTests
     {
         public int CategoryCalls { get; private set; }
 
-        public Task<IReadOnlyList<VodCategoryInfo>> ListCategoriesAsync(VodKind kind, CancellationToken ct = default)
+        public Task<IReadOnlyList<VodCategoryInfo>> ListCategoriesAsync(
+            VodKind kind, bool kidsOnly = false, CancellationToken ct = default)
         {
             CategoryCalls++;
-            return inner.ListCategoriesAsync(kind, ct);
+            return inner.ListCategoriesAsync(kind, kidsOnly, ct);
         }
 
         public Task<IReadOnlyList<VodTitle>> ListAsync(VodFilter filter, CancellationToken ct = default) =>
             inner.ListAsync(filter, ct);
 
-        public Task<int> CountAsync(VodKind kind, string category, string search, CancellationToken ct = default) =>
-            inner.CountAsync(kind, category, search, ct);
+        public Task<int> CountAsync(
+            VodKind kind, string category, string search, bool kidsOnly = false, CancellationToken ct = default) =>
+            inner.CountAsync(kind, category, search, kidsOnly, ct);
 
         public Task<VodFilterCounts> CountMatchingCategoriesAsync(string? pattern, CancellationToken ct = default) =>
             inner.CountMatchingCategoriesAsync(pattern, ct);

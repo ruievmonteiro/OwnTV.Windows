@@ -31,7 +31,8 @@ public sealed record HomeVodRows(
 /// </summary>
 public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store)
 {
-    public async Task<HomeVodRows> BuildAsync(long profileId, int limit, CancellationToken ct = default)
+    public async Task<HomeVodRows> BuildAsync(
+        long profileId, int limit, bool kidsOnly = false, CancellationToken ct = default)
     {
         var size = Math.Clamp(limit, 1, 12);
         var progress = await store.ListProgressAsync(profileId, ct).ConfigureAwait(false);
@@ -53,7 +54,7 @@ public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store)
         var continueWatching = new List<HomeVodTile>();
         foreach (var item in candidates)
         {
-            var tile = await BuildTileAsync(item.ItemKey, favorites, metadata, progress, ct).ConfigureAwait(false);
+            var tile = await BuildTileAsync(item.ItemKey, favorites, metadata, progress, kidsOnly, ct).ConfigureAwait(false);
             if (tile is not null)
             {
                 continueWatching.Add(tile with
@@ -66,7 +67,7 @@ public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store)
         var favoriteTiles = new List<HomeVodTile>();
         foreach (var key in favoriteKeys)
         {
-            var tile = await BuildTileAsync(key, favorites, metadata, progress, ct).ConfigureAwait(false);
+            var tile = await BuildTileAsync(key, favorites, metadata, progress, kidsOnly, ct).ConfigureAwait(false);
             if (tile is not null)
             {
                 favoriteTiles.Add(tile);
@@ -81,6 +82,7 @@ public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store)
         IReadOnlySet<string> favorites,
         IReadOnlyDictionary<string, VodMetadata> metadata,
         IReadOnlyDictionary<string, VodProgress> progress,
+        bool kidsOnly,
         CancellationToken ct)
     {
         var first = itemKey.IndexOf(':');
@@ -116,7 +118,7 @@ public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store)
             title = await query.GetAsync(key, ct).ConfigureAwait(false);
         }
 
-        if (title is null)
+        if (title is null || !AdultCategoryClassifier.Allows(kidsOnly, title.CategoryName))
         {
             return null;
         }

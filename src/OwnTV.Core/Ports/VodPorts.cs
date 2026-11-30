@@ -5,11 +5,13 @@ namespace OwnTV.Core.Ports;
 /// <summary>Read side of the video library.</summary>
 public interface IVodQuery
 {
-    Task<IReadOnlyList<VodCategoryInfo>> ListCategoriesAsync(VodKind kind, CancellationToken ct = default);
+    Task<IReadOnlyList<VodCategoryInfo>> ListCategoriesAsync(
+        VodKind kind, bool kidsOnly = false, CancellationToken ct = default);
 
     Task<IReadOnlyList<VodTitle>> ListAsync(VodFilter filter, CancellationToken ct = default);
 
-    Task<int> CountAsync(VodKind kind, string category, string search, CancellationToken ct = default);
+    Task<int> CountAsync(
+        VodKind kind, string category, string search, bool kidsOnly = false, CancellationToken ct = default);
 
     /// <summary>Counts VOD categories and titles matching a pattern, ignoring the saved filter.</summary>
     Task<VodFilterCounts> CountMatchingCategoriesAsync(string? pattern, CancellationToken ct = default);

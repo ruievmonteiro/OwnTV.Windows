@@ -86,11 +86,13 @@ public sealed class AppServices : IAsyncDisposable
         PlaylistPreferencesStore = new SqlitePlaylistPreferences(database);
         WatchHistory = new SqliteWatchHistory(database);
         RecordingScheduleStore = new SqliteRecordingScheduleStore(database);
-        Profiles = new ProfileManager(new SqliteProfileRepository(database));
+        Pins = new PinGate();
+        Profiles = new ProfileManager(new SqliteProfileRepository(database), Pins);
         CurrentProfile = Profiles.CurrentAsync().GetAwaiter().GetResult();
         AppLogger.Detailed = GeneralSettings.GetBool("logging");
-        Channels = new SqliteChannelQuery(database);
         Categories = new SqliteCategoryQuery(database);
+        Channels = new KidsChannelQuery(
+            new SqliteChannelQuery(database), Categories, () => CurrentProfile?.IsKids == true);
         Sources = new SqliteSourceRepository(database);
         try
         {
@@ -152,9 +154,10 @@ public sealed class AppServices : IAsyncDisposable
         StalkerVodImporter = new StalkerVodImporter(database, StalkerVod, Sources);
         M3uVodImporter = new M3uVodImporter(database);
         TmdbVod = new TmdbVodClient(VodLibraryStore);
-        VodLibrary = new VodLibraryService(VodQuery, VodLibraryStore, TmdbVod, StalkerVod, VodWriter)
+        VodLibrary = new VodLibraryService(VodQuery, VodLibraryStore, TmdbVod, StalkerVod, VodWriter, Pins)
         {
             ProfileId = CurrentProfile?.Id ?? 1,
+            KidsOnly = CurrentProfile?.IsKids == true,
         };
         HomeLibrary = new HomeLibraryService(VodQuery, VodLibraryStore);
         Profiles.Changed += OnProfilesChanged;
@@ -293,6 +296,7 @@ public sealed class AppServices : IAsyncDisposable
     public event EventHandler<GeneralSettings>? GeneralSettingsChanged;
 
     public StorageDatabase Database { get; }
+    public PinGate Pins { get; }
     public IChannelQuery Channels { get; }
     public ICategoryQuery Categories { get; }
     public ISourceRepository Sources { get; }
@@ -1095,25 +1099,42 @@ public sealed class AppServices : IAsyncDisposable
         GeneralSettings.GetBool("settings_lock") ||
         (GeneralSettings.GetBool("profile_lock") && !string.IsNullOrEmpty(CurrentProfile?.PinHash));
 
-    public async Task<bool> VerifySettingsPinAsync(string pin, CancellationToken ct = default)
+    public Task<bool> VerifySettingsPinAsync(string pin, CancellationToken ct = default)
     {
-        if (GeneralSettings.GetBool("settings_lock"))
+        if (!SettingsLocked)
         {
-            return ProfilePin.Verify(pin, GeneralSettings.Get("settings_lock_pin"));
+            return Task.FromResult(true);
         }
 
-        if (GeneralSettings.GetBool("profile_lock") && CurrentProfile is { } profile)
+        var hashes = new List<string?>
         {
-            return await Profiles.VerifyAsync(profile.Id, pin, ct).ConfigureAwait(false);
-        }
+            GeneralSettings.GetBool("settings_lock") ? GeneralSettings.Get("settings_lock_pin") : null,
+            GeneralSettings.GetBool("profile_lock") ? CurrentProfile?.PinHash : null,
+        };
+        return Task.FromResult(Pins.Verify(PinDoor.Settings, pin, [.. hashes]).Accepted);
+    }
 
-        return true;
+    /// <summary>Closes session-only unlocks and clears throttling when the app is left.</summary>
+    public void ResetLocks()
+    {
+        VodLibrary.Relock();
+        foreach (var door in Enum.GetValues<PinDoor>())
+        {
+            Pins.Reset(door);
+        }
     }
 
     private async void OnProfilesChanged(object? sender, EventArgs e)
     {
         CurrentProfile = await Profiles.CurrentAsync().ConfigureAwait(true);
         VodLibrary.ProfileId = CurrentProfile?.Id ?? 1;
+        VodLibrary.KidsOnly = CurrentProfile?.IsKids == true;
+        VodLibrary.Relock();
+        foreach (var door in Enum.GetValues<PinDoor>())
+        {
+            Pins.Reset(door);
+        }
+
         ProfilesChanged?.Invoke(this, EventArgs.Empty);
     }
 

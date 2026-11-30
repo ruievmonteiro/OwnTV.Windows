@@ -225,6 +225,7 @@ public partial class MainWindow : Window
     private void OnProfilesChanged(object? sender, EventArgs e)
     {
         _ = LoadProfileAsync();
+        _ = ReloadAsync();
         _ = RefreshHomeAsync(CancellationToken.None);
         if (_view == ShellView.Movies)
         {
@@ -661,7 +662,10 @@ public partial class MainWindow : Window
                 async () =>
                 {
                     var sources = await _services.Sources.ListAsync(ct).ConfigureAwait(false);
-                    var categories = await _services.Categories.ListAsync(null, ct).ConfigureAwait(false);
+                    var allCategories = await _services.Categories.ListAsync(null, ct).ConfigureAwait(false);
+                    var categories = _services.CurrentProfile?.IsKids == true
+                        ? allCategories.Where(category => !AdultCategoryClassifier.IsAdult(category.Name)).ToArray()
+                        : allCategories;
                     var names = categories.ToDictionary(category => category.Id, category => category.Name);
 
                     var providerIndex = sources
@@ -793,7 +797,7 @@ public partial class MainWindow : Window
         RecentCount.Text = recent.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         var vodRows = await _services.HomeLibrary
-            .BuildAsync(_services.VodLibrary.ProfileId, 8, ct)
+            .BuildAsync(_services.VodLibrary.ProfileId, 8, _services.VodLibrary.KidsOnly, ct)
             .ConfigureAwait(true);
         VodContinueList.ItemsSource = vodRows.Continue.Select(tile => new HomeVodCard(tile)).ToArray();
         VodFavoritesList.ItemsSource = vodRows.Favorites.Select(tile => new HomeVodCard(tile)).ToArray();

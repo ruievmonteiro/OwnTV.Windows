@@ -4,8 +4,10 @@ using OwnTV.Core.Ports;
 namespace OwnTV.Application.Profiles;
 
 /// <summary>Local profile lifecycle: validation, PIN hashing and the active-profile boundary.</summary>
-public sealed class ProfileManager(IProfileRepository repository)
+public sealed class ProfileManager(IProfileRepository repository, PinGate? gate = null)
 {
+    private readonly PinGate _gate = gate ?? new PinGate();
+
     public event EventHandler? Changed;
 
     public Task<IReadOnlyList<Profile>> ListAsync(CancellationToken ct = default) =>
@@ -39,14 +41,14 @@ public sealed class ProfileManager(IProfileRepository repository)
     public async Task<bool> VerifyAsync(long id, string pin, CancellationToken ct = default)
     {
         var profile = await repository.GetAsync(id, ct).ConfigureAwait(false);
-        return ProfilePin.Verify(pin, profile.PinHash);
+        return profile.PinHash is not null && _gate.Verify(PinDoor.Profile, pin, profile.PinHash).Accepted;
     }
 
     public async Task<bool> SwitchAsync(long id, string? pin, CancellationToken ct = default)
     {
         var profile = await repository.GetAsync(id, ct).ConfigureAwait(false);
-        if (!string.IsNullOrEmpty(profile.PinHash) &&
-            !ProfilePin.Verify(pin ?? string.Empty, profile.PinHash))
+        if (profile.PinHash is not null &&
+            !_gate.Verify(PinDoor.Profile, pin ?? string.Empty, profile.PinHash).Accepted)
         {
             return false;
         }

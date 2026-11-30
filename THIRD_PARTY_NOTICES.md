@@ -21,6 +21,12 @@ The brand assets above come from the TV repository. The behavioural and data-con
 
 See `README.md` ("Reference repositories") for how these references are used. The F5 home-feed, download-ramp, transfer-rate, episode-order, recording and reminder rules are independent C# reimplementations of the algorithms in OwnTV_Core `core-1.0.72`; no upstream source file is vendored.
 
+## OwnTV_Core localized strings (F6)
+
+Source: <https://github.com/ahXN00/OwnTV_Core> at tag `core-1.0.72` (`2f5ff5368fd9218511a7632f44a3a97847aca359`), GPL-3.0 — <https://github.com/ahXN00/OwnTV_Core/blob/core-1.0.72/LICENSE>.
+
+The 26 satellite resource files `src/OwnTV.Desktop.App/Resources/Strings.*.resx` carry translations taken from the Android string resources under `core/src/main/res/values-*/` in that tag (`strings.xml`, `strings_content.xml`, `strings_features.xml`, `strings_player.xml`, `strings_settings.xml`, `strings_setup.xml`). Each localized value was matched to the desktop key by its EN-US source value, with positional `%s`/`%1$s` placeholders converted to `{0}`-style format items. Keys without a Core match keep the EN-US value through `ResourceManager` fallback. No Kotlin source file is vendored; the adult-category and PIN-door behaviour is an independent C# reimplementation.
+
 ## mpv / libmpv
 
 - Project: <https://mpv.io/> — source: <https://github.com/mpv-player/mpv> (GPL-2.0-or-later).

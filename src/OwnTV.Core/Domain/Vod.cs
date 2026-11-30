@@ -98,7 +98,8 @@ public sealed record VodFilter(
     long ProfileId = 1,
     int Offset = 0,
     int Limit = 240,
-    IReadOnlySet<string>? UnlockedCategories = null);
+    IReadOnlySet<string>? UnlockedCategories = null,
+    bool KidsOnly = false);
 
 public enum VodSpecialCategory
 {

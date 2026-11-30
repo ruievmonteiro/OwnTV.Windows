@@ -13,20 +13,12 @@ internal static class VodCategoryVisibility
 {
     internal static async Task<HashSet<string>> ExcludedNamesAsync(
         SqliteConnection connection,
+        bool kidsOnly,
         CancellationToken ct)
     {
         var (pattern, showAll) = await CategoryVisibility
             .ReadPreferencesAsync(connection, ct).ConfigureAwait(false);
-        if (showAll)
-        {
-            return [];
-        }
-
-        var regex = CategoryNameFilter.Compile(pattern);
-        if (regex is null)
-        {
-            return [];
-        }
+        var regex = showAll ? null : CategoryNameFilter.Compile(pattern);
 
         var excluded = new HashSet<string>(StringComparer.Ordinal);
         await using var command = connection.CreateCommand();
@@ -35,7 +27,11 @@ internal static class VodCategoryVisibility
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
         {
             var name = reader.GetString(0);
-            if (!CategoryNameFilter.IsMatch(name, regex))
+            if (kidsOnly && AdultCategoryClassifier.IsAdult(name))
+            {
+                excluded.Add(name);
+            }
+            else if (regex is not null && !CategoryNameFilter.IsMatch(name, regex))
             {
                 excluded.Add(name);
             }

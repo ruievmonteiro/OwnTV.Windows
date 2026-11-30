@@ -87,8 +87,8 @@ public partial class MoreLeafView : UserControl
         _services = services;
         InitializeComponent();
         DownloadsHost.Content = new DownloadsView(services);
-        LanguageCombo.ItemsSource = AppLanguages.All;
-        LanguageCombo.SelectedItem = services.Language.Culture;
+        LanguageCombo.ItemsSource = AppLanguages.Languages.Select(language => language.Endonym).ToArray();
+        LanguageCombo.SelectedItem = AppLanguages.DisplayName(services.Language.Culture);
         _languageReady = true;
         T.LanguageChanged += OnLanguageChanged;
         Unloaded += OnUnloaded;
@@ -327,7 +327,7 @@ public partial class MoreLeafView : UserControl
         AboutLinks.Text = T.Get("Leaf.Links");
         if (_languageReady)
         {
-            LanguageCombo.SelectedItem = _services.Language.Culture;
+            LanguageCombo.SelectedItem = AppLanguages.DisplayName(_services.Language.Culture);
         }
     }
 
@@ -617,11 +617,14 @@ public partial class MoreLeafView : UserControl
 
     private async void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_languageReady || LanguageCombo.SelectedItem is not string culture)
+        if (!_languageReady || LanguageCombo.SelectedItem is not string name)
         {
             return;
         }
 
+        var culture = AppLanguages.Languages.FirstOrDefault(language =>
+            string.Equals(language.Endonym, name, StringComparison.OrdinalIgnoreCase))?.Culture
+            ?? AppLanguages.Normalize(name);
         try
         {
             await _services.SaveLanguageAsync(culture).ConfigureAwait(true);

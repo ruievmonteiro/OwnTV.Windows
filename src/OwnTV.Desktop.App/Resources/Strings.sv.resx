@@ -1,0 +1,1033 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Common.Save" xml:space="preserve"><value>Spara</value></data>
+  <data name="Common.Cancel" xml:space="preserve"><value>Avbryt</value></data>
+  <data name="Common.Close" xml:space="preserve"><value>Stäng</value></data>
+  <data name="Common.Minimize" xml:space="preserve"><value>Minimize</value></data>
+  <data name="Common.Maximize" xml:space="preserve"><value>Maximize</value></data>
+  <data name="Common.Restore" xml:space="preserve"><value>Återställ</value></data>
+  <data name="Common.Import" xml:space="preserve"><value>Importera</value></data>
+  <data name="Common.Ready" xml:space="preserve"><value>Ready.</value></data>
+  <data name="Common.Cancelling" xml:space="preserve"><value>Cancelling…</value></data>
+  <data name="Common.Error" xml:space="preserve"><value>Error: {0}</value></data>
+  <data name="Common.UnknownError" xml:space="preserve"><value>Unknown error</value></data>
+  <data name="Menu.File" xml:space="preserve"><value>_File</value></data>
+  <data name="Menu.ImportStalker" xml:space="preserve"><value>Import _Stalker channels…</value></data>
+  <data name="Menu.ClearChannels" xml:space="preserve"><value>_Clear existing channels…</value></data>
+  <data name="Menu.ImportBackup" xml:space="preserve"><value>Import .own _backup…</value></data>
+  <data name="Menu.ExportBackup" xml:space="preserve"><value>Export .own _backup…</value></data>
+  <data name="Menu.Exit" xml:space="preserve"><value>E_xit</value></data>
+  <data name="Menu.Sync" xml:space="preserve"><value>_Sync</value></data>
+  <data name="Menu.Pair" xml:space="preserve"><value>_Pair…</value></data>
+  <data name="Menu.Devices" xml:space="preserve"><value>Paired _devices…</value></data>
+  <data name="Menu.SyncNow" xml:space="preserve"><value>Sync _now</value></data>
+  <data name="Menu.AutoSync" xml:space="preserve"><value>Automatisk synkronisering</value></data>
+  <data name="Menu.Guide" xml:space="preserve"><value>_Guide</value></data>
+  <data name="Menu.Epg" xml:space="preserve"><value>Programme guide (_EPG)…</value></data>
+  <data name="Menu.Settings" xml:space="preserve"><value>_Settings…</value></data>
+  <data name="Menu.Help" xml:space="preserve"><value>_Help</value></data>
+  <data name="Menu.Releases" xml:space="preserve"><value>Open _releases page…</value></data>
+  <data name="Menu.About" xml:space="preserve"><value>_About OwnTV…</value></data>
+  <data name="Main.SearchToolTip" xml:space="preserve"><value>Search by name (ignores case and accents)</value></data>
+  <data name="Main.QueryingDatabase" xml:space="preserve"><value>Querying the database…</value></data>
+  <data name="Main.UnknownProvider" xml:space="preserve"><value>Source #{0}</value></data>
+  <data name="Main.TV" xml:space="preserve"><value>TV</value></data>
+  <data name="Main.Radio" xml:space="preserve"><value>Radio</value></data>
+  <data name="Main.ChannelsCountZero" xml:space="preserve"><value>0 channels</value></data>
+  <data name="Main.ChannelsCount" xml:space="preserve"><value>{0:N0} channels</value></data>
+  <data name="Main.NoChannelsFilter" xml:space="preserve"><value>No channels for this filter.</value></data>
+  <data name="Main.ReadyChannels" xml:space="preserve"><value>Ready · {0:N0} channels</value></data>
+  <data name="Main.EmptyTitle" xml:space="preserve"><value>No channels yet</value></data>
+  <data name="Main.EmptyHint" xml:space="preserve"><value>Import Stalker channels from File → Import Stalker channels…</value></data>
+  <data name="Main.Loading" xml:space="preserve"><value>Läser in…</value></data>
+  <data name="Main.ImportingStalker" xml:space="preserve"><value>Importing Stalker channels…</value></data>
+  <data name="Main.ContactingPortal" xml:space="preserve"><value>Contacting Stalker portal…</value></data>
+  <data name="Main.ClearingExisting" xml:space="preserve"><value>Clearing existing channels…</value></data>
+  <data name="Main.StalkerResult" xml:space="preserve"><value>Stalker: {0} channels, {1} categories.</value></data>
+  <data name="Main.StalkerLibraryResult" xml:space="preserve"><value>Stalker: {0} channels, {1} categories; {2} movies/series and {3} episodes.</value></data>
+  <data name="Main.StalkerImportFailed" xml:space="preserve"><value>Failed to import Stalker channels: {0}</value></data>
+  <data name="Main.StalkerPortalErrorTitle" xml:space="preserve"><value>Stalker portal error</value></data>
+  <data name="Main.ClearConfirm" xml:space="preserve"><value>This will delete all channels, categories and sources from the local catalog. Continue?</value></data>
+  <data name="Main.ClearTitle" xml:space="preserve"><value>Clear existing channels</value></data>
+  <data name="Main.Clearing" xml:space="preserve"><value>Clearing channels…</value></data>
+  <data name="Main.RemovedChannels" xml:space="preserve"><value>Removed {0:N0} channels from the local catalog.</value></data>
+  <data name="Main.ClearFailed" xml:space="preserve"><value>Failed to clear channels: {0}</value></data>
+  <data name="Main.ClearErrorTitle" xml:space="preserve"><value>Failed to clear channels</value></data>
+  <data name="Main.ImportBackupTitle" xml:space="preserve"><value>Import OwnTV backup</value></data>
+  <data name="Main.BackupFilter" xml:space="preserve"><value>OwnTV backups (*.own)|*.own|All files (*.*)|*.*</value></data>
+  <data name="Main.ReadingBackup" xml:space="preserve"><value>Reading backup…</value></data>
+  <data name="Main.BackupImported" xml:space="preserve"><value>Backup imported: {0} facts, {1} assets ({2}).</value></data>
+  <data name="Main.BackupImportedBody" xml:space="preserve"><value>Imported {0} facts and {1} assets.</value></data>
+  <data name="Preview.Title" xml:space="preserve"><value>Backup preview</value></data>
+  <data name="Preview.Detail" xml:space="preserve"><value>Keep local: {0}. Add remote: {1}. Remove: {2}. Conflicts: {3}. Total: {4}.</value></data>
+  <data name="Preview.Sections" xml:space="preserve"><value>Sections: {0}</value></data>
+  <data name="Preview.ModeHeader" xml:space="preserve"><value>When a fact has the same stamp and device:</value></data>
+  <data name="Preview.Merge" xml:space="preserve"><value>Merge (keep local, like Core sync)</value></data>
+  <data name="Preview.Replace" xml:space="preserve"><value>Replace ties with imported backup</value></data>
+  <data name="Preview.KeepBoth" xml:space="preserve"><value>Keep both versions</value></data>
+  <data name="Preview.Confirm" xml:space="preserve"><value>Importera</value></data>
+  <data name="Preview.SyncTitle" xml:space="preserve"><value>Sync preview</value></data>
+  <data name="Preview.SyncDetail" xml:space="preserve"><value>Syncing with {0} device(s): keep local {1}, add remote {2}, remove {3}, conflicts {4}. Continue?</value></data>
+  <data name="Preview.SyncFailed" xml:space="preserve"><value>Could not preview: {0}</value></data>
+  <data name="Main.BackupImportNoChanges" xml:space="preserve"><value>No changes to import from this backup.</value></data>
+  <data name="Main.SyncCancelled" xml:space="preserve"><value>Sync cancelled.</value></data>
+  <data name="Main.BackupTitle" xml:space="preserve"><value>.own backup</value></data>
+  <data name="Main.BackupImportFailed" xml:space="preserve"><value>Failed to import backup: {0}</value></data>
+  <data name="Main.BackupErrorTitle" xml:space="preserve"><value>Backup error</value></data>
+  <data name="Main.ExportBackupTitle" xml:space="preserve"><value>Export OwnTV backup</value></data>
+  <data name="Main.BackupExportFilter" xml:space="preserve"><value>OwnTV backups (*.own)|*.own</value></data>
+  <data name="Main.ExportingBackup" xml:space="preserve"><value>Exporting backup…</value></data>
+  <data name="Main.BackupExported" xml:space="preserve"><value>Backup exported: {0}</value></data>
+  <data name="Main.BackupExportFailed" xml:space="preserve"><value>Failed to export backup: {0}</value></data>
+  <data name="Main.ResolveFailed" xml:space="preserve"><value>Failed to resolve stream: {0}</value></data>
+  <data name="Main.PlaybackErrorTitle" xml:space="preserve"><value>Uppspelningsfel</value></data>
+  <data name="Main.AboutBody" xml:space="preserve"><value>OwnTV {0}
+Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
+  <data name="Main.AboutTitle" xml:space="preserve"><value>About OwnTV</value></data>
+  <data name="Main.Syncing" xml:space="preserve"><value>Syncing…</value></data>
+  <data name="Main.SyncResult" xml:space="preserve"><value>Synced: {0} changes, {1} conflicts.</value></data>
+  <data name="Main.SyncFailed" xml:space="preserve"><value>Sync failed: {0}</value></data>
+  <data name="Main.AutoSyncOn" xml:space="preserve"><value>Auto-sync enabled. OwnTV keeps running in the background.</value></data>
+  <data name="Main.AutoSyncOff" xml:space="preserve"><value>Auto-sync disabled.</value></data>
+  <data name="Main.AutoSyncFailed" xml:space="preserve"><value>Failed to change auto-sync: {0}</value></data>
+  <data name="Settings.Title" xml:space="preserve"><value>Inställningar</value></data>
+  <data name="Settings.RefreshEpg" xml:space="preserve"><value>Refresh EPG now</value></data>
+  <data name="Settings.Tab.Stalker" xml:space="preserve"><value>Stalker / EPG</value></data>
+  <data name="Settings.Tab.Application" xml:space="preserve"><value>Application</value></data>
+  <data name="Settings.Tab.Sources" xml:space="preserve"><value>Källor</value></data>
+  <data name="Settings.Tab.Updates" xml:space="preserve"><value>Updates</value></data>
+  <data name="Settings.Stalker.Connection" xml:space="preserve"><value>Portal connection</value></data>
+  <data name="Settings.Stalker.Address" xml:space="preserve"><value>Address (e.g. http://provider/stalker_portal)</value></data>
+  <data name="Settings.Stalker.Mac" xml:space="preserve"><value>MAC (e.g. 00:1A:2B:3C:4D:5E)</value></data>
+  <data name="Settings.Stalker.Token" xml:space="preserve"><value>Token (optional)</value></data>
+  <data name="Settings.Stalker.ChannelMap" xml:space="preserve"><value>Channel map (tvg-id=stalkerId;...)</value></data>
+  <data name="Settings.Stalker.StreamTemplate" xml:space="preserve"><value>Stream template (optional: {portal}, {id}, {token})</value></data>
+  <data name="Settings.Stalker.RefreshTitle" xml:space="preserve"><value>Programme refresh</value></data>
+  <data name="Settings.Stalker.RefreshHint" xml:space="preserve"><value>Hours between Stalker EPG refreshes (1–720).</value></data>
+  <data name="Settings.Stalker.SourceName" xml:space="preserve"><value>Source name (optional)</value></data>
+  <data name="Settings.Stalker.Username" xml:space="preserve"><value>Användarnamn (valfritt)</value></data>
+  <data name="Settings.Stalker.Password" xml:space="preserve"><value>Lösenord (valfritt)</value></data>
+  <data name="Settings.Stalker.AdvancedIdentity" xml:space="preserve"><value>Advanced identity</value></data>
+  <data name="Settings.Stalker.Serial" xml:space="preserve"><value>Serial number (optional)</value></data>
+  <data name="Settings.Stalker.DeviceId" xml:space="preserve"><value>Enhets-ID (valfritt)</value></data>
+  <data name="Settings.Stalker.DeviceId2" xml:space="preserve"><value>Device ID 2 (optional)</value></data>
+  <data name="Settings.Stalker.Signature" xml:space="preserve"><value>Signatur (valfritt)</value></data>
+  <data name="Settings.Stalker.DeviceModel" xml:space="preserve"><value>Device model</value></data>
+  <data name="Settings.Stalker.DeviceModelValue" xml:space="preserve"><value>MAG 250 (default)</value></data>
+  <data name="Settings.Stalker.Optional" xml:space="preserve"><value>Valfritt</value></data>
+  <data name="Settings.Stalker.UserAgent" xml:space="preserve"><value>User-Agent (valfritt)</value></data>
+  <data name="Settings.Stalker.Referer" xml:space="preserve"><value>Referer (valfritt)</value></data>
+  <data name="Settings.Stalker.AutoRefresh" xml:space="preserve"><value>Auto-refresh</value></data>
+  <data name="Settings.Stalker.Refresh6h" xml:space="preserve"><value>Every 6 hours</value></data>
+  <data name="Settings.Stalker.SyncTitle" xml:space="preserve"><value>Vad som ska synkroniseras</value></data>
+  <data name="Settings.Stalker.SyncLive" xml:space="preserve"><value>Live-tv</value></data>
+  <data name="Settings.Stalker.SyncLiveHint" xml:space="preserve"><value>Kanaler och kategorier</value></data>
+  <data name="Settings.Stalker.SyncMovies" xml:space="preserve"><value>Filmer</value></data>
+  <data name="Settings.Stalker.SyncMoviesHint" xml:space="preserve"><value>Movie catalogue</value></data>
+  <data name="Settings.Stalker.SyncSeries" xml:space="preserve"><value>Serier</value></data>
+  <data name="Settings.Stalker.SyncSeriesHint" xml:space="preserve"><value>Series catalogue</value></data>
+  <data name="Settings.Stalker.SyncNow" xml:space="preserve"><value>Nu</value></data>
+  <data name="Settings.Stalker.SyncLater" xml:space="preserve"><value>Senare</value></data>
+  <data name="Settings.Stalker.SyncOff" xml:space="preserve"><value>Av</value></data>
+  <data name="Settings.Stalker.StartImport" xml:space="preserve"><value>Start import</value></data>
+  <data name="Settings.Stalker.MacInvalid" xml:space="preserve"><value>Invalid MAC address (e.g. 00:1A:2B:3C:4D:5E).</value></data>
+  <data name="Settings.App.VersionData" xml:space="preserve"><value>Version and data</value></data>
+  <data name="Settings.App.Version" xml:space="preserve"><value>Version</value></data>
+  <data name="Settings.App.DataMode" xml:space="preserve"><value>Data mode</value></data>
+  <data name="Settings.App.DataModePortable" xml:space="preserve"><value>Portable (data folder)</value></data>
+  <data name="Settings.App.DataModeInstalled" xml:space="preserve"><value>Installed (%LOCALAPPDATA%)</value></data>
+  <data name="Settings.App.DataPath" xml:space="preserve"><value>Data folder</value></data>
+  <data name="Settings.App.LogosPath" xml:space="preserve"><value>Logos folder</value></data>
+  <data name="Settings.App.Catalog" xml:space="preserve"><value>Catalog</value></data>
+  <data name="Settings.App.Language" xml:space="preserve"><value>Språk</value></data>
+  <data name="Settings.App.LanguageHint" xml:space="preserve"><value>Choose the interface language.</value></data>
+  <data name="Settings.App.LanguagePortuguese" xml:space="preserve"><value>Português (Portugal)</value></data>
+  <data name="Settings.App.LanguageEnglish" xml:space="preserve"><value>English (United States)</value></data>
+  <data name="Settings.App.ClockTitle" xml:space="preserve"><value>Overlay clock</value></data>
+  <data name="Settings.App.ClockEnable" xml:space="preserve"><value>Show digital clock (24 hours)</value></data>
+  <data name="Settings.App.ClockSize" xml:space="preserve"><value>Font size (18–56 px)</value></data>
+  <data name="Settings.App.LocalSync" xml:space="preserve"><value>Lokal synkronisering</value></data>
+  <data name="Settings.Status.Saved" xml:space="preserve"><value>Settings saved.</value></data>
+  <data name="Settings.Status.ImportProgress" xml:space="preserve"><value>Importing: {0:N0} titles, {1:N0} pages</value></data>
+  <data name="Settings.Status.Cancelling" xml:space="preserve"><value>Cancelling…</value></data>
+  <data name="Settings.Status.ImportCancelled" xml:space="preserve"><value>Import cancelled.</value></data>
+  <data name="Settings.Status.SaveFailed" xml:space="preserve"><value>Failed to save settings</value></data>
+  <data name="Settings.Status.RefreshHoursInvalid" xml:space="preserve"><value>Enter a whole number of hours between 1 and 720.</value></data>
+  <data name="Settings.Status.ClockSizeInvalid" xml:space="preserve"><value>Enter a whole-number font size between {0} and {1}.</value></data>
+  <data name="Settings.Status.Catalog" xml:space="preserve"><value>{0:N0} channels · {1:N0} categories · {2:N0} sources</value></data>
+  <data name="Settings.Status.EpgNever" xml:space="preserve"><value>Guide not updated yet.</value></data>
+  <data name="Settings.Status.EpgLast" xml:space="preserve"><value>Guide last updated: {0:dd/MM/yyyy HH:mm}</value></data>
+  <data name="Settings.Status.Sync" xml:space="preserve"><value>Auto-sync: {0} · port {1} · interval {2} min</value></data>
+  <data name="Settings.Status.SyncOn" xml:space="preserve"><value>enabled</value></data>
+  <data name="Settings.Status.SyncOff" xml:space="preserve"><value>disabled</value></data>
+  <data name="Settings.Status.UpdatesAvailable" xml:space="preserve"><value>Automatic checks are available.</value></data>
+  <data name="Settings.Status.UpdatesDisabled" xml:space="preserve"><value>Automatic updates are disabled in this build (private repository). Use the releases page.</value></data>
+  <data name="Settings.Status.LastCheck" xml:space="preserve"><value>Last check: {0:dd/MM/yyyy HH:mm}</value></data>
+  <data name="Settings.Status.NeverChecked" xml:space="preserve"><value>Not checked yet.</value></data>
+  <data name="Settings.Sources.Title" xml:space="preserve"><value>Sources and categories</value></data>
+  <data name="Settings.Sources.ShowHidden" xml:space="preserve"><value>Show all categories (ignore regex)</value></data>
+  <data name="Settings.Sources.RegexLabel" xml:space="preserve"><value>Allowed category regex</value></data>
+  <data name="Settings.Sources.RegexHint" xml:space="preserve"><value>Global regular expression: only matching categories remain visible in the catalog and EPG across all sources. Leave blank to disable filtering.</value></data>
+  <data name="Settings.Sources.TestRegex" xml:space="preserve"><value>Test regex</value></data>
+  <data name="Settings.Sources.NoSources" xml:space="preserve"><value>No sources imported yet.</value></data>
+  <data name="Settings.Sources.Resync" xml:space="preserve"><value>Omsynkronisera</value></data>
+  <data name="Settings.Sources.InvalidRegex" xml:space="preserve"><value>Invalid regex.</value></data>
+  <data name="Settings.Sources.Matches" xml:space="preserve"><value>{0} categories will be kept.</value></data>
+  <data name="Settings.Sources.Visible" xml:space="preserve"><value>{0} visible categories.</value></data>
+  <data name="Settings.Sources.MatchesVod" xml:space="preserve"><value>{0} VOD categories, {1} titles</value></data>
+  <data name="Settings.Sources.ResyncConfirm" xml:space="preserve"><value>This will replace the channels of source &amp;apos;{0}&amp;apos; with current provider data. Continue?</value></data>
+  <data name="Settings.Sources.ResyncTitle" xml:space="preserve"><value>Re-sync source</value></data>
+  <data name="Settings.Sources.Resyncing" xml:space="preserve"><value>Re-syncing &amp;apos;{0}&amp;apos;…</value></data>
+  <data name="Settings.Sources.ResyncDone" xml:space="preserve"><value>Source updated: {0} channels, {1} categories · {2} movies, {3} series.</value></data>
+  <data name="Settings.Sources.ResyncWarnings" xml:space="preserve"><value>Warnings: {0}</value></data>
+  <data name="Settings.Sources.ResyncFailed" xml:space="preserve"><value>Failed to re-sync source</value></data>
+  <data name="Settings.Sources.ResyncCancelling" xml:space="preserve"><value>Cancelling re-sync of '{0}'…</value></data>
+  <data name="Settings.Sources.ResyncCancelled" xml:space="preserve"><value>Re-sync of '{0}' cancelled.</value></data>
+  <data name="Settings.Playlists.Add" xml:space="preserve"><value>Add source</value></data>
+  <data name="Settings.Playlists.AddHint" xml:space="preserve"><value>Adds an M3U playlist or a Stalker portal</value></data>
+  <data name="Settings.Playlists.Add.Title" xml:space="preserve"><value>Add source</value></data>
+  <data name="Settings.Playlists.Add.Description" xml:space="preserve"><value>Pick a type, fill in the details and start the import.</value></data>
+  <data name="Settings.Playlists.Add.Kind.Stalker" xml:space="preserve"><value>Stalker portal</value></data>
+  <data name="Settings.Playlists.Add.Name" xml:space="preserve"><value>Name (optional):</value></data>
+  <data name="Settings.Playlists.Add.Url" xml:space="preserve"><value>Playlist URL or local file:</value></data>
+  <data name="Settings.Playlists.Add.PickFile" xml:space="preserve"><value>Choose M3U file…</value></data>
+  <data name="Settings.Playlists.Add.Portal" xml:space="preserve"><value>Portal URL:</value></data>
+  <data name="Settings.Playlists.Add.Mac" xml:space="preserve"><value>MAC:</value></data>
+  <data name="Settings.Playlists.Add.Start" xml:space="preserve"><value>Start import</value></data>
+  <data name="Settings.Playlists.Add.DefaultM3u" xml:space="preserve"><value>M3U</value></data>
+  <data name="Settings.Playlists.Add.DefaultStalker" xml:space="preserve"><value>Stalker</value></data>
+  <data name="Settings.Playlists.Add.DefaultXtream" xml:space="preserve"><value>Xtream</value></data>
+  <data name="Settings.Playlists.Add.Server" xml:space="preserve"><value>Server URL:</value></data>
+  <data name="Settings.Playlists.Add.Username" xml:space="preserve"><value>Username:</value></data>
+  <data name="Settings.Playlists.Add.Password" xml:space="preserve"><value>Password:</value></data>
+  <data name="Settings.Playlists.Add.XtreamUnavailable" xml:space="preserve"><value>Xtream import is not available in this build yet.</value></data>
+  <data name="Settings.Playlists.Add.PreferHls" xml:space="preserve"><value>Prefer HLS (.m3u8)</value></data>
+  <data name="Settings.Playlists.Add.XtreamRequired" xml:space="preserve"><value>Enter the server URL, username and password of the Xtream panel.</value></data>
+  <data name="Settings.Playlists.Add.OriginRequired" xml:space="preserve"><value>Enter the playlist URL or choose an M3U file.</value></data>
+  <data name="Settings.Playlists.Add.PortalRequired" xml:space="preserve"><value>Enter a valid portal URL.</value></data>
+  <data name="Settings.Playlists.Add.MacInvalid" xml:space="preserve"><value>The MAC must have six hexadecimal pairs separated by ':'.</value></data>
+  <data name="Settings.Playlists.Add.Importing" xml:space="preserve"><value>Importing '{0}'…</value></data>
+  <data name="Settings.Playlists.Add.Imported" xml:space="preserve"><value>Source added: {0} channels, {1} categories · {2} movies, {3} series.</value></data>
+  <data name="Settings.Playlists.Add.Failed" xml:space="preserve"><value>Failed to add source</value></data>
+  <data name="Settings.AddSource.Title" xml:space="preserve"><value>Add source</value></data>
+  <data name="Settings.AddSource.Description" xml:space="preserve"><value>How do you want to add the source?</value></data>
+  <data name="Settings.AddSource.Remote" xml:space="preserve"><value>From your phone</value></data>
+  <data name="Settings.AddSource.RemoteHint" xml:space="preserve"><value>Unavailable in this build</value></data>
+  <data name="Settings.AddSource.TypeHere" xml:space="preserve"><value>Skriv här</value></data>
+  <data name="Settings.AddSource.TypeHint" xml:space="preserve"><value>Xtream · M3U · Stalker</value></data>
+  <data name="Settings.AddSource.Import" xml:space="preserve"><value>Importera</value></data>
+  <data name="Settings.AddSource.ImportHint" xml:space="preserve"><value>Use Backup in the main menu</value></data>
+  <data name="Settings.AddSource.Existing" xml:space="preserve"><value>Befintliga</value></data>
+  <data name="Settings.AddSource.ExistingHint" xml:space="preserve"><value>Unavailable in this build</value></data>
+  <data name="Settings.Playlists.Count" xml:space="preserve"><value>{0} playlists</value></data>
+  <data name="Settings.Playlists.Counts.Channels" xml:space="preserve"><value>{0} channels</value></data>
+  <data name="Settings.Playlists.Counts.Movies" xml:space="preserve"><value>{0} movies</value></data>
+  <data name="Settings.Playlists.Counts.Series" xml:space="preserve"><value>{0} series</value></data>
+  <data name="Settings.Playlists.Syncing" xml:space="preserve"><value>Syncing…</value></data>
+  <data name="Settings.Playlists.Synced" xml:space="preserve"><value>Synced {0:dd/MM/yyyy HH:mm}</value></data>
+  <data name="Settings.Playlists.Ok" xml:space="preserve"><value>OK</value></data>
+  <data name="Settings.Playlists.DefaultStatus" xml:space="preserve"><value>Standard</value></data>
+  <data name="Settings.Playlists.Type.M3u" xml:space="preserve"><value>M3U</value></data>
+  <data name="Settings.Playlists.Type.Stalker" xml:space="preserve"><value>Stalker</value></data>
+  <data name="Settings.Playlists.Type.Xtream" xml:space="preserve"><value>Xtream</value></data>
+  <data name="Settings.Playlists.MenuEyebrow" xml:space="preserve"><value>Spellistor</value></data>
+  <data name="Settings.Playlists.ResyncNow" xml:space="preserve"><value>Re-sync now</value></data>
+  <data name="Settings.Playlists.ResyncRemove" xml:space="preserve"><value>Re-sync and remove missing</value></data>
+  <data name="Settings.Playlists.ResyncRemoveTitle" xml:space="preserve"><value>Full re-sync</value></data>
+  <data name="Settings.Playlists.ResyncRemoveConfirm" xml:space="preserve"><value>This re-imports '{0}' and removes channels and titles the provider no longer lists. Favorites, history and resume positions for the ones still listed are kept. Continue?</value></data>
+  <data name="Settings.Playlists.Edit.Title" xml:space="preserve"><value>Edit "{0}"</value></data>
+  <data name="Settings.Playlists.Edit.Description" xml:space="preserve"><value>Blank fields keep their current value. Saving re-imports the playlist when its address or account changed.</value></data>
+  <data name="Settings.Playlists.Edit.Name" xml:space="preserve"><value>Name:</value></data>
+  <data name="Settings.Playlists.Edit.Url" xml:space="preserve"><value>Playlist URL:</value></data>
+  <data name="Settings.Playlists.Edit.Portal" xml:space="preserve"><value>Portal URL:</value></data>
+  <data name="Settings.Playlists.Edit.Mac" xml:space="preserve"><value>MAC:</value></data>
+  <data name="Settings.Playlists.Edit.Origin" xml:space="preserve"><value>Current origin: {0}</value></data>
+  <data name="Settings.Playlists.Edit" xml:space="preserve"><value>Redigera</value></data>
+  <data name="Settings.Playlists.CleanNames" xml:space="preserve"><value>Rensa kanalnamn</value></data>
+  <data name="Settings.Playlists.CleanNames.Title" xml:space="preserve"><value>Channel names in "{0}"</value></data>
+  <data name="Settings.Playlists.CleanNames.Description" xml:space="preserve"><value>Shorter channel names on every screen. The guide still matches channels by the provider's identifier. Saving refreshes the playlist.</value></data>
+  <data name="Settings.Playlists.CleanNames.Example" xml:space="preserve"><value>Removes a country prefix and a quality tag at the end: "UK| News One HD" shows as "News One".</value></data>
+  <data name="Settings.Playlists.CleanNames.Custom" xml:space="preserve"><value>Also remove (words separated by ; , e.g. VIP; Backup):</value></data>
+  <data name="Settings.Playlists.CleanNames.On" xml:space="preserve"><value>På</value></data>
+  <data name="Settings.Playlists.CleanNames.Off" xml:space="preserve"><value>Av</value></data>
+  <data name="Settings.Playlists.Info" xml:space="preserve"><value>Info</value></data>
+  <data name="Settings.SourceTest.Title" xml:space="preserve"><value>Källtest</value></data>
+  <data name="Settings.SourceTest.Testing" xml:space="preserve"><value>Testar…</value></data>
+  <data name="Settings.SourceTest.Measuring" xml:space="preserve"><value>Checking streams… ({0} of {1})</value></data>
+  <data name="Settings.SourceTest.Ok" xml:space="preserve"><value>Anslutningen fungerar</value></data>
+  <data name="Settings.SourceTest.AuthFailed" xml:space="preserve"><value>The provider rejected these details</value></data>
+  <data name="Settings.SourceTest.AuthFailedDetail" xml:space="preserve"><value>Check the username, password or MAC address.</value></data>
+  <data name="Settings.SourceTest.Expired" xml:space="preserve"><value>Den här prenumerationen har gått ut.</value></data>
+  <data name="Settings.SourceTest.Unreachable" xml:space="preserve"><value>Couldn't reach the server.</value></data>
+  <data name="Settings.SourceTest.UnreachableDetail" xml:space="preserve"><value>Check the address and your internet connection.</value></data>
+  <data name="Settings.SourceTest.Unsupported" xml:space="preserve"><value>Testing is unavailable for this source type.</value></data>
+  <data name="Settings.SourceTest.Status" xml:space="preserve"><value>Status: {0}</value></data>
+  <data name="Settings.SourceTest.Trial" xml:space="preserve"><value>Testkonto</value></data>
+  <data name="Settings.SourceTest.ExpiryText" xml:space="preserve"><value>Expires: {0}</value></data>
+  <data name="Settings.SourceTest.ExpiryDate" xml:space="preserve"><value>Expires: {0:d}</value></data>
+  <data name="Settings.SourceTest.NoExpiry" xml:space="preserve"><value>Inget utgångsdatum angivet</value></data>
+  <data name="Settings.SourceTest.ConnectionsUsed" xml:space="preserve"><value>Anslutningar: {0} av {1} används</value></data>
+  <data name="Settings.SourceTest.ConnectionsMax" xml:space="preserve"><value>Anslutningar: upp till {0} samtidigt</value></data>
+  <data name="Settings.SourceTest.ConnectionsStored" xml:space="preserve"><value>Connections: up to {0} (measured)</value></data>
+  <data name="Settings.SourceTest.ConnectionsUnknown" xml:space="preserve"><value>OwnTV kunde inte ta reda på hur många kanaler den här leverantören tillåter.</value></data>
+  <data name="Settings.SourceTest.Retest" xml:space="preserve"><value>Testa igen</value></data>
+  <data name="Settings.SourceTest.RetestTitle" xml:space="preserve"><value>Testa den här spellistan?</value></data>
+  <data name="Settings.SourceTest.RetestWarning" xml:space="preserve"><value>Many providers never say how many channels you may watch at the same time, so OwnTV opens a few and sees which ones survive. Anything playing now will stop, and this can take up to two minutes.</value></data>
+  <data name="Settings.SourceTest.Skip" xml:space="preserve"><value>Hoppa över</value></data>
+  <data name="Settings.SourceTest.Done" xml:space="preserve"><value>Klar</value></data>
+  <data name="Settings.SourceTest.IgnoreLimit" xml:space="preserve"><value>Ignorera anslutningsgränsen</value></data>
+  <data name="Settings.SourceTest.On" xml:space="preserve"><value>På</value></data>
+  <data name="Settings.SourceTest.Off" xml:space="preserve"><value>Av</value></data>
+  <data name="Settings.SourceTest.Cancelled" xml:space="preserve"><value>Test cancelled.</value></data>
+  <data name="Settings.SourceTest.Failed" xml:space="preserve"><value>Failed to test source</value></data>
+  <data name="Settings.Playlists.AutoRefresh" xml:space="preserve"><value>Automatisk uppdatering</value></data>
+  <data name="Settings.Playlists.Refresh.Off" xml:space="preserve"><value>Av</value></data>
+  <data name="Settings.Playlists.Refresh.Startup" xml:space="preserve"><value>At startup</value></data>
+  <data name="Settings.Playlists.Refresh.Hours6" xml:space="preserve"><value>Every 6 hours</value></data>
+  <data name="Settings.Playlists.Refresh.Hours12" xml:space="preserve"><value>Every 12 hours</value></data>
+  <data name="Settings.Playlists.Refresh.DaysValue" xml:space="preserve"><value>Every {0} day(s)</value></data>
+  <data name="Settings.Playlists.Refresh.Hint" xml:space="preserve"><value>Choose when this playlist refreshes automatically.</value></data>
+  <data name="Settings.Playlists.Refresh.DaysHint" xml:space="preserve"><value>Custom interval (days):</value></data>
+  <data name="Settings.Playlists.Refresh.SaveDays" xml:space="preserve"><value>Save interval</value></data>
+  <data name="Settings.Playlists.Default" xml:space="preserve"><value>Standardspellista</value></data>
+  <data name="Settings.Playlists.Default.On" xml:space="preserve"><value>På</value></data>
+  <data name="Settings.Playlists.Default.Off" xml:space="preserve"><value>Av</value></data>
+  <data name="Settings.Playlists.Delete" xml:space="preserve"><value>Ta bort</value></data>
+  <data name="Settings.Playlists.DeleteTitle" xml:space="preserve"><value>Delete playlist</value></data>
+  <data name="Settings.Playlists.DeleteConfirm" xml:space="preserve"><value>This will delete playlist &amp;apos;{0}&amp;apos; and all imported channels, movies, series and guide data. Continue?</value></data>
+  <data name="Settings.Playlists.Deleting" xml:space="preserve"><value>Deleting &amp;apos;{0}&amp;apos;...</value></data>
+  <data name="Settings.Playlists.Deleted" xml:space="preserve"><value>Playlist &amp;apos;{0}&amp;apos; deleted.</value></data>
+  <data name="Settings.Playlists.DeleteFailed" xml:space="preserve"><value>Failed to delete the playlist.</value></data>
+  <data name="Settings.Playlists.CategoryFilter" xml:space="preserve"><value>Category filter</value></data>
+  <data name="Settings.EpgSources.Add" xml:space="preserve"><value>Add EPG feed</value></data>
+  <data name="Settings.EpgSources.AddHint" xml:space="preserve"><value>Unavailable in this build</value></data>
+  <data name="Settings.EpgSources.Empty" xml:space="preserve"><value>No EPG feeds yet.</value></data>
+  <data name="Settings.EpgSources.Count" xml:space="preserve"><value>{0} feeds</value></data>
+  <data name="Settings.EpgSources.AddFeed" xml:space="preserve"><value>Add XMLTV feed</value></data>
+  <data name="Settings.EpgSources.AddFeedHint" xml:space="preserve"><value>Extra feeds ranked by their order in the list.</value></data>
+  <data name="Settings.EpgSources.FeedName" xml:space="preserve"><value>Name:</value></data>
+  <data name="Settings.EpgSources.FeedUrl" xml:space="preserve"><value>XMLTV URL:</value></data>
+  <data name="Settings.EpgSources.FeedUserAgent" xml:space="preserve"><value>User-Agent (optional):</value></data>
+  <data name="Settings.EpgSources.FeedRequired" xml:space="preserve"><value>Enter the feed name and URL.</value></data>
+  <data name="Settings.EpgSources.FeedSaved" xml:space="preserve"><value>Feed added.</value></data>
+  <data name="Settings.EpgSources.FeedSynced" xml:space="preserve"><value>Synced: {0}</value></data>
+  <data name="Settings.EpgSources.FeedNever" xml:space="preserve"><value>Never synced</value></data>
+  <data name="Settings.EpgSources.FeedError" xml:space="preserve"><value>Error: {0}</value></data>
+  <data name="Settings.EpgSources.Counts" xml:space="preserve"><value>{0} channels · {1} programmes</value></data>
+  <data name="Settings.EpgSources.Priority" xml:space="preserve"><value>Priority {0} of {1}</value></data>
+  <data name="Settings.EpgSources.MenuEyebrow" xml:space="preserve"><value>EPG sources</value></data>
+  <data name="Settings.EpgSources.SyncNow" xml:space="preserve"><value>Synkronisera nu</value></data>
+  <data name="Settings.EpgSources.Edit" xml:space="preserve"><value>Redigera</value></data>
+  <data name="Settings.EpgSources.MoveUp" xml:space="preserve"><value>Flytta upp</value></data>
+  <data name="Settings.EpgSources.MoveDown" xml:space="preserve"><value>Flytta ned</value></data>
+  <data name="Settings.EpgSources.UseLogos" xml:space="preserve"><value>Use channel logos</value></data>
+  <data name="Settings.EpgSources.AutoRefresh" xml:space="preserve"><value>Automatisk uppdatering</value></data>
+  <data name="Settings.EpgSources.AutoRefreshHint" xml:space="preserve"><value>Choose how often the guide is refreshed.</value></data>
+  <data name="Settings.EpgSources.AutoRefreshDisabledNoChannels" xml:space="preserve"><value>Automatic update disabled: no channels matched the filter.</value></data>
+  <data name="Settings.EpgSources.RefreshValue" xml:space="preserve"><value>Every {0} hours</value></data>
+  <data name="Settings.EpgSources.RefreshOff" xml:space="preserve"><value>Av</value></data>
+  <data name="Settings.EpgSources.ManualDays" xml:space="preserve"><value>Manual days</value></data>
+  <data name="Settings.EpgSources.Delete" xml:space="preserve"><value>Ta bort</value></data>
+  <data name="Settings.EpgSources.On" xml:space="preserve"><value>På</value></data>
+  <data name="Settings.EpgSources.Off" xml:space="preserve"><value>Av</value></data>
+  <data name="Settings.EpgSources.Status.Syncing" xml:space="preserve"><value>Synkroniserar</value></data>
+  <data name="Settings.EpgSources.Status.Error" xml:space="preserve"><value>Fel</value></data>
+  <data name="Settings.EpgSources.Status.NotSynced" xml:space="preserve"><value>Not synced</value></data>
+  <data name="Settings.EpgSources.Status.DisabledNoChannels" xml:space="preserve"><value>No filtered channels</value></data>
+  <data name="Settings.EpgSources.LogosSaved" xml:space="preserve"><value>EPG logos: {0}</value></data>
+  <data name="Settings.EpgSources.RefreshSaved" xml:space="preserve"><value>Auto refresh: {0}</value></data>
+  <data name="Settings.EpgSources.AddressesNote" xml:space="preserve"><value>Addresses are hidden because they can contain account credentials.</value></data>
+  <data name="Settings.Sources.Tab.Catalog" xml:space="preserve"><value>Sources and categories</value></data>
+  <data name="Settings.Sources.Tab.Epg" xml:space="preserve"><value>EPG</value></data>
+  <data name="Settings.Sources.Epg.Title" xml:space="preserve"><value>EPG sources</value></data>
+  <data name="Settings.Sources.Epg.NoSources" xml:space="preserve"><value>No Stalker portal imported yet.</value></data>
+  <data name="Settings.Sources.Epg.Connecting" xml:space="preserve"><value>Connecting to Stalker server</value></data>
+  <data name="Settings.Sources.Epg.Synced" xml:space="preserve"><value>Synced</value></data>
+  <data name="Settings.Sources.Epg.NotSynced" xml:space="preserve"><value>Not synced</value></data>
+  <data name="Settings.Sources.Epg.DisabledNoChannels" xml:space="preserve"><value>No EPG channels matched the filter</value></data>
+  <data name="Settings.Sources.Epg.Failed" xml:space="preserve"><value>Synkroniseringen misslyckades</value></data>
+  <data name="Settings.Sources.Epg.LastSync" xml:space="preserve"><value>Last sync: {0:dd/MM/yyyy HH:mm}</value></data>
+  <data name="Settings.Sources.Epg.Never" xml:space="preserve"><value>Never synced</value></data>
+  <data name="Settings.Sources.Epg.Channels" xml:space="preserve"><value>Channels: {0}</value></data>
+  <data name="Settings.Sources.Epg.Programmes" xml:space="preserve"><value>Programmes: {0}</value></data>
+  <data name="Settings.Sources.Epg.Enable" xml:space="preserve"><value>Enabled</value></data>
+  <data name="Settings.Sources.Epg.RefreshHours" xml:space="preserve"><value>Refresh (hours)</value></data>
+  <data name="Settings.Sources.Epg.UseLogos" xml:space="preserve"><value>Use EPG logos</value></data>
+  <data name="Settings.Sources.Epg.Sync" xml:space="preserve"><value>Sync</value></data>
+  <data name="Settings.Sources.Epg.Syncing" xml:space="preserve"><value>Syncing &amp;apos;{0}&amp;apos;…</value></data>
+  <data name="Settings.Sources.Epg.SyncedNow" xml:space="preserve"><value>Synced: {0} programme(s) from {1} channel(s).</value></data>
+  <data name="Settings.Sources.Epg.SyncFailed" xml:space="preserve"><value>Failed to sync &amp;apos;{0}&amp;apos;: {1}</value></data>
+  <data name="Settings.Sources.Epg.InvalidHours" xml:space="preserve"><value>Refresh interval must be between 1 and 720 hours.</value></data>
+  <data name="Guide.NoMatchingSource" xml:space="preserve"><value>No EPG source matches the entered address.</value></data>
+  <data name="Settings.Epg.NoPortal" xml:space="preserve"><value>Enter the portal address and MAC before refreshing.</value></data>
+  <data name="Settings.Epg.Refreshing" xml:space="preserve"><value>Refreshing from Stalker… {0:N0}/{1:N0}</value></data>
+  <data name="Settings.Epg.Updated" xml:space="preserve"><value>Updated: {0} programme(s) from {1} channel(s).</value></data>
+  <data name="Settings.Epg.Cancelled" xml:space="preserve"><value>Refresh cancelled.</value></data>
+  <data name="Settings.Epg.Failed" xml:space="preserve"><value>Failed to refresh EPG from settings</value></data>
+  <data name="Settings.Updates.Distribution" xml:space="preserve"><value>Distribution</value></data>
+  <data name="Settings.Updates.InstalledVersion" xml:space="preserve"><value>Installed version</value></data>
+  <data name="Settings.Updates.OpenPage" xml:space="preserve"><value>Open releases page</value></data>
+  <data name="Guide.Title" xml:space="preserve"><value>Programme guide</value></data>
+  <data name="Guide.Channel" xml:space="preserve"><value>Kanal</value></data>
+  <data name="Guide.Load" xml:space="preserve"><value>Load</value></data>
+  <data name="Guide.Refresh" xml:space="preserve"><value>Refresh from Stalker</value></data>
+  <data name="Guide.RefreshShort" xml:space="preserve"><value>Uppdatera</value></data>
+  <data name="Guide.PortalConfig" xml:space="preserve"><value>Stalker portal settings</value></data>
+  <data name="Guide.NoPlaylist" xml:space="preserve"><value>Import a source with tvg-id to view the guide.</value></data>
+  <data name="Guide.Catchup" xml:space="preserve"><value>catch-up</value></data>
+  <data name="Guide.NeverUpdated" xml:space="preserve"><value>guide not updated yet</value></data>
+  <data name="Guide.UpdatedAt" xml:space="preserve"><value>guide updated on {0:dd/MM HH:mm}</value></data>
+  <data name="Guide.NoProgrammes" xml:space="preserve"><value>No programmes for {0} on {1:dd/MM/yyyy} · {2}.</value></data>
+  <data name="Guide.Programmes" xml:space="preserve"><value>{0} programme(s) · {1} · {2:dd/MM/yyyy} · {3}.</value></data>
+  <data name="Guide.AllChannels" xml:space="preserve"><value>all channels</value></data>
+  <data name="Guide.LoadFailed" xml:space="preserve"><value>Failed to load guide: {0}</value></data>
+  <data name="Guide.PortalAddressRequired" xml:space="preserve"><value>Enter the Stalker portal address in settings before refreshing.</value></data>
+  <data name="Guide.PortalMacRequired" xml:space="preserve"><value>Enter the Stalker portal MAC in settings before refreshing.</value></data>
+  <data name="Guide.Refreshing" xml:space="preserve"><value>Refreshing from Stalker… {0:N0}/{1:N0}</value></data>
+  <data name="Guide.Refreshed" xml:space="preserve"><value>Updated: {0} programme(s) from {1} channel(s).</value></data>
+  <data name="Guide.RefreshCancelled" xml:space="preserve"><value>Refresh cancelled.</value></data>
+  <data name="Guide.RefreshFailed" xml:space="preserve"><value>Refresh failed: {0}</value></data>
+  <data name="Guide.PortalSaved" xml:space="preserve"><value>Portal settings saved.</value></data>
+  <data name="Guide.PortalSaveFailed" xml:space="preserve"><value>Failed to save settings: {0}</value></data>
+  <data name="Guide.ImportAddressRequired" xml:space="preserve"><value>Enter the Stalker portal address in settings before importing.</value></data>
+  <data name="Guide.ImportMacRequired" xml:space="preserve"><value>Enter the Stalker portal MAC in settings before importing.</value></data>
+  <data name="Guide.Importing" xml:space="preserve"><value>Importing Stalker channels…</value></data>
+  <data name="Guide.Imported" xml:space="preserve"><value>Imported {0} channels and {1} categories from Stalker.</value></data>
+  <data name="Guide.ImportFailed" xml:space="preserve"><value>Failed to import channels: {0}</value></data>
+  <data name="Guide.NoCatchup" xml:space="preserve"><value>This programme has no catch-up URL.</value></data>
+  <data name="Guide.ImportChannels" xml:space="preserve"><value>Import channels</value></data>
+  <data name="Guide.Yesterday" xml:space="preserve"><value>I går</value></data>
+  <data name="Guide.Today" xml:space="preserve"><value>I dag</value></data>
+  <data name="Guide.Tomorrow" xml:space="preserve"><value>I morgon</value></data>
+  <data name="Guide.Now" xml:space="preserve"><value>Nu</value></data>
+  <data name="Guide.AllCategories" xml:space="preserve"><value>All categories</value></data>
+  <data name="Guide.Search" xml:space="preserve"><value>Search channels</value></data>
+  <data name="Guide.NoProgramme" xml:space="preserve"><value>No programme at this time</value></data>
+  <data name="Guide.NoGuideRows" xml:space="preserve"><value>No channels with a guide to show · {0}</value></data>
+  <data name="Guide.ChannelsShown" xml:space="preserve"><value>{0} channel(s)</value></data>
+  <data name="Guide.WatchChannel" xml:space="preserve"><value>Titta på kanal</value></data>
+  <data name="Guide.WatchFromStart" xml:space="preserve"><value>Titta från början</value></data>
+  <data name="Guide.Close" xml:space="preserve"><value>Stäng</value></data>
+  <data name="Guide.SearchProgramme" xml:space="preserve"><value>Search programmes</value></data>
+  <data name="Guide.HideWithoutEpg" xml:space="preserve"><value>Hide without EPG</value></data>
+  <data name="Guide.ChooseTitle" xml:space="preserve"><value>Choose channel</value></data>
+  <data name="Guide.ChooseProvider" xml:space="preserve"><value>Leverantör</value></data>
+  <data name="Guide.ChooseCategory" xml:space="preserve"><value>Category</value></data>
+  <data name="Guide.ChooseName" xml:space="preserve"><value>Kanal</value></data>
+  <data name="Guide.ChooseOpen" xml:space="preserve"><value>Öppna</value></data>
+  <data name="Guide.ChooseEyebrow" xml:space="preserve"><value>GUIDE · CHOOSE SOURCE</value></data>
+  <data name="Guide.ChooseSubtitle" xml:space="preserve"><value>{0} variants in {1} sources · tree expanded</value></data>
+  <data name="Guide.ChooseTreeCaption" xml:space="preserve"><value>SOURCE › CATEGORY › CHANNEL</value></data>
+  <data name="Guide.CollapseAll" xml:space="preserve"><value>Collapse all</value></data>
+  <data name="Guide.ExpandAll" xml:space="preserve"><value>Expand all</value></data>
+  <data name="Stalker.Title" xml:space="preserve"><value>Stalker portal credentials</value></data>
+  <data name="Stalker.Address" xml:space="preserve"><value>Portal address (e.g. http://provider/stalker_portal)</value></data>
+  <data name="Stalker.Provider" xml:space="preserve"><value>Provider name (optional: URL or custom name)</value></data>
+  <data name="Stalker.Mac" xml:space="preserve"><value>MAC (e.g. 00:1A:2B:3C:4D:5E)</value></data>
+  <data name="Stalker.Token" xml:space="preserve"><value>Token (optional)</value></data>
+  <data name="Stalker.ChannelMap" xml:space="preserve"><value>Channel map (optional: tvg-id=stalkerId;...)</value></data>
+  <data name="Stalker.StreamTemplate" xml:space="preserve"><value>Stream template (optional: {portal}, {id}, {token})</value></data>
+  <data name="Stalker.Clear" xml:space="preserve"><value>Clear all existing channels before importing</value></data>
+  <data name="Stalker.AddressRequired" xml:space="preserve"><value>Enter the Stalker portal address.</value></data>
+  <data name="Stalker.MacRequired" xml:space="preserve"><value>Enter the Stalker portal MAC.</value></data>
+  <data name="Stalker.ClearConfirm" xml:space="preserve"><value>This will delete all current channels, categories and sources before importing. Continue?</value></data>
+  <data name="Stalker.ClearTitle" xml:space="preserve"><value>Clear existing channels</value></data>
+  <data name="Pair.Title" xml:space="preserve"><value>Pair OwnTV device</value></data>
+  <data name="Pair.Address" xml:space="preserve"><value>Other device address</value></data>
+  <data name="Pair.Port" xml:space="preserve"><value>Sync port</value></data>
+  <data name="Pair.Discover" xml:space="preserve"><value>Search network</value></data>
+  <data name="Pair.Pin" xml:space="preserve"><value>PIN shown on the other device</value></data>
+  <data name="Pair.AutoSync" xml:space="preserve"><value>Enable auto-sync with this device</value></data>
+  <data name="Pair.Pair" xml:space="preserve"><value>Parkoppla</value></data>
+  <data name="Pair.ResultInitial" xml:space="preserve"><value>Enter the other device&amp;apos;s IP and PIN.</value></data>
+  <data name="Pair.AllowIncoming" xml:space="preserve"><value>Allow this PC to be paired</value></data>
+  <data name="Pair.AllowHint" xml:space="preserve"><value>Opens a 5-minute window for the other device to enter the PIN.</value></data>
+  <data name="Pair.ShowPin" xml:space="preserve"><value>Show this PC&amp;apos;s PIN</value></data>
+  <data name="Pair.Discovering" xml:space="preserve"><value>Searching the network for devices…</value></data>
+  <data name="Pair.NoDevices" xml:space="preserve"><value>No devices found. Enter the address manually.</value></data>
+  <data name="Pair.Found" xml:space="preserve"><value>Found: {0} · {1} device(s).</value></data>
+  <data name="Pair.DiscoverFailed" xml:space="preserve"><value>Discovery failed: {0}</value></data>
+  <data name="Pair.Pairing" xml:space="preserve"><value>Pairing…</value></data>
+  <data name="Pair.PortInvalid" xml:space="preserve"><value>Port must be a number.</value></data>
+  <data name="Pair.Paired" xml:space="preserve"><value>Paired with {0} ({1}). You can close this window.</value></data>
+  <data name="Pair.PairFailed" xml:space="preserve"><value>Failed: {0}</value></data>
+  <data name="Pair.PinActive" xml:space="preserve"><value>PIN active for 5 minutes. Enter this PIN on the other device.</value></data>
+  <data name="Sync.Title" xml:space="preserve"><value>Parkopplade enheter</value></data>
+  <data name="Sync.SyncNow" xml:space="preserve"><value>Synkronisera nu</value></data>
+  <data name="Sync.Remove" xml:space="preserve"><value>Ta bort</value></data>
+  <data name="Sync.SyncResult" xml:space="preserve"><value>{0} changes applied · {1} conflicts</value></data>
+  <data name="Sync.SyncTitle" xml:space="preserve"><value>Sync</value></data>
+  <data name="Sync.SyncFailed" xml:space="preserve"><value>Sync failed.</value></data>
+  <data name="Sync.RemoveConfirm" xml:space="preserve"><value>Remove &amp;apos;{0}&amp;apos; and its auto-sync agreement?</value></data>
+  <data name="Sync.Confirm" xml:space="preserve"><value>Confirm</value></data>
+  <data name="Backup.Title" xml:space="preserve"><value>Lösenord för säkerhetskopian</value></data>
+  <data name="Backup.NoPassword" xml:space="preserve"><value>No password (unencrypted file)</value></data>
+  <data name="Backup.Ok" xml:space="preserve"><value>OK</value></data>
+  <data name="Backup.EncryptedPrompt" xml:space="preserve"><value>This backup is encrypted. Enter the password to read it.</value></data>
+  <data name="Backup.OptionalPrompt" xml:space="preserve"><value>You can protect the backup with a password.</value></data>
+  <data name="Update.Title" xml:space="preserve"><value>Releases</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Söker efter uppdateringar…</value></data>
+  <data name="Update.CurrentVersion" xml:space="preserve"><value>Current version:</value></data>
+  <data name="Update.LatestVersion" xml:space="preserve"><value>Latest released:</value></data>
+  <data name="Update.AutoCheck" xml:space="preserve"><value>Check on startup</value></data>
+  <data name="Update.Download" xml:space="preserve"><value>Ladda ned</value></data>
+  <data name="Update.OpenPage" xml:space="preserve"><value>Open page</value></data>
+  <data name="Update.Skip" xml:space="preserve"><value>Skip version</value></data>
+  <data name="Update.Disabled" xml:space="preserve"><value>Automatic updates are unavailable in this private installation.</value></data>
+  <data name="Update.NoReleasesHint" xml:space="preserve"><value>Open the GitHub releases page to view versions and download the portable ZIP.</value></data>
+  <data name="Update.NoPublished" xml:space="preserve"><value>No releases have been published in this repository yet.</value></data>
+  <data name="Update.NoNotes" xml:space="preserve"><value>No release notes.</value></data>
+  <data name="Update.Skipped" xml:space="preserve"><value>Version {0} skipped. You are on {1}.</value></data>
+  <data name="Update.UpToDate" xml:space="preserve"><value>You already have the latest version ({0}).</value></data>
+  <data name="Update.NewVersion" xml:space="preserve"><value>New version available: {0}.</value></data>
+  <data name="Update.CheckFailed" xml:space="preserve"><value>Failed to check for updates: {0}</value></data>
+  <data name="Update.Downloaded" xml:space="preserve"><value>Downloaded to {0}.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Download failed: {0}</value></data>
+  <data name="Update.PageFailed" xml:space="preserve"><value>Failed to open the page: {0}</value></data>
+  <data name="Update.SkipFailed" xml:space="preserve"><value>Failed to skip version: {0}</value></data>
+  <data name="Update.PrefFailed" xml:space="preserve"><value>Failed to save preference: {0}</value></data>
+  <data name="Player.Title" xml:space="preserve"><value>OwnTV Player</value></data>
+  <data name="Player.Pause" xml:space="preserve"><value>Pausa</value></data>
+  <data name="Player.Stop" xml:space="preserve"><value>Stop</value></data>
+  <data name="Player.Fullscreen" xml:space="preserve"><value>Fullscreen</value></data>
+  <data name="Player.WindowMode" xml:space="preserve"><value>Window mode</value></data>
+  <data name="Player.ExitFullscreen" xml:space="preserve"><value>Exit fullscreen</value></data>
+  <data name="Player.Volume" xml:space="preserve"><value>Volym</value></data>
+  <data name="Player.Close" xml:space="preserve"><value>Stäng</value></data>
+  <data name="Player.Connecting" xml:space="preserve"><value>Ansluter…</value></data>
+  <data name="Player.Reconnecting" xml:space="preserve"><value>Reconnecting…</value></data>
+  <data name="Player.Stopped" xml:space="preserve"><value>Stopped.</value></data>
+  <data name="Player.Live" xml:space="preserve"><value>Live</value></data>
+  <data name="Player.LiveStopped" xml:space="preserve"><value>Live · stopped</value></data>
+  <data name="Player.Play" xml:space="preserve"><value>Spela upp</value></data>
+  <data name="Player.Resume" xml:space="preserve"><value>Återuppta</value></data>
+  <data name="Player.Back" xml:space="preserve"><value>Tillbaka</value></data>
+  <data name="Player.LiveNow" xml:space="preserve"><value>LIVE NOW</value></data>
+  <data name="Player.LiveNext" xml:space="preserve"><value>LIVE NEXT</value></data>
+  <data name="Player.NoProgramme" xml:space="preserve"><value>No programme information</value></data>
+  <data name="Player.Previous" xml:space="preserve"><value>Föregående kanal</value></data>
+  <data name="Player.Next" xml:space="preserve"><value>Nästa kanal</value></data>
+  <data name="Player.Rewind" xml:space="preserve"><value>Rewind 10 seconds</value></data>
+  <data name="Player.Forward" xml:space="preserve"><value>Forward 10 seconds</value></data>
+  <data name="Player.GoLive" xml:space="preserve"><value>Gå till live</value></data>
+  <data name="Player.Mute" xml:space="preserve"><value>Stäng av ljudet</value></data>
+  <data name="Player.Unmute" xml:space="preserve"><value>Slå på ljudet</value></data>
+  <data name="Player.Subtitles" xml:space="preserve"><value>Undertexter</value></data>
+  <data name="Player.AudioTracks" xml:space="preserve"><value>Audio tracks</value></data>
+  <data name="Player.Favorite" xml:space="preserve"><value>Favourite</value></data>
+  <data name="Player.Sources" xml:space="preserve"><value>Källor</value></data>
+  <data name="Player.SourcesHint" xml:space="preserve"><value>Alternative sources for this channel will be available in a future release.</value></data>
+  <data name="Player.SourcesCurrent" xml:space="preserve"><value>Current source: {0}</value></data>
+  <data name="Player.Aspect" xml:space="preserve"><value>Format</value></data>
+  <data name="Player.AspectFit" xml:space="preserve"><value>Anpassa till skärmen</value></data>
+  <data name="Player.AspectFill" xml:space="preserve"><value>Fyll / beskär</value></data>
+  <data name="Player.AspectStretch" xml:space="preserve"><value>Sträck ut</value></data>
+  <data name="Player.AspectOriginal" xml:space="preserve"><value>Original (1:1)</value></data>
+  <data name="Player.Aspect169" xml:space="preserve"><value>Tvinga fram 16:9</value></data>
+  <data name="Player.Aspect43" xml:space="preserve"><value>Tvinga fram 4:3</value></data>
+  <data name="Player.Info" xml:space="preserve"><value>Ströminformation</value></data>
+  <data name="Player.Catchup" xml:space="preserve"><value>Watch past programme</value></data>
+  <data name="Player.CatchupUnavailable" xml:space="preserve"><value>No catch-up is available for this programme.</value></data>
+  <data name="Player.InfoEngine" xml:space="preserve"><value>Uppspelningsmotor</value></data>
+  <data name="Player.InfoVideo" xml:space="preserve"><value>Video</value></data>
+  <data name="Player.InfoDecoder" xml:space="preserve"><value>Avkodare</value></data>
+  <data name="Player.InfoAudioOut" xml:space="preserve"><value>Ljud ut</value></data>
+  <data name="Player.InfoBuffer" xml:space="preserve"><value>Live-buffert</value></data>
+  <data name="Player.InfoEngineValue" xml:space="preserve"><value>mpv</value></data>
+  <data name="Player.InfoDecoderValue" xml:space="preserve"><value>Automatic (GPU)</value></data>
+  <data name="Player.InfoAudioOutValue" xml:space="preserve"><value>Systemets standardinställning</value></data>
+  <data name="Player.InfoBufferValue" xml:space="preserve"><value>—</value></data>
+  <data name="Player.InfoPending" xml:space="preserve"><value>Waiting for video…</value></data>
+  <data name="Player.NoAudioTracks" xml:space="preserve"><value>No audio tracks available.</value></data>
+  <data name="Player.SubtitleOptions" xml:space="preserve"><value>Subtitle options</value></data>
+  <data name="Player.SubtitleTimingHint" xml:space="preserve"><value>Track and sync (per profile and content)</value></data>
+  <data name="Player.SubtitleReset" xml:space="preserve"><value>Återställ</value></data>
+  <data name="Player.SubtitleOff" xml:space="preserve"><value>Av</value></data>
+  <data name="Player.InfoFormat" xml:space="preserve"><value>Format</value></data>
+  <data name="Player.InfoSource" xml:space="preserve"><value>Källa</value></data>
+  <data name="Player.InfoHdr" xml:space="preserve"><value>HDR</value></data>
+  <data name="Player.InfoInterlacing" xml:space="preserve"><value>Radsprång</value></data>
+  <data name="Player.InfoBitrate" xml:space="preserve"><value>Bithastighet</value></data>
+  <data name="Player.InfoAudio" xml:space="preserve"><value>Ljud</value></data>
+  <data name="Player.InfoLiveBuffer" xml:space="preserve"><value>Configured buffer</value></data>
+  <data name="Player.InfoHdr10" xml:space="preserve"><value>HDR10 (PQ)</value></data>
+  <data name="Player.InfoHlg" xml:space="preserve"><value>HLG</value></data>
+  <data name="Player.InfoSdr" xml:space="preserve"><value>SDR</value></data>
+  <data name="Player.InfoInterlaceProgressive" xml:space="preserve"><value>Progressive</value></data>
+  <data name="Player.InfoInterlacePlayer" xml:space="preserve"><value>Deinterlaced by player</value></data>
+  <data name="Player.InfoInterlaceDevice" xml:space="preserve"><value>Deinterlaced by device</value></data>
+  <data name="Player.InfoInterlaceNone" xml:space="preserve"><value>Not deinterlaced</value></data>
+  <data name="Player.InfoDecoderHardware" xml:space="preserve"><value>Hardware ({0})</value></data>
+  <data name="Player.InfoDecoderSoftware" xml:space="preserve"><value>Software</value></data>
+  <data name="Player.InfoDecoderNamed" xml:space="preserve"><value>{0}</value></data>
+  <data name="Player.InfoAudioPassthrough" xml:space="preserve"><value>Passthrough ({0})</value></data>
+  <data name="Player.InfoAudioDecoded" xml:space="preserve"><value>Decoded in app ({0})</value></data>
+  <data name="Player.InfoAudioPcm" xml:space="preserve"><value>PCM ({0})</value></data>
+  <data name="Player.ErrorTitle" xml:space="preserve"><value>Unable to play this channel</value></data>
+  <data name="Player.Retry" xml:space="preserve"><value>Försök igen</value></data>
+  <data name="App.DatabaseError" xml:space="preserve"><value>Could not prepare the database:
+
+{0}</value></data>
+  <data name="App.UnexpectedError" xml:space="preserve"><value>An unexpected error occurred:
+
+{0}</value></data>
+  <data name="Error.SourceMissing" xml:space="preserve"><value>The source no longer exists.</value></data>
+  <data name="Error.SourceKind" xml:space="preserve"><value>Cannot re-sync sources of type &amp;apos;{0}&amp;apos;.</value></data>
+  <data name="Error.NoOrigin" xml:space="preserve"><value>This source has no saved playlist path/origin.</value></data>
+  <data name="Error.OriginUnavailable" xml:space="preserve"><value>The original playlist is no longer available at this path or URL.</value></data>
+  <data name="Error.EpgPortal" xml:space="preserve"><value>Configure the Stalker portal address in the programme guide.</value></data>
+  <data name="Error.StalkerImportPortal" xml:space="preserve"><value>Configure the Stalker portal address before importing channels.</value></data>
+  <data name="Error.NoAsset" xml:space="preserve"><value>This release has no downloadable file.</value></data>
+  <data name="Error.InvalidLogo" xml:space="preserve"><value>Invalid logo.</value></data>
+  <data name="Error.LogoTooLarge" xml:space="preserve"><value>Logo is too large.</value></data>
+  <data name="Error.StreamFailed" xml:space="preserve"><value>Stream failed: {0}</value></data>
+  <data name="Error.StreamNoVideo" xml:space="preserve"><value>Stream failed: the portal returned no video data.</value></data>
+  <data name="Error.StreamOpen" xml:space="preserve"><value>could not open the stream</value></data>
+  <data name="Error.StreamRead" xml:space="preserve"><value>failed to read stream data</value></data>
+  <data name="Error.StreamFormat" xml:space="preserve"><value>invalid stream format</value></data>
+  <data name="Error.StreamLoad" xml:space="preserve"><value>failed to load the stream</value></data>
+  <data name="Error.StreamNoData" xml:space="preserve"><value>no video data available</value></data>
+  <data name="Error.StreamUnsupported" xml:space="preserve"><value>unsupported stream</value></data>
+  <data name="Error.StreamNetwork" xml:space="preserve"><value>network or portal error</value></data>
+  <data name="Error.StreamMpv" xml:space="preserve"><value>mpv error {0}</value></data>
+  <data name="Nav.Search" xml:space="preserve"><value>Sök</value></data>
+  <data name="Nav.Home" xml:space="preserve"><value>Start</value></data>
+  <data name="Nav.Live" xml:space="preserve"><value>Live-tv</value></data>
+  <data name="Nav.Sports" xml:space="preserve"><value>Sport</value></data>
+  <data name="Nav.Guide" xml:space="preserve"><value>TV-guide</value></data>
+  <data name="Nav.Movies" xml:space="preserve"><value>Filmer</value></data>
+  <data name="Nav.Series" xml:space="preserve"><value>Serier</value></data>
+  <data name="Nav.Downloads" xml:space="preserve"><value>Nedladdningar</value></data>
+  <data name="Nav.Settings" xml:space="preserve"><value>Inställningar</value></data>
+  <data name="Nav.More" xml:space="preserve"><value>Mer</value></data>
+  <data name="More.YourThings" xml:space="preserve"><value>Dina saker</value></data>
+  <data name="More.AllPlaylists" xml:space="preserve"><value>Alla spellistor</value></data>
+  <data name="More.PlaylistCount" xml:space="preserve"><value>{0} playlist(s)</value></data>
+  <data name="More.KeepSafe" xml:space="preserve"><value>Håll det säkert</value></data>
+  <data name="More.AppGroup" xml:space="preserve"><value>App</value></data>
+  <data name="More.Favorites" xml:space="preserve"><value>Favoriter</value></data>
+  <data name="More.History" xml:space="preserve"><value>Visningshistorik</value></data>
+  <data name="More.Backup" xml:space="preserve"><value>Backup &amp;amp; restore</value></data>
+  <data name="More.LocalSync" xml:space="preserve"><value>Lokal synkronisering</value></data>
+  <data name="More.ErrorLog" xml:space="preserve"><value>Fellogg</value></data>
+  <data name="More.About" xml:space="preserve"><value>Om</value></data>
+  <data name="More.NotAvailable" xml:space="preserve"><value>N/A</value></data>
+  <data name="More.Description" xml:space="preserve"><value>Sync this PC with another OwnTV device on the same Wi-Fi.</value></data>
+  <data name="More.SyncMode" xml:space="preserve"><value>Allow pairing</value></data>
+  <data name="More.SyncModeHint" xml:space="preserve"><value>Show a PIN so another device can pair with this PC.</value></data>
+  <data name="More.SyncPin" xml:space="preserve"><value>This PC's PIN</value></data>
+  <data name="More.SyncConnect" xml:space="preserve"><value>Connect to a device</value></data>
+  <data name="More.SyncConnectHint" xml:space="preserve"><value>Find a device on the network or type its address and PIN.</value></data>
+  <data name="More.SyncAddress" xml:space="preserve"><value>Adress</value></data>
+  <data name="More.SyncPort" xml:space="preserve"><value>Port</value></data>
+  <data name="More.SyncPinPrompt" xml:space="preserve"><value>PIN</value></data>
+  <data name="More.SyncAutoSync" xml:space="preserve"><value>Enable auto-sync with this device</value></data>
+  <data name="More.SyncDiscover" xml:space="preserve"><value>Find on network</value></data>
+  <data name="More.SyncPair" xml:space="preserve"><value>Parkoppla</value></data>
+  <data name="More.SyncPaired" xml:space="preserve"><value>Parkopplade enheter</value></data>
+  <data name="More.SyncListen" xml:space="preserve"><value>Background auto-sync</value></data>
+  <data name="More.SyncListenHint" xml:space="preserve"><value>Sync even while More is closed.</value></data>
+  <data name="More.SyncBack" xml:space="preserve"><value>Back to More</value></data>
+  <data name="More.SyncBusy" xml:space="preserve"><value>Arbetar…</value></data>
+  <data name="Nav.Profile" xml:space="preserve"><value>Profil</value></data>
+  <data name="Nav.ProfileHint" xml:space="preserve"><value>Profile is available at the bottom of the sidebar.</value></data>
+  <data name="Nav.Soon" xml:space="preserve"><value>Coming soon</value></data>
+  <data name="Nav.SoonShort" xml:space="preserve"><value>SOON</value></data>
+  <data name="Progress.Catalog" xml:space="preserve"><value>Catalog</value></data>
+  <data name="Progress.Loading" xml:space="preserve"><value>Loading channels…</value></data>
+  <data name="Progress.EpgRefresh" xml:space="preserve"><value>Refreshing programme guide</value></data>
+  <data name="Progress.Starting" xml:space="preserve"><value>Getting ready…</value></data>
+  <data name="Progress.SeasonsChecked" xml:space="preserve"><value>Seasons checked: {0}/{1}</value></data>
+  <data name="Progress.Resync" xml:space="preserve"><value>Re-syncing source</value></data>
+  <data name="Home.KeepWatching" xml:space="preserve"><value>Fortsätt titta</value></data>
+  <data name="Home.OpenNow" xml:space="preserve"><value>Watch now</value></data>
+  <data name="Home.Trailer" xml:space="preserve"><value>Trailer</value></data>
+  <data name="Home.TrailerHint" xml:space="preserve"><value>Spela upp trailer</value></data>
+  <data name="Home.Featured" xml:space="preserve"><value>Featured · {0}</value></data>
+  <data name="Home.HeroMetadata" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="Home.NoSynopsis" xml:space="preserve"><value>No synopsis is available for this programme.</value></data>
+  <data name="Home.UnknownCategory" xml:space="preserve"><value>Unknown category</value></data>
+  <data name="Home.EmptyEyebrow" xml:space="preserve"><value>OWNTV</value></data>
+  <data name="Home.EmptyTitle" xml:space="preserve"><value>No channels to show</value></data>
+  <data name="Home.EmptyHint" xml:space="preserve"><value>Import a playlist or configure a Stalker portal to get started.</value></data>
+  <data name="Home.DetailsTitle" xml:space="preserve"><value>Programme details</value></data>
+  <data name="Home.FavoriteOn" xml:space="preserve"><value>Added to favourites</value></data>
+  <data name="Home.FavoriteOff" xml:space="preserve"><value>Removed from favourites</value></data>
+  <data name="Home.WatchedNow" xml:space="preserve"><value>Just now</value></data>
+  <data name="Home.WatchedMinutes" xml:space="preserve"><value>{0} min ago</value></data>
+  <data name="Home.WatchedHour" xml:space="preserve"><value>1 hour ago</value></data>
+  <data name="Home.WatchedHours" xml:space="preserve"><value>{0} hours ago</value></data>
+  <data name="Home.WatchedDay" xml:space="preserve"><value>1 day ago</value></data>
+  <data name="Home.WatchedDays" xml:space="preserve"><value>{0} days ago</value></data>
+  <data name="Settings.App.UiScale" xml:space="preserve"><value>UI scale</value></data>
+  <data name="Settings.App.UiScaleHint" xml:space="preserve"><value>Adjust the size of the whole interface. Saved when you click Save.</value></data>
+  <data name="Settings.App.UiScaleValue" xml:space="preserve"><value>{0}%</value></data>
+  <data name="Settings.RootHint" xml:space="preserve"><value>Search every setting or open a group.</value></data>
+  <data name="Settings.SettingCount" xml:space="preserve"><value>{0} settings</value></data>
+  <data name="Settings.LegacyHint" xml:space="preserve"><value>Original form — save with the Save button.</value></data>
+  <data name="Settings.PinHint" xml:space="preserve"><value>Right-click: pin or unpin in Quick</value></data>
+  <data name="Settings.Matches" xml:space="preserve"><value>{0} matches</value></data>
+  <data name="Settings.NoResults" xml:space="preserve"><value>No results for “{0}”</value></data>
+  <data name="Settings.ChooseOption" xml:space="preserve"><value>CHOOSE AN OPTION</value></data>
+  <data name="Common.Refresh" xml:space="preserve"><value>Uppdatera</value></data>
+  <data name="Common.OK" xml:space="preserve"><value>OK</value></data>
+  <data name="Common.Back" xml:space="preserve"><value>Tillbaka</value></data>
+  <data name="Common.Delete" xml:space="preserve"><value>Ta bort</value></data>
+  <data name="Movies.Title" xml:space="preserve"><value>Filmer</value></data>
+  <data name="Series.Title" xml:space="preserve"><value>Serier</value></data>
+  <data name="Movies.LibraryHint" xml:space="preserve"><value>Local library · imported from M3U/Stalker sources</value></data>
+  <data name="Movies.SearchToolTip" xml:space="preserve"><value>Search titles</value></data>
+  <data name="Movies.Play" xml:space="preserve"><value>Spela upp</value></data>
+  <data name="Movies.Trailer" xml:space="preserve"><value>Trailer</value></data>
+  <data name="Movies.Favorite" xml:space="preserve"><value>Favorit</value></data>
+  <data name="Movies.RemoveFavorite" xml:space="preserve"><value>Remove favorite</value></data>
+  <data name="Movies.Download" xml:space="preserve"><value>Ladda ned</value></data>
+  <data name="Movies.MarkWatched" xml:space="preserve"><value>Markera som sedd</value></data>
+  <data name="Movies.Hide" xml:space="preserve"><value>Dölj</value></data>
+  <data name="Movies.LockCategory" xml:space="preserve"><value>Lock category</value></data>
+  <data name="Movies.RefreshMetadata" xml:space="preserve"><value>Refresh metadata</value></data>
+  <data name="Movies.Categories" xml:space="preserve"><value>Kategorier</value></data>
+  <data name="Movies.Downloads" xml:space="preserve"><value>Nedladdningar</value></data>
+  <data name="Movies.Import" xml:space="preserve"><value>Import M3U</value></data>
+  <data name="Movies.SortProvider" xml:space="preserve"><value>Leverantörens ordning</value></data>
+  <data name="Movies.SortName" xml:space="preserve"><value>Namn</value></data>
+  <data name="Movies.SortRating" xml:space="preserve"><value>Betyg</value></data>
+  <data name="Movies.SortAdded" xml:space="preserve"><value>Recently added</value></data>
+  <data name="Movies.Grid" xml:space="preserve"><value>Rutnät</value></data>
+  <data name="Movies.List" xml:space="preserve"><value>Lista</value></data>
+  <data name="Movies.All" xml:space="preserve"><value>Alla</value></data>
+  <data name="Movies.Favorites" xml:space="preserve"><value>Favoriter</value></data>
+  <data name="Movies.History" xml:space="preserve"><value>Visningshistorik</value></data>
+  <data name="Movies.Count" xml:space="preserve"><value>{0} titles</value></data>
+  <data name="Movies.Empty" xml:space="preserve"><value>No titles yet. Import an M3U playlist or sync Stalker.</value></data>
+  <data name="Movies.NoResults" xml:space="preserve"><value>No titles match the search.</value></data>
+  <data name="Movies.LoadFailed" xml:space="preserve"><value>Could not load the library.</value></data>
+  <data name="Movies.LoadingMore" xml:space="preserve"><value>Loading more titles…</value></data>
+  <data name="Movies.RetryMore" xml:space="preserve"><value>Försök igen</value></data>
+  <data name="Movies.PinTitle" xml:space="preserve"><value>Locked category</value></data>
+  <data name="Movies.PinHint" xml:space="preserve"><value>Enter the PIN to open {0}.</value></data>
+  <data name="Movies.PinWrong" xml:space="preserve"><value>Wrong PIN.</value></data>
+  <data name="Movies.FavoriteOn" xml:space="preserve"><value>Added to favorites.</value></data>
+  <data name="Movies.FavoriteOff" xml:space="preserve"><value>Removed from favorites.</value></data>
+  <data name="Movies.MarkedWatched" xml:space="preserve"><value>Marked as watched.</value></data>
+  <data name="Movies.Hidden" xml:space="preserve"><value>Title hidden.</value></data>
+  <data name="Movies.Locked" xml:space="preserve"><value>Category locked.</value></data>
+  <data name="Movies.Unlocked" xml:space="preserve"><value>Category unlocked.</value></data>
+  <data name="Movies.MetadataSearching" xml:space="preserve"><value>Searching metadata…</value></data>
+  <data name="Movies.Imported" xml:space="preserve"><value>{0} titles imported.</value></data>
+  <data name="Movies.StartOver" xml:space="preserve"><value>Starta om</value></data>
+  <data name="Movies.Resume" xml:space="preserve"><value>Återuppta</value></data>
+  <data name="Movies.NoPlot" xml:space="preserve"><value>Plot not available.</value></data>
+  <data name="Movies.Cast" xml:space="preserve"><value>Medverkande</value></data>
+  <data name="Movies.Episodes" xml:space="preserve"><value>Avsnitt</value></data>
+  <data name="Movies.MoreIn" xml:space="preserve"><value>Mer i {0}</value></data>
+  <data name="Movies.NoTrailer" xml:space="preserve"><value>Trailer unavailable. Configure the TMDB key in settings.</value></data>
+  <data name="Movies.DownloadUnavailable" xml:space="preserve"><value>This stream cannot be downloaded directly.</value></data>
+  <data name="Movies.DownloadQueued" xml:space="preserve"><value>Download queued.</value></data>
+  <data name="Movies.DownloadQueuedState" xml:space="preserve"><value>Queued</value></data>
+  <data name="Movies.DownloadingState" xml:space="preserve"><value>Laddar ned</value></data>
+  <data name="Movies.DownloadPausedState" xml:space="preserve"><value>Pausad</value></data>
+  <data name="Movies.DownloadCompletedState" xml:space="preserve"><value>Completed</value></data>
+  <data name="Movies.DownloadFailedState" xml:space="preserve"><value>Misslyckades</value></data>
+  <data name="Movies.ResumeDownload" xml:space="preserve"><value>Återuppta</value></data>
+  <data name="Movies.PauseDownload" xml:space="preserve"><value>Pausa</value></data>
+  <data name="Movies.ImportStalker" xml:space="preserve"><value>Import Stalker</value></data>
+  <data name="Movies.StalkerImporting" xml:space="preserve"><value>Importing Stalker catalog…</value></data>
+  <data name="Movies.StalkerImported" xml:space="preserve"><value>Imported {0} titles and {1} episodes from Stalker.</value></data>
+  <data name="Movies.ImportWarnings" xml:space="preserve"><value>Warnings: {0}</value></data>
+  <data name="Movies.PinSetup" xml:space="preserve"><value>Library PIN</value></data>
+  <data name="Movies.PinSetupHint" xml:space="preserve"><value>Enter a PIN to protect categories. Leave empty to disable.</value></data>
+  <data name="Movies.PinEnabled" xml:space="preserve"><value>PIN enabled.</value></data>
+  <data name="Movies.PinCleared" xml:space="preserve"><value>PIN removed.</value></data>
+  <data name="Movies.TmdbKey" xml:space="preserve"><value>TMDB key</value></data>
+  <data name="Movies.TmdbKeyHint" xml:space="preserve"><value>Optional key for posters, plots, cast and trailers. Leave empty to disable.</value></data>
+  <data name="Movies.TmdbSaved" xml:space="preserve"><value>TMDB key saved.</value></data>
+  <data name="Settings.Content.Customize.Categories" xml:space="preserve"><value>Visible categories</value></data>
+  <data name="Settings.Content.Customize.CategoriesHint" xml:space="preserve"><value>Choose which categories appear in movies and series. Changes apply immediately.</value></data>
+  <data name="Settings.Content.Customize.ShowRegexHidden" xml:space="preserve"><value>Show categories hidden by the source filter</value></data>
+  <data name="Settings.Content.Customize.NoCategories" xml:space="preserve"><value>No categories have been imported yet.</value></data>
+  <data name="Settings.Content.Customize.HiddenItems" xml:space="preserve"><value>Hidden items</value></data>
+  <data name="Settings.Content.Customize.NoHiddenItems" xml:space="preserve"><value>There are no hidden items.</value></data>
+  <data name="Settings.Content.Customize.Restore" xml:space="preserve"><value>Restore {0}</value></data>
+  <data name="Settings.Content.Metadata.Title" xml:space="preserve"><value>Metadata</value></data>
+  <data name="Settings.Content.Metadata.Hint" xml:space="preserve"><value>"Provider" uses imported data. "TMDB" applies cached TMDB data when an API key is stored.</value></data>
+  <data name="Settings.Content.Metadata.Source" xml:space="preserve"><value>Metadatakälla</value></data>
+  <data name="Settings.Content.Metadata.Off" xml:space="preserve"><value>Av</value></data>
+  <data name="Settings.Content.Metadata.Provider" xml:space="preserve"><value>Leverantör</value></data>
+  <data name="Settings.Content.Metadata.Language" xml:space="preserve"><value>Metadataspråk</value></data>
+  <data name="Settings.Content.Metadata.ApiKey" xml:space="preserve"><value>TMDB API key</value></data>
+  <data name="Settings.Content.Metadata.ApiHint" xml:space="preserve"><value>The same key is used on the movies/series toolbar. Search fails without a valid key.</value></data>
+  <data name="Settings.Content.Subtitles.Title" xml:space="preserve"><value>Undertexter</value></data>
+  <data name="Settings.Content.Subtitles.OnlineNa" xml:space="preserve"><value>OpenSubtitles sign-in and online search are not available on Windows. The search below looks for local files next to downloaded videos.</value></data>
+  <data name="Settings.Content.Subtitles.Language" xml:space="preserve"><value>Föredraget undertextspråk</value></data>
+  <data name="Settings.Content.Subtitles.Normalize" xml:space="preserve"><value>Normalise titles when searching</value></data>
+  <data name="Settings.Content.Subtitles.LocalSearch" xml:space="preserve"><value>Local search</value></data>
+  <data name="Settings.Content.Subtitles.TitleOverride" xml:space="preserve"><value>Title to search for</value></data>
+  <data name="Settings.Content.Subtitles.Search" xml:space="preserve"><value>Search local files</value></data>
+  <data name="Settings.Content.Subtitles.None" xml:space="preserve"><value>No local subtitles were found.</value></data>
+  <data name="Settings.Content.Subtitles.Found" xml:space="preserve"><value>{0} file(s) found</value></data>
+  <data name="Settings.Content.Delete.Title" xml:space="preserve"><value>Ta bort undertexter</value></data>
+  <data name="Settings.Content.Delete.Hint" xml:space="preserve"><value>Removes .srt, .vtt, .ass and .ssa files from the downloads folder.</value></data>
+  <data name="Settings.Content.Delete.None" xml:space="preserve"><value>There are no subtitle files to delete.</value></data>
+  <data name="Settings.Content.Delete.Selected" xml:space="preserve"><value>Delete selected</value></data>
+  <data name="Settings.Content.Delete.NoneSelected" xml:space="preserve"><value>Select at least one file.</value></data>
+  <data name="Settings.Content.Delete.Confirm" xml:space="preserve"><value>Delete {0} subtitle file(s)?</value></data>
+  <data name="Settings.Content.Delete.Failed" xml:space="preserve"><value>Failed to process {0}</value></data>
+  <data name="Settings.Content.Delete.Deleted" xml:space="preserve"><value>{0} file(s) deleted</value></data>
+  <data name="Settings.Status.LoadFailed" xml:space="preserve"><value>Could not load this page.</value></data>
+  <data name="Settings.Player.Latency.Title" xml:space="preserve"><value>Livefördröjning</value></data>
+  <data name="Settings.Player.Latency.Hint" xml:space="preserve"><value>Low starts immediately; high increases the buffer for unstable streams.</value></data>
+  <data name="Settings.Player.Latency.Profile" xml:space="preserve"><value>Latency profile</value></data>
+  <data name="Settings.Player.Latency.Low" xml:space="preserve"><value>Low</value></data>
+  <data name="Settings.Player.Latency.Medium" xml:space="preserve"><value>Mellan</value></data>
+  <data name="Settings.Player.Latency.High" xml:space="preserve"><value>High</value></data>
+  <data name="Settings.Player.Latency.Live.Title" xml:space="preserve"><value>Live channel buffer</value></data>
+  <data name="Settings.Player.Latency.Live.Profile" xml:space="preserve"><value>Live latency mode</value></data>
+  <data name="Settings.Player.Latency.Live.Balanced" xml:space="preserve"><value>Balanserad</value></data>
+  <data name="Settings.Player.Latency.Live.Stable" xml:space="preserve"><value>Stabil</value></data>
+  <data name="Settings.Player.Latency.Live.Custom" xml:space="preserve"><value>Anpassad</value></data>
+  <data name="Settings.Player.Latency.Live.CustomSecs" xml:space="preserve"><value>Custom seconds (1-60)</value></data>
+  <data name="Settings.Player.Latency.Live.Preroll" xml:space="preserve"><value>Pre-buffer (s)</value></data>
+  <data name="Settings.Player.External.Title" xml:space="preserve"><value>Extern spelare</value></data>
+  <data name="Settings.Player.External.Hint" xml:space="preserve"><value>When set, the selected formats open in that application instead of the built-in player.</value></data>
+  <data name="Settings.Player.External.Application" xml:space="preserve"><value>Application</value></data>
+  <data name="Settings.Player.External.Pick" xml:space="preserve"><value>Pick application</value></data>
+  <data name="Settings.Player.External.Formats" xml:space="preserve"><value>Formats</value></data>
+  <data name="Settings.Player.External.FormatsHint" xml:space="preserve"><value>Extensions separated by |. Empty opens every stream.</value></data>
+  <data name="Settings.Player.External.None" xml:space="preserve"><value>Ingen</value></data>
+  <data name="Settings.Player.Subtitle.Title" xml:space="preserve"><value>Undertexternas utseende</value></data>
+  <data name="Settings.Player.Subtitle.Hint" xml:space="preserve"><value>Values apply to the built-in player and survive a restart.</value></data>
+  <data name="Settings.Player.Subtitle.Size" xml:space="preserve"><value>Storlek</value></data>
+  <data name="Settings.Player.Subtitle.Font" xml:space="preserve"><value>Font</value></data>
+  <data name="Settings.Player.Subtitle.Colour" xml:space="preserve"><value>Colour</value></data>
+  <data name="Settings.Player.Subtitle.Position" xml:space="preserve"><value>Vertical position</value></data>
+  <data name="Settings.Player.Subtitle.Background" xml:space="preserve"><value>Outline/background</value></data>
+  <data name="Settings.Player.Subtitle.Sans" xml:space="preserve"><value>Sans-serif</value></data>
+  <data name="Settings.Player.Subtitle.Serif" xml:space="preserve"><value>Serif</value></data>
+  <data name="Settings.Player.Subtitle.Mono" xml:space="preserve"><value>Fast bredd</value></data>
+  <data name="Settings.Player.Subtitle.White" xml:space="preserve"><value>Vit</value></data>
+  <data name="Settings.Player.Subtitle.Yellow" xml:space="preserve"><value>Gul</value></data>
+  <data name="Settings.Player.Subtitle.Cyan" xml:space="preserve"><value>Cyan</value></data>
+  <data name="Settings.Player.Subtitle.Green" xml:space="preserve"><value>Grön</value></data>
+  <data name="Settings.Player.Subtitle.Default" xml:space="preserve"><value>Standard</value></data>
+  <data name="Settings.Player.Subtitle.Anchor" xml:space="preserve"><value>Screen anchor</value></data>
+  <data name="Settings.Player.Subtitle.Anchor.default" xml:space="preserve"><value>Stream default</value></data>
+  <data name="Settings.Player.Subtitle.Anchor.top_left" xml:space="preserve"><value>Överst till vänster</value></data>
+  <data name="Settings.Player.Subtitle.Anchor.top_center" xml:space="preserve"><value>Top centre</value></data>
+  <data name="Settings.Player.Subtitle.Anchor.top_right" xml:space="preserve"><value>Överst till höger</value></data>
+  <data name="Settings.Player.Subtitle.Anchor.bottom_left" xml:space="preserve"><value>Nederst till vänster</value></data>
+  <data name="Settings.Player.Subtitle.Anchor.bottom_center" xml:space="preserve"><value>Bottom centre</value></data>
+  <data name="Settings.Player.Subtitle.Anchor.bottom_right" xml:space="preserve"><value>Nederst till höger</value></data>
+  <data name="Player.VolumeValue" xml:space="preserve"><value>Volume {0}%</value></data>
+  <data name="Player.BrightnessValue" xml:space="preserve"><value>Brightness {0}%</value></data>
+  <data name="Player.ExternalLaunched" xml:space="preserve"><value>Opened in the external player</value></data>
+  <data name="Guide.CatchupDisabled" xml:space="preserve"><value>Catch-up is disabled in settings.</value></data>
+  <data name="Settings.Live.Preview.Title" xml:space="preserve"><value>Direkt förhandsvisning</value></data>
+  <data name="Settings.Live.Preview.Note" xml:space="preserve"><value>Preview thumbnails and audio are unavailable on Windows. Channel logos still work.</value></data>
+  <data name="Settings.Live.CategoryOrder.Title" xml:space="preserve"><value>Category order</value></data>
+  <data name="Settings.Live.CategoryOrder.Hint" xml:space="preserve"><value>Use the arrows to pin the categories you watch most in the channel list.</value></data>
+  <data name="Settings.Live.CategoryOrder.Empty" xml:space="preserve"><value>No categories imported yet.</value></data>
+  <data name="Settings.Live.CategoryOrder.Up" xml:space="preserve"><value>Flytta upp</value></data>
+  <data name="Settings.Live.Density.Title" xml:space="preserve"><value>Guide density</value></data>
+  <data name="Settings.Live.Density.Hint" xml:space="preserve"><value>Changes guide row height; the overall scale is still controlled by Guide size.</value></data>
+  <data name="Settings.Live.Density.Value" xml:space="preserve"><value>Row height</value></data>
+  <data name="Settings.Watch.KeepWatching.Title" xml:space="preserve"><value>Fortsätt titta</value></data>
+  <data name="Settings.Watch.KeepWatching.Hint" xml:space="preserve"><value>Maximum number of channels on the home screen row.</value></data>
+  <data name="Settings.Watch.KeepWatching.Rows" xml:space="preserve"><value>Kanaler</value></data>
+  <data name="Settings.Watch.ClearHistory.Title" xml:space="preserve"><value>Clear history</value></data>
+  <data name="Settings.Watch.ClearHistory.Hint" xml:space="preserve"><value>Removes every channel from the local watch history.</value></data>
+  <data name="Settings.Watch.ClearHistory.Button" xml:space="preserve"><value>Clear now</value></data>
+  <data name="Settings.Watch.ClearHistory.Confirm" xml:space="preserve"><value>Remove all watch history entries?</value></data>
+  <data name="Settings.Watch.ClearHistory.Cleared" xml:space="preserve"><value>Watch history cleared.</value></data>
+  <data name="Settings.Watch.Recordings.Title" xml:space="preserve"><value>Inspelningar</value></data>
+  <data name="Settings.Watch.Recordings.Note" xml:space="preserve"><value>Local reminders only. Windows does not capture streams automatically.</value></data>
+  <data name="Settings.Watch.Recordings.Empty" xml:space="preserve"><value>No scheduled reminders.</value></data>
+  <data name="Settings.Watch.Recordings.Remove" xml:space="preserve"><value>Ta bort</value></data>
+  <data name="Settings.Watch.Recordings.Removed" xml:space="preserve"><value>Reminder removed.</value></data>
+  <data name="Settings.Watch.Schedule.Title" xml:space="preserve"><value>Schedule recording</value></data>
+  <data name="Settings.Watch.Schedule.Note" xml:space="preserve"><value>Pick a guide programme to save as a local reminder.</value></data>
+  <data name="Settings.Watch.Schedule.Empty" xml:space="preserve"><value>No upcoming programmes in the guide.</value></data>
+  <data name="Settings.Watch.Schedule.Add" xml:space="preserve"><value>Schedule</value></data>
+  <data name="Settings.Watch.Schedule.Added" xml:space="preserve"><value>Reminder saved.</value></data>
+  <data name="Settings.Watch.Storage.Title" xml:space="preserve"><value>Nedladdningsmapp</value></data>
+  <data name="Settings.Watch.Storage.Hint" xml:space="preserve"><value>Downloaded videos are kept in this folder next to the local database.</value></data>
+  <data name="Settings.Watch.Storage.Path" xml:space="preserve"><value>Plats</value></data>
+  <data name="Settings.Watch.UnavailableTitle" xml:space="preserve"><value>Unavailable on Windows</value></data>
+  <data name="Settings.Watch.UnavailableNote" xml:space="preserve"><value>This preference has no consumer in the desktop application.</value></data>
+  <data name="Settings.Live.CatchupSources.Title" xml:space="preserve"><value>Catch-up per playlist</value></data>
+  <data name="Settings.Live.CatchupSources.Hint" xml:space="preserve"><value>Adjust archive depth, time zone and catch-up origin for each imported playlist.</value></data>
+  <data name="Settings.Live.CatchupSources.None" xml:space="preserve"><value>Import a playlist to configure catch-up.</value></data>
+  <data name="Settings.Live.CatchupSources.Source" xml:space="preserve"><value>Playlist:</value></data>
+  <data name="Settings.Live.CatchupSources.Days" xml:space="preserve"><value>Archive days:</value></data>
+  <data name="Settings.Live.CatchupSources.TimeZone" xml:space="preserve"><value>Server time zone:</value></data>
+  <data name="Settings.Live.CatchupSources.GiveUp" xml:space="preserve"><value>Connection timeout (ms):</value></data>
+  <data name="Settings.Live.CatchupSources.Referer" xml:space="preserve"><value>Referer:</value></data>
+  <data name="Settings.Live.CatchupSources.PreferHls" xml:space="preserve"><value>Föredra HLS för catch-up</value></data>
+  <data name="Settings.Live.CatchupSources.Saved" xml:space="preserve"><value>Preferences saved.</value></data>
+  <data name="Settings.Watch.WifiWait" xml:space="preserve"><value>Waiting for a Wi-Fi connection.</value></data>
+  <data name="Settings.Lock.Title" xml:space="preserve"><value>Settings locked</value></data>
+  <data name="Settings.Lock.Hint" xml:space="preserve"><value>Enter the PIN to open settings.</value></data>
+  <data name="Settings.Lock.Wrong" xml:space="preserve"><value>Incorrect PIN.</value></data>
+  <data name="Settings.AppUpdates.Auto" xml:space="preserve"><value>Automatic check</value></data>
+  <data name="Settings.AppUpdates.Manual" xml:space="preserve"><value>Manual check</value></data>
+  <data name="Settings.App.UnavailableTitle" xml:space="preserve"><value>Not available on Windows</value></data>
+  <data name="Settings.App.UnavailableNote" xml:space="preserve"><value>This preference has no consumer in the desktop application.</value></data>
+  <data name="Settings.Network.Proxy" xml:space="preserve"><value>HTTP proxy</value></data>
+  <data name="Settings.Network.ProxyHint" xml:space="preserve"><value>Applied to app requests and mpv.</value></data>
+  <data name="Settings.Network.Dns" xml:space="preserve"><value>Custom DNS</value></data>
+  <data name="Settings.Network.DnsHint" xml:space="preserve"><value>UDP or DNS over HTTPS, with system fallback.</value></data>
+  <data name="Settings.Network.Enabled" xml:space="preserve"><value>Enabled</value></data>
+  <data name="Settings.Network.Host" xml:space="preserve"><value>Host:</value></data>
+  <data name="Settings.Network.Port" xml:space="preserve"><value>Port:</value></data>
+  <data name="Settings.Network.Username" xml:space="preserve"><value>Username:</value></data>
+  <data name="Settings.Network.Password" xml:space="preserve"><value>Password:</value></data>
+  <data name="Settings.Network.DnsHost" xml:space="preserve"><value>DNS server (host:port):</value></data>
+  <data name="Settings.Network.DnsPreset" xml:space="preserve"><value>DoH preset:</value></data>
+  <data name="Settings.Network.DnsCustom" xml:space="preserve"><value>Anpassad</value></data>
+  <data name="Settings.Network.DnsUrl" xml:space="preserve"><value>DoH URL:</value></data>
+  <data name="Settings.AppLock.Title" xml:space="preserve"><value>Lock settings</value></data>
+  <data name="Settings.AppLock.Hint" xml:space="preserve"><value>Set a local PIN to protect access to settings.</value></data>
+  <data name="Settings.AppLock.Enabled" xml:space="preserve"><value>Lock is active.</value></data>
+  <data name="Settings.AppLock.Pin" xml:space="preserve"><value>Ny PIN-kod</value></data>
+  <data name="Settings.AppLock.Confirm" xml:space="preserve"><value>Confirm PIN</value></data>
+  <data name="Settings.AppLock.Current" xml:space="preserve"><value>Current PIN</value></data>
+  <data name="Settings.AppLock.Disable" xml:space="preserve"><value>Disable lock</value></data>
+  <data name="Settings.AppLock.Mismatch" xml:space="preserve"><value>The PIN must have at least 4 characters and match the confirmation.</value></data>
+  <data name="Settings.Diagnostics.Title" xml:space="preserve"><value>Diagnostik</value></data>
+  <data name="Settings.Diagnostics.Hint" xml:space="preserve"><value>Load timings and detailed logging stay on this device.</value></data>
+  <data name="Settings.Diagnostics.Measured" xml:space="preserve"><value>Show measured stats</value></data>
+  <data name="Settings.Diagnostics.Logging" xml:space="preserve"><value>Detailed logging</value></data>
+  <data name="Settings.Diagnostics.OpenLog" xml:space="preserve"><value>Open log file</value></data>
+  <data name="Settings.Diagnostics.ClearLog" xml:space="preserve"><value>Clear log file</value></data>
+  <data name="Settings.Diagnostics.ClearConfirm" xml:space="preserve"><value>Clear the log file?</value></data>
+  <data name="Settings.Profile.ListTitle" xml:space="preserve"><value>Local profiles</value></data>
+  <data name="Settings.Profile.Hint" xml:space="preserve"><value>Add, edit and switch profiles. The last profile cannot be removed.</value></data>
+  <data name="Settings.Profile.InUse" xml:space="preserve"><value>IN USE</value></data>
+  <data name="Settings.Profile.KidsTag" xml:space="preserve"><value>BARN</value></data>
+  <data name="Settings.Profile.PinTag" xml:space="preserve"><value>PIN</value></data>
+  <data name="Settings.Profile.Edit" xml:space="preserve"><value>Redigera</value></data>
+  <data name="Settings.Profile.Add" xml:space="preserve"><value>Lägg till profil</value></data>
+  <data name="Settings.Profile.Name" xml:space="preserve"><value>Namn</value></data>
+  <data name="Settings.Profile.Kids" xml:space="preserve"><value>Barnprofil</value></data>
+  <data name="Settings.Profile.Pin" xml:space="preserve"><value>PIN</value></data>
+  <data name="Settings.Profile.Confirm" xml:space="preserve"><value>Confirm PIN</value></data>
+  <data name="Settings.Profile.PinHint" xml:space="preserve"><value>Leave empty to keep the current PIN. When editing, a new PIN replaces the previous one.</value></data>
+  <data name="Settings.Profile.Mismatch" xml:space="preserve"><value>The PIN does not match or is too short.</value></data>
+  <data name="Settings.Profile.SwitchPin" xml:space="preserve"><value>Profile PIN</value></data>
+  <data name="Settings.Profile.Switch" xml:space="preserve"><value>Switch to this profile</value></data>
+  <data name="Settings.Profile.Delete" xml:space="preserve"><value>Delete profile</value></data>
+  <data name="Settings.Profile.DeleteConfirm" xml:space="preserve"><value>Delete this profile? Favorites and progress are kept.</value></data>
+  <data name="Settings.ProfileLock.Title" xml:space="preserve"><value>Lock settings with the profile PIN</value></data>
+  <data name="Settings.ProfileLock.Hint" xml:space="preserve"><value>Opening settings asks for the PIN of the active profile.</value></data>
+  <data name="Settings.ProfileLock.HasPin" xml:space="preserve"><value>The current profile has a PIN.</value></data>
+  <data name="Settings.ProfileLock.NoPin" xml:space="preserve"><value>The current profile has no PIN. Set one when editing the profile.</value></data>
+  <data name="Settings.ProfileLock.Enable" xml:space="preserve"><value>Enable profile lock</value></data>
+  <data name="Leaf.All" xml:space="preserve"><value>Alla</value></data>
+  <data name="Leaf.Live" xml:space="preserve"><value>Live-tv</value></data>
+  <data name="Leaf.Movies" xml:space="preserve"><value>Filmer</value></data>
+  <data name="Leaf.Series" xml:space="preserve"><value>Serier</value></data>
+  <data name="Leaf.Remove" xml:space="preserve"><value>Ta bort</value></data>
+  <data name="Leaf.Clear" xml:space="preserve"><value>Rensa</value></data>
+  <data name="Leaf.Export" xml:space="preserve"><value>Exportera</value></data>
+  <data name="Leaf.FavoritesHint" xml:space="preserve"><value>Live channels and saved titles in one place.</value></data>
+  <data name="Leaf.HistoryHint" xml:space="preserve"><value>What you watched and where you stopped.</value></data>
+  <data name="Leaf.BackupHint" xml:space="preserve"><value>Choose sections and save a .own copy.</value></data>
+  <data name="Leaf.ErrorHint" xml:space="preserve"><value>Local diagnostics without leaving the app.</value></data>
+  <data name="Leaf.AboutHint" xml:space="preserve"><value>Version, updates and language.</value></data>
+  <data name="Leaf.DownloadsHint" xml:space="preserve"><value>Local copies of movies and series.</value></data>
+  <data name="Leaf.ProfilesHint" xml:space="preserve"><value>Switch profiles without opening Settings.</value></data>
+  <data name="Leaf.Switch" xml:space="preserve"><value>Slå på/av</value></data>
+  <data name="Leaf.LiveChannel" xml:space="preserve"><value>Live channel</value></data>
+  <data name="Leaf.Watched" xml:space="preserve"><value>Watched {0}{1}</value></data>
+  <data name="Leaf.ResumeAt" xml:space="preserve"><value> · resume at {0}</value></data>
+  <data name="Leaf.Count" xml:space="preserve"><value>{0}</value></data>
+  <data name="Leaf.Never" xml:space="preserve"><value>Aldrig</value></data>
+  <data name="Leaf.Included" xml:space="preserve"><value>Included: {0}</value></data>
+  <data name="Leaf.Version" xml:space="preserve"><value>OwnTV {0}</value></data>
+  <data name="Leaf.UpdatesOn" xml:space="preserve"><value>Automatic updates are enabled.</value></data>
+  <data name="Leaf.UpdatesOff" xml:space="preserve"><value>Automatic updates are disabled. Releases: {0}</value></data>
+  <data name="Leaf.License" xml:space="preserve"><value>Open source. See THIRD_PARTY_NOTICES.md.</value></data>
+  <data name="Leaf.Links" xml:space="preserve"><value>Project: github.com/ruievmonteiro/OwnTV.Windows</value></data>
+  <data name="Leaf.Language" xml:space="preserve"><value>Interface language</value></data>
+  <data name="Leaf.SyncState" xml:space="preserve"><value>{0} device(s) · {1}</value></data>
+  <data name="Leaf.SyncOn" xml:space="preserve"><value>Service running</value></data>
+  <data name="Leaf.SyncOff" xml:space="preserve"><value>Service stopped</value></data>
+  <data name="Leaf.LogCount" xml:space="preserve"><value>{0} entries</value></data>
+  <data name="Leaf.Removed" xml:space="preserve"><value>Removed: {0}</value></data>
+  <data name="Leaf.ClearConfirm" xml:space="preserve"><value>Clear all history on this device?</value></data>
+  <data name="Leaf.Cleared" xml:space="preserve"><value>History cleared.</value></data>
+  <data name="Leaf.SelectSection" xml:space="preserve"><value>Select at least one section.</value></data>
+  <data name="Leaf.CurrentProfile" xml:space="preserve"><value>★ {0}</value></data>
+  <data name="Leaf.ProfileSwitched" xml:space="preserve"><value>Profile switched.</value></data>
+  <data name="Leaf.ProfileAdded" xml:space="preserve"><value>Profile created: {0}</value></data>
+  <data name="Leaf.ProfileDeleted" xml:space="preserve"><value>Profile deleted: {0}</value></data>
+  <data name="Leaf.ProfileNameRequired" xml:space="preserve"><value>Enter a profile name.</value></data>
+  <data name="Leaf.DeleteProfileConfirm" xml:space="preserve"><value>Delete profile {0}?</value></data>
+  <data name="Leaf.AddProfile" xml:space="preserve"><value>Ny profil</value></data>
+  <data name="Leaf.KidsProfile" xml:space="preserve"><value>Barnprofil</value></data>
+  <data name="Leaf.Add" xml:space="preserve"><value>Lägg till</value></data>
+  <data name="Leaf.Details" xml:space="preserve"><value>Detaljer</value></data>
+  <data name="Leaf.RemoteBackup" xml:space="preserve"><value>Synkronisera nu</value></data>
+  <data name="Leaf.ShareBackup" xml:space="preserve"><value>Dela</value></data>
+  <data name="Leaf.RemoteRunning" xml:space="preserve"><value>Syncing with paired devices…</value></data>
+  <data name="Leaf.RemoteOk" xml:space="preserve"><value>Sync complete: {0} change(s), {1} conflict(s).</value></data>
+  <data name="Leaf.RemoteFailed" xml:space="preserve"><value>Sync failed: {0}</value></data>
+  <data name="Leaf.ShareMissing" xml:space="preserve"><value>No local copy to share yet.</value></data>
+  <data name="Leaf.Shared" xml:space="preserve"><value>Path copied: {0}</value></data>
+  <data name="Leaf.SelectProfile" xml:space="preserve"><value>Select a profile from the list.</value></data>
+  <data name="Leaf.ProfilePinInSettings" xml:space="preserve"><value>{0} has a PIN. Switch profiles in Settings.</value></data>
+  <data name="Leaf.LastBackup" xml:space="preserve"><value>Senaste säkerhetskopian</value></data>
+  <data name="Leaf.BackupSections" xml:space="preserve"><value>Included sections</value></data>
+  <data name="Player.Speed" xml:space="preserve"><value>Hastighet</value></data>
+  <data name="Player.SkipIntro" xml:space="preserve"><value>Skip intro</value></data>
+  <data name="Player.TimeshiftBackward" xml:space="preserve"><value>Rewind in guide</value></data>
+  <data name="Player.TimeshiftForward" xml:space="preserve"><value>Forward in guide</value></data>
+  <data name="Player.InfoRung" xml:space="preserve"><value>mpv start mode</value></data>
+  <data name="Player.InfoRungDefault" xml:space="preserve"><value>Standard</value></data>
+  <data name="Error.DrmUnsupported" xml:space="preserve"><value>DRM-protected stream: mpv cannot play this content</value></data>
+  <data name="Error.MpvUnavailable" xml:space="preserve"><value>mpv is not available on this device</value></data>
+  <data name="Settings.Player.Playback.Title" xml:space="preserve"><value>Speed and skips</value></data>
+  <data name="Settings.Player.Playback.Hint" xml:space="preserve"><value>Speed is saved and applied to the next video. The TheIntroDB key is optional.</value></data>
+  <data name="Settings.Player.Playback.Speed" xml:space="preserve"><value>Default speed</value></data>
+  <data name="Settings.Player.Playback.SkipIntro" xml:space="preserve"><value>Skip intros automatically</value></data>
+  <data name="Settings.Player.Playback.IntroKey" xml:space="preserve"><value>TheIntroDB key (optional)</value></data>
+  <data name="Home.ContinueVod" xml:space="preserve"><value>Keep watching · Movies and series</value></data>
+  <data name="Home.FavoriteVod" xml:space="preserve"><value>Movie and series favourites</value></data>
+  <data name="Home.FeaturedVod" xml:space="preserve"><value>Featured · VOD</value></data>
+  <data name="Home.ReminderDue" xml:space="preserve"><value>Reminder: {0} · {1}</value></data>
+  <data name="Home.RecordingChanged" xml:space="preserve"><value>Recording: {0} · {1}</value></data>
+  <data name="Home.RecordingActive" xml:space="preserve"><value>recording</value></data>
+  <data name="Movies.DownloadEta" xml:space="preserve"><value>About {0} left</value></data>
+  <data name="Movies.Special" xml:space="preserve"><value>Special</value></data>
+  <data name="Settings.Watch.Schedule.RemindNow" xml:space="preserve"><value>Remind at start</value></data>
+  <data name="Settings.Watch.Schedule.Remind1" xml:space="preserve"><value>Remind 1 min before</value></data>
+  <data name="Settings.Watch.Schedule.Remind5" xml:space="preserve"><value>Remind 5 min before</value></data>
+  <data name="Settings.Watch.Schedule.Record" xml:space="preserve"><value>Record programme</value></data>
+  <data name="Settings.Watch.Recordings.Captures" xml:space="preserve"><value>Local captures</value></data>
+  <data name="Settings.Watch.Recordings.Active" xml:space="preserve"><value>Inspelning</value></data>
+  <data name="Settings.Watch.Recordings.Done" xml:space="preserve"><value>Completed</value></data>
+  <data name="Settings.Watch.Recordings.Refused" xml:space="preserve"><value>Refused</value></data>
+  <data name="Settings.Watch.Recordings.Failed" xml:space="preserve"><value>Misslyckades</value></data>
+  <data name="Recording.Error.ChannelMissing" xml:space="preserve"><value>The channel is no longer in the catalogue.</value></data>
+  <data name="Recording.Error.Drm" xml:space="preserve"><value>DRM-protected stream: {0}.</value></data>
+  <data name="Recording.Error.ProviderLink" xml:space="preserve"><value>The provider requires a short-lived playback link.</value></data>
+  <data name="Recording.Error.NoSpace" xml:space="preserve"><value>Not enough free space (500 MB reserved).</value></data>
+  <data name="Recording.Error.NotHttp" xml:space="preserve"><value>The stream is not a plain HTTP(S) URL.</value></data>
+  <data name="Recording.Error.ResolveFailed" xml:space="preserve"><value>Could not resolve the stream: {0}</value></data>
+  <data name="Recording.Error.TooShort" xml:space="preserve"><value>The capture is too short to be a recording.</value></data>
+  <data name="Recording.Error.StoppedEarly" xml:space="preserve"><value>The capture stopped before any data arrived.</value></data>
+  <data name="Recording.Error.CaptureFailed" xml:space="preserve"><value>Capture failed: {0}</value></data>
+  <data name="Download.Error.Retry" xml:space="preserve"><value>HTTP {0} · retry in {1} s</value></data>
+  <data name="Download.Error.ConnectionRefusal" xml:space="preserve"><value>HTTP {0} while opening a connection</value></data>
+  <data name="Download.Error.NoRanges" xml:space="preserve"><value>The provider does not honour byte ranges.</value></data>
+  <data name="Download.Error.Metered" xml:space="preserve"><value>Waiting for Wi-Fi.</value></data>
+  <data name="Settings.Parental.Title" xml:space="preserve"><value>Parental controls</value></data>
+  <data name="Settings.Parental.Hint" xml:space="preserve"><value>Kids profiles hide adult categories in live TV, the guide, movies and series.</value></data>
+  <data name="Settings.Parental.Counts" xml:space="preserve"><value>{0} kids profiles · {1} locked categories</value></data>
+  <data name="Settings.Parental.Manage" xml:space="preserve"><value>Manage profiles</value></data>
+  <data name="Settings.Parental.LockSettings" xml:space="preserve"><value>Lock settings</value></data>
+</root>

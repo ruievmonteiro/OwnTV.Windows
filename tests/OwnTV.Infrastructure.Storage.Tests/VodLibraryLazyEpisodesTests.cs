@@ -46,13 +46,15 @@ public sealed class VodLibraryLazyEpisodesTests
         public Task<IReadOnlyList<VodEpisode>> ListEpisodesAsync(VodKey seriesKey, CancellationToken ct = default) =>
             Task.FromResult(_episodes);
 
-        public Task<IReadOnlyList<VodCategoryInfo>> ListCategoriesAsync(VodKind kind, CancellationToken ct = default) =>
+        public Task<IReadOnlyList<VodCategoryInfo>> ListCategoriesAsync(
+            VodKind kind, bool kidsOnly = false, CancellationToken ct = default) =>
             throw new NotSupportedException();
 
         public Task<IReadOnlyList<VodTitle>> ListAsync(VodFilter filter, CancellationToken ct = default) =>
             throw new NotSupportedException();
 
-        public Task<int> CountAsync(VodKind kind, string category, string search, CancellationToken ct = default) =>
+        public Task<int> CountAsync(
+            VodKind kind, string category, string search, bool kidsOnly = false, CancellationToken ct = default) =>
             throw new NotSupportedException();
 
         public Task<VodFilterCounts> CountMatchingCategoriesAsync(string? pattern, CancellationToken ct = default) =>

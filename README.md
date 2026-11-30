@@ -36,7 +36,7 @@ Core is the source of truth; this client reimplements its contracts in C#/WPF. A
 | F3 · Engine/playback | mpv-only engine contract, internal fallback ladder, playback speed, skip intro via TheIntroDB, DRM classification with explicit refusal, timeshift/rewind and live buffer | done — see [Playback engine (F3)](#playback-engine-f3); manual validation items still pending listed there; no WinRT, Media Foundation or second engine |
 | F4 · Player/UX | Dynamic stream info from real mpv properties, local subtitle styling/timing, PiP/mini/floating, equivalent gestures | F4a done — see [Player info and subtitles (F4a)](#player-info-and-subtitles-f4a); F4b (window/gestures) planned; OpenSubtitles deferred |
 | F5 · Library/Home | VOD rows on Home from history, hero trailer, specials, multi-connection download limits, recording engine with stream capture and reminder alerts | done — see [Library, downloads and recording (F5)](#library-downloads-and-recording-f5); manual validation items still pending |
-| F6 · Profiles/i18n | Real filter for the kids profile (not just a label), consistent PIN/category lock, remove remaining “N/A” leaves, expand PT-PT/EN-US to 26 languages from Core strings | in progress — F6a (More M8–M14) done; rest planned |
+| F6 · Profiles/i18n | Real filter for the kids profile (not just a label), consistent PIN/category lock, remove remaining “N/A” leaves, expand PT-PT/EN-US to 26 languages from Core strings | done — see [Profiles, locks and languages (F6)](#profiles-locks-and-languages-f6); manual validation listed there |
 | F7 · Sports | Sports Hub (scores/calendar/leagues), game pages, alerts and multiview | planned |
 | F8 · Validation/rollout | Windows × Mobile 1.0.72 interoperability matrix (1.0.73 when released), per-feature flags, sync/backup/playback E2E, supported-version docs | planned |
 
@@ -54,7 +54,7 @@ F6a is the More work previously labelled F1; the M8–M14 rows below belong to F
 
 ### Manual validation gate
 
-With a real Mobile device on the same LAN: pair from **More → Local sync**, run **Sync now** PC → Mobile and Mobile → PC, confirm mDNS discovery, replay a nonce to confirm rejection, and round-trip a `.own` backup in Core and legacy formats. In F6a also check that a live favourite and a VOD favourite survive backup/restore, that Profile switching never asks for a PIN outside Settings, and that every More leaf returns with Back/Escape. The F3 and F4a manual items are listed in [Pending validation (F3)](#pending-validation-f3) and [Pending validation (F4a)](#pending-validation-f4a).
+With a real Mobile device on the same LAN: pair from **More → Local sync**, run **Sync now** PC → Mobile and Mobile → PC, confirm mDNS discovery, replay a nonce to confirm rejection, and round-trip a `.own` backup in Core and legacy formats. In F6a also check that a live favourite and a VOD favourite survive backup/restore, that Profile switching never asks for a PIN outside Settings, and that every More leaf returns with Back/Escape. The F3, F4a, F5 and F6 manual items are listed in [Pending validation (F3)](#pending-validation-f3), [Pending validation (F4a)](#pending-validation-f4a), [Pending validation (F5)](#pending-validation-f5) and [Pending validation (F6)](#pending-validation-f6).
 
 ## Layout
 
@@ -251,6 +251,22 @@ These are manual gates; automated coverage exists for the pure rules, the new st
 - Open a series with season 0 entries (including one fetched late from Stalker): confirm Specials appear after the last regular season and that **Play** starts at the first regular episode.
 - Queue two downloads on a provider that allows ranges and one that does not: confirm only one file transfers at a time, the ramp never exceeds the configured/provider ceilings, a stream that ignores `Range` restarts cleanly, and pause/resume keeps a usable file. Throttle the provider until it answers 429/458 and confirm the countdown and bounded retries.
 - Schedule a reminder and a real capture from the guide: confirm the prompt appears once at the chosen lead, the `.ts` file appears under `recordings/` and stops with the programme, and that a DRM channel or a Stalker-sourced channel is explicitly refused without writing a partial file. Check the capture and refusal rows in **Mais → Reprodução → Gravações**.
+
+## Profiles, locks and languages (F6)
+
+- Kids profiles now filter content instead of only changing a label. `AdultCategoryClassifier` inspects provider **category names** with conservative markers (`18+`, `adult`, `xxx`, `porn`, `erotic`, localized terms, `rated r`, NFKD accent folding) and keeps the `Adult Swim` exception. The `KidsChannelQuery` decorator removes those categories from live TV and the guide; VOD queries remove them from Movies, Series, related titles and the Home rows; playback and downloads re-check the category so a saved key or deep link cannot bypass the list. Nothing is deleted: switching back to an adult profile restores every category on the next query.
+- All three PIN doors (Settings, Profile, Category) share one `PinGate`: independent failure counts, five wrong entries then a 30-second refusal, correct entry clears the count, and hashes are salted PBKDF2 with legacy plain hashes still accepted. VOD category PINs are now hashed on disk; unlocked categories are session-only and close on profile change, app exit or a kids-profile toggle. Settings unlock uses either the settings PIN or the active profile PIN when `profile_lock` is on. Switching profiles outside Settings still never asks for a PIN — protected profiles are switched from **Definições → Perfil**.
+- **Controlo parental** is a real Settings leaf with kids-profile counts and locked-category counts, linking to the profile manager and the profile lock. The remaining “N/A” leaves are gone: guide reminders and recordings now point to the working schedule page, catch-up points to the per-playlist overrides page, and the unused `epg_offset`, `guide_days` and live-preview placeholders were removed.
+- The interface now exposes the 28 complete cultures packaged by Core 1.0.72: PT-PT remains the neutral fallback, EN-US the complete English fallback, and 26 satellite `.resx` files carry Core's translated strings mapped onto the app's existing keys. App-only keys fall back to the EN-US value through `ResourceManager`. Unknown or regional aliases normalise to the nearest shipped culture (`pt` → `pt-PT`, `en-GB` → `en-US`, `zh-Hans` → `zh-CN`, `es-419` → `es-US`); both Settings and About use the same picker.
+- F6 reimplements Core 1.0.72's `AdultCategoryClassifier` and PIN-door behaviour in C#. No WinRT, Media Foundation, second engine, provider credential, WorkerOwnTV service or OpenSubtitles key was added. `backup.json` v28, F2 Windows facts, `payload=21`, opaque Core blocks and the F3 DRM refusal are unchanged.
+
+### Pending validation (F6)
+
+These are manual gates on real catalog data; automated coverage exists for classification, the PIN gate, VOD/live filtering, persistence and the generated resources:
+
+- With a kids profile, open Live TV, the guide, Movies, Series and Home on a provider that has categories named `Adult`, `+18`, `Erótico`, `成人` and `Adult Swim`: confirm only the safe categories appear in every row, including a saved favourite, a saved key and a deep-linked playback attempt; switch to an adult profile and confirm all categories return.
+- Set a category PIN, unlock one category, then change profile, close and reopen the app: confirm the category is locked again each time and that five wrong entries cause the 30-second refusal only on that door. Repeat with the Settings and Profile doors.
+- Cycle all 28 languages in Settings and About: confirm the picker shows endonyms, translations switch immediately, app-only strings still appear in English where Core has no match, and an unknown saved culture falls back to PT-PT.
 
 ## Stalker live channels (M4.1)
 

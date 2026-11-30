@@ -1025,4 +1025,9 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Download.Error.ConnectionRefusal" xml:space="preserve"><value>HTTP {0} while opening a connection</value></data>
   <data name="Download.Error.NoRanges" xml:space="preserve"><value>The provider does not honour byte ranges.</value></data>
   <data name="Download.Error.Metered" xml:space="preserve"><value>Waiting for Wi-Fi.</value></data>
+  <data name="Settings.Parental.Title" xml:space="preserve"><value>Parental controls</value></data>
+  <data name="Settings.Parental.Hint" xml:space="preserve"><value>Kids profiles hide adult categories in live TV, the guide, movies and series.</value></data>
+  <data name="Settings.Parental.Counts" xml:space="preserve"><value>{0} kids profiles · {1} locked categories</value></data>
+  <data name="Settings.Parental.Manage" xml:space="preserve"><value>Manage profiles</value></data>
+  <data name="Settings.Parental.LockSettings" xml:space="preserve"><value>Lock settings</value></data>
 </root>

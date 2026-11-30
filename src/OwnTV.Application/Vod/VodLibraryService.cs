@@ -22,11 +22,13 @@ public sealed class VodLibraryService(
     IVodLibraryStore store,
     ITmdbVodClient? tmdb = null,
     IStalkerVodSource? stalker = null,
-    IVodWriter? writer = null)
+    IVodWriter? writer = null,
+    PinGate? pinGate = null)
 {
     private readonly IVodQuery _query = query;
     private readonly IVodLibraryStore _store = store;
     private readonly ITmdbVodClient? _tmdb = tmdb;
+    private readonly PinGate _pinGate = pinGate ?? new PinGate();
     private IStalkerVodSource? _stalker = stalker;
     private readonly IVodWriter? _writer = writer;
     private readonly HashSet<string> _unlocked = new(StringComparer.Ordinal);
@@ -48,6 +50,24 @@ public sealed class VodLibraryService(
             _loaded = false;
         }
     }
+
+    /// <summary>Kids profile: adult categories are filtered at the query, not only in the view.</summary>
+    public bool KidsOnly
+    {
+        get => _kidsOnly;
+        set
+        {
+            if (_kidsOnly == value)
+            {
+                return;
+            }
+
+            _kidsOnly = value;
+            Relock();
+        }
+    }
+
+    private bool _kidsOnly;
 
     public bool HasPin => !string.IsNullOrEmpty(_pin);
     private string? _pin;
@@ -117,10 +137,11 @@ public sealed class VodLibraryService(
             _profileId,
             offset,
             limit,
-            _unlocked);
+            _unlocked,
+            _kidsOnly);
         var titles = await _query.ListAsync(filter, ct).ConfigureAwait(false);
         var categories = offset == 0
-            ? await _query.ListCategoriesAsync(kind, ct).ConfigureAwait(false)
+            ? await _query.ListCategoriesAsync(kind, _kidsOnly, ct).ConfigureAwait(false)
             : Array.Empty<VodCategoryInfo>();
         var favorites = await _store.ListFavoritesAsync(_profileId, kind, ct).ConfigureAwait(false);
         var progress = await _store.ListProgressAsync(_profileId, ct).ConfigureAwait(false);
@@ -142,6 +163,7 @@ public sealed class VodLibraryService(
             kind,
             category,
             search,
+            _kidsOnly,
             ct).ConfigureAwait(false);
 
         return new VodLibrarySnapshot(
@@ -161,7 +183,7 @@ public sealed class VodLibraryService(
     public async Task<VodTitle?> GetAsync(VodKey key, CancellationToken ct = default)
     {
         var title = await _query.GetAsync(key, ct).ConfigureAwait(false);
-        if (title is null)
+        if (title is null || !AdultCategoryClassifier.Allows(_kidsOnly, title.CategoryName))
         {
             return null;
         }
@@ -177,7 +199,7 @@ public sealed class VodLibraryService(
         VodKey exclude,
         CancellationToken ct = default)
     {
-        var filter = new VodFilter(title.Kind, title.CategoryName, string.Empty, VodSort.Name, _profileId, 0, 60, _unlocked);
+        var filter = new VodFilter(title.Kind, title.CategoryName, string.Empty, VodSort.Name, _profileId, 0, 60, _unlocked, _kidsOnly);
         var titles = await _query.ListAsync(filter, ct).ConfigureAwait(false);
         var result = new List<VodTitle>();
         foreach (var item in titles)
@@ -273,21 +295,30 @@ public sealed class VodLibraryService(
 
     public async Task<bool> SetPinAsync(string? pin, CancellationToken ct = default)
     {
-        await _store.SetSettingAsync("pin", string.IsNullOrWhiteSpace(pin) ? null : pin.Trim(), ct).ConfigureAwait(false);
-        _pin = string.IsNullOrWhiteSpace(pin) ? null : pin.Trim();
-        _unlocked.Clear();
+        var clean = string.IsNullOrWhiteSpace(pin) ? null : pin.Trim();
+        var stored = clean is null ? null : ProfilePin.Hash(clean);
+        await _store.SetSettingAsync("pin", stored, ct).ConfigureAwait(false);
+        _pin = stored;
+        Relock();
         return HasPin;
     }
 
     public bool TryUnlock(string category, string pin)
     {
-        if (!HasPin || !string.Equals(pin, _pin, StringComparison.Ordinal))
+        if (!HasPin || !_pinGate.Verify(PinDoor.Category, pin, _pin).Accepted)
         {
             return false;
         }
 
         _unlocked.Add(category);
         return true;
+    }
+
+    /// <summary>Closes every category this session opened, e.g. when the active profile changes.</summary>
+    public void Relock()
+    {
+        _unlocked.Clear();
+        _pinGate.Reset(PinDoor.Category);
     }
 
     public void Unlock(string category) => _unlocked.Add(category);

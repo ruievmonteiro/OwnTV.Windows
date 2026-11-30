@@ -12,10 +12,11 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
 {
     private readonly StorageDatabase _database = database;
 
-    public async Task<IReadOnlyList<VodCategoryInfo>> ListCategoriesAsync(VodKind kind, CancellationToken ct = default)
+    public async Task<IReadOnlyList<VodCategoryInfo>> ListCategoriesAsync(
+        VodKind kind, bool kidsOnly = false, CancellationToken ct = default)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        var excluded = await VodCategoryVisibility.ExcludedNamesAsync(connection, ct).ConfigureAwait(false);
+        var excluded = await VodCategoryVisibility.ExcludedNamesAsync(connection, kidsOnly, ct).ConfigureAwait(false);
         var excludedBindings = new List<(string Name, object Value)>();
         var exclusion = VodCategoryVisibility.BuildClause(excluded, excludedBindings);
         await using var command = connection.CreateCommand();
@@ -56,7 +57,7 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
     {
         ArgumentNullException.ThrowIfNull(filter);
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        var excluded = await VodCategoryVisibility.ExcludedNamesAsync(connection, ct).ConfigureAwait(false);
+        var excluded = await VodCategoryVisibility.ExcludedNamesAsync(connection, filter.KidsOnly, ct).ConfigureAwait(false);
         var (sql, bindings) = BuildListSql(filter, includePaging: true, excluded);
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
@@ -72,11 +73,12 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
         return result;
     }
 
-    public async Task<int> CountAsync(VodKind kind, string category, string search, CancellationToken ct = default)
+    public async Task<int> CountAsync(
+        VodKind kind, string category, string search, bool kidsOnly = false, CancellationToken ct = default)
     {
-        var filter = new VodFilter(kind, category ?? string.Empty, search ?? string.Empty);
+        var filter = new VodFilter(kind, category ?? string.Empty, search ?? string.Empty, KidsOnly: kidsOnly);
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        var excluded = await VodCategoryVisibility.ExcludedNamesAsync(connection, ct).ConfigureAwait(false);
+        var excluded = await VodCategoryVisibility.ExcludedNamesAsync(connection, kidsOnly, ct).ConfigureAwait(false);
         var (sql, bindings) = BuildListSql(filter, includePaging: false, excluded, includeOrder: false);
         await using var command = connection.CreateCommand();
         command.CommandText = "SELECT COUNT(*) FROM (" + sql + ");";

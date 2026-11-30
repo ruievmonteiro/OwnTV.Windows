@@ -17,8 +17,8 @@ public sealed class VodCategoryFilterTests
 
         var query = new SqliteVodQuery(temp.Database);
         var titles = await query.ListAsync(new VodFilter(VodKind.Movie, Limit: 100), ct);
-        var categories = await query.ListCategoriesAsync(VodKind.Movie, ct);
-        var count = await query.CountAsync(VodKind.Movie, string.Empty, string.Empty, ct);
+        var categories = await query.ListCategoriesAsync(VodKind.Movie, false, ct);
+        var count = await query.CountAsync(VodKind.Movie, string.Empty, string.Empty, false, ct);
 
         Assert.Equal("Keep", Assert.Single(titles).Name);
         Assert.Equal("Action", Assert.Single(categories).Name);
