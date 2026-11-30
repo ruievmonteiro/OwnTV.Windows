@@ -19,13 +19,19 @@ The brand assets above come from the TV repository. The behavioural and data-con
 - <https://github.com/ahXN00/OwnTV_Mobile> — reference UI and feature parity.
 - <https://github.com/ahXN00/OwnTV_Core> — headless engine and canonical contracts.
 
-See `README.md` ("Reference repositories") for how these references are used. The F5 home-feed, download-ramp, transfer-rate, episode-order, recording and reminder rules are independent C# reimplementations of the algorithms in OwnTV_Core `core-1.0.72`; no upstream source file is vendored.
+See `README.md` ("Reference repositories") for how these references are used. The F5 home-feed, download-ramp, transfer-rate, episode-order, recording and reminder rules, and the F7 Sports rules, are independent C# reimplementations of the algorithms in OwnTV_Core `core-1.0.72`; no upstream source file is vendored.
 
 ## OwnTV_Core localized strings (F6)
 
 Source: <https://github.com/ahXN00/OwnTV_Core> at tag `core-1.0.72` (`2f5ff5368fd9218511a7632f44a3a97847aca359`), GPL-3.0 — <https://github.com/ahXN00/OwnTV_Core/blob/core-1.0.72/LICENSE>.
 
 The 26 satellite resource files `src/OwnTV.Desktop.App/Resources/Strings.*.resx` carry translations taken from the Android string resources under `core/src/main/res/values-*/` in that tag (`strings.xml`, `strings_content.xml`, `strings_features.xml`, `strings_player.xml`, `strings_settings.xml`, `strings_setup.xml`). Each localized value was matched to the desktop key by its EN-US source value, with positional `%s`/`%1$s` placeholders converted to `{0}`-style format items. Keys without a Core match keep the EN-US value through `ResourceManager` fallback. No Kotlin source file is vendored; the adult-category and PIN-door behaviour is an independent C# reimplementation.
+
+## ESPN public Sports data (F7)
+
+- Scoreboard, calendar, summary, standings, ranking and team data come from ESPN's public read-only JSON endpoints at <https://site.api.espn.com> and <https://site.web.api.espn.com>. No account, API key, WorkerOwnTV relay or custom server is used, and no ESPN code or assets are vendored.
+- Team crests are loaded at runtime from ESPN's own image host (`a.espncdn.com`) through ESPN's 96 px resizer; they are not copied into this repository.
+- The Sports catalog, cache shape, timing windows, alert rules, watch ranking and backup facts are independent C# reimplementations of the contracts in OwnTV_Core tag `core-1.0.72` (`2f5ff5368fd9218511a7632f44a3a97847aca359`). Recorded ESPN answers used by tests are kept under `tests/OwnTV.Infrastructure.Storage.Tests/Fixtures/Sports/`; they are trimmed test fixtures from that tag, not production data.
 
 ## mpv / libmpv
 

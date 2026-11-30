@@ -1,5 +1,6 @@
 using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
+using OwnTV.Core.Sports;
 using OwnTV.Desktop.App.Localization;
 
 namespace OwnTV.Desktop.App.Views;
@@ -29,6 +30,9 @@ public sealed record RecentChannel(
     string Category,
     string WatchedText,
     LogoRequest Logo);
+
+/// <summary>Binding-friendly tile for the Home live-sports row.</summary>
+public sealed record HomeSportsCard(Match Match, string Title, string Status);
 
 /// <summary>Binding-friendly VOD tile for the two Home library rows.</summary>
 public sealed class HomeVodCard

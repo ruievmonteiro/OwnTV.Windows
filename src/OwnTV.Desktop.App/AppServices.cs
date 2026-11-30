@@ -9,11 +9,13 @@ using OwnTV.Application.Playback;
 using OwnTV.Application.Ports;
 using OwnTV.Application.Recording;
 using OwnTV.Application.Profiles;
+using OwnTV.Application.Sports;
 using OwnTV.Application.Vod;
 using OwnTV.Backup.Own;
 using OwnTV.Core.Ports;
 using OwnTV.Core.Domain;
 using OwnTV.Core.F2;
+using OwnTV.Core.Sports;
 using OwnTV.Core.Updates;
 using OwnTV.Desktop.App.Localization;
 using OwnTV.Infrastructure.Catalog;
@@ -60,9 +62,13 @@ public sealed class AppServices : IAsyncDisposable
     private HttpClient _playlistClient = null!;
     private HttpClient _f2Client = null!;
     private HttpClient _introClient = null!;
+    private HttpClient _sportsClient = null!;
     private readonly GitHubReleaseSource _updateSource = new();
     private readonly UpdateDownloader _updateDownloader = new();
     private StalkerPortalSource? _stalkerPortal;
+    private EspnSportsSource? _espnSports;
+    private readonly SportsNotifier _sportsNotifier = new();
+    private FileSportsConfigStore _sportsConfigs = null!;
     private CancellationTokenSource? _measurementCts;
     private readonly Dictionary<string, string> _stalkerMacs = new(StringComparer.Ordinal);
     private bool _syncStarted;
@@ -121,6 +127,19 @@ public sealed class AppServices : IAsyncDisposable
         EpgStore = new SqliteEpgStore(database);
         EpgFeeds = new SqliteEpgFeedStore(database);
         Programmes = new SqliteProgrammeQuery(database, EpgFeeds);
+
+        _sportsConfigs = new FileSportsConfigStore(AppPaths.DataRoot);
+        _sportsClient = NetworkClientFactory.Create(Proxy, Dns);
+        _espnSports = new EspnSportsSource(_sportsClient);
+        Sports = new SportsService(
+            _espnSports,
+            _sportsConfigs,
+            new FileSportsCacheStore(AppPaths.DataRoot),
+            _sportsNotifier,
+            new CatalogSportsChannelSource(Channels, Programmes));
+        Sports.SetContext((int)(CurrentProfile?.Id ?? 1), Language.Culture);
+        Sports.InitializeAsync().GetAwaiter().GetResult();
+
         Xtream = new XtreamClient(_f2Client);
         XmltvEpg = new XmltvEpgSource(_f2Client);
         XtreamImporter = new XtreamCatalogImporter(Xtream, database);
@@ -259,9 +278,12 @@ public sealed class AppServices : IAsyncDisposable
         var previousPlaylist = _playlistClient;
         var previousF2 = _f2Client;
         var previousIntro = _introClient;
+        var previousSports = _sportsClient;
         _playlistClient = NetworkClientFactory.Create(Proxy, Dns);
         _f2Client = NetworkClientFactory.Create(Proxy, Dns);
         _introClient = NetworkClientFactory.Create(Proxy, Dns);
+        _sportsClient = NetworkClientFactory.Create(Proxy, Dns);
+        _espnSports?.UseClient(_sportsClient);
         IntroDb = new TheIntroDbClient(_introClient);
         Xtream = new XtreamClient(_f2Client);
         XmltvEpg = new XmltvEpgSource(_f2Client);
@@ -278,6 +300,7 @@ public sealed class AppServices : IAsyncDisposable
         previousPlaylist?.Dispose();
         previousF2?.Dispose();
         previousIntro?.Dispose();
+        previousSports?.Dispose();
     }
 
     /// <summary>Raised when catalog visibility or provider contents change outside MainWindow.</summary>
@@ -324,6 +347,8 @@ public sealed class AppServices : IAsyncDisposable
     public ISourceFilterStore SourceFilterStore { get; }
     public IEpgStore EpgStore { get; }
     public IProgrammeQuery Programmes { get; }
+    public SportsService Sports { get; }
+    public SportsNotifier SportsNotifier => _sportsNotifier;
     public IEpgFeedStore EpgFeeds { get; }
     public IXtreamClient Xtream { get; private set; }
     public XtreamCatalogImporter XtreamImporter { get; private set; }
@@ -1130,6 +1155,8 @@ public sealed class AppServices : IAsyncDisposable
         VodLibrary.ProfileId = CurrentProfile?.Id ?? 1;
         VodLibrary.KidsOnly = CurrentProfile?.IsKids == true;
         VodLibrary.Relock();
+        Sports.SetContext((int)(CurrentProfile?.Id ?? 1), Language.Culture);
+        await Sports.InitializeAsync().ConfigureAwait(true);
         foreach (var door in Enum.GetValues<PinDoor>())
         {
             Pins.Reset(door);
@@ -1547,9 +1574,9 @@ public sealed class AppServices : IAsyncDisposable
                 Policy: policy));
 
             await SyncPayloads.ApplyAsync(merge.ToPayload(local.SchemaVersion), ct).ConfigureAwait(false);
-            await ApplyF2FactsAsync(
-                incoming.Sections.Values.SelectMany(section => section.Facts),
-                ct).ConfigureAwait(false);
+            var incomingFacts = incoming.Sections.Values.SelectMany(section => section.Facts).ToArray();
+            await ApplyF2FactsAsync(incomingFacts, ct).ConfigureAwait(false);
+            await ApplySportsFactsAsync(incomingFacts, ct).ConfigureAwait(false);
             var assets = await _assets.ApplyAsync(incoming.Assets, ct).ConfigureAwait(false);
             return new BackupImportResult(merge.Changes.Count, assets, format);
         }
@@ -1559,10 +1586,16 @@ public sealed class AppServices : IAsyncDisposable
     {
         var current = await SyncPayloads.ExportAsync(ct).ConfigureAwait(false);
         var snapshot = await CaptureF2SnapshotAsync(ct).ConfigureAwait(false);
-        var facts = F2BackupFacts.ToFacts(
-            snapshot,
-            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            DeviceIdentity.DeviceId);
+        var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var configs = new Dictionary<int, SportsConfig>();
+        foreach (var profile in await Profiles.ListAsync(ct).ConfigureAwait(false))
+        {
+            configs[(int)profile.Id] = await _sportsConfigs.LoadAsync((int)profile.Id, ct).ConfigureAwait(false);
+        }
+
+        var facts = F2BackupFacts.ToFacts(snapshot, nowMs, DeviceIdentity.DeviceId)
+            .Concat(SportsBackupFacts.ToFacts(configs, nowMs, DeviceIdentity.DeviceId))
+            .ToArray();
         var payload = new BackupPayload(
             current.SchemaVersion,
             new Dictionary<BackupSection, SectionData>(current.Sections)
@@ -1646,6 +1679,30 @@ public sealed class AppServices : IAsyncDisposable
         if (relevant.Any(fact => fact.EntityKey == F2BackupFacts.DnsKey))
         {
             await SaveDnsAsync(snapshot.Dns, ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task ApplySportsFactsAsync(IEnumerable<Fact> facts, CancellationToken ct)
+    {
+        var configs = SportsBackupFacts.FromFacts(facts);
+        const string coreBlock = "core:block:sportsConfigs:";
+        foreach (var fact in facts.Where(fact => fact.EntityKey.StartsWith(coreBlock, StringComparison.Ordinal)))
+        {
+            if (int.TryParse(fact.EntityKey[coreBlock.Length..], out var profileId) && profileId > 0)
+            {
+                configs[profileId] = SportsConfig.FromJson(fact.Json);
+            }
+        }
+
+        foreach (var (profileId, config) in configs)
+        {
+            await _sportsConfigs.SaveAsync(profileId, config, ct).ConfigureAwait(false);
+        }
+
+        if (configs.Count > 0)
+        {
+            Sports.SetContext((int)(CurrentProfile?.Id ?? 1), Language.Culture);
+            await Sports.InitializeAsync().ConfigureAwait(false);
         }
     }
 
@@ -1799,8 +1856,10 @@ public sealed class AppServices : IAsyncDisposable
         await VodDownload.DisposeAsync().ConfigureAwait(false);
         await RecordingManager.DisposeAsync().ConfigureAwait(false);
         (PlaybackResolver as IDisposable)?.Dispose();
+        Sports.Dispose();
         _playlistClient.Dispose();
         _introClient.Dispose();
+        _sportsClient.Dispose();
         _updateSource.Dispose();
         _lifetime.Dispose();
     }

@@ -13,6 +13,7 @@ using OwnTV.Application.Ports;
 using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
+using OwnTV.Core.Sports;
 using OwnTV.Desktop.App.Localization;
 using OwnTV.Desktop.App.Interop;
 using OwnTV.Infrastructure.Storage;
@@ -31,6 +32,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _searchTimer;
     private readonly GuideView _guideView;
     private readonly LiveView _liveView;
+    private readonly SportsView _sportsView;
     private readonly MoviesView _moviesView;
     private readonly MoviesView _seriesView;
     private readonly SettingsView _settingsView;
@@ -52,6 +54,7 @@ public partial class MainWindow : Window
     private Channel? _currentChannel;
     private bool _navigatingFromPlayer;
     private bool _heroHover;
+    private readonly IDisposable _sportsHomeDemand;
 
     private static TranslationSource T => TranslationSource.Instance;
 
@@ -66,6 +69,11 @@ public partial class MainWindow : Window
         _liveView = new LiveView();
         LivePanel.Children.Add(_liveView);
         _liveView.ChannelRequested += OnLiveChannelRequested;
+        _sportsHomeDemand = services.Sports.Activate(SportsDemand.HomeRow);
+        _sportsView = new SportsView(services);
+        SportsPanel.Children.Add(_sportsView);
+        _sportsView.ChannelRequested += (_, channel) => _ = OpenChannelAsync(channel, GetCategory(channel));
+        _sportsView.SettingsRequested += OnSportsSettingsRequested;
         _moviesView = new MoviesView(services, VodKind.Movie);
         MoviesPanel.Children.Add(_moviesView);
         _moviesView.PlaybackRequested += OnVodPlaybackRequested;
@@ -147,6 +155,7 @@ public partial class MainWindow : Window
         _services.UiPreferencesChanged += OnUiPreferencesChanged;
         _services.GeneralSettingsChanged += OnGeneralSettingsChanged;
         _services.ProfilesChanged += OnProfilesChanged;
+        _services.SportsNotifier.Alerted += OnSportsAlert;
         _services.RecordingManager.ReminderDue += OnReminderDue;
         _services.RecordingManager.RecordingChanged += OnRecordingChanged;
     }
@@ -168,6 +177,13 @@ public partial class MainWindow : Window
             _channelsByKey.TryGetValue(key, out var node) ? node.Channel : null;
         _services.RecordingManager.Start();
     }
+
+    private void OnSportsAlert(object? sender, MatchAlert alert) => Dispatcher.BeginInvoke(() =>
+        StatusText.Text = string.Format(
+            CultureInfo.CurrentCulture,
+            T.Get("Sports.AlertToast"),
+            alert.Match.LeagueName,
+            T.Get("Sports.Alert." + alert.Kind)));
 
     private void OnReminderDue(object? sender, OwnTV.Core.Ports.RecordingSchedule schedule) =>
         Dispatcher.BeginInvoke(() => StatusText.Text = string.Format(
@@ -353,6 +369,7 @@ public partial class MainWindow : Window
     {
         Home,
         Live,
+        Sports,
         Search,
         Guide,
         Movies,
@@ -383,6 +400,7 @@ public partial class MainWindow : Window
         HomePanel.Visibility = view == ShellView.Home ? Visibility.Visible : Visibility.Collapsed;
         CatalogPanel.Visibility = view == ShellView.Search ? Visibility.Visible : Visibility.Collapsed;
         LivePanel.Visibility = view == ShellView.Live ? Visibility.Visible : Visibility.Collapsed;
+        SportsPanel.Visibility = view == ShellView.Sports ? Visibility.Visible : Visibility.Collapsed;
         GuidePanel.Visibility = view == ShellView.Guide ? Visibility.Visible : Visibility.Collapsed;
         MoviesPanel.Visibility = view == ShellView.Movies ? Visibility.Visible : Visibility.Collapsed;
         SeriesPanel.Visibility = view == ShellView.Series ? Visibility.Visible : Visibility.Collapsed;
@@ -394,6 +412,7 @@ public partial class MainWindow : Window
         SetActive(NavSearch, view == ShellView.Search);
         SetActive(NavHome, view == ShellView.Home);
         SetActive(NavLive, view == ShellView.Live);
+        SetActive(NavSports, view == ShellView.Sports);
         SetActive(NavGuide, view == ShellView.Guide);
         SetActive(NavMovies, view == ShellView.Movies);
         SetActive(NavSeries, view == ShellView.Series);
@@ -403,6 +422,11 @@ public partial class MainWindow : Window
         if (view == ShellView.Search)
         {
             Dispatcher.BeginInvoke(new Action(() => SearchBox.Focus()));
+        }
+
+        if (view == ShellView.Sports)
+        {
+            _ = _sportsView.RefreshAsync();
         }
 
         if (view == ShellView.Guide)
@@ -448,6 +472,14 @@ public partial class MainWindow : Window
 
     private void OnLiveChannelRequested(object? sender, Channel channel) =>
         _ = OpenChannelAsync(channel, GetCategory(channel));
+
+    private void OnNavigateSports(object sender, RoutedEventArgs e) => Navigate(ShellView.Sports);
+
+    private void OnSportsSettingsRequested(object? sender, EventArgs e)
+    {
+        _settingsView.OpenSports();
+        Navigate(ShellView.Settings);
+    }
 
     private void OnNavigateSearch(object sender, RoutedEventArgs e) => Navigate(ShellView.Search);
 
@@ -796,6 +828,18 @@ public partial class MainWindow : Window
         RecentList.ItemsSource = recent;
         RecentCount.Text = recent.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
+        var sports = _services.Sports.HomeRow().Select(match => new HomeSportsCard(
+            match,
+            string.Join(" · ", match.Competitors.Select(competitor => competitor.Team.DisplayName)),
+            match.IsLive
+                ? match.Clock?.Display ?? match.StatusText
+                : DateTimeOffset.FromUnixTimeMilliseconds(match.StartMs).LocalDateTime
+                    .ToString("ddd HH:mm", CultureInfo.CurrentCulture))).ToArray();
+        SportsList.ItemsSource = sports;
+        var sportsVisibility = sports.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        SportsTitle.Visibility = sportsVisibility;
+        SportsList.Visibility = sportsVisibility;
+
         var vodRows = await _services.HomeLibrary
             .BuildAsync(_services.VodLibrary.ProfileId, 8, _services.VodLibrary.KidsOnly, ct)
             .ConfigureAwait(true);
@@ -1043,6 +1087,25 @@ public partial class MainWindow : Window
 
     private static HomeVodCard? GetVodCard(object sender) =>
         (sender as FrameworkElement)?.DataContext as HomeVodCard;
+
+    private async void OnSportsTileActivated(object sender, MouseButtonEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is HomeSportsCard card)
+        {
+            Navigate(ShellView.Sports);
+            await _sportsView.OpenMatchAsync(card.Match);
+        }
+    }
+
+    private async void OnSportsTileKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && (sender as FrameworkElement)?.DataContext is HomeSportsCard card)
+        {
+            e.Handled = true;
+            Navigate(ShellView.Sports);
+            await _sportsView.OpenMatchAsync(card.Match);
+        }
+    }
 
     private async void OnVodTileActivated(object sender, MouseButtonEventArgs e) =>
         await PlayVodTileAsync(GetVodCard(sender));
@@ -1626,6 +1689,9 @@ public partial class MainWindow : Window
         _services.UiPreferencesChanged -= OnUiPreferencesChanged;
         _services.GeneralSettingsChanged -= OnGeneralSettingsChanged;
         _services.ProfilesChanged -= OnProfilesChanged;
+        _services.SportsNotifier.Alerted -= OnSportsAlert;
+        _sportsHomeDemand.Dispose();
+        _ = _sportsView.CloseAsync();
         _guideView.CatchupRequested -= OnGuideCatchup;
         _guideView.ChannelRequested -= OnGuideChannelRequested;
         _playerView.Dispose();

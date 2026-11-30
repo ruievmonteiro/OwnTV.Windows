@@ -33,7 +33,8 @@ public sealed record GuideChannel(
     string StreamUrl,
     bool IsRadio,
     string ProviderName = "",
-    string CategoryName = "");
+    string CategoryName = "",
+    string? DrmScheme = null);
 
 public interface IChannelQuery
 {

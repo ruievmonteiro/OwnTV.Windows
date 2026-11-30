@@ -37,7 +37,7 @@ Core is the source of truth; this client reimplements its contracts in C#/WPF. A
 | F4 · Player/UX | Dynamic stream info from real mpv properties, local subtitle styling/timing, PiP/mini/floating, equivalent gestures | F4a done — see [Player info and subtitles (F4a)](#player-info-and-subtitles-f4a); F4b (window/gestures) planned; OpenSubtitles deferred |
 | F5 · Library/Home | VOD rows on Home from history, hero trailer, specials, multi-connection download limits, recording engine with stream capture and reminder alerts | done — see [Library, downloads and recording (F5)](#library-downloads-and-recording-f5); manual validation items still pending |
 | F6 · Profiles/i18n | Real filter for the kids profile (not just a label), consistent PIN/category lock, remove remaining “N/A” leaves, expand PT-PT/EN-US to 26 languages from Core strings | done — see [Profiles, locks and languages (F6)](#profiles-locks-and-languages-f6); manual validation listed there |
-| F7 · Sports | Sports Hub (scores/calendar/leagues), game pages, alerts and multiview | planned |
+| F7 · Sports | Sports Hub (scores/calendar/leagues), game pages, alerts and multiview | done — see [Sports (F7)](#sports-f7) |
 | F8 · Validation/rollout | Windows × Mobile 1.0.72 interoperability matrix (1.0.73 when released), per-feature flags, sync/backup/playback E2E, supported-version docs | planned |
 
 F6a is the More work previously labelled F1; the M8–M14 rows below belong to F6a, not to phase F1.
@@ -108,7 +108,7 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 .\src\OwnTV.Desktop.App\bin\Debug\net10.0-windows\OwnTV.Desktop.App.exe
 ```
 
-- The compact left rail switches between **Search**, **Home**, **Live TV**, **TV Guide**, **Movies**, **Series**, **Downloads**, **More** (⋯) and the active profile. Sports stays visible but disabled with an **Em breve** marker. The top-left clock shows the system time in `HH:mm`. Keyboard: `Ctrl+1` Home, `Ctrl+2` Live TV, `Ctrl+3` Guide, `Ctrl+4` Settings, `Ctrl+F` Search, `F5` reload.
+- The compact left rail switches between **Search**, **Home**, **Live TV**, **TV Guide**, **Sports**, **Movies**, **Series**, **Downloads**, **More** (⋯) and the active profile. The top-left clock shows the system time in `HH:mm`. Keyboard: `Ctrl+1` Home, `Ctrl+2` Live TV, `Ctrl+3` Guide, `Ctrl+4` Settings, `Ctrl+F` Search, `F5` reload.
 - **Home** builds its full-width hero from real catalog/EPG data and tracks opened channels in a local **Keep watching** carousel. Recent cards use short relative times (`Há 10 min`, `Há 2 horas`, `Há 5 dias`). The hero dots, mouse wheel and `Home`/`End` keys navigate it.
 - **TV Guide** shows the cached EPG; double-click a programme with a catch-up URL to play it.
 - **Configurações → Fontes** lists every catalog source. **Re-sincronizar** re-imports one source in place from its saved M3U file/URL or Stalker portal; hidden categories are never deleted.
@@ -267,6 +267,20 @@ These are manual gates on real catalog data; automated coverage exists for class
 - With a kids profile, open Live TV, the guide, Movies, Series and Home on a provider that has categories named `Adult`, `+18`, `Erótico`, `成人` and `Adult Swim`: confirm only the safe categories appear in every row, including a saved favourite, a saved key and a deep-linked playback attempt; switch to an adult profile and confirm all categories return.
 - Set a category PIN, unlock one category, then change profile, close and reopen the app: confirm the category is locked again each time and that five wrong entries cause the 30-second refusal only on that door. Repeat with the Settings and Profile doors.
 - Cycle all 28 languages in Settings and About: confirm the picker shows endonyms, translations switch immediately, app-only strings still appear in English where Core has no match, and an unknown saved culture falls back to PT-PT.
+
+## Sports (F7)
+
+- **Sports** is a live hub and game-page leaf driven by ESPN's public, read-only endpoints (`https://site.api.espn.com` and `https://site.web.api.espn.com`). There is no key, account, WorkerOwnTV relay or custom server; the app's proxy/DNS-aware `HttpClient` is rebound after network changes. Requests are capped at four in flight and pause for 15 minutes after HTTP 403/429.
+- The catalog has the canonical 119 leagues across 15 sports. The hub follows the user's leagues and teams, keeps live matches plus upcoming matches inside 36 hours and finished matches for 12 hours, and puts a followed team's live match or a kick-off within one hour on Home (live first, followed teams before leagues, at most 12 cards). The calendar refetches past months only for a pending pre-match recheck, treats cricket day by day, and overlays board scores on saved months.
+- **Alerts** use the four Core kinds (goals, kick-off/full time, half time, red cards); score alerts exclude basketball and AFL. Snapshots are stored in `sports/alerts.json`. Settings and caches are plain JSON under `%LOCALAPPDATA%\OwnTV\sports` (or `.\data\sports` in portable builds): one config per profile, `board.json` v3 and `calendar/{league}_{yyyy-MM}.json` v1. Failing/paused flags stay in memory and are never written. No database migration was added.
+- Backup import/export carries Sports settings as additive per-profile `sportscfg:<profileId>` facts inside the existing v28 Settings section. Core blocks, `payload=21`, F2 Windows facts and shipped migrations 1–14 are untouched.
+- **Watch live** ranks channels from the local catalog/guide by confirmed tier, language, country and quality. DRM channels are refused explicitly (in ranking and again before playback). Multiview opens up to four independent mpv instances through `MpvHost.HostHandle`, `IPlaybackService.OpenAsync(PlaybackRequest)` and `IPlaybackUrlResolver.ResolveAsync(Channel)`; there is no second engine, WinRT or Media Foundation, and `PlaybackCapabilities.SupportsDrm` remains `false`.
+- F7 reimplements OwnTV_Core `core-1.0.72` Sports rules in C#. Fixtures from that tag cover scoreboard, cricket header, summaries and the compact cache round-trip; 94 Sports strings exist in all 28 packaged languages.
+
+### Pending validation (F7)
+
+- On a live ESPN scoreboard with a followed team, confirm the Home card appears only inside the one-hour/live window, alerts fire once per score change, and the calendar keeps past months without refetching them.
+- With four non-DRM live channels, start multiview and confirm four separate mpv windows, independent audio/seek state and explicit refusal when a DRM-flagged channel is selected.
 
 ## Stalker live channels (M4.1)
 

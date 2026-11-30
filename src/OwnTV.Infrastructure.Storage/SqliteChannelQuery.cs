@@ -96,7 +96,7 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
         await using var command = connection.CreateCommand();
         var sql = new StringBuilder("""
             SELECT c.source_id, c.native_id, c.name, c.category_id, c.logo_url, c.stream_url, c.is_radio,
-                   COALESCE(s.name, ''), COALESCE(cat.name, '')
+                   COALESCE(s.name, ''), COALESCE(cat.name, ''), c.drm_scheme
             FROM channels c
             LEFT JOIN sources s ON s.id = c.source_id
             LEFT JOIN categories cat ON cat.id = c.category_id
@@ -140,7 +140,8 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
                 reader.GetString(5),
                 reader.GetInt64(6) != 0,
                 reader.GetString(7),
-                reader.GetString(8)));
+                reader.GetString(8),
+                reader.IsDBNull(9) ? null : reader.GetString(9)));
         }
 
         return channels;

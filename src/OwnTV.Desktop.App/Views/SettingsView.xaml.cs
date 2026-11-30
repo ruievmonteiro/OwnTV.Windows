@@ -11,6 +11,7 @@ using OwnTV.Core.F2;
 using OwnTV.Core.Playback;
 using OwnTV.Core.Ports;
 using OwnTV.Core.Reminder;
+using OwnTV.Core.Sports;
 using OwnTV.Desktop.App.Localization;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
@@ -62,7 +63,8 @@ public partial class SettingsView : UserControl
 
     private static readonly HashSet<string> AppSlugs = new(StringComparer.Ordinal)
     {
-        "language", "updates", "sports", "proxy", "dns", "app-lock", "app-diagnostics",
+        "language", "updates", "sports", "sports-leagues", "sports-teams", "sports-alerts",
+        "proxy", "dns", "app-lock", "app-diagnostics",
     };
 
     private static readonly HashSet<string> ProfileSlugs = new(StringComparer.Ordinal)
@@ -586,6 +588,9 @@ public partial class SettingsView : UserControl
                     break;
                 case "language":
                 case "sports":
+                case "sports-leagues":
+                case "sports-teams":
+                case "sports-alerts":
                 case "proxy":
                 case "dns":
                 case "app-lock":
@@ -1050,6 +1055,8 @@ public partial class SettingsView : UserControl
     }
 
     /// <summary>Opens the Stalker portal form, also used by the main window's import menu.</summary>
+    public void OpenSports() => OpenRoute("leaf:sports");
+
     public void OpenStalkerPortal() => OpenRoute("leaf:stalker");
 
     /// <summary>Opens the local profile manager from the shell avatar.</summary>
@@ -3074,15 +3081,256 @@ public partial class SettingsView : UserControl
         return button;
     }
 
+    private async Task LoadSportsAsync(string slug)
+    {
+        AppSections.Children.Clear();
+        var config = _services.Sports.Config;
+        try
+        {
+            if (slug == "sports")
+            {
+                AddHeading(AppSections, T.Get("Sports.SettingsTitle"));
+                AddNote(AppSections, T.Get("Sports.SettingsHint"));
+                var rebuilds = new[]
+                {
+                    (AutoRebuild.H1, T.Get("Sports.AutoRebuild.H1")),
+                    (AutoRebuild.H2, T.Get("Sports.AutoRebuild.H2")),
+                    (AutoRebuild.H4, T.Get("Sports.AutoRebuild.H4")),
+                    (AutoRebuild.H8, T.Get("Sports.AutoRebuild.H8")),
+                    (AutoRebuild.APP_START, T.Get("Sports.AutoRebuild.AppStart")),
+                    (AutoRebuild.MANUAL, T.Get("Sports.AutoRebuild.Manual")),
+                };
+                var rebuild = AddCombo(AppSections, T.Get("Sports.AutoRebuild"),
+                    rebuilds.Select(item => item.Item2).ToArray(),
+                    rebuilds.First(item => item.Item1 == config.AutoRebuild).Item2);
+                var refresh = AddCombo(AppSections, T.Get("Sports.RefreshSeconds"),
+                    SportsConfig.LiveRefreshChoices.Select(value => value.ToString(CultureInfo.InvariantCulture))
+                        .ToArray(),
+                    config.LiveRefreshSeconds.ToString(CultureInfo.InvariantCulture));
+                var spoiler = AddCheck(AppSections, T.Get("Sports.SpoilerFree"), config.SpoilerFree);
+                var scoreInfo = AddCheck(AppSections, T.Get("Sports.ScoreInInfoBar"), config.ScoreInInfoBar);
+                var liveCard = AddCheck(AppSections, T.Get("Sports.LiveCard"), config.Alerts.LiveCard);
+                AddNote(AppSections, T.Get("Sports.SettingsProfileHint"));
+                AddButton(AppSections, T.Get("Sports.Leagues"), () => OpenRoute("leaf:sports-leagues"));
+                AddButton(AppSections, T.Get("Sports.Teams"), () => OpenRoute("leaf:sports-teams"));
+                AddButton(AppSections, T.Get("Sports.Alerts"), () => OpenRoute("leaf:sports-alerts"));
+                AddButton(AppSections, T.Get("Common.Save"), () => _ = SaveSportsGeneralAsync(
+                    rebuilds[rebuild.SelectedIndex].Item1,
+                    int.TryParse(refresh.Text, out var seconds) ? seconds : config.LiveRefreshSeconds,
+                    spoiler.IsChecked == true,
+                    scoreInfo.IsChecked == true,
+                    liveCard.IsChecked == true));
+                return;
+            }
+
+            if (slug == "sports-leagues")
+            {
+                AddHeading(AppSections, T.Get("Sports.LeagueHint"));
+                var followed = config.FollowedLeagues().ToHashSet(StringComparer.Ordinal);
+                var boxes = new Dictionary<string, CheckBox>(StringComparer.Ordinal);
+                foreach (var sport in config.OrderedSports())
+                {
+                    AddHeading(AppSections, T.Get("Sports.Sport." + sport));
+                    var wrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+                    foreach (var league in SportsCatalog.LeaguesOf(sport).DistinctBy(league => league.Key))
+                    {
+                        var box = new CheckBox
+                        {
+                            Content = league.Name,
+                            IsChecked = followed.Contains(league.Key),
+                            Margin = new Thickness(0, 4, 18, 4),
+                        };
+                        boxes[league.Key] = box;
+                        wrap.Children.Add(box);
+                    }
+                    AppSections.Children.Add(wrap);
+                }
+
+                var allSports = AddCheck(AppSections, T.Get("Sports.AllSports"), config.AllSports);
+                AddButton(AppSections, T.Get("Common.Save"), () => _ = SaveSportsLeaguesAsync(
+                    boxes.Where(pair => pair.Value.IsChecked == true).Select(pair => pair.Key).ToArray(),
+                    allSports.IsChecked == true));
+                return;
+            }
+
+            if (slug == "sports-teams")
+            {
+                AddHeading(AppSections, T.Get("Sports.TeamHint"));
+                var query = AddField(AppSections, T.Get("Sports.TeamSearch"), string.Empty);
+                var results = new List<FollowedTeam>(config.Teams);
+                var rows = new StackPanel();
+                AppSections.Children.Add(rows);
+                AddButton(AppSections, T.Get("Sports.Search"), () => _ = SearchSportsTeamsAsync(query.Text, results, rows));
+                AddButton(AppSections, T.Get("Common.Save"), () => _ = SaveSportsTeamsAsync(results, rows));
+                return;
+            }
+
+            AddHeading(AppSections, T.Get("Sports.AlertHint"));
+            var kinds = config.Alerts.EffectiveKinds;
+            var goal = AddCheck(AppSections, T.Get("Sports.AlertKind.GOALS"), kinds.Contains(GoalAlertKind.GOALS));
+            var start = AddCheck(AppSections, T.Get("Sports.AlertKind.KICKOFF_FULL_TIME"),
+                kinds.Contains(GoalAlertKind.KICKOFF_FULL_TIME));
+            var half = AddCheck(AppSections, T.Get("Sports.AlertKind.HALF_TIME"),
+                kinds.Contains(GoalAlertKind.HALF_TIME));
+            var cards = AddCheck(AppSections, T.Get("Sports.AlertKind.RED_CARDS"),
+                kinds.Contains(GoalAlertKind.RED_CARDS));
+            var mine = AddCheck(AppSections, T.Get("Sports.AlertMyTeams"), config.Alerts.MyTeams);
+            var leagues = AddCheck(AppSections, T.Get("Sports.AlertLeagues"), config.Alerts.FollowedLeagues);
+            var closed = AddCheck(AppSections, T.Get("Sports.AlertWhenClosed"), config.Alerts.WhenClosed);
+            var alertLead = AddCombo(AppSections, T.Get("Sports.ReminderLead"),
+                SportsConfig.ReminderLeadChoices.Select(value => value.ToString(CultureInfo.InvariantCulture))
+                    .ToArray(),
+                config.ReminderLeadMinutes.ToString(CultureInfo.InvariantCulture));
+            AddButton(AppSections, T.Get("Common.Save"), () => _ = SaveSportsAlertsAsync(
+                goal.IsChecked == true, start.IsChecked == true, half.IsChecked == true,
+                cards.IsChecked == true, mine.IsChecked == true, leagues.IsChecked == true,
+                closed.IsChecked == true,
+                int.TryParse(alertLead.Text, out var lead) ? lead : config.ReminderLeadMinutes));
+            AddButton(AppSections, T.Get("Sports.CheckAlerts"), () => _ = CheckSportsAlertsAsync());
+        }
+        catch (Exception ex)
+        {
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task SaveSportsGeneralAsync(
+        AutoRebuild rebuild, int refresh, bool spoiler, bool scoreInfo, bool liveCard)
+    {
+        try
+        {
+            var config = _services.Sports.Config;
+            await _services.Sports.SaveConfigAsync(config.With(
+                autoRebuild: rebuild,
+                liveRefreshSeconds: Math.Clamp(refresh, 10, 600),
+                spoilerFree: spoiler,
+                scoreInInfoBar: scoreInfo,
+                alerts: config.Alerts with { LiveCard = liveCard }));
+            SetStatus(T.Get("Settings.Status.Saved"));
+        }
+        catch (Exception ex)
+        {
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task SaveSportsLeaguesAsync(IReadOnlyList<string> leagues, bool allSports)
+    {
+        try
+        {
+            var config = _services.Sports.Config;
+            await _services.Sports.SaveConfigAsync(config.With(leagues: leagues, allSports: allSports));
+            SetStatus(T.Get("Settings.Status.Saved"));
+        }
+        catch (Exception ex)
+        {
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task SearchSportsTeamsAsync(string query, List<FollowedTeam> results, StackPanel rows)
+    {
+        try
+        {
+            var found = await _services.Sports.SearchTeamsAsync(query.Trim());
+            foreach (var team in found.Where(team => results.All(row => row.Key != team.Key)))
+            {
+                results.Add(team);
+            }
+
+            RenderSportsTeamRows(results, rows);
+            SetStatus(T.Get("Sports.TeamResults", found.Count));
+        }
+        catch (Exception ex)
+        {
+            SetStatus(ex.Message);
+        }
+    }
+
+    private void RenderSportsTeamRows(IReadOnlyList<FollowedTeam> teams, StackPanel rows)
+    {
+        rows.Children.Clear();
+        foreach (var team in teams)
+        {
+            var box = new CheckBox
+            {
+                Content = team.LeagueName is null ? team.Name : team.Name + " · " + team.LeagueName,
+                IsChecked = true,
+                Margin = new Thickness(0, 4, 0, 4),
+                Tag = team,
+            };
+            rows.Children.Add(box);
+        }
+    }
+
+    private async Task SaveSportsTeamsAsync(IReadOnlyList<FollowedTeam> results, StackPanel rows)
+    {
+        try
+        {
+            var selected = rows.Children.OfType<CheckBox>()
+                .Where(box => box.IsChecked == true && box.Tag is FollowedTeam)
+                .Select(box => (FollowedTeam)box.Tag!)
+                .Where(team => results.Any(row => row.Key == team.Key))
+                .ToArray();
+            var config = _services.Sports.Config;
+            await _services.Sports.SaveConfigAsync(config.With(teams: selected));
+            SetStatus(T.Get("Settings.Status.Saved"));
+        }
+        catch (Exception ex)
+        {
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task SaveSportsAlertsAsync(
+        bool goals, bool kickoff, bool half, bool reds, bool mine, bool leagues, bool closed, int lead)
+    {
+        try
+        {
+            var config = _services.Sports.Config;
+            var kinds = new List<GoalAlertKind>();
+            if (goals) kinds.Add(GoalAlertKind.GOALS);
+            if (kickoff) kinds.Add(GoalAlertKind.KICKOFF_FULL_TIME);
+            if (half) kinds.Add(GoalAlertKind.HALF_TIME);
+            if (reds) kinds.Add(GoalAlertKind.RED_CARDS);
+            await _services.Sports.SaveConfigAsync(config.With(
+                reminderLeadMinutes: Math.Clamp(lead, 1, 120),
+                alerts: new GoalAlerts(
+                    Enabled: goals || kickoff || half || reds,
+                    WhenClosed: closed,
+                    Kinds: kinds,
+                    MyTeams: mine,
+                    FollowedLeagues: leagues,
+                    LiveCard: config.Alerts.LiveCard)));
+            SetStatus(T.Get("Settings.Status.Saved"));
+        }
+        catch (Exception ex)
+        {
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task CheckSportsAlertsAsync()
+    {
+        try
+        {
+            await _services.Sports.CheckAlertsAsync();
+            SetStatus(T.Get("Sports.AlertsChecked"));
+        }
+        catch (Exception ex)
+        {
+            SetStatus(ex.Message);
+        }
+    }
+
     private async Task LoadAppAsync(string slug)
     {
         AppSections.Children.Clear();
         _general = _services.GeneralSettings;
 
-        if (slug == "sports")
+        if (slug is "sports" or "sports-leagues" or "sports-teams" or "sports-alerts")
         {
-            AddHeading(AppSections, T.Get("Settings.App.UnavailableTitle"));
-            AddNote(AppSections, T.Get("Settings.App.UnavailableNote"));
+            await LoadSportsAsync(slug);
             return;
         }
 
