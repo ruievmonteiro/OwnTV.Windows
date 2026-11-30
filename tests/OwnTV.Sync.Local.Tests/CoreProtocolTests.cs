@@ -152,6 +152,46 @@ public sealed class CoreProtocolTests
         Assert.Equal(SyncProtocol.CoreAutoSyncPort, hello.RootElement.GetProperty("port").GetInt32());
     }
 
+    [Fact]
+    public async Task StalePairedPortIsMigratedToCoreCompanionPort()
+    {
+        using var peer = TestPeer.Create("phone", "Telemóvel", SyncProtocol.CoreManualPort);
+        var (secret, _) = await PairAsync(peer, peer.Pairing.Begin());
+        await peer.State.UpsertPairedAsync(
+            new PairedDevice(
+                "pc",
+                "PC OwnTV",
+                secret,
+                "127.0.0.1",
+                SyncProtocol.CoreAutoSyncPort,
+                DateTimeOffset.UtcNow),
+            CancellationToken.None);
+
+        var coordinator = new SyncCoordinator(
+            peer.Identity,
+            peer.State,
+            peer.Payloads,
+            new MergeEngine(),
+            new OwnBackupPayloadCodec(),
+            new HmacRequestSigner(),
+            SyncProtocol.CoreManualPort,
+            60_000,
+            protocol: SyncProtocolMode.Core);
+
+        try
+        {
+            var report = await coordinator.RunOnceAsync(CancellationToken.None);
+            Assert.True(report.Success, report.Error);
+            var stored = await peer.State.GetPairedAsync("pc", CancellationToken.None);
+            Assert.NotNull(stored);
+            Assert.Equal(SyncProtocol.CoreManualPort, stored.Port);
+        }
+        finally
+        {
+            await coordinator.DisposeAsync();
+        }
+    }
+
     private static async Task<(string Secret, HttpPairingClient Client)> PairAsync(TestPeer peer, string pin)
     {
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };

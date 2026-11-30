@@ -267,6 +267,15 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
     {
         if (!string.IsNullOrWhiteSpace(device.Address))
         {
+            // Pairs created before the Core fix kept 8710 or the auto listener's 8090. Both are
+            // unreachable for manual sync; repair the row once and keep using the companion port.
+            if (_protocol == SyncProtocolMode.Core &&
+                device.Port is SyncProtocol.DefaultPort or SyncProtocol.CoreAutoSyncPort)
+            {
+                device = device with { Port = SyncProtocol.CoreManualPort };
+                await _state.UpsertPairedAsync(device, ct).ConfigureAwait(false);
+            }
+
             return new DeviceEndpoint(device.Address, device.Port, device.DeviceId);
         }
 
@@ -284,7 +293,16 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
             {
                 if (string.Equals(discovered.Endpoint.DeviceId, device.DeviceId, StringComparison.Ordinal))
                 {
-                    return discovered.Endpoint;
+                    var port = _protocol == SyncProtocolMode.Core && discovered.Endpoint.Port == SyncProtocol.CoreAutoSyncPort
+                        ? SyncProtocol.CoreManualPort
+                        : discovered.Endpoint.Port;
+                    if (port != device.Port)
+                    {
+                        device = device with { Port = port };
+                        await _state.UpsertPairedAsync(device, ct).ConfigureAwait(false);
+                    }
+
+                    return discovered.Endpoint with { Port = port };
                 }
             }
         }
