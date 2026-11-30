@@ -137,6 +137,7 @@ public sealed class AppServices : IAsyncDisposable
             new FileSportsCacheStore(AppPaths.DataRoot),
             _sportsNotifier,
             new CatalogSportsChannelSource(Channels, Programmes));
+        Sports.SetEnabled(FeatureFlags.IsEnabled(GeneralSettings, RolloutFeature.F7));
         Sports.SetContext((int)(CurrentProfile?.Id ?? 1), Language.Culture);
         Sports.InitializeAsync().GetAwaiter().GetResult();
 
@@ -1104,6 +1105,10 @@ public sealed class AppServices : IAsyncDisposable
         else if (key == "logging")
         {
             AppLogger.Detailed = bool.TryParse(value, out var detailed) && detailed;
+        }
+        else if (key == FeatureFlags.Key(RolloutFeature.F7))
+        {
+            Sports.SetEnabled(bool.TryParse(value, out var enabled) && enabled);
         }
         GeneralSettingsChanged?.Invoke(this, GeneralSettings);
     }

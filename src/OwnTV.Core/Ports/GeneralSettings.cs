@@ -107,6 +107,12 @@ public sealed class GeneralSettings
         ["settings_lock_pin"] = "",
         ["measured_stats"] = "false",
         ["logging"] = "false",
+        ["feature.f2"] = "true",
+        ["feature.f3"] = "true",
+        ["feature.f4a"] = "true",
+        ["feature.f5"] = "true",
+        ["feature.f6"] = "true",
+        ["feature.f7"] = "true",
     };
 
     private readonly Dictionary<string, string> _overrides;

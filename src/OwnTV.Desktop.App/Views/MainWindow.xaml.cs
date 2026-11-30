@@ -158,6 +158,7 @@ public partial class MainWindow : Window
         _services.SportsNotifier.Alerted += OnSportsAlert;
         _services.RecordingManager.ReminderDue += OnReminderDue;
         _services.RecordingManager.RecordingChanged += OnRecordingChanged;
+        ApplyFeatureVisibility();
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -382,6 +383,11 @@ public partial class MainWindow : Window
 
     private void Navigate(ShellView view)
     {
+        if (view == ShellView.Sports && !FeatureVisibility.Enabled(RolloutFeature.F7, _services.GeneralSettings))
+        {
+            view = ShellView.Home;
+        }
+
         if (_playerView.IsActive)
         {
             _navigatingFromPlayer = true;
@@ -828,13 +834,15 @@ public partial class MainWindow : Window
         RecentList.ItemsSource = recent;
         RecentCount.Text = recent.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-        var sports = _services.Sports.HomeRow().Select(match => new HomeSportsCard(
-            match,
-            string.Join(" · ", match.Competitors.Select(competitor => competitor.Team.DisplayName)),
-            match.IsLive
-                ? match.Clock?.Display ?? match.StatusText
-                : DateTimeOffset.FromUnixTimeMilliseconds(match.StartMs).LocalDateTime
-                    .ToString("ddd HH:mm", CultureInfo.CurrentCulture))).ToArray();
+        var sports = FeatureVisibility.Enabled(RolloutFeature.F7, _services.GeneralSettings)
+            ? _services.Sports.HomeRow().Select(match => new HomeSportsCard(
+                match,
+                string.Join(" · ", match.Competitors.Select(competitor => competitor.Team.DisplayName)),
+                match.IsLive
+                    ? match.Clock?.Display ?? match.StatusText
+                    : DateTimeOffset.FromUnixTimeMilliseconds(match.StartMs).LocalDateTime
+                        .ToString("ddd HH:mm", CultureInfo.CurrentCulture))).ToArray()
+            : Array.Empty<HomeSportsCard>();
         SportsList.ItemsSource = sports;
         var sportsVisibility = sports.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         SportsTitle.Visibility = sportsVisibility;
@@ -947,6 +955,17 @@ public partial class MainWindow : Window
         }
 
         _ = RefreshHomeAsync(CancellationToken.None);
+        ApplyFeatureVisibility();
+    }
+
+    private void ApplyFeatureVisibility()
+    {
+        var sports = FeatureVisibility.Enabled(RolloutFeature.F7, _services.GeneralSettings);
+        NavSports.Visibility = sports ? Visibility.Visible : Visibility.Collapsed;
+        if (!sports && _view == ShellView.Sports)
+        {
+            Navigate(ShellView.Home);
+        }
     }
 
     private void ApplyHomeSettings()

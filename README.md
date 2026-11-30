@@ -38,7 +38,7 @@ Core is the source of truth; this client reimplements its contracts in C#/WPF. A
 | F5 · Library/Home | VOD rows on Home from history, hero trailer, specials, multi-connection download limits, recording engine with stream capture and reminder alerts | done — see [Library, downloads and recording (F5)](#library-downloads-and-recording-f5); manual validation items still pending |
 | F6 · Profiles/i18n | Real filter for the kids profile (not just a label), consistent PIN/category lock, remove remaining “N/A” leaves, expand PT-PT/EN-US to 26 languages from Core strings | done — see [Profiles, locks and languages (F6)](#profiles-locks-and-languages-f6); manual validation listed there |
 | F7 · Sports | Sports Hub (scores/calendar/leagues), game pages, alerts and multiview | done — see [Sports (F7)](#sports-f7) |
-| F8 · Validation/rollout | Windows × Mobile 1.0.72 interoperability matrix (1.0.73 when released), per-feature flags, sync/backup/playback E2E, supported-version docs | planned |
+| F8 · Validação/rollout | Windows × Mobile 1.0.72 interoperability matrix (1.0.73 when released), per-feature flags, deterministic E2E, supported-version docs | done — see [Validação e rollout (F8)](#validação-e-rollout-f8) |
 
 F6a is the More work previously labelled F1; the M8–M14 rows below belong to F6a, not to phase F1.
 
@@ -281,6 +281,54 @@ These are manual gates on real catalog data; automated coverage exists for class
 
 - On a live ESPN scoreboard with a followed team, confirm the Home card appears only inside the one-hour/live window, alerts fire once per score change, and the calendar keeps past months without refetching them.
 - With four non-DRM live channels, start multiview and confirm four separate mpv windows, independent audio/seek state and explicit refusal when a DRM-flagged channel is selected.
+
+## Validação e rollout (F8)
+
+F8 closes the 1.0.72 line without changing the contracts: `payload=21`, `backup.json` v28, migrações 1–14, opaque Core facts/blocks and additive facts remain untouched. Rollout flags hide entry points only; no data is deleted or migrated, and re-enabling a flag restores the surface.
+
+### Matriz de interoperabilidade
+
+| Windows client | Core / Mobile peer | Estado |
+| --- | --- | --- |
+| Este build (portable `win-x64`) | OwnTV_Core `core-1.0.72` + OwnTV_Mobile 1.1.2 | suportado: ports `8089`/`8090`, NSD `_owntv._tcp.`/`_owntv-auto._tcp.`, `payload=21`, `.own` v28 |
+| Este build | OwnTV_Core `1.0.73` | não suportado agora; entra na matriz só após release, actualização do pin/hash e novo `--protocol-probe` |
+| Este build | Legacy `/owntv/v1/*`, porta `8710`, `OWNTVENC1` | não suportado |
+| Este build | `.own` v28 de outro dispositivo com factores Windows desconhecidos | suportado: factos opacos sobrevivem ao round trip |
+| Este build | backup de geração anterior não-v28 | apenas importação legada já existente; sem migrações novas |
+
+Não há segundo motor, WinRT, Media Foundation, WorkerOwnTV, credenciais embutidas, chave OpenSubtitles, servidor ESPN próprio nem `Api-Key`. O flag de desporto desactiva também o trabalho de fundo do hub sem apagar configuração, cache ou alertas.
+
+### Flags por funcionalidade
+
+Todas as flags são locais, guardadas em `general.values` através de `Definições → Funcionalidades`, e têm valor por omissão `true`. F0/F1 e as correcções M8–M14 (F6a) não têm flag.
+
+| Chave | Superfície quando desligada | Como validar |
+| --- | --- | --- |
+| `feature.f2` | grupo Fontes/guia, leafs de playlists, EPG, catch-up, proxy/DNS e filtros | folha de configuração e navegação directa desaparecem |
+| `feature.f3` | grupo Reprodução/Imagem, latência, engine e controlos de reprodução | opções de mpv ficam ocultas |
+| `feature.f4a` | aparência de legendas e pesquisa/eliminação de legendas | folhas e linhas relacionadas ficam ocultas |
+| `feature.f5` | biblioteca, gravações, descargas, lembretes e linhas de Home | linha Downloads do Mais também desaparece |
+| `feature.f6` | perfis, bloqueio parental e escolha de idioma | gestão de perfis e idioma fica oculta |
+| `feature.f7` | botão Desporto, linha de jogos em Home, hub/alertas/calendário/multiview e actualizações em segundo plano | navegação para Desporto volta a Home; cache intacto |
+
+### Verificação determinística (CI)
+
+- `tests/OwnTV.Backup.Own.Tests/F8InteropTests.cs`: factos F2 e F7 entram no documento Core v28, passam pelo contentor encriptado e voltam aos snapshots sem perder blocos futuros nem introduzir `sportsConfigs` legado.
+- `tests/OwnTV.Player.Mpv.Tests/F8PlaybackMatrixTests.cs`: recusa DRM explícita, escada de recuperação apenas para falhas locais do mpv e saltos de catch-up dentro da janela Core.
+- `tests/OwnTV.Infrastructure.Storage.Tests/F8SportsCacheTests.cs`: respostas ESPN gravadas produzem `board.json` v3, mês v1, config e alertas, e o ranking continua a recusar canais DRM.
+- `tests/OwnTV.Core.Tests/F8RolloutTests.cs`: omissões das flags, superfícies afectadas, presença dos interruptores e documentação de versões.
+
+Resultado final deste commit: `dotnet build --no-restore -v:q` → 0 avisos/0 erros; `dotnet test --no-restore -v:q` → todos os testes passaram; `git diff --check` sem problemas.
+
+### Checklist manual
+
+Com um dispositivo real na mesma LAN, repetir os gates já pendentes antes de ampliar a matriz para 1.0.73:
+
+- Parear em **Mais → Local sync**, executar **Sincronizar agora** nos dois sentidos, confirmar mDNS, rejeitar um nonce repetido e fazer round trip de `.own` nos formatos Core e legado.
+- Em playback, confirmar provedor real, queda pela escada mpv, botão de catch-up e recusa explícita de DRM em canal marcado e no multiview.
+- Em F6, verificar filtro infantil, rebloqueio do PIN após troca de perfil e ciclo das 28 línguas.
+- Em F7, confirmar cartão de Home apenas na janela de uma hora, alerta uma vez por mudança de resultado, calendário sem refetch de meses passados e quatro instâncias mpv independentes.
+- Alternar cada flag, reiniciar a aplicação e confirmar que os dados (favoritos, histórico, config Sports) permanecem e que a superfície volta exactamente como antes.
 
 ## Stalker live channels (M4.1)
 

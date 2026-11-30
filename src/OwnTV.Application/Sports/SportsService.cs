@@ -25,6 +25,7 @@ public sealed class SportsService : IDisposable
     private string _language = "EN-US";
     private bool _disposed;
     private bool _initialized;
+    private bool _enabled = true;
 
     public SportsService(
         ISportsSource source,
@@ -44,7 +45,40 @@ public sealed class SportsService : IDisposable
 
     public SportsConfig Config => _config;
     public SportsBoard Board => _board;
+    public bool Enabled => _enabled;
     public SportsStatus Status { get; private set; } = new(false, null, null, false, Array.Empty<string>());
+
+    /// <summary>Suspends refresh and hides the hub without touching config, cache or alerts.</summary>
+    public void SetEnabled(bool enabled)
+    {
+        lock (_gate)
+        {
+            if (_enabled == enabled)
+            {
+                return;
+            }
+
+            _enabled = enabled;
+        }
+
+        if (enabled)
+        {
+            Schedule();
+        }
+        else
+        {
+            Timer? previous;
+            lock (_gate)
+            {
+                previous = _timer;
+                _timer = null;
+            }
+
+            previous?.Dispose();
+        }
+
+        RaiseChanged();
+    }
 
     public void SetContext(int profileId, string language)
     {
@@ -82,7 +116,7 @@ public sealed class SportsService : IDisposable
 
     public async Task RefreshAsync(bool force = false, CancellationToken ct = default)
     {
-        if (!_initialized || _profileId <= 0)
+        if (!_enabled || !_initialized || _profileId <= 0)
         {
             return;
         }
@@ -198,6 +232,11 @@ public sealed class SportsService : IDisposable
 
     public IReadOnlyList<Match> HubMatches(long? nowMs = null)
     {
+        if (!_enabled)
+        {
+            return Array.Empty<Match>();
+        }
+
         var now = nowMs ?? NowMs;
         return _board.Matches
             .Where(match => _config.FollowedLeagues().Contains(match.LeagueKey))
@@ -208,10 +247,15 @@ public sealed class SportsService : IDisposable
     }
 
     public IReadOnlyList<Match> HomeRow(long? nowMs = null) =>
-        SportsRules.HomeRow(_board, _config, nowMs ?? NowMs);
+        _enabled ? SportsRules.HomeRow(_board, _config, nowMs ?? NowMs) : Array.Empty<Match>();
 
     public async Task<MatchSummary?> MatchAsync(Match match, CancellationToken ct = default)
     {
+        if (!_enabled)
+        {
+            return null;
+        }
+
         if (_board.Summaries.TryGetValue(match.Key, out var cached))
         {
             return cached;
@@ -235,6 +279,11 @@ public sealed class SportsService : IDisposable
 
     public async Task<IReadOnlyList<Match>> CalendarAsync(DateOnly month, CancellationToken ct = default)
     {
+        if (!_enabled)
+        {
+            return Array.Empty<Match>();
+        }
+
         if (_calendar.TryGetValue(month, out var cached))
         {
             return cached;
@@ -291,6 +340,11 @@ public sealed class SportsService : IDisposable
 
     public async Task<IReadOnlyList<LeagueCard>> LeagueCardsAsync(CancellationToken ct = default)
     {
+        if (!_enabled)
+        {
+            return Array.Empty<LeagueCard>();
+        }
+
         var now = NowMs;
         var cards = SportsRules.LeagueCards(_board, _board.Summaries, now).ToList();
         foreach (var card in cards.Where(card => card.Next is null && card.Leader is null).Take(8))
@@ -313,7 +367,7 @@ public sealed class SportsService : IDisposable
         string query,
         CancellationToken ct = default)
     {
-        if (query.Length < 2)
+        if (!_enabled || query.Length < 2)
         {
             return Array.Empty<FollowedTeam>();
         }
@@ -344,6 +398,11 @@ public sealed class SportsService : IDisposable
         Match match,
         CancellationToken ct = default)
     {
+        if (!_enabled)
+        {
+            return Array.Empty<WatchOption>();
+        }
+
         var now = NowMs;
         if (SportsRules.Watch(match, now, _board.EndedAt.GetValueOrDefault(match.Key)) !=
             SportsRules.WatchResult.Open)
@@ -391,7 +450,7 @@ public sealed class SportsService : IDisposable
 
     public async Task CheckAlertsAsync(CancellationToken ct = default)
     {
-        if (!_initialized)
+        if (!_enabled || !_initialized)
         {
             return;
         }
@@ -438,7 +497,7 @@ public sealed class SportsService : IDisposable
 
     private void Schedule()
     {
-        if (_disposed)
+        if (_disposed || !_enabled)
         {
             return;
         }

@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using OwnTV.Core.Domain;
+using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
 using OwnTV.Infrastructure.Storage;
 using Button = System.Windows.Controls.Button;
@@ -37,6 +38,7 @@ public partial class MoreView : UserControl
         InitializeComponent();
         T.LanguageChanged += OnLanguageChanged;
         _services.ProfilesChanged += OnProfilesChanged;
+        _services.GeneralSettingsChanged += OnGeneralSettingsChanged;
         Unloaded += OnUnloaded;
         _ = RefreshAsync();
     }
@@ -70,6 +72,9 @@ public partial class MoreView : UserControl
             historyCount += (await _services.VodLibraryStore
                 .ListHistoryAsync(profileId, VodKind.Series, 500).ConfigureAwait(true)).Count;
             HistoryRow.ToolTip = T.Get("Leaf.Count", historyCount);
+            DownloadsRow.Visibility = FeatureVisibility.Enabled(RolloutFeature.F5, _services.GeneralSettings)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             DownloadsRow.ToolTip = T.Get("Leaf.Count", _services.VodDownload.Downloads.Count);
 
             var backupStamp = _services.GeneralSettings.Get("backup.last_at_ms");
@@ -115,10 +120,16 @@ public partial class MoreView : UserControl
 
     private void OnProfilesChanged(object? sender, EventArgs e) => _ = RefreshAsync();
 
+    private void OnGeneralSettingsChanged(object? sender, GeneralSettings settings) =>
+        DownloadsRow.Visibility = FeatureVisibility.Enabled(RolloutFeature.F5, settings)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         T.LanguageChanged -= OnLanguageChanged;
         _services.ProfilesChanged -= OnProfilesChanged;
+        _services.GeneralSettingsChanged -= OnGeneralSettingsChanged;
         Unloaded -= OnUnloaded;
     }
 }

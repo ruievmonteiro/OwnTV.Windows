@@ -53,6 +53,7 @@ public partial class SettingsView : UserControl
         "home_hero_preview", "home_live_row", "home_movies_row", "home_series_row",
         "browse_last_category", "browse_guide_follow", "browse_last_item", "menu_quick_actions",
         "menu_details", "subtitle_normalize", "persist_choices",
+        "feature.f2", "feature.f3", "feature.f4a", "feature.f5", "feature.f6", "feature.f7",
     };
 
     private static readonly HashSet<string> LiveSlugs = new(StringComparer.Ordinal)
@@ -256,6 +257,25 @@ public partial class SettingsView : UserControl
 
     private SettingRowInfo? FindRow(string key) => AllRows().FirstOrDefault(row => row.Key == key);
 
+    private IEnumerable<SettingRowInfo> VisibleRows(IEnumerable<SettingRowInfo> rows) => rows
+        .Where(row => FeatureVisibility.Row(row.Key, _services.GeneralSettings));
+
+    private IEnumerable<SettingSectionInfo> VisibleSections(IEnumerable<SettingSectionInfo> sections)
+    {
+        foreach (var section in sections)
+        {
+            var rows = VisibleRows(section.Rows).ToArray();
+            if (rows.Length == 0)
+            {
+                continue;
+            }
+
+            var visible = new SettingSectionInfo { Title = section.Title, Note = section.Note };
+            visible.Rows.AddRange(rows);
+            yield return visible;
+        }
+    }
+
     private void SetValue(string key, string value)
     {
         var row = FindRow(key);
@@ -404,11 +424,18 @@ public partial class SettingsView : UserControl
         PageHint.Text = T.Get("Settings.RootHint");
         Breadcrumb.Text = string.Empty;
         SearchBox.Text = string.Empty;
+        RefreshGroupCards();
+    }
+
+    private void RefreshGroupCards()
+    {
         GroupCards.Children.Clear();
-        foreach (var group in SettingsCatalog.Groups)
+        foreach (var group in SettingsCatalog.Groups.Where(group =>
+                     FeatureVisibility.Group(group.Slug, _services.GeneralSettings)))
         {
             GroupCards.Children.Add(CreateGroupCard(group));
         }
+
         ApplySearch();
     }
 
@@ -476,10 +503,9 @@ public partial class SettingsView : UserControl
     }
 
     private int GroupCount(SettingsGroupInfo group) => group.Slug == "quick"
-        ? _pins.Count
-        : group.Slug == "profile"
-            ? group.Sections.Sum(section => section.Rows.Count(row => row.Key != "profile_add"))
-            : group.Count;
+        ? VisibleRows(_pins.Select(FindRow).Where(row => row is not null).Cast<SettingRowInfo>()).Count()
+        : VisibleSections(group.Sections).Sum(section =>
+            section.Rows.Count(row => row.Key != "profile_add"));
 
     private void OpenRoute(string? route)
     {
@@ -491,7 +517,7 @@ public partial class SettingsView : UserControl
         if (route.StartsWith("group:", StringComparison.Ordinal))
         {
             var group = SettingsCatalog.FindGroup(route[6..]);
-            if (group is null)
+            if (group is null || !FeatureVisibility.Group(group.Slug, _services.GeneralSettings))
             {
                 return;
             }
@@ -521,7 +547,7 @@ public partial class SettingsView : UserControl
         else if (route.StartsWith("leaf:", StringComparison.Ordinal))
         {
             var leaf = SettingsCatalog.FindLeaf(route[5..]);
-            if (leaf is null)
+            if (leaf is null || !FeatureVisibility.Leaf(leaf.Slug, _services.GeneralSettings))
             {
                 return;
             }
@@ -622,7 +648,8 @@ public partial class SettingsView : UserControl
         if (_route?.StartsWith("group:", StringComparison.Ordinal) == true)
         {
             var group = SettingsCatalog.FindGroup(_route[6..]);
-            if (group is not null)
+            if (group is not null &&
+                FeatureVisibility.Group(group.Slug, _services.GeneralSettings))
             {
                 RenderGroup(group);
                 Breadcrumb.Text = T.Get("Nav.Settings") + " · " + T.Get("Settings.SettingCount", GroupCount(group));
@@ -631,7 +658,8 @@ public partial class SettingsView : UserControl
         else if (_route?.StartsWith("leaf:", StringComparison.Ordinal) == true)
         {
             var leaf = SettingsCatalog.FindLeaf(_route[5..]);
-            if (leaf is not null)
+            if (leaf is not null &&
+                FeatureVisibility.Leaf(leaf.Slug, _services.GeneralSettings))
             {
                 if (leaf.Slug == "playlists")
                 {
@@ -684,7 +712,7 @@ public partial class SettingsView : UserControl
     private void RenderGroup(SettingsGroupInfo group)
     {
         GroupSections.Children.Clear();
-        foreach (var section in GroupSectionsFor(group))
+        foreach (var section in VisibleSections(GroupSectionsFor(group)))
         {
             GroupSections.Children.Add(CreateSection(section));
         }
@@ -693,7 +721,7 @@ public partial class SettingsView : UserControl
     private void RenderLeaf(SettingsLeafInfo leaf)
     {
         LeafSections.Children.Clear();
-        foreach (var section in leaf.Sections)
+        foreach (var section in VisibleSections(leaf.Sections))
         {
             LeafSections.Children.Add(CreateSection(section));
         }
@@ -984,6 +1012,11 @@ public partial class SettingsView : UserControl
 
             SetStatus(T.Get("Settings.Status.Saved"));
             await LoadInfoAsync();
+            if (row.Key.StartsWith("feature.", StringComparison.Ordinal))
+            {
+                RefreshGroupCards();
+            }
+
             RenderCurrentPage();
         }
         catch (Exception ex)
@@ -1080,20 +1113,22 @@ public partial class SettingsView : UserControl
         }
 
         var hits = new List<(string Title, string Path, string Value, string Route)>();
-        foreach (var group in SettingsCatalog.Groups.Where(group => group.Slug != "quick"))
+        foreach (var group in SettingsCatalog.Groups.Where(group => group.Slug != "quick" &&
+                     FeatureVisibility.Group(group.Slug, _services.GeneralSettings)))
         {
             foreach (var section in group.Sections)
             {
-                foreach (var row in section.Rows.Where(row => words.All(word => row.Title.Contains(word, StringComparison.OrdinalIgnoreCase))))
+                foreach (var row in VisibleRows(section.Rows).Where(row => words.All(word => row.Title.Contains(word, StringComparison.OrdinalIgnoreCase))))
                 {
                     hits.Add((row.Title, group.Title, row.Value, row.Target ?? group.Route));
                 }
             }
         }
         // The Stalker form is opened from the main import menu; keep it out of settings search.
-        foreach (var leaf in SettingsCatalog.Leaves.Where(leaf => leaf.Slug != "stalker"))
+        foreach (var leaf in SettingsCatalog.Leaves.Where(leaf => leaf.Slug != "stalker" &&
+                     FeatureVisibility.Leaf(leaf.Slug, _services.GeneralSettings)))
         {
-            foreach (var row in leaf.Sections.SelectMany(section => section.Rows)
+            foreach (var row in VisibleRows(leaf.Sections.SelectMany(section => section.Rows))
                 .Where(row => words.All(word => row.Title.Contains(word, StringComparison.OrdinalIgnoreCase))))
             {
                 hits.Add((row.Title, leaf.GroupTitle + " · " + leaf.Title, "", leaf.Route));

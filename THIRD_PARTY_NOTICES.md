@@ -19,7 +19,7 @@ The brand assets above come from the TV repository. The behavioural and data-con
 - <https://github.com/ahXN00/OwnTV_Mobile> — reference UI and feature parity.
 - <https://github.com/ahXN00/OwnTV_Core> — headless engine and canonical contracts.
 
-See `README.md` ("Reference repositories") for how these references are used. The F5 home-feed, download-ramp, transfer-rate, episode-order, recording and reminder rules, and the F7 Sports rules, are independent C# reimplementations of the algorithms in OwnTV_Core `core-1.0.72`; no upstream source file is vendored.
+See `README.md` ("Reference repositories") for how these references are used. The F5 home-feed, download-ramp, transfer-rate, episode-order, recording and reminder rules, and the F7 Sports rules, are independent C# reimplementations of the algorithms in OwnTV_Core `core-1.0.72`; no upstream source file is vendored. F8 pins validation and rollout to that same `core-1.0.72` reference (`2f5ff5368fd9218511a7632f44a3a97847aca359`); the deterministic E2E fixtures and local feature flags add no third-party code, key or hosted service.
 
 ## OwnTV_Core localized strings (F6)
 

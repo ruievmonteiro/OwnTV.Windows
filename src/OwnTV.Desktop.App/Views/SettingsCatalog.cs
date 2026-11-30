@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
 
 namespace OwnTV.Desktop.App.Views;
@@ -254,7 +255,14 @@ public static class SettingsCatalog
                 R("logging", L("Registo detalhado", "Detailed logging"), L("Logs de reprodução", "Playback logs"), SettingValueKind.Opens, OnOff(false), OwnTVIcons.Edit, "leaf:app-diagnostics")),
             S(L("Avançado", "Advanced"),
                 R("advanced_sources", L("Filtros de catálogo", "Catalog filters"), L("Regex e categorias ocultas", "Regex and hidden categories"), SettingValueKind.Opens, "", OwnTVIcons.Folder, "leaf:source-filters"),
-                R("advanced_app", L("Aplicação e dados", "App & data"), L("Versão e caminhos", "Version and paths"), SettingValueKind.Opens, "", OwnTVIcons.Info, "leaf:app-info"))));
+                R("advanced_app", L("Aplicação e dados", "App & data"), L("Versão e caminhos", "Version and paths"), SettingValueKind.Opens, "", OwnTVIcons.Info, "leaf:app-info")),
+            S(L("Funcionalidades", "Features"),
+                I(R(FeatureFlags.Key(RolloutFeature.F2), L("Fontes e guia", "Sources & guide"), L("Playlists, EPG e catch-up", "Playlists, EPG and catch-up"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Playlist)),
+                I(R(FeatureFlags.Key(RolloutFeature.F3), L("Reprodução", "Playback"), L("Engine mpv e controlos", "mpv engine and controls"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Play)),
+                I(R(FeatureFlags.Key(RolloutFeature.F4A), L("Informação e legendas", "Info & subtitles"), L("Propriedades e legendas locais", "Properties and local subtitles"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Subtitles)),
+                I(R(FeatureFlags.Key(RolloutFeature.F5), L("Biblioteca e gravações", "Library & recordings"), L("Descargas, lembretes e histórico", "Downloads, reminders and history"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Downloads)),
+                I(R(FeatureFlags.Key(RolloutFeature.F6), L("Perfis e idiomas", "Profiles & languages"), L("Filtro infantil, PIN e idiomas", "Kids filter, PIN and languages"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Profile)),
+                I(R(FeatureFlags.Key(RolloutFeature.F7), L("Desporto", "Sports"), L("Hub, alertas e multiview", "Hub, alerts and multiview"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Star)))));
 
         return groups;
     }
