@@ -121,6 +121,8 @@ public partial class PlayerView : UserControl
     private bool _resume = true;
     private bool _persistChoices = true;
     private string _subtitleTrack = "auto";
+    private int _subtitleDelayMs;
+    private bool _loadingSubtitleTracks;
     private readonly DispatcherTimer _hintTimer = new();
 
     public PlayerView(AppServices services)
@@ -664,11 +666,7 @@ public partial class PlayerView : UserControl
         SourcesCurrentText.Text = string.IsNullOrWhiteSpace(_title)
             ? string.Empty
             : T.Get("Player.SourcesCurrent", _title);
-        InfoVideoText.Text = _state.Width > 0 && _state.Height > 0
-            ? $"{_state.Width} × {_state.Height}"
-            : T.Get("Player.InfoPending");
-        InfoEngineText.Text = T.Get("Player.InfoEngineValue");
-        InfoBufferText.Text = T.Get("Player.InfoBufferValue");
+        UpdateStreamInfo(null);
         InfoRungText.Text = T.Get("Player.InfoRungDefault");
         ErrorPanel.Visibility = Visibility.Collapsed;
     }
@@ -711,6 +709,7 @@ public partial class PlayerView : UserControl
             await _player.SetMutedAsync(_muted, CancellationToken.None);
             await _player.SetSubtitlesAsync(_subtitles, CancellationToken.None);
             await _player.SetVolumeAsync(_volume, CancellationToken.None);
+            await ApplySubtitleTimingAsync(CancellationToken.None);
             UpdateFraming().FireAndForget();
         }
         catch (Exception ex)
@@ -878,11 +877,11 @@ public partial class PlayerView : UserControl
             _playerGeneral.GetBool("passthrough"),
             _playerGeneral.GetBool("volume_boost"),
             _subtitleTrack,
-            Math.Clamp(_playerGeneral.GetInt("subtitle_size"), 50, 250),
+            Math.Clamp(_playerGeneral.GetInt("subtitle_size"), SubtitleStyle.ScaleMin, SubtitleStyle.ScaleMax),
             ValueOr(_playerGeneral.Get("subtitle_font"), "sans-serif"),
-            ValueOr(_playerGeneral.Get("subtitle_color"), "#FFFFFF"),
+            _playerGeneral.Get("subtitle_color"),
             Math.Clamp(_playerGeneral.GetInt("subtitle_position"), 0, 150),
-            Math.Clamp(_playerGeneral.GetInt("subtitle_background"), 0, 100),
+            SubtitleStyle.ClampOpacity(_playerGeneral.GetInt("subtitle_background")),
             _volume,
             ValueOr(_playerGeneral.Get("latency_profile"), "low"),
             ValueOr(_playerGeneral.Get("live_latency"), LiveBufferPolicy.Balanced),
@@ -894,9 +893,34 @@ public partial class PlayerView : UserControl
                 ValueOrInt(_playerGeneral.Get("live_preroll_secs"), 0),
                 0,
                 LiveBufferPolicy.MaxPrerollSecs),
-            _speed);
+            _speed,
+            SubtitleStyle.NormaliseAnchor(_playerGeneral.Get("subtitle_anchor")),
+            SubtitleStyle.ClampOpacity(_playerGeneral.GetInt("subtitle_background")));
         SelectAspect(aspect);
         SpeedText.Text = PlaybackSpeed.Format(_speed);
+    }
+
+    private string SubtitleDelayKey
+    {
+        get
+        {
+            var profile = _services.CurrentProfile?.Id ?? 1;
+            var content = _vodItemKey ?? (_channel is { } channel ? "live:" + channel.Id.NativeId : "player");
+            return $"subtitle_delay_{profile}:{content}";
+        }
+    }
+
+    private async Task ApplySubtitleTimingAsync(CancellationToken ct)
+    {
+        _subtitleDelayMs = Math.Clamp(_playerGeneral.GetInt(SubtitleDelayKey), -600_000, 600_000);
+        await _player.SetSubtitleDelayAsync(_subtitleDelayMs, ct).ConfigureAwait(true);
+        UpdateSubtitleDelayText();
+    }
+
+    private void UpdateSubtitleDelayText()
+    {
+        var seconds = _subtitleDelayMs / 1000d;
+        SubtitleDelayText.Text = seconds.ToString("+0.#;-0.#;0", CultureInfo.InvariantCulture) + "s";
     }
 
     private static string ValueOr(string value, string fallback) =>
@@ -1221,6 +1245,58 @@ public partial class PlayerView : UserControl
         }
     }
 
+    private void UpdateStreamInfo(StreamInfo? info)
+    {
+        const string pending = "Player.InfoPending";
+        InfoEngineText.Text = string.IsNullOrWhiteSpace(info?.Engine) ? "mpv" : info.Engine;
+        InfoFormatText.Text = Pending(info?.Format);
+        InfoSourceText.Text = Pending(info?.Source);
+        InfoVideoText.Text = Pending(info?.Video);
+        InfoHdrText.Text = Describe(info?.Hdr ?? StreamHdrMode.Unknown);
+        InfoInterlacingText.Text = Describe(info?.Interlacing ?? StreamInterlacing.Unknown);
+        InfoBitrateText.Text = Pending(info?.Bitrate);
+        InfoDecoderText.Text = Describe(info?.Decoder ?? StreamDecoderKind.Unknown, info?.DecoderName);
+        InfoAudioText.Text = Pending(info?.Audio);
+        InfoAudioOutText.Text = Describe(info?.AudioOutput ?? StreamAudioOutputKind.Unknown, info?.AudioOutputName);
+        InfoBufferText.Text = Pending(info?.Buffer);
+        InfoLiveBufferText.Text = Pending(info?.LiveBuffer);
+
+        static string Pending(string? value) => string.IsNullOrWhiteSpace(value) ? T.Get(pending) : value;
+    }
+
+    private static string Describe(StreamHdrMode value) => value switch
+    {
+        StreamHdrMode.Hdr10Pq => T.Get("Player.InfoHdr10"),
+        StreamHdrMode.Hlg => T.Get("Player.InfoHlg"),
+        StreamHdrMode.Sdr => T.Get("Player.InfoSdr"),
+        _ => T.Get("Player.InfoPending"),
+    };
+
+    private static string Describe(StreamInterlacing value) => value switch
+    {
+        StreamInterlacing.Progressive => T.Get("Player.InfoInterlaceProgressive"),
+        StreamInterlacing.DeinterlacedByPlayer => T.Get("Player.InfoInterlacePlayer"),
+        StreamInterlacing.DeinterlacedByDevice => T.Get("Player.InfoInterlaceDevice"),
+        StreamInterlacing.NotDeinterlaced => T.Get("Player.InfoInterlaceNone"),
+        _ => T.Get("Player.InfoPending"),
+    };
+
+    private static string Describe(StreamDecoderKind value, string? name) => value switch
+    {
+        StreamDecoderKind.Hardware => T.Get("Player.InfoDecoderHardware", name ?? string.Empty),
+        StreamDecoderKind.Software => T.Get("Player.InfoDecoderSoftware"),
+        StreamDecoderKind.Named => T.Get("Player.InfoDecoderNamed", name ?? string.Empty),
+        _ => T.Get("Player.InfoPending"),
+    };
+
+    private static string Describe(StreamAudioOutputKind value, string? name) => value switch
+    {
+        StreamAudioOutputKind.Passthrough => T.Get("Player.InfoAudioPassthrough", name ?? string.Empty),
+        StreamAudioOutputKind.DecodedInApp => T.Get("Player.InfoAudioDecoded", name ?? string.Empty),
+        StreamAudioOutputKind.Pcm => T.Get("Player.InfoAudioPcm", name ?? string.Empty),
+        _ => T.Get("Player.InfoPending"),
+    };
+
     private void OnPlaybackState(PlaybackState state)
     {
         var generation = _playbackGeneration;
@@ -1242,8 +1318,9 @@ public partial class PlayerView : UserControl
             {
                 _videoWidth = state.Width;
                 _videoHeight = state.Height;
-                InfoVideoText.Text = $"{state.Width} × {state.Height}";
             }
+
+            UpdateStreamInfo(state.Info);
 
             if (Math.Abs(state.Speed - _speed) > 0.001)
             {
@@ -1252,10 +1329,6 @@ public partial class PlayerView : UserControl
             }
 
             UpdateSkipButton();
-            InfoEngineText.Text = string.IsNullOrWhiteSpace(state.Engine) ? "mpv" : state.Engine;
-            InfoBufferText.Text = string.IsNullOrWhiteSpace(state.BufferInfo)
-                ? T.Get("Player.InfoPending")
-                : state.BufferInfo;
             InfoRungText.Text = string.IsNullOrWhiteSpace(state.StartRung)
                 ? T.Get("Player.InfoRungDefault")
                 : state.StartRung;
@@ -1785,6 +1858,126 @@ public partial class PlayerView : UserControl
         catch (Exception ex)
         {
             AppLogger.Log("Failed to toggle subtitles", ex);
+        }
+    }
+
+    private async void OnSubtitleOptions(object sender, RoutedEventArgs e)
+    {
+        OpenPanel(SubtitlePanel);
+        UpdateSubtitleDelayText();
+        await LoadSubtitleTracksAsync().ConfigureAwait(true);
+    }
+
+    private async Task LoadSubtitleTracksAsync()
+    {
+        _loadingSubtitleTracks = true;
+        SubtitleList.Items.Clear();
+        SubtitleList.Items.Add(new ListBoxItem
+        {
+            Tag = "no",
+            Content = T.Get("Player.SubtitleOff"),
+        });
+        try
+        {
+            var tracks = await _player.GetSubtitleTracksAsync(CancellationToken.None).ConfigureAwait(true);
+            foreach (var track in tracks)
+            {
+                SubtitleList.Items.Add(new ListBoxItem { Tag = track.Id, Content = track.Label });
+            }
+
+            foreach (var item in SubtitleList.Items.OfType<ListBoxItem>())
+            {
+                if (string.Equals(item.Tag as string, _subtitleTrack, StringComparison.Ordinal))
+                {
+                    SubtitleList.SelectedItem = item;
+                    break;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to load subtitle tracks", ex);
+        }
+        finally
+        {
+            _loadingSubtitleTracks = false;
+        }
+    }
+
+    private async void OnSubtitleSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingSubtitleTracks || SubtitleList.SelectedItem is not ListBoxItem { Tag: string id })
+        {
+            return;
+        }
+
+        _subtitleTrack = id;
+        try
+        {
+            await _player.SetSubtitleTrackAsync(id, CancellationToken.None).ConfigureAwait(true);
+            if (_persistChoices && _vodItemKey is not null)
+            {
+                var parts = _playerGeneral.Get("player_choice_" + _vodItemKey)
+                    .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                var audio = parts.Length > 0 ? parts[0] : "auto";
+                await _services.SaveGeneralSettingAsync(
+                    "player_choice_" + _vodItemKey,
+                    audio + "|" + id).ConfigureAwait(true);
+            }
+
+            ShowOverlay();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to select subtitle track", ex);
+        }
+    }
+
+    private async void OnSubtitleDelayStep(object sender, RoutedEventArgs e)
+    {
+        var delta = ((sender as System.Windows.Controls.Button)?.Tag as string) switch
+        {
+            "back" => -500,
+            "forward" => 500,
+            _ => 0,
+        };
+        if (delta == 0)
+        {
+            return;
+        }
+
+        _subtitleDelayMs = Math.Clamp(_subtitleDelayMs + delta, -600_000, 600_000);
+        try
+        {
+            await _player.SetSubtitleDelayAsync(_subtitleDelayMs, CancellationToken.None).ConfigureAwait(true);
+            _playerGeneral = _services.GeneralSettings;
+            await _services.SaveGeneralSettingAsync(
+                SubtitleDelayKey,
+                _subtitleDelayMs.ToString(CultureInfo.InvariantCulture)).ConfigureAwait(true);
+            _playerGeneral = _services.GeneralSettings;
+            UpdateSubtitleDelayText();
+            ShowOverlay();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to adjust subtitle timing", ex);
+        }
+    }
+
+    private async void OnSubtitleDelayReset(object sender, RoutedEventArgs e)
+    {
+        _subtitleDelayMs = 0;
+        try
+        {
+            await _player.SetSubtitleDelayAsync(0, CancellationToken.None).ConfigureAwait(true);
+            await _services.SaveGeneralSettingAsync(SubtitleDelayKey, "0").ConfigureAwait(true);
+            _playerGeneral = _services.GeneralSettings;
+            UpdateSubtitleDelayText();
+            ShowOverlay();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to reset subtitle timing", ex);
         }
     }
 

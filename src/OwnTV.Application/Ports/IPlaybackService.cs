@@ -40,7 +40,8 @@ public sealed record PlaybackState(
     string Engine = "mpv",
     double Speed = 1.0,
     string? StartRung = null,
-    string? BufferInfo = null);
+    string? BufferInfo = null,
+    StreamInfo? Info = null);
 
 /// <summary>What the single mpv engine can do. There is no second engine to advertise.</summary>
 public sealed record PlaybackCapabilities(
@@ -48,7 +49,8 @@ public sealed record PlaybackCapabilities(
     bool SupportsSpeed = true,
     bool SupportsSkipSegments = true,
     bool SupportsTimeshift = true,
-    bool SupportsDrm = false);
+    bool SupportsDrm = false,
+    bool SupportsSubtitleTiming = true);
 
 /// <summary>Player preferences persisted as general settings and applied to the native engine.</summary>
 public sealed record PlayerSettings(
@@ -71,12 +73,14 @@ public sealed record PlayerSettings(
     string LiveLatency = "balanced",
     int LiveCustomSecs = 8,
     int LivePrerollSecs = 0,
-    double Speed = 1.0)
+    double Speed = 1.0,
+    string SubtitlePositionAnchor = "default",
+    int SubtitleOpacityPercent = -1)
 {
     public static PlayerSettings Default { get; } = new(
         "fit", 100, 50, 0, false, "auto", false, false, "auto",
-        100, "sans-serif", "#FFFFFF", 100, 0, 100, "low",
-        "balanced", 8, 0, PlaybackSpeed.Default);
+        100, "sans-serif", "", 100, -1, 100, "low",
+        "balanced", 8, 0, PlaybackSpeed.Default, "default", -1);
 }
 
 /// <summary>Application-facing port. Implemented by OwnTV.Player.Mpv.</summary>
@@ -96,4 +100,10 @@ public interface IPlaybackService
     Task SetVolumeAsync(double volume, CancellationToken ct);
     Task SetSpeedAsync(double rate, CancellationToken ct);
     Task SetSkipSegmentsAsync(IReadOnlyList<SkipSegment> segments, CancellationToken ct);
+    Task SetSubtitleDelayAsync(int milliseconds, CancellationToken ct);
+    Task SetSubtitleTrackAsync(string id, CancellationToken ct);
+    Task<IReadOnlyList<SubtitleTrackInfoPort>> GetSubtitleTracksAsync(CancellationToken ct);
 }
+
+/// <summary>A subtitle track exposed by the current stream.</summary>
+public sealed record SubtitleTrackInfoPort(string Id, string Label);

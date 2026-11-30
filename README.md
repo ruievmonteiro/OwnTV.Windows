@@ -34,7 +34,7 @@ Core is the source of truth; this client reimplements its contracts in C#/WPF. A
 | F1 · Sync/backup/data | Core-compatible import/export, VER+ dry-run/diff before merge, per-section auto-sync agreements (favorites, history, resume, playlists, settings), tombstones, merge/replace/keep both, profiles in use | done — see [Core data and backup preview (F1)](#core-data-and-backup-preview-f1) |
 | F2 · Sources/EPG/catch-up | Real Xtream, extra EPG feeds with priority/fill/logos/refresh, per-playlist quirks (Referer, HLS, TZ, give-up), proxy/DNS, `guide_catchup` and the player catch-up button | done — see [Sources, EPG and catch-up (F2)](#sources-epg-and-catch-up-f2) |
 | F3 · Engine/playback | mpv-only engine contract, internal fallback ladder, playback speed, skip intro via TheIntroDB, DRM classification with explicit refusal, timeshift/rewind and live buffer | done — see [Playback engine (F3)](#playback-engine-f3); manual validation items still pending listed there; no WinRT, Media Foundation or second engine |
-| F4 · Player/UX | Dynamic stream info from real mpv properties, online subtitles via OpenSubtitles with timing/volume adjustments, PiP/mini/floating, equivalent gestures | planned |
+| F4 · Player/UX | Dynamic stream info from real mpv properties, local subtitle styling/timing, PiP/mini/floating, equivalent gestures | F4a done — see [Player info and subtitles (F4a)](#player-info-and-subtitles-f4a); F4b (window/gestures) planned; OpenSubtitles deferred |
 | F5 · Library/Home | VOD rows on Home from history, hero trailer, specials, multi-connection download limits, recording engine with stream capture and reminder alerts | planned |
 | F6 · Profiles/i18n | Real filter for the kids profile (not just a label), consistent PIN/category lock, remove remaining “N/A” leaves, expand PT-PT/EN-US to 26 languages from Core strings | in progress — F6a (More M8–M14) done; rest planned |
 | F7 · Sports | Sports Hub (scores/calendar/leagues), game pages, alerts and multiview | planned |
@@ -54,7 +54,7 @@ F6a is the More work previously labelled F1; the M8–M14 rows below belong to F
 
 ### Manual validation gate
 
-With a real Mobile device on the same LAN: pair from **More → Local sync**, run **Sync now** PC → Mobile and Mobile → PC, confirm mDNS discovery, replay a nonce to confirm rejection, and round-trip a `.own` backup in Core and legacy formats. In F6a also check that a live favourite and a VOD favourite survive backup/restore, that Profile switching never asks for a PIN outside Settings, and that every More leaf returns with Back/Escape. The F3-specific manual items are listed in [Pending validation (F3)](#pending-validation-f3).
+With a real Mobile device on the same LAN: pair from **More → Local sync**, run **Sync now** PC → Mobile and Mobile → PC, confirm mDNS discovery, replay a nonce to confirm rejection, and round-trip a `.own` backup in Core and legacy formats. In F6a also check that a live favourite and a VOD favourite survive backup/restore, that Profile switching never asks for a PIN outside Settings, and that every More leaf returns with Back/Escape. The F3 and F4a manual items are listed in [Pending validation (F3)](#pending-validation-f3) and [Pending validation (F4a)](#pending-validation-f4a).
 
 ## Layout
 
@@ -219,6 +219,21 @@ These are manual gates; automated coverage exists for parsing, normalisation, cl
 - **Ladder**: exercise a provider stream that fails locally at open/decode and check `Default → TolerantDemux → SoftwareDecoder → ReducedBuffers` in the player log; confirm a 401/timeout/network failure never climbs the ladder. Repeat with a Stalker CDN to verify `UserAgent`, `Referer` and the global proxy survive every rung.
 - **Timeshift/rewind/live buffer**: with an Xtream or Stalker source with real catch-up, step back through the 15 min … 7 day jumps, move forward again, and confirm **Go live** restores the original stream. Check the reported live buffer against `latency_profile` / `live_latency` on both a stable and a lossy connection.
 - **Native engine and transport**: with `mpv-2.dll` absent, confirm the explicit `mpv.unavailable` message instead of a silent fallback. With a real VOD file, confirm speed changes are observed back from mpv, intro/recap auto-skip does not fight manual seeks, and the skip button offers only segments inside the playhead.
+
+## Player info and subtitles (F4a)
+
+- `PlaybackState.Info` carries a typed `StreamInfo` with the canonical labels (engine, format, source, video, HDR, interlacing, bitrate, decoder, audio, audio output, buffer and configured live buffer). Values come only from mpv properties (`file-format`, `video-*`, `audio-*`, `hwdec-current`, `demuxer-cache-state`); missing properties stay as **Waiting for video…** instead of a guessed value. Source URLs are reduced to scheme/host/path so tokens and credentials are never shown or logged.
+- The Info panel refreshes on file load/restart, at the 30-second heartbeat and with state publishes. It reports the actual decoder (software/hardware/named) and the mpv cache state beside the configured `latency_profile` / `live_latency` buffer from F3.
+- Subtitle appearance follows Core 1.0.72's `SubtitleStyle`: scale 100%, blank colour, default anchor and -1% background all mean "leave the renderer alone"; chosen values map to mpv `sub-scale`, `sub-font`, `sub-color`, `sub-pos`, `sub-align-x` and `sub-back-color`. Settings remain local under **Mais → Definições → Som e legendas → Aparência das legendas**.
+- The subtitle options button opens a panel with the stream's subtitle tracks (including **Off**) and ±0.5 s / reset timing controls. `sub-delay` is applied through mpv and remembered per profile and content key; audio/subtitle track choices reuse the existing per-item `player_choice_` preference.
+- OpenSubtitles is deliberately deferred: Core's Worker holds the consumer key, and no key or relay is bundled here. No account, search, download or quota code was added in F4a.
+- F4b remains planned: mini/floating/PiP window, audio-only view and the remaining D-pad/mouse gestures.
+- All new strings are PT-PT/EN-US. F4a does not change `backup.json` v28, F2 Windows facts, `payload=21`, DRM refusal or the F3 fallback ladder.
+
+### Pending validation (F4a)
+
+- Confirm every Info row against a real stream: HLS and local files, HDR10/HLG/SDR, interlaced content, hardware and software decoder rungs, passthrough vs PCM, and a live cache value under network load.
+- Confirm subtitle timing survives replay and profile switching, that ±0.5 s steps are observed back from mpv, and that the default appearance leaves existing subtitle styling untouched.
 
 ## Stalker live channels (M4.1)
 

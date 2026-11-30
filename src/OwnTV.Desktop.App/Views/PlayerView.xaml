@@ -573,6 +573,9 @@
                                         <Button x:Name="SubtitleButton" Style="{StaticResource PlayerIconButton}"
                                                 Content="{x:Static local:OwnTVIcons.Subtitles}"
                                                 Click="OnSubtitles" ToolTip="{Binding [Player.Subtitles], Source={x:Static loc:TranslationSource.Instance}}" />
+                                        <Button x:Name="SubtitleOptionsButton" Style="{StaticResource PlayerIconButton}"
+                                                Content="{x:Static local:OwnTVIcons.Tune}"
+                                                Click="OnSubtitleOptions" ToolTip="{Binding [Player.SubtitleOptions], Source={x:Static loc:TranslationSource.Instance}}" />
                                         <Button x:Name="AudioButton" Style="{StaticResource PlayerIconButton}"
                                                 Content="{x:Static local:OwnTVIcons.Audio}"
                                                 Click="OnAudioTracks" ToolTip="{Binding [Player.AudioTracks], Source={x:Static loc:TranslationSource.Instance}}" />
@@ -687,8 +690,8 @@
 
                     <Border x:Name="StreamInfoPanel" Style="{StaticResource PlayerPanel}"
                             HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                            Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.38}"
-                            Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.29}"
+                            Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.42}"
+                            Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.46}"
                             >
                         <Border.Margin>
                             <MultiBinding Converter="{StaticResource RatioMarginConverter}" ConverterParameter="bottom:0.09">
@@ -707,37 +710,58 @@
                                 <TextBlock Style="{StaticResource PlayerPanelTitle}"
                                            Text="{Binding [Player.Info], Source={x:Static loc:TranslationSource.Instance}}" />
                             </DockPanel>
-                            <Grid Grid.Row="1" Margin="0,12,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <TextBlock Grid.Row="0" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoEngine], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <TextBlock Grid.Row="1" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoVideo], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <TextBlock Grid.Row="2" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoDecoder], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <TextBlock Grid.Row="3" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoAudioOut], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <TextBlock Grid.Row="4" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoBuffer], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <TextBlock Grid.Row="5" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoRung], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <TextBlock x:Name="InfoEngineText" Grid.Row="0" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White"
-                                           Text="{Binding [Player.InfoEngineValue], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <TextBlock x:Name="InfoVideoText" Grid.Row="1" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White" />
-                                <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White"
-                                           Text="{Binding [Player.InfoDecoderValue], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White"
-                                           Text="{Binding [Player.InfoAudioOutValue], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <TextBlock x:Name="InfoBufferText" Grid.Row="4" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White"
-                                           Text="{Binding [Player.InfoBufferValue], Source={x:Static loc:TranslationSource.Instance}}" />
-                                <TextBlock x:Name="InfoRungText" Grid.Row="5" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White"
-                                           Text="{Binding [Player.InfoRungDefault], Source={x:Static loc:TranslationSource.Instance}}" />
-                            </Grid>
+                            <ScrollViewer Grid.Row="1" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoEngine], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    <TextBlock Grid.Row="1" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoFormat], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    <TextBlock Grid.Row="2" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoSource], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    <TextBlock Grid.Row="3" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoVideo], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    <TextBlock Grid.Row="4" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoHdr], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    <TextBlock Grid.Row="5" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoInterlacing], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    <TextBlock Grid.Row="6" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoBitrate], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    <TextBlock Grid.Row="7" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoDecoder], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    <TextBlock Grid.Row="8" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoAudio], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    <TextBlock Grid.Row="9" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoAudioOut], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    <TextBlock Grid.Row="10" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoBuffer], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    <TextBlock Grid.Row="11" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoLiveBuffer], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    <TextBlock Grid.Row="12" Style="{StaticResource PlayerPanelText}" Text="{Binding [Player.InfoRung], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    <TextBlock x:Name="InfoEngineText" Grid.Row="0" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White"
+                                               Text="{Binding [Player.InfoEngineValue], Source={x:Static loc:TranslationSource.Instance}}" />
+                                    <TextBlock x:Name="InfoFormatText" Grid.Row="1" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White" />
+                                    <TextBlock x:Name="InfoSourceText" Grid.Row="2" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White" />
+                                    <TextBlock x:Name="InfoVideoText" Grid.Row="3" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White" />
+                                    <TextBlock x:Name="InfoHdrText" Grid.Row="4" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White" />
+                                    <TextBlock x:Name="InfoInterlacingText" Grid.Row="5" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White" />
+                                    <TextBlock x:Name="InfoBitrateText" Grid.Row="6" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White" />
+                                    <TextBlock x:Name="InfoDecoderText" Grid.Row="7" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White" />
+                                    <TextBlock x:Name="InfoAudioText" Grid.Row="8" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White" />
+                                    <TextBlock x:Name="InfoAudioOutText" Grid.Row="9" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White" />
+                                    <TextBlock x:Name="InfoBufferText" Grid.Row="10" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White" />
+                                    <TextBlock x:Name="InfoLiveBufferText" Grid.Row="11" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White" />
+                                    <TextBlock x:Name="InfoRungText" Grid.Row="12" Grid.Column="1" Style="{StaticResource PlayerPanelText}" Foreground="White"
+                                               Text="{Binding [Player.InfoRungDefault], Source={x:Static loc:TranslationSource.Instance}}" />
+                                </Grid>
+                            </ScrollViewer>
                         </Grid>
                     </Border>
 
@@ -796,6 +820,45 @@
                             </DockPanel>
                             <ListBox x:Name="AudioList" Grid.Row="1" Margin="0,12,0,0" Background="Transparent"
                                      BorderThickness="0" Foreground="White" SelectionChanged="OnAudioSelectionChanged" />
+                        </Grid>
+                    </Border>
+
+                    <Border x:Name="SubtitlePanel" Style="{StaticResource PlayerPanel}"
+                            HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                            Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.32}"
+                            Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.36}"
+                            >
+                        <Border.Margin>
+                            <MultiBinding Converter="{StaticResource RatioMarginConverter}" ConverterParameter="bottom:0.09">
+                                <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                            </MultiBinding>
+                        </Border.Margin>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource PlayerPanelClose}"
+                                        Content="{x:Static local:OwnTVIcons.WindowClose}" Click="OnClosePanels" />
+                                <TextBlock Style="{StaticResource PlayerPanelTitle}"
+                                           Text="{Binding [Player.SubtitleOptions], Source={x:Static loc:TranslationSource.Instance}}" />
+                            </DockPanel>
+                            <TextBlock Grid.Row="1" Margin="0,10,0,0" Style="{StaticResource PlayerPanelText}"
+                                       Text="{Binding [Player.SubtitleTimingHint], Source={x:Static loc:TranslationSource.Instance}}" />
+                            <ListBox x:Name="SubtitleList" Grid.Row="2" Margin="0,10,0,0" Background="Transparent"
+                                     BorderThickness="0" Foreground="White" SelectionChanged="OnSubtitleSelectionChanged" />
+                            <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                <TextBlock x:Name="SubtitleDelayText" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           Foreground="White" FontWeight="SemiBold" />
+                                <Button Content="-0.5s" Tag="back" Click="OnSubtitleDelayStep" Style="{StaticResource OverlayButton}" Margin="0,0,8,0" />
+                                <Button Content="+0.5s" Tag="forward" Click="OnSubtitleDelayStep" Style="{StaticResource OverlayButton}" Margin="0,0,8,0" />
+                                <Button Content="{Binding [Player.SubtitleReset], Source={x:Static loc:TranslationSource.Instance}}"
+                                        Click="OnSubtitleDelayReset" Style="{StaticResource OverlayButton}" />
+                            </StackPanel>
                         </Grid>
                     </Border>
 

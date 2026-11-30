@@ -384,7 +384,8 @@ public static class SettingsCatalog
             L("Tamanho|Escala", "Size|Scale"),
             L("Fonte|Família", "Font|Family"),
             L("Cor|Cor do texto", "Colour|Text colour"),
-            L("Posição|Vertical", "Position|Vertical"),
+            L("Posição|Na tela", "Position|Screen anchor"),
+            L("Vertical| ajuste", "Vertical|Fine adjustment"),
             L("Transparência do fundo|Caixa", "Background transparency|Box"));
         Leaf("language", L("Idioma", "Language"), L("Aplicação", "App"), OwnTVIcons.Translate,
             L("Idioma da interface|Português ou inglês", "Interface language|Portuguese or English"));

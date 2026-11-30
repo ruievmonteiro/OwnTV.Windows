@@ -85,7 +85,7 @@ public partial class SettingsView : UserControl
         ["brightness"] = new(0, 100, 5),
         ["subtitle_size"] = new(50, 250, 10),
         ["subtitle_position"] = new(0, 150, 5),
-        ["subtitle_background"] = new(0, 100, 10),
+        ["subtitle_background"] = new(-1, 100, 10),
     };
 
     private static readonly HashSet<string> GeneralStepKeys = new(GeneralStepRanges.Keys, StringComparer.Ordinal);
@@ -109,7 +109,8 @@ public partial class SettingsView : UserControl
         ["audio_track"] = ["auto", "off", "por", "eng"],
         ["subtitle_track"] = ["auto", "off", "por", "eng"],
         ["subtitle_font"] = ["sans-serif", "serif", "monospace"],
-        ["subtitle_color"] = ["#FFFFFF", "#FFFF00", "#00FFFF", "#00FF00"],
+        ["subtitle_color"] = ["", "#FFFFFF", "#FFFF00", "#00FFFF", "#00FF00"],
+        ["subtitle_anchor"] = SubtitleStyle.Anchors.ToArray(),
     };
 
     private static readonly HashSet<string> GeneralChoiceKeys = new(GeneralChoiceCanonicals.Keys, StringComparer.Ordinal);
@@ -4071,9 +4072,10 @@ public partial class SettingsView : UserControl
         };
         var font = AddCombo(PlayerSections, T.Get("Settings.Player.Subtitle.Font"), fontLabels,
             fontLabels[Math.Clamp(CanonicalIndex("subtitle_font", _general.Get("subtitle_font")), 0, fontLabels.Length - 1)]);
-        var colours = new[] { "#FFFFFF", "#FFFF00", "#00FFFF", "#00FF00" };
+        var colours = GeneralChoiceCanonicals["subtitle_color"];
         var colourLabels = new[]
         {
+            T.Get("Settings.Player.Subtitle.Default"),
             T.Get("Settings.Player.Subtitle.White"),
             T.Get("Settings.Player.Subtitle.Yellow"),
             T.Get("Settings.Player.Subtitle.Cyan"),
@@ -4081,20 +4083,33 @@ public partial class SettingsView : UserControl
         };
         var colour = AddCombo(PlayerSections, T.Get("Settings.Player.Subtitle.Colour"), colourLabels,
             colourLabels[Math.Clamp(CanonicalIndex("subtitle_color", _general.Get("subtitle_color")), 0, colourLabels.Length - 1)]);
+        var anchors = SubtitleStyle.Anchors;
+        var anchorLabels = anchors
+            .Select(anchor => T.Get("Settings.Player.Subtitle.Anchor." + anchor))
+            .ToArray();
+        var anchor = AddCombo(PlayerSections, T.Get("Settings.Player.Subtitle.Anchor"), anchorLabels,
+            anchorLabels[Math.Clamp(CanonicalIndex("subtitle_anchor", SubtitleStyle.NormaliseAnchor(_general.Get("subtitle_anchor"))), 0, anchorLabels.Length - 1)]);
         var position = AddCombo(PlayerSections, T.Get("Settings.Player.Subtitle.Position"),
             ["0", "25", "50", "75", "100", "125", "150"],
             _general.Get("subtitle_position"), editable: true);
-        var background = AddCombo(PlayerSections, T.Get("Settings.Player.Subtitle.Background"),
-            ["0%", "25%", "50%", "75%", "100%"],
-            _general.Get("subtitle_background") + "%", editable: true);
+        var opacity = _general.GetInt("subtitle_background");
+        var backgroundItems = new List<string> { T.Get("Settings.Player.Subtitle.Default") };
+        backgroundItems.AddRange(new[] { "0%", "25%", "50%", "75%", "100%" });
+        var background = AddCombo(PlayerSections, T.Get("Settings.Player.Subtitle.Background"), backgroundItems,
+            opacity == SubtitleStyle.OpacityDefault ? backgroundItems[0] : opacity + "%", editable: true);
         AddButton(PlayerSections, T.Get("Common.Save"), () =>
         {
+            var opacityText = background.Text.Trim().TrimEnd('%');
+            var opacityValue = int.TryParse(opacityText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+                ? SubtitleStyle.ClampOpacity(parsed)
+                : SubtitleStyle.OpacityDefault;
             _ = SaveGeneralValuesAsync(
-                ("subtitle_size", ClampText(size.Text, 50, 250, 100)),
+                ("subtitle_size", ClampText(size.Text, SubtitleStyle.ScaleMin, SubtitleStyle.ScaleMax, 100)),
                 ("subtitle_font", fonts[Math.Clamp(font.SelectedIndex, 0, fonts.Length - 1)]),
                 ("subtitle_color", colours[Math.Clamp(colour.SelectedIndex, 0, colours.Length - 1)]),
+                ("subtitle_anchor", anchors[Math.Clamp(anchor.SelectedIndex, 0, anchors.Count - 1)]),
                 ("subtitle_position", ClampText(position.Text, 0, 150, 100)),
-                ("subtitle_background", ClampText(background.Text, 0, 100, 0)));
+                ("subtitle_background", opacityValue.ToString(CultureInfo.InvariantCulture)));
         });
     }
 

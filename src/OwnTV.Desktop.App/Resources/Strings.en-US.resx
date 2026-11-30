@@ -543,6 +543,30 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Player.InfoBufferValue" xml:space="preserve"><value>—</value></data>
   <data name="Player.InfoPending" xml:space="preserve"><value>Waiting for video…</value></data>
   <data name="Player.NoAudioTracks" xml:space="preserve"><value>No audio tracks available.</value></data>
+  <data name="Player.SubtitleOptions" xml:space="preserve"><value>Subtitle options</value></data>
+  <data name="Player.SubtitleTimingHint" xml:space="preserve"><value>Track and sync (per profile and content)</value></data>
+  <data name="Player.SubtitleReset" xml:space="preserve"><value>Reset</value></data>
+  <data name="Player.SubtitleOff" xml:space="preserve"><value>Off</value></data>
+  <data name="Player.InfoFormat" xml:space="preserve"><value>Format</value></data>
+  <data name="Player.InfoSource" xml:space="preserve"><value>Source</value></data>
+  <data name="Player.InfoHdr" xml:space="preserve"><value>HDR</value></data>
+  <data name="Player.InfoInterlacing" xml:space="preserve"><value>Interlacing</value></data>
+  <data name="Player.InfoBitrate" xml:space="preserve"><value>Bitrate</value></data>
+  <data name="Player.InfoAudio" xml:space="preserve"><value>Audio</value></data>
+  <data name="Player.InfoLiveBuffer" xml:space="preserve"><value>Configured buffer</value></data>
+  <data name="Player.InfoHdr10" xml:space="preserve"><value>HDR10 (PQ)</value></data>
+  <data name="Player.InfoHlg" xml:space="preserve"><value>HLG</value></data>
+  <data name="Player.InfoSdr" xml:space="preserve"><value>SDR</value></data>
+  <data name="Player.InfoInterlaceProgressive" xml:space="preserve"><value>Progressive</value></data>
+  <data name="Player.InfoInterlacePlayer" xml:space="preserve"><value>Deinterlaced by player</value></data>
+  <data name="Player.InfoInterlaceDevice" xml:space="preserve"><value>Deinterlaced by device</value></data>
+  <data name="Player.InfoInterlaceNone" xml:space="preserve"><value>Not deinterlaced</value></data>
+  <data name="Player.InfoDecoderHardware" xml:space="preserve"><value>Hardware ({0})</value></data>
+  <data name="Player.InfoDecoderSoftware" xml:space="preserve"><value>Software</value></data>
+  <data name="Player.InfoDecoderNamed" xml:space="preserve"><value>{0}</value></data>
+  <data name="Player.InfoAudioPassthrough" xml:space="preserve"><value>Passthrough ({0})</value></data>
+  <data name="Player.InfoAudioDecoded" xml:space="preserve"><value>Decoded in app ({0})</value></data>
+  <data name="Player.InfoAudioPcm" xml:space="preserve"><value>PCM ({0})</value></data>
   <data name="Player.ErrorTitle" xml:space="preserve"><value>Unable to play this channel</value></data>
   <data name="Player.Retry" xml:space="preserve"><value>Retry</value></data>
   <data name="App.DatabaseError" xml:space="preserve"><value>Could not prepare the database:
@@ -789,6 +813,15 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Player.Subtitle.Yellow" xml:space="preserve"><value>Yellow</value></data>
   <data name="Settings.Player.Subtitle.Cyan" xml:space="preserve"><value>Cyan</value></data>
   <data name="Settings.Player.Subtitle.Green" xml:space="preserve"><value>Green</value></data>
+  <data name="Settings.Player.Subtitle.Default" xml:space="preserve"><value>Default</value></data>
+  <data name="Settings.Player.Subtitle.Anchor" xml:space="preserve"><value>Screen anchor</value></data>
+  <data name="Settings.Player.Subtitle.Anchor.default" xml:space="preserve"><value>Stream default</value></data>
+  <data name="Settings.Player.Subtitle.Anchor.top_left" xml:space="preserve"><value>Top left</value></data>
+  <data name="Settings.Player.Subtitle.Anchor.top_center" xml:space="preserve"><value>Top centre</value></data>
+  <data name="Settings.Player.Subtitle.Anchor.top_right" xml:space="preserve"><value>Top right</value></data>
+  <data name="Settings.Player.Subtitle.Anchor.bottom_left" xml:space="preserve"><value>Bottom left</value></data>
+  <data name="Settings.Player.Subtitle.Anchor.bottom_center" xml:space="preserve"><value>Bottom centre</value></data>
+  <data name="Settings.Player.Subtitle.Anchor.bottom_right" xml:space="preserve"><value>Bottom right</value></data>
   <data name="Player.VolumeValue" xml:space="preserve"><value>Volume {0}%</value></data>
   <data name="Player.BrightnessValue" xml:space="preserve"><value>Brightness {0}%</value></data>
   <data name="Player.ExternalLaunched" xml:space="preserve"><value>Opened in the external player</value></data>

@@ -45,6 +45,8 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     private double _speed = PlaybackSpeed.Default;
     private IReadOnlyList<SkipSegment> _skipSegments = Array.Empty<SkipSegment>();
     private long _lastSkippedStartMs = -1;
+    private StreamInfo _streamInfo = MpvStreamInfo.Empty;
+    private long _lastStreamInfoRefreshTicks;
 
     public MpvPlayer(IPlaybackDiagnostics? diagnostics = null) =>
         _diagnostics = diagnostics ?? NullPlaybackDiagnostics.Instance;
@@ -99,6 +101,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 _endReached = false;
                 _error = DrmPolicy.UnsupportedErrorCode;
                 _pendingStopCredits = stopCurrent ? 1 : 0;
+                ResetStreamInfoLocked();
             }
 
             if (stopCurrent)
@@ -135,6 +138,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 _startRung = MpvStartRung.Default;
                 _speed = PlaybackSpeed.Clamp(request.Speed ?? _settings.Speed);
                 _lastSkippedStartMs = -1;
+                ResetStreamInfoLocked();
                 if (!_initialized)
                 {
                     EnsureCreated();
@@ -192,6 +196,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 _lastPositionPublishTicks = 0;
                 SetProperty("pause", "no");
                 ApplyRuntimeSettings();
+                RefreshStreamInfoLocked();
             }
 
             LoadCurrent(request);
@@ -265,6 +270,22 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 _lastSkippedStartMs = -1;
             }
         }, ct);
+    }
+
+    /// <summary>Applies mpv's sub-delay in seconds; positive values show cues later.</summary>
+    public Task SetSubtitleDelayAsync(int milliseconds, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var seconds = Math.Clamp(milliseconds, -600_000, 600_000) / 1000d;
+        return Task.Run(
+            () => TrySetProperty("sub-delay", seconds.ToString("0.###", CultureInfo.InvariantCulture)),
+            ct);
+    }
+
+    public Task SetSubtitleTrackAsync(string id, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return Task.Run(() => TrySetProperty("sid", string.IsNullOrWhiteSpace(id) ? "auto" : id), ct);
     }
 
     public Task SetMutedAsync(bool muted, CancellationToken ct)
@@ -348,6 +369,63 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
             catch (JsonException)
             {
                 return Array.Empty<AudioTrackInfo>();
+            }
+            finally
+            {
+                MpvNative.Free(pointer);
+            }
+        }, ct);
+
+    public Task<IReadOnlyList<SubtitleTrackInfoPort>> GetSubtitleTracksAsync(CancellationToken ct) =>
+        Task.Run(() =>
+        {
+            if (!_initialized || _handle is null || _handle.IsClosed)
+            {
+                return (IReadOnlyList<SubtitleTrackInfoPort>)Array.Empty<SubtitleTrackInfoPort>();
+            }
+
+            var pointer = MpvNative.GetPropertyString(_handle.DangerousGetHandle(), "track-list");
+            if (pointer == IntPtr.Zero)
+            {
+                return Array.Empty<SubtitleTrackInfoPort>();
+            }
+
+            try
+            {
+                var json = Marshal.PtrToStringUTF8(pointer);
+                if (string.IsNullOrWhiteSpace(json))
+                {
+                    return Array.Empty<SubtitleTrackInfoPort>();
+                }
+
+                using var document = JsonDocument.Parse(json);
+                var tracks = new List<SubtitleTrackInfoPort>();
+                foreach (var element in document.RootElement.EnumerateArray())
+                {
+                    if (!element.TryGetProperty("type", out var type) || type.GetString() != "sub")
+                    {
+                        continue;
+                    }
+
+                    var id = element.TryGetProperty("id", out var idValue)
+                        ? idValue.GetInt64().ToString(CultureInfo.InvariantCulture)
+                        : "1";
+                    var label = element.TryGetProperty("lang", out var lang) ? lang.GetString() : null;
+                    if (element.TryGetProperty("title", out var title) && !string.IsNullOrWhiteSpace(title.GetString()))
+                    {
+                        label = title.GetString();
+                    }
+
+                    tracks.Add(new SubtitleTrackInfoPort(
+                        id,
+                        string.IsNullOrWhiteSpace(label) ? $"{TTrack} {id}" : label!));
+                }
+
+                return tracks;
+            }
+            catch (JsonException)
+            {
+                return Array.Empty<SubtitleTrackInfoPort>();
             }
             finally
             {
@@ -466,18 +544,32 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         TrySetProperty("brightness", ((settings.BrightnessPercent - 50) * 2).ToString(CultureInfo.InvariantCulture));
         TrySetProperty("aid", MapTrack(settings.AudioTrack));
         TrySetProperty("sid", MapTrack(settings.SubtitleTrack));
-        TrySetProperty("sub-font-size", settings.SubtitleSizePercent.ToString(CultureInfo.InvariantCulture));
-        TrySetProperty("sub-font", string.IsNullOrWhiteSpace(settings.SubtitleFont)
-            ? "sans-serif"
-            : settings.SubtitleFont);
-        TrySetProperty("sub-color", settings.SubtitleColor);
-        TrySetProperty("sub-pos", settings.SubtitlePosition.ToString(CultureInfo.InvariantCulture));
-        TrySetProperty("sub-border-size", (settings.SubtitleBackgroundPercent / 25d).ToString("0.##", CultureInfo.InvariantCulture));
+        ApplySubtitleStyle(settings);
         TrySetProperty("volume", Math.Clamp(settings.Volume, 0, settings.VolumeBoost ? 200 : 130)
             .ToString("0.##", CultureInfo.InvariantCulture));
         TrySetProperty("speed", _speed.ToString("0.##", CultureInfo.InvariantCulture));
 
         ApplyBufferSettings(settings);
+    }
+
+    private void ApplySubtitleStyle(PlayerSettings settings)
+    {
+        var anchor = SubtitleStyle.NormaliseAnchor(settings.SubtitlePositionAnchor);
+        var position = anchor == SubtitleStyle.AnchorDefault
+            ? settings.SubtitlePosition
+            : SubtitleStyle.MpvSubPos(anchor);
+        TrySetProperty("sub-scale", SubtitleStyle.MpvScale(settings.SubtitleSizePercent)
+            .ToString("0.##", CultureInfo.InvariantCulture));
+        TrySetProperty("sub-font", string.IsNullOrWhiteSpace(settings.SubtitleFont)
+            ? "sans-serif"
+            : settings.SubtitleFont);
+        TrySetProperty("sub-color", SubtitleStyle.MpvColor(settings.SubtitleColor));
+        TrySetProperty("sub-pos", position.ToString(CultureInfo.InvariantCulture));
+        TrySetProperty("sub-align-x", SubtitleStyle.MpvAlignX(anchor));
+        if (SubtitleStyle.ClampOpacity(settings.SubtitleOpacityPercent) >= SubtitleStyle.OpacityMin)
+        {
+            TrySetProperty("sub-back-color", SubtitleStyle.MpvBackColor(settings.SubtitleOpacityPercent));
+        }
     }
 
     private static string MapTrack(string value) => value switch
@@ -603,6 +695,10 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                         hasFile = _hasFile;
                         paused = _paused;
                         position = _position.TotalSeconds;
+                        if (hasFile)
+                        {
+                            RefreshStreamInfoLocked();
+                        }
                     }
 
                     _diagnostics.Event("event-loop/tick",
@@ -634,10 +730,22 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                         _diagnostics.Event("file/start");
                         break;
                     case MpvEventId.FileLoaded:
+                        lock (_gate)
+                        {
+                            RefreshStreamInfoLocked();
+                        }
+
                         _diagnostics.Event("file/loaded");
+                        PublishState();
                         break;
                     case MpvEventId.PlaybackRestart:
+                        lock (_gate)
+                        {
+                            RefreshStreamInfoLocked();
+                        }
+
                         _diagnostics.Event("file/playback-restart");
+                        PublishState();
                         break;
                     case MpvEventId.PropertyChange:
                         OnPropertyChanged(ev.Data);
@@ -668,6 +776,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                                 _endReached = false;
                                 _hasFile = true;
                                 _lastSkippedStartMs = -1;
+                                ResetStreamInfoLocked();
                                 ApplyLadderOptions();
                                 retry = current;
                                 _diagnostics.Event("ladder/retry",
@@ -677,6 +786,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                             else
                             {
                                 _hasFile = false;
+                                ResetStreamInfoLocked();
                                 _endReached = reason == MpvPlaybackError.ReasonEof && !ownStop;
                                 // A DRM refusal stops the previous stream; keep its error code
                                 // instead of letting the credited STOP clear it.
@@ -817,11 +927,90 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         }
     }
 
+    private static readonly string[] StreamInfoProperties =
+    [
+        "file-format",
+        "video-codec",
+        "video-format",
+        "video-params/w",
+        "video-params/h",
+        "video-params/color-trc",
+        "video-params/colorspace",
+        "video-params/color-primaries",
+        "video-params/interlaced",
+        "container-fps",
+        "estimated-vf-fps",
+        "video-bitrate",
+        "audio-codec",
+        "audio-params/channel-count",
+        "audio-params/sample-rate",
+        "audio-bitrate",
+        "hwdec-current",
+        "audio-out",
+        "current-ao",
+        "demuxer-cache-state",
+    ];
+
+    private void ResetStreamInfoLocked()
+    {
+        _streamInfo = MpvStreamInfo.Empty;
+        _lastStreamInfoRefreshTicks = 0;
+    }
+
+    private void RefreshStreamInfoLocked()
+    {
+        if (_handle is null || _handle.IsClosed || _handle.IsInvalid)
+        {
+            return;
+        }
+
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var name in StreamInfoProperties)
+        {
+            var pointer = IntPtr.Zero;
+            try
+            {
+                pointer = MpvNative.GetPropertyString(_handle.DangerousGetHandle(), name);
+                if (pointer != IntPtr.Zero)
+                {
+                    var value = Marshal.PtrToStringUTF8(pointer);
+                    if (!string.IsNullOrWhiteSpace(value))
+                    {
+                        values[name] = value;
+                    }
+                }
+            }
+            catch (InvalidOperationException)
+            {
+                // This mpv build or stream does not expose the optional property.
+            }
+            finally
+            {
+                if (pointer != IntPtr.Zero)
+                {
+                    MpvNative.Free(pointer);
+                }
+            }
+        }
+
+        _streamInfo = MpvStreamInfo.FromProperties(
+            values,
+            _request?.Url,
+            _settings.Passthrough,
+            _bufferInfo);
+        _lastStreamInfoRefreshTicks = Environment.TickCount64;
+    }
+
     private void PublishState()
     {
         PlaybackState snapshot;
         lock (_gate)
         {
+            if (_hasFile && Environment.TickCount64 - _lastStreamInfoRefreshTicks >= 2000)
+            {
+                RefreshStreamInfoLocked();
+            }
+
             snapshot = new PlaybackState(
                 _hasFile && !_paused,
                 _paused,
@@ -834,7 +1023,8 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 Capabilities.Engine,
                 _speed,
                 MpvStartLadder.Label(_startRung),
-                _bufferInfo);
+                _bufferInfo,
+                _streamInfo);
         }
 
         // Observers can marshal to the UI thread. Never call them while holding _gate.
