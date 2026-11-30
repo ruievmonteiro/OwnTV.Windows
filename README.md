@@ -24,7 +24,25 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 | M13 | About page and dedicated Downloads leaf | done |
 | M14 | More parity hardening (navigation, PIN, i18n, tests, device validation) | done (LAN device check pending) |
 
-## More roadmap
+## Delivery phases (F0–F8)
+
+Core is the source of truth; this client reimplements its contracts in C#/WPF. Agreed order: close **F0**, then **F1**, then **F2**, then F3–F8 in sequence.
+
+| Phase | Scope | State |
+| --- | --- | --- |
+| F0 · Protocol | Canonical Core→Windows spec: `/sync/*` vs `/owntv/v1/*`, ports `8710/8711` vs `8090` + `_owntv._tcp.` NSD, `method|path|time|nonce\|sha256(body)` signing with lowercase headers, `OWNTVBK1`/field-AES-GCM/PBKDF2 210k vs `OWNTVENC1`/100k; schema negotiation, temporary dual adapter and golden fixtures from Core (1.0.72 pinned / 1.0.73 unreleased) | blocking — code and tests done; spec and golden fixtures pending |
+| F1 · Sync/backup/data | Core-compatible import/export, VER+ dry-run/diff before merge, per-section auto-sync agreements (favorites, history, resume, playlists, settings), tombstones, merge/replace/keep both, profiles in use | planned |
+| F2 · Sources/EPG/catch-up | Real Xtream (`SettingsView.xaml.cs:1713`), extra EPG feeds with priority/fill/logos/refresh, per-playlist quirks (Referer, HLS, TZ, give-up), proxy/DNS, enable `guide_catchup` and the player catch-up button | planned |
+| F3 · Engine/playback | `PlaybackEngine` contract plus a second engine (evaluate Media Foundation/WinRT) with a fallback ladder, playback speed, skip intro via TheIntroDB, DRM (PlayReady/ClearKey mapping and explicit refusal), timeshift/rewind and live buffer | planned |
+| F4 · Player/UX | Dynamic stream info from real mpv properties, online subtitles via OpenSubtitles with timing/volume adjustments, PiP/mini/floating, equivalent gestures | planned |
+| F5 · Library/Home | VOD rows on Home from history, hero trailer, specials, multi-connection download limits, recording engine with stream capture and reminder alerts | planned |
+| F6 · Profiles/i18n | Real filter for the kids profile (not just a label), consistent PIN/category lock, remove remaining “N/A” leaves, expand PT-PT/EN-US to 26 languages from Core strings | in progress — F6a (More M8–M14) done; rest planned |
+| F7 · Sports | Sports Hub (scores/calendar/leagues), game pages, alerts and multiview | planned |
+| F8 · Validation/rollout | Windows × Mobile 1.0.72/1.0.73 interoperability matrix, per-feature flags, sync/backup/playback E2E, supported-version docs | planned |
+
+F6a is the More work previously labelled F1; the M8–M14 rows below belong to F6a, not to phase F1.
+
+## More roadmap (F6a)
 
 - **M8** feeds the More rows with real values: favorite/history/download counts, last backup, Local sync state, error count and version. The profile card gains **Switch** and opens its own manager; PIN entry stays in Settings.
 - **M9** builds the Favorites leaf: All · Live TV · Movies · Series filters, on-now channel rows and remove-from-favorites. Channel favorites are stored as `Favorites` sync facts (`live:{profile}:{channel}`), so they travel in `.own` backups and Local sync.
@@ -36,7 +54,7 @@ Native Windows client for OwnTV: WPF + `libmpv` + Local Sync with the mobile app
 
 ### Manual validation gate
 
-With a real Mobile device on the same LAN: pair from **More → Local sync**, run **Sync now** PC → Mobile and Mobile → PC, confirm mDNS discovery, replay a nonce to confirm rejection, and round-trip a `.own` backup in Core and legacy formats. In F1 also check that a live favourite and a VOD favourite survive backup/restore, that Profile switching never asks for a PIN outside Settings, and that every More leaf returns with Back/Escape.
+With a real Mobile device on the same LAN: pair from **More → Local sync**, run **Sync now** PC → Mobile and Mobile → PC, confirm mDNS discovery, replay a nonce to confirm rejection, and round-trip a `.own` backup in Core and legacy formats. In F6a also check that a live favourite and a VOD favourite survive backup/restore, that Profile switching never asks for a PIN outside Settings, and that every More leaf returns with Back/Escape.
 
 ## Layout
 
@@ -95,7 +113,7 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 - **TV Guide** shows the cached EPG; double-click a programme with a catch-up URL to play it.
 - **Configurações → Fontes** lists every catalog source. **Re-sincronizar** re-imports one source in place from its saved M3U file/URL or Stalker portal; hidden categories are never deleted.
 - **Configurações → Geral** selects **Português (PT-PT)** or **English (EN-US)** and the persisted **Escala da interface** (80–150%). Both apply immediately without reopening the app.
-- The ⋯ rail button opens **More**, matching OwnTV Mobile: profile card, then **Settings** and **Downloads**, followed by **Your things** (Favorites, History), **Keep it safe** (Backup & restore, Local sync) and **App** (Error log, About). Settings keeps its PIN lock; More itself stays reachable. Favorites and History are shown as N/A until dedicated pages exist.
+- The ⋯ rail button opens **More**, matching OwnTV Mobile: profile card, then **Settings** and **Downloads**, followed by **Your things** (Favorites, History), **Keep it safe** (Backup & restore, Local sync) and **App** (Error log, About). Settings keeps its PIN lock; More itself stays reachable. Favorites and History have dedicated leaves instead of N/A placeholders.
 - **More → Local sync** hosts pairing, network discovery, paired devices, sync now and background auto-sync. The top-bar ⋯ menu still holds Stalker import, clear channels, `.own` backup import/export, pairing, paired devices, sync now, auto-sync, updates, about and exit. Stalker import accepts an optional provider name; when empty the portal URL is used and existing channels can be cleared first.
 - The catalog is a **Provider → Category → Channel** tree. Providers are the labels chosen at import; categories come from the playlist groups (`group-title`, or the portal category list). Search filters channel names and keeps the surrounding tree.
 - Double-click a channel leaf, a Home tile or a Keep watching card to resolve its stream and play it inside the main window.
