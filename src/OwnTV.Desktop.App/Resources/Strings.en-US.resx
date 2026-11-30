@@ -62,6 +62,19 @@
   <data name="Main.ReadingBackup" xml:space="preserve"><value>Reading backup…</value></data>
   <data name="Main.BackupImported" xml:space="preserve"><value>Backup imported: {0} facts, {1} assets ({2}).</value></data>
   <data name="Main.BackupImportedBody" xml:space="preserve"><value>Imported {0} facts and {1} assets.</value></data>
+  <data name="Preview.Title" xml:space="preserve"><value>Backup preview</value></data>
+  <data name="Preview.Detail" xml:space="preserve"><value>Keep local: {0}. Add remote: {1}. Remove: {2}. Conflicts: {3}. Total: {4}.</value></data>
+  <data name="Preview.Sections" xml:space="preserve"><value>Sections: {0}</value></data>
+  <data name="Preview.ModeHeader" xml:space="preserve"><value>When a fact has the same stamp and device:</value></data>
+  <data name="Preview.Merge" xml:space="preserve"><value>Merge (keep local, like Core sync)</value></data>
+  <data name="Preview.Replace" xml:space="preserve"><value>Replace ties with imported backup</value></data>
+  <data name="Preview.KeepBoth" xml:space="preserve"><value>Keep both versions</value></data>
+  <data name="Preview.Confirm" xml:space="preserve"><value>Import</value></data>
+  <data name="Preview.SyncTitle" xml:space="preserve"><value>Sync preview</value></data>
+  <data name="Preview.SyncDetail" xml:space="preserve"><value>Syncing with {0} device(s): keep local {1}, add remote {2}, remove {3}, conflicts {4}. Continue?</value></data>
+  <data name="Preview.SyncFailed" xml:space="preserve"><value>Could not preview: {0}</value></data>
+  <data name="Main.BackupImportNoChanges" xml:space="preserve"><value>No changes to import from this backup.</value></data>
+  <data name="Main.SyncCancelled" xml:space="preserve"><value>Sync cancelled.</value></data>
   <data name="Main.BackupTitle" xml:space="preserve"><value>.own backup</value></data>
   <data name="Main.BackupImportFailed" xml:space="preserve"><value>Failed to import backup: {0}</value></data>
   <data name="Main.BackupErrorTitle" xml:space="preserve"><value>Backup error</value></data>

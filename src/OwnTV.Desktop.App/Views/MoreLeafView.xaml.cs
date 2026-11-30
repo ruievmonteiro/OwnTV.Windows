@@ -522,6 +522,35 @@ public partial class MoreLeafView : UserControl
         StatusText.Text = T.Get("Leaf.RemoteRunning");
         try
         {
+            var previews = await _services.PreviewSyncAsync().ConfigureAwait(true);
+            var failed = previews.FirstOrDefault(preview => !preview.Success);
+            if (failed is not null)
+            {
+                StatusText.Text = T.Get("Preview.SyncFailed", failed.Error ?? T.Get("Common.UnknownError"));
+                return;
+            }
+
+            var total = previews.Sum(preview => preview.Preview.Total);
+            if (total > 0)
+            {
+                var confirm = MessageBox.Show(
+                    T.Get(
+                        "Preview.SyncDetail",
+                        previews.Count,
+                        previews.Sum(preview => preview.Preview.TakeLocal),
+                        previews.Sum(preview => preview.Preview.AddRemote),
+                        previews.Sum(preview => preview.Preview.Remove),
+                        previews.Sum(preview => preview.Preview.Conflicts)),
+                    T.Get("Preview.SyncTitle"),
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+                if (confirm != MessageBoxResult.Yes)
+                {
+                    StatusText.Text = T.Get("Main.SyncCancelled");
+                    return;
+                }
+            }
+
             var report = await _services.RunSyncAsync().ConfigureAwait(true);
             StatusText.Text = report.Success
                 ? T.Get("Leaf.RemoteOk", report.AppliedChanges, report.Conflicts)

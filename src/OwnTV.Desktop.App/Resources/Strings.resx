@@ -62,6 +62,19 @@
   <data name="Main.ReadingBackup" xml:space="preserve"><value>A ler backup…</value></data>
   <data name="Main.BackupImported" xml:space="preserve"><value>Backup importado: {0} factos, {1} assets ({2}).</value></data>
   <data name="Main.BackupImportedBody" xml:space="preserve"><value>Importados {0} factos e {1} assets.</value></data>
+  <data name="Preview.Title" xml:space="preserve"><value>Pré-visualização do backup</value></data>
+  <data name="Preview.Detail" xml:space="preserve"><value>Manter locais: {0}. Adicionar remotos: {1}. Remover: {2}. Conflitos: {3}. Total: {4}.</value></data>
+  <data name="Preview.Sections" xml:space="preserve"><value>Secções: {0}</value></data>
+  <data name="Preview.ModeHeader" xml:space="preserve"><value>Quando um facto tem o mesmo instante e dispositivo:</value></data>
+  <data name="Preview.Merge" xml:space="preserve"><value>Fundir (manter local, como o sync do Core)</value></data>
+  <data name="Preview.Replace" xml:space="preserve"><value>Substituir em empate pelo backup importado</value></data>
+  <data name="Preview.KeepBoth" xml:space="preserve"><value>Manter ambas as versões</value></data>
+  <data name="Preview.Confirm" xml:space="preserve"><value>Importar</value></data>
+  <data name="Preview.SyncTitle" xml:space="preserve"><value>Pré-visualização da sincronização</value></data>
+  <data name="Preview.SyncDetail" xml:space="preserve"><value>Sincronizar com {0} dispositivo(s): manter locais {1}, adicionar remotos {2}, remover {3}, conflitos {4}. Continuar?</value></data>
+  <data name="Preview.SyncFailed" xml:space="preserve"><value>Não foi possível pré-visualizar: {0}</value></data>
+  <data name="Main.BackupImportNoChanges" xml:space="preserve"><value>Backup sem alterações a importar.</value></data>
+  <data name="Main.SyncCancelled" xml:space="preserve"><value>Sincronização cancelada.</value></data>
   <data name="Main.BackupTitle" xml:space="preserve"><value>Backup .own</value></data>
   <data name="Main.BackupImportFailed" xml:space="preserve"><value>Falha ao importar backup: {0}</value></data>
   <data name="Main.BackupErrorTitle" xml:space="preserve"><value>Falha no backup</value></data>

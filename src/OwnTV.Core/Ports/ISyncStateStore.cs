@@ -16,7 +16,38 @@ public sealed record AutoSyncAgreement(
     long GapMs,
     long LastAttemptAtUtcMs,
     long LastSuccessAtUtcMs,
-    int Failures);
+    int Failures)
+{
+    private const long BackoffStepMs = 15 * 60_000L;
+    private const long BackoffCapMs = 24 * 60 * 60_000L;
+
+    /// <summary>
+    /// Core's due rule: the timing gap after the last success, plus an exponential backoff after
+    /// failures. Never earlier than the gap, never more than a day of backoff.
+    /// </summary>
+    public bool IsDue(long nowUtcMs)
+    {
+        var afterSuccess = LastSuccessAtUtcMs == 0 ? 0L : LastSuccessAtUtcMs + GapMs;
+        if (Failures <= 0)
+        {
+            return afterSuccess <= nowUtcMs;
+        }
+
+        return Math.Max(afterSuccess, LastAttemptAtUtcMs + BackoffMs()) <= nowUtcMs;
+    }
+
+    public long BackoffMs()
+    {
+        if (Failures <= 0)
+        {
+            return 0;
+        }
+
+        var doubled = BackoffStepMs << Math.Clamp(Failures - 1, 0, 10);
+        var ceiling = GapMs > 0 ? Math.Min(GapMs, BackoffCapMs) : BackoffCapMs;
+        return Math.Min(Math.Max(doubled, BackoffStepMs), ceiling);
+    }
+}
 
 /// <summary>
 /// Persistence port owned by Core and implemented by Infrastructure.Storage.

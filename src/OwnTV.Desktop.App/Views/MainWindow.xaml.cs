@@ -1064,8 +1064,23 @@ public partial class MainWindow : Window
                 password = prompt.EffectivePassword;
             }
 
+            var preview = await Task.Run(
+                () => _services.PreviewBackupAsync(dialog.FileName, password, ct: CancellationToken.None));
+            if (preview.Total == 0)
+            {
+                StatusText.Text = T.Get("Main.BackupImportNoChanges");
+                return;
+            }
+
+            var previewWindow = new BackupPreviewWindow(preview) { Owner = this };
+            if (previewWindow.ShowDialog() != true)
+            {
+                return;
+            }
+
             var result = await Task.Run(
-                () => _services.ImportBackupAsync(dialog.FileName, password, CancellationToken.None));
+                () => _services.ImportBackupAsync(
+                    dialog.FileName, password, previewWindow.Policy, CancellationToken.None));
 
             StatusText.Text = T.Get(
                 "Main.BackupImported",

@@ -78,7 +78,10 @@ public sealed class SyncEndpointHandler
     /// <summary>Wire contract advertised in responses; the handler serves both route sets.</summary>
     public SyncProtocolMode Mode { get; set; } = SyncProtocolMode.Core;
 
-    public long GapMs { get; set; } = 60_000;
+    public long GapMs { get; set; } = SyncPreferences.CoreDefaultGapMs;
+
+    /// <summary>Sections this device is willing to sync; set from the saved preferences.</summary>
+    public IReadOnlySet<BackupSection> Sections { get; set; } = Enum.GetValues<BackupSection>().ToHashSet();
 
     public async Task<SyncHttpResponse> HandleAsync(SyncHttpRequest request, CancellationToken ct)
     {
@@ -269,7 +272,7 @@ public sealed class SyncEndpointHandler
 
         _pairing.Stop();
 
-        var secret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var secret = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
         // Core pairs on the companion port. The auto listener has a different port and is only
         // advertised after an agreement; a paired device recorded with 8090 cannot reach /backup.own.
         var port = int.TryParse(fields.GetValueOrDefault("port"), out var parsed) && parsed is > 0 and <= 65_535
@@ -353,7 +356,7 @@ public sealed class SyncEndpointHandler
             .ToHashSet();
         if (sections.Count == 0)
         {
-            sections = Enum.GetValues<BackupSection>().ToHashSet();
+            sections = Sections.Count > 0 ? Sections.ToHashSet() : SyncPreferences.CoreDefaultSections.ToHashSet();
         }
 
         await _state.UpsertAgreementAsync(
@@ -370,7 +373,7 @@ public sealed class SyncEndpointHandler
 
         return SyncHttpResponse.JsonCore(new CoreAutoSyncAskResponse(
             true,
-            Enum.GetValues<BackupSection>().Select(SyncProtocol.ToCoreSectionName).ToArray(),
+            Sections.Select(SyncProtocol.ToCoreSectionName).ToArray(),
             SyncProtocol.CoreAutoSyncPort,
             _identity.Name));
     }

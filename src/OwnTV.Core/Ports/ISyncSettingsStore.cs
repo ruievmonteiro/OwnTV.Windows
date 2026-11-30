@@ -18,11 +18,23 @@ public sealed record SyncPreferences(
     IReadOnlySet<BackupSection> Sections,
     SyncProtocolMode Protocol = SyncProtocolMode.Core)
 {
+    /// <summary>Core 1.0.72 defaults: the viewer's own data, every six hours.</summary>
+    public static IReadOnlySet<BackupSection> CoreDefaultSections { get; } = new HashSet<BackupSection>
+    {
+        BackupSection.Favorites,
+        BackupSection.History,
+        BackupSection.Resume,
+        BackupSection.Customize,
+        BackupSection.ManualReorder
+    };
+
+    public const long CoreDefaultGapMs = 6 * 60 * 60 * 1000L;
+
     public static SyncPreferences Default { get; } = new(
         AutoSyncEnabled: false,
-        Port: 8710,
-        GapMs: 60_000,
-        Sections: Enum.GetValues<BackupSection>().ToHashSet(),
+        Port: 8089,
+        GapMs: CoreDefaultGapMs,
+        Sections: CoreDefaultSections,
         Protocol: SyncProtocolMode.Core);
 }
 

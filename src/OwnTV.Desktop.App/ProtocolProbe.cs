@@ -139,6 +139,10 @@ public static class ProtocolProbe
         var bytes = await backupResponse.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
         var prefix = bytes.AsSpan(0, Math.Min(PrefixBytes, bytes.Length)).ToArray();
 
+        // The session key is used in memory only: only structural counts reach the fixture.
+        var codec = new OwnBackupPayloadCodec();
+        var payload = await codec.ReadAsync(new MemoryStream(bytes, writable: false), session, ct).ConfigureAwait(false);
+
         var signer = new HmacRequestSigner();
         const long sampleTime = 1_700_000_000_000;
         const string sampleNonce = "00000000000000000000000000000001";
@@ -195,7 +199,8 @@ public static class ProtocolProbe
                 ["header"] = ReadContainerHeader(bytes),
                 ["length"] = bytes.Length,
                 ["sha256"] = Hash(bytes),
-                ["prefixBase64"] = Convert.ToBase64String(prefix)
+                ["prefixBase64"] = Convert.ToBase64String(prefix),
+                ["data"] = DescribeData(payload)
             },
             ["signature"] = new JsonObject
             {
@@ -206,6 +211,55 @@ public static class ProtocolProbe
             ["agreementSections"] = new JsonArray(sections.Select(section => (JsonNode?)JsonValue.Create(section)).ToArray())
         };
     }
+
+    private static JsonObject DescribeData(BackupPayload payload)
+    {
+        var facts = payload.Sections.Values.SelectMany(section => section.Facts).ToArray();
+        var blocks = new Dictionary<string, int>(StringComparer.Ordinal);
+        var kinds = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var fact in facts)
+        {
+            if (fact.EntityKey.StartsWith("core:block:", StringComparison.Ordinal))
+            {
+                var name = fact.EntityKey["core:block:".Length..].Split(':')[0];
+                blocks[name] = blocks.GetValueOrDefault(name) + 1;
+            }
+            else if (fact.EntityKey.StartsWith("core:user:", StringComparison.Ordinal) ||
+                     fact.EntityKey.StartsWith("core:tomb:", StringComparison.Ordinal))
+            {
+                var prefix = fact.EntityKey.StartsWith("core:tomb:", StringComparison.Ordinal) ? "core:tomb:" : "core:user:";
+                var kind = fact.EntityKey[prefix.Length..].Split(':')[0];
+                kinds[kind] = kinds.GetValueOrDefault(kind) + 1;
+            }
+        }
+
+        return new JsonObject
+        {
+            ["schemaVersion"] = payload.SchemaVersion,
+            ["sections"] = new JsonArray(payload.Sections.Keys
+                .OrderBy(CoreSectionName, StringComparer.Ordinal)
+                .Select(section => (JsonNode?)JsonValue.Create(CoreSectionName(section))).ToArray()),
+            ["facts"] = facts.Length,
+            ["tombstones"] = facts.Count(fact => fact.Deleted),
+            ["kinds"] = new JsonObject(kinds.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => (KeyValuePair<string, JsonNode?>)new(pair.Key, JsonValue.Create(pair.Value)))),
+            ["blocks"] = new JsonObject(blocks.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => (KeyValuePair<string, JsonNode?>)new(pair.Key, JsonValue.Create(pair.Value)))),
+            ["assets"] = new JsonArray(payload.Assets.Keys.OrderBy(name => name, StringComparer.Ordinal)
+                .Select(name => (JsonNode?)new JsonObject
+                {
+                    ["name"] = name,
+                    ["length"] = payload.Assets[name].Length
+                }).ToArray())
+        };
+    }
+
+    private static string CoreSectionName(BackupSection section) => section switch
+    {
+        BackupSection.Playlists => "SOURCES",
+        BackupSection.ManualReorder => "MANUAL_REORDER",
+        _ => section.ToString().ToUpperInvariant()
+    };
 
     private static JsonObject ReadHeaders(HttpResponseMessage response)
     {

@@ -130,15 +130,75 @@ public sealed class MergeEngineTests
         Assert.Equal("""{"v":1}""", change.Json);
     }
 
+    [Fact]
+    public void ReplacePolicyResolvesAnExactTieWithTheIncomingFact()
+    {
+        var result = Merge(
+            [Fact("fav:1", Now - 1_000, "same", """{"v":1}""")],
+            [Fact("fav:1", Now - 1_000, "same", """{"v":2}""")],
+            policy: MergePolicy.Replace);
+
+        var change = Assert.Single(result.Changes);
+        Assert.Equal(MergeDecision.TakeRemote, change.Decision);
+        Assert.Equal("""{"v":2}""", change.Json);
+        Assert.Equal(Now - 999, change.Version.UpdatedAtUtcMs);
+        Assert.Contains("replaced", Assert.Single(result.Conflicts).Resolution, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void KeepBothPolicyPreservesTheTiedIncomingFactUnderAStableAlias()
+    {
+        Fact[] local = [Fact("fav:1", Now - 1_000, "same", """{"v":1}""")];
+        Fact[] remote = [Fact("fav:1", Now - 1_000, "same", """{"v":2}""")];
+        var input = new MergeInput(Payload(local), Payload(remote), AllSections.ToHashSet(), Now, Policy: MergePolicy.KeepBoth);
+
+        var first = _engine.Merge(input);
+        Assert.Equal(2, first.Changes.Count);
+        Assert.Equal(MergeDecision.TakeLocal, first.Changes[0].Decision);
+        Assert.Equal(MergeDecision.TakeRemote, first.Changes[1].Decision);
+        Assert.StartsWith("fav:1~same-", first.Changes[1].EntityKey, StringComparison.Ordinal);
+
+        var again = _engine.Merge(input);
+        Assert.Equal(first.Changes[1].EntityKey, again.Changes[1].EntityKey);
+        Assert.Contains("kept both", Assert.Single(again.Conflicts).Resolution, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PreviewCountsTheDecisionsWithoutWriting()
+    {
+        var result = _engine.Preview(new MergeInput(
+            Payload([
+                Fact("fav:1", Now - 1_000, "same", """{"v":1}"""),
+                Fact("fav:2", Now - 1_000, "a"),
+                Fact("fav:3", Now - 1_000, "a")
+            ]),
+            Payload([
+                Fact("fav:1", Now - 1_000, "same", """{"v":2}"""),
+                Fact("fav:3", Now - 1_000, "b", "{}", deleted: true),
+                Fact("fav:4", Now - 2_000, "b")
+            ]),
+            AllSections.ToHashSet(),
+            Now));
+
+        Assert.Equal(4, result.Total);
+        Assert.Equal(1, result.TakeLocal);
+        Assert.Equal(1, result.AddRemote);
+        Assert.Equal(1, result.Remove);
+        Assert.Equal(1, result.Conflicts);
+        Assert.Equal(4, result.BySection[BackupSection.Favorites]);
+    }
+
     private MergeResult Merge(
         Fact[] local,
         Fact[] remote,
-        BackupSection[]? allowed = null) =>
+        BackupSection[]? allowed = null,
+        MergePolicy policy = MergePolicy.Merge) =>
         _engine.Merge(new MergeInput(
             Payload(local),
             Payload(remote),
             new HashSet<BackupSection>(allowed ?? AllSections),
-            Now));
+            Now,
+            Policy: policy));
 
     private static BackupPayload Payload(Fact[] facts) =>
         new(

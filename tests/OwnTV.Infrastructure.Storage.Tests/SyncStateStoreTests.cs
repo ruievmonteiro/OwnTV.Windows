@@ -47,7 +47,7 @@ public sealed class SyncStateStoreTests
             CancellationToken.None);
 
         await store.UpsertAgreementAsync(
-            new AutoSyncAgreement("dev", new HashSet<string> { "Favorites" }, 1, "Default", 60_000, 1_700_000_000_000, 0, 0),
+            new AutoSyncAgreement("dev", new HashSet<string> { "Favorites" }, 1, "Default", 60_000, 1_700_000_000_000, 1_700_000_000_000, 0),
             CancellationToken.None);
 
         var notYet = await store.ListDueAgreementsAsync(1_700_000_030_000, CancellationToken.None);

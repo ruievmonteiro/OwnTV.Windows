@@ -124,36 +124,10 @@ public sealed class OwnBackupPayloadCodec : IBackupPayloadCodec
         ArgumentNullException.ThrowIfNull(payload);
         ArgumentNullException.ThrowIfNull(destination);
 
-        var dto = new ContainerDto
-        {
-            SchemaVersion = payload.SchemaVersion,
-            Sections = payload.Sections.ToDictionary(
-                pair => pair.Key.ToString(),
-                pair => new SectionDto
-                {
-                    Facts = pair.Value.Facts
-                        .Select(fact => new FactDto
-                        {
-                            Key = fact.EntityKey,
-                            Json = fact.Json,
-                            Ms = fact.UpdatedAtUtcMs,
-                            Device = fact.DeviceId,
-                            Deleted = fact.Deleted
-                        })
-                        .ToArray()
-                },
-                StringComparer.Ordinal),
-            Assets = payload.Assets.ToDictionary(
-                pair =>
-                {
-                    AssetPaths.Validate(pair.Key);
-                    return pair.Key;
-                },
-                pair => Convert.ToBase64String(pair.Value),
-                StringComparer.Ordinal)
-        };
-
-        var body = JsonSerializer.SerializeToUtf8Bytes(dto, Json);
+        var coreShape = IsCorePayload(payload);
+        var body = coreShape
+            ? CoreBackupJson.ToJson(payload)
+            : WriteFactEnvelope(payload);
         if (body.Length is <= 0 or > FormatConstants.MaxBodyBytes)
         {
             throw new InvalidDataException($"Invalid payload length: {body.Length}.");
@@ -167,10 +141,11 @@ public sealed class OwnBackupPayloadCodec : IBackupPayloadCodec
                 await entry.WriteAsync(body, ct).ConfigureAwait(false);
             }
 
-            foreach (var (name, bytes) in dto.Assets ?? [])
+            foreach (var (name, bytes) in payload.Assets)
             {
+                AssetPaths.Validate(name);
                 using var entry = archive.CreateEntry(name, CompressionLevel.Fastest).Open();
-                await entry.WriteAsync(Convert.FromBase64String(bytes), ct).ConfigureAwait(false);
+                await entry.WriteAsync(bytes, ct).ConfigureAwait(false);
             }
         }
 
@@ -205,6 +180,45 @@ public sealed class OwnBackupPayloadCodec : IBackupPayloadCodec
         }
 
         await destination.FlushAsync(ct).ConfigureAwait(false);
+    }
+
+    private static bool IsCorePayload(BackupPayload payload) =>
+        payload.SchemaVersion >= 21 ||
+        payload.Sections.Values.Any(section => section.Facts.Any(fact =>
+            fact.EntityKey.StartsWith("core:", StringComparison.Ordinal)));
+
+    private static byte[] WriteFactEnvelope(BackupPayload payload)
+    {
+        var dto = new ContainerDto
+        {
+            SchemaVersion = payload.SchemaVersion,
+            Sections = payload.Sections.ToDictionary(
+                pair => pair.Key.ToString(),
+                pair => new SectionDto
+                {
+                    Facts = pair.Value.Facts
+                        .Select(fact => new FactDto
+                        {
+                            Key = fact.EntityKey,
+                            Json = fact.Json,
+                            Ms = fact.UpdatedAtUtcMs,
+                            Device = fact.DeviceId,
+                            Deleted = fact.Deleted
+                        })
+                        .ToArray()
+                },
+                StringComparer.Ordinal),
+            Assets = payload.Assets.ToDictionary(
+                pair =>
+                {
+                    AssetPaths.Validate(pair.Key);
+                    return pair.Key;
+                },
+                pair => Convert.ToBase64String(pair.Value),
+                StringComparer.Ordinal)
+        };
+
+        return JsonSerializer.SerializeToUtf8Bytes(dto, Json);
     }
 
     private async Task<BackupPayload> ReadPlainAsync(Stream source, byte[] head, int headRead, CancellationToken ct)
@@ -257,7 +271,19 @@ public sealed class OwnBackupPayloadCodec : IBackupPayloadCodec
             assets[asset.FullName] = buffer.ToArray();
         }
 
-        return Deserialize(Encoding.UTF8.GetBytes(json));
+        var payload = Deserialize(Encoding.UTF8.GetBytes(json));
+        if (assets.Count == 0)
+        {
+            return payload;
+        }
+
+        var merged = new Dictionary<string, byte[]>(payload.Assets, StringComparer.Ordinal);
+        foreach (var asset in assets)
+        {
+            merged[asset.Key] = asset.Value;
+        }
+
+        return payload with { Assets = merged };
     }
 
     private async Task<BackupPayload> ReadCoreEncryptedAsync(
@@ -430,6 +456,11 @@ public sealed class OwnBackupPayloadCodec : IBackupPayloadCodec
 
     private static BackupPayload Deserialize(byte[] body)
     {
+        if (CoreBackupJson.IsCoreShape(body))
+        {
+            return CoreBackupJson.FromJson(body);
+        }
+
         var dto = JsonSerializer.Deserialize<ContainerDto>(body, Json)
             ?? throw new InvalidDataException("Empty .own payload.");
 

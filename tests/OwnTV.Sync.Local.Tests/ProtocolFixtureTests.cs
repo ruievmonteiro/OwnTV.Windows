@@ -76,6 +76,15 @@ public sealed class ProtocolFixtureTests
         Assert.True(prefix.Length >= 20);
         Assert.Equal(BackupFormat.EncryptedContainer, new OwnBackupPayloadCodec().Probe(prefix));
 
+        if (backup.TryGetProperty("data", out var data))
+        {
+            Assert.Equal(28, data.GetProperty("schemaVersion").GetInt32());
+            Assert.Contains("FAVORITES", data.GetProperty("sections").EnumerateArray().Select(item => item.GetString()));
+            Assert.True(data.GetProperty("facts").GetInt32() >= 0);
+            AssertHeadersLowercase(data.GetProperty("kinds"));
+            AssertHeadersLowercase(data.GetProperty("blocks"));
+        }
+
         var signature = root.GetProperty("signature");
         Assert.Equal("HMAC-SHA256", signature.GetProperty("algorithm").GetString());
         Assert.True(signature.GetProperty("isLowerHex64").GetBoolean());

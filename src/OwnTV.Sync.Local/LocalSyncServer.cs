@@ -170,14 +170,18 @@ public sealed class LocalSyncServer : IAsyncDisposable
                     return;
                 }
 
-                if (bodyLength > SyncProtocol.MaxBodyBytes)
+                var target = parts[1];
+                var isForm = string.Equals(parts[0], "POST", StringComparison.OrdinalIgnoreCase) &&
+                             (target.StartsWith(SyncProtocol.CorePairPath, StringComparison.Ordinal) ||
+                              target.StartsWith(SyncProtocol.PairPath, StringComparison.Ordinal));
+                var bodyLimit = isForm ? SyncProtocol.MaxFormBodyBytes : SyncProtocol.MaxBodyBytes;
+                if (bodyLength > bodyLimit)
                 {
                     await WriteAsync(stream, SyncHttpResponse.Error(413, "payload too large"), ct).ConfigureAwait(false);
                     return;
                 }
 
                 var body = bodyLength == 0 ? [] : await reader.ReadExactlyAsync(bodyLength, ct).ConfigureAwait(false);
-                var target = parts[1];
                 var queryIndex = target.IndexOf('?', StringComparison.Ordinal);
                 var path = queryIndex >= 0 ? target[..queryIndex] : target;
                 var remote = client.Client.RemoteEndPoint is IPEndPoint endpoint

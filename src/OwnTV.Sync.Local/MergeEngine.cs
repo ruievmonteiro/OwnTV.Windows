@@ -11,6 +11,8 @@ public sealed class MergeEngine : IMergeEngine
 {
     private const long DayMs = 24 * 60 * 60 * 1000L;
 
+    public MergePreview Preview(MergeInput input) => MergePreview.From(Merge(input));
+
     public MergeResult Merge(MergeInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -47,13 +49,42 @@ public sealed class MergeEngine : IMergeEngine
 
                 if (HasUnresolvableTie(localFact, remoteFact))
                 {
-                    conflicts.Add(new MergeConflict(
-                        section,
-                        key,
-                        localFact.DeviceId,
-                        remoteFact.DeviceId,
-                        "identical stamp and device, kept local"));
-                    changes.Add(Change(section, localFact, MergeDecision.Conflict));
+                    switch (input.Policy)
+                    {
+                        case MergePolicy.Replace:
+                            conflicts.Add(new MergeConflict(
+                                section,
+                                key,
+                                localFact.DeviceId,
+                                remoteFact.DeviceId,
+                                "identical stamp and device, replaced with incoming"));
+                            // A store only accepts a newer version; one millisecond makes the
+                            // explicit replacement win without altering any other peer's rules.
+                            changes.Add(Change(section, remoteFact with { UpdatedAtUtcMs = remoteFact.UpdatedAtUtcMs + 1 }, MergeDecision.TakeRemote));
+                            break;
+
+                        case MergePolicy.KeepBoth:
+                            conflicts.Add(new MergeConflict(
+                                section,
+                                key,
+                                localFact.DeviceId,
+                                remoteFact.DeviceId,
+                                "identical stamp and device, kept both"));
+                            changes.Add(Change(section, localFact, MergeDecision.TakeLocal));
+                            changes.Add(Change(section, DistinctAlias(localFact, remoteFact, localFacts, remoteFacts), MergeDecision.TakeRemote));
+                            break;
+
+                        default:
+                            conflicts.Add(new MergeConflict(
+                                section,
+                                key,
+                                localFact.DeviceId,
+                                remoteFact.DeviceId,
+                                "identical stamp and device, kept local"));
+                            changes.Add(Change(section, localFact, MergeDecision.Conflict));
+                            break;
+                    }
+
                     continue;
                 }
 
@@ -129,6 +160,21 @@ public sealed class MergeEngine : IMergeEngine
 
     private static bool IsPrunedTombstone(Fact fact, long cutoffMs) =>
         fact.Deleted && fact.UpdatedAtUtcMs < cutoffMs;
+
+    private static Fact DistinctAlias(
+        Fact local,
+        Fact remote,
+        IReadOnlyDictionary<string, Fact> localFacts,
+        IReadOnlyDictionary<string, Fact> remoteFacts)
+    {
+        var alias = MergeResults.ConflictAlias(local.EntityKey, remote.DeviceId, remote.Json);
+        for (var suffix = 1; localFacts.ContainsKey(alias) || remoteFacts.ContainsKey(alias); suffix++)
+        {
+            alias = MergeResults.ConflictAlias(local.EntityKey, remote.DeviceId, remote.Json) + "-" + suffix;
+        }
+
+        return remote with { EntityKey = alias };
+    }
 
     private static MergeChange Change(BackupSection section, Fact fact, MergeDecision decision) =>
         new(

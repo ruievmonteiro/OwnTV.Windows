@@ -5,6 +5,14 @@ using OwnTV.Sync.Local.Abstractions;
 
 namespace OwnTV.Sync.Local;
 
+/// <summary>Read-only result of a sync rehearsal: what a real run would do, without writing.</summary>
+public sealed record SyncPreviewReport(
+    string DeviceId,
+    string Name,
+    bool Success,
+    MergePreview Preview,
+    string? Error);
+
 /// <summary>
 /// Orchestrates one Local Sync round: negotiate, exchange payloads, merge, apply locally
 /// and push the merged facts back. Every peer runs the same algorithm, so both converge.
@@ -21,6 +29,7 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
     private readonly long _gapMs;
     private readonly int _localPort;
     private readonly SyncProtocolMode _protocol;
+    private readonly IReadOnlySet<BackupSection> _sections;
 
     private readonly StatusStream _status = new();
     private readonly SemaphoreSlim _runGate = new(1, 1);
@@ -41,7 +50,8 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
         TimeProvider? time = null,
         IDeviceDiscovery? discovery = null,
         IAutoSyncTransport? transport = null,
-        SyncProtocolMode protocol = SyncProtocolMode.Core)
+        SyncProtocolMode protocol = SyncProtocolMode.Core,
+        IReadOnlySet<BackupSection>? sections = null)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(state);
@@ -59,6 +69,7 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
         _gapMs = Math.Max(15_000, gapMs);
         _discovery = discovery;
         _protocol = protocol;
+        _sections = sections ?? Enum.GetValues<BackupSection>().ToHashSet();
         _transport = transport ?? new HttpAutoSyncTransport(
             identity.DeviceId,
             signer,
@@ -75,6 +86,42 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(deviceId);
         return await RunAsync(new HashSet<string>(StringComparer.Ordinal) { deviceId }, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Dry run against every paired device. It negotiates, downloads and merges once, but never
+    /// applies facts or uploads a container, so the shell can show the diff before asking.
+    /// </summary>
+    public async Task<IReadOnlyList<SyncPreviewReport>> PreviewAsync(CancellationToken ct)
+    {
+        await _runGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var devices = await _state.ListPairedAsync(ct).ConfigureAwait(false);
+            var reports = new List<SyncPreviewReport>(devices.Count);
+            foreach (var device in devices)
+            {
+                try
+                {
+                    var preview = await PreviewDeviceAsync(device, ct).ConfigureAwait(false);
+                    reports.Add(new SyncPreviewReport(device.DeviceId, device.Name, true, preview, null));
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    reports.Add(new SyncPreviewReport(device.DeviceId, device.Name, false, MergePreview.From(new MergeResult([], [])), ex.Message));
+                }
+            }
+
+            return reports;
+        }
+        finally
+        {
+            _runGate.Release();
+        }
     }
 
     public Task StartBackgroundAsync(CancellationToken ct)
@@ -204,7 +251,7 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
         var expectedVersion = _protocol == SyncProtocolMode.Core ? SyncProtocol.CorePayloadVersion : SyncProtocol.Version;
         var mine = new ProtocolCapabilities(
             expectedVersion,
-            Enum.GetValues<BackupSection>().ToHashSet(),
+            _sections,
             _localPort,
             _gapMs);
 
@@ -244,7 +291,7 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
         if (merge.Changes.Count > 0)
         {
             var schemaVersion = _protocol == SyncProtocolMode.Core ? SyncProtocol.CorePayloadVersion : local.SchemaVersion;
-            var merged = BuildPayload(schemaVersion, merge.Changes);
+            var merged = merge.ToPayload(schemaVersion);
             await _payloads.ApplyAsync(merged, ct).ConfigureAwait(false);
 
             Publish(SyncStage.Importing, device.DeviceId, device.Name);
@@ -263,7 +310,52 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
         return (merge.Changes.Count, merge.Conflicts.Count);
     }
 
-    private async Task<DeviceEndpoint> ResolveEndpointAsync(PairedDevice device, CancellationToken ct)
+    private async Task<MergePreview> PreviewDeviceAsync(PairedDevice device, CancellationToken ct)
+    {
+        var endpoint = await ResolveEndpointAsync(device, ct, repairStoredPort: false).ConfigureAwait(false);
+
+        Publish(SyncStage.Negotiating, device.DeviceId, device.Name);
+        var expectedVersion = _protocol == SyncProtocolMode.Core ? SyncProtocol.CorePayloadVersion : SyncProtocol.Version;
+        var mine = new ProtocolCapabilities(expectedVersion, _sections, _localPort, _gapMs);
+        var their = await _transport.NegotiateAsync(endpoint, device.Secret, mine, ct).ConfigureAwait(false);
+        if (their.Version != expectedVersion)
+        {
+            throw new InvalidOperationException($"Versão de protocolo incompatível ({their.Version}).");
+        }
+
+        if (their.AutoSyncPort is > 0 and <= 65_535 && their.AutoSyncPort != endpoint.Port)
+        {
+            endpoint = endpoint with { Port = their.AutoSyncPort };
+        }
+
+        Publish(SyncStage.Exporting, device.DeviceId, device.Name);
+        var local = await _payloads.ExportAsync(ct).ConfigureAwait(false);
+        var envelope = await _transport.ExportAsync(endpoint, device.Secret, ct).ConfigureAwait(false);
+        BackupPayload remote;
+        try
+        {
+            remote = await _codec.ReadAsync(envelope.Content, envelope.Password, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            await envelope.Content.DisposeAsync().ConfigureAwait(false);
+        }
+
+        var agreement = await _state.GetAgreementAsync(device.DeviceId, ct).ConfigureAwait(false);
+        Publish(SyncStage.Merging, device.DeviceId, device.Name);
+        var merge = _merge.Merge(new MergeInput(
+            local,
+            remote,
+            AllowedSections(agreement, their),
+            _time.GetUtcNow().ToUnixTimeMilliseconds()));
+
+        return MergePreview.From(merge);
+    }
+
+    private async Task<DeviceEndpoint> ResolveEndpointAsync(
+        PairedDevice device,
+        CancellationToken ct,
+        bool repairStoredPort = true)
     {
         if (!string.IsNullOrWhiteSpace(device.Address))
         {
@@ -273,7 +365,10 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
                 device.Port is SyncProtocol.DefaultPort or SyncProtocol.CoreAutoSyncPort)
             {
                 device = device with { Port = SyncProtocol.CoreManualPort };
-                await _state.UpsertPairedAsync(device, ct).ConfigureAwait(false);
+                if (repairStoredPort)
+                {
+                    await _state.UpsertPairedAsync(device, ct).ConfigureAwait(false);
+                }
             }
 
             return new DeviceEndpoint(device.Address, device.Port, device.DeviceId);
@@ -299,7 +394,10 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
                     if (port != device.Port)
                     {
                         device = device with { Port = port };
-                        await _state.UpsertPairedAsync(device, ct).ConfigureAwait(false);
+                        if (repairStoredPort)
+                        {
+                            await _state.UpsertPairedAsync(device, ct).ConfigureAwait(false);
+                        }
                     }
 
                     return discovered.Endpoint with { Port = port };
@@ -331,24 +429,6 @@ public sealed class SyncCoordinator : ISyncCoordinator, IAsyncDisposable
 
         return allowed.Count > 0 ? allowed : new HashSet<BackupSection>(their.Sections);
     }
-
-    private static BackupPayload BuildPayload(int schemaVersion, IReadOnlyList<MergeChange> changes) =>
-        new(
-            schemaVersion,
-            changes
-                .GroupBy(change => change.Section)
-                .ToDictionary(
-                    group => group.Key,
-                    group => new SectionData(
-                        group.Key,
-                        group.Select(change => new Fact(
-                            change.EntityKey,
-                            change.Json ?? "{}",
-                            change.Version.UpdatedAtUtcMs,
-                            change.Version.DeviceId,
-                            change.Version.Deleted))
-                            .ToArray())),
-            new Dictionary<string, byte[]>(StringComparer.Ordinal));
 
     private async Task RecordSuccessAsync(PairedDevice device, CancellationToken ct)
     {

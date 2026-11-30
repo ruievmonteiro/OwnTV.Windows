@@ -46,7 +46,7 @@ public sealed class SyncPersistenceTests
 
         var defaults = await store.LoadAsync(ct);
         Assert.False(defaults.AutoSyncEnabled);
-        Assert.Equal(8710, defaults.Port);
+        Assert.Equal(8089, defaults.Port);
 
         var changed = new SyncPreferences(
             AutoSyncEnabled: true,

@@ -31,7 +31,7 @@ Core is the source of truth; this client reimplements its contracts in C#/WPF. A
 | Phase | Scope | State |
 | --- | --- | --- |
 | F0 · Protocol | Canonical OwnTV_Core 1.0.72 → Windows contract: ports `8089`/`8090`, `_owntv._tcp.`/`_owntv-auto._tcp.` NSD, `method|path|time|nonce\|sha256(body)` signing with lowercase headers, `OWNTVBK1`/`container-aes-gcm`/PBKDF2 210k, schema `21`, and golden fixtures from a real paired Mobile | done — spec in [Core protocol contract (F0)](#core-protocol-contract-f0); 1.0.73 out of scope |
-| F1 · Sync/backup/data | Core-compatible import/export, VER+ dry-run/diff before merge, per-section auto-sync agreements (favorites, history, resume, playlists, settings), tombstones, merge/replace/keep both, profiles in use | planned |
+| F1 · Sync/backup/data | Core-compatible import/export, VER+ dry-run/diff before merge, per-section auto-sync agreements (favorites, history, resume, playlists, settings), tombstones, merge/replace/keep both, profiles in use | done — see [Core data and backup preview (F1)](#core-data-and-backup-preview-f1) |
 | F2 · Sources/EPG/catch-up | Real Xtream (`SettingsView.xaml.cs:1713`), extra EPG feeds with priority/fill/logos/refresh, per-playlist quirks (Referer, HLS, TZ, give-up), proxy/DNS, enable `guide_catchup` and the player catch-up button | planned |
 | F3 · Engine/playback | `PlaybackEngine` contract plus a second engine (evaluate Media Foundation/WinRT) with a fallback ladder, playback speed, skip intro via TheIntroDB, DRM (PlayReady/ClearKey mapping and explicit refusal), timeshift/rewind and live buffer | planned |
 | F4 · Player/UX | Dynamic stream info from real mpv properties, online subtitles via OpenSubtitles with timing/volume adjustments, PiP/mini/floating, equivalent gestures | planned |
@@ -129,7 +129,7 @@ By default the app stores its catalog in `%LOCALAPPDATA%\OwnTV\owntv.db`; in a p
 
 - **More → Local sync** (also in the legacy ⋯ menu) opens the pairing dialog: enter the peer IP/port/PIN, or use **Procurar na rede** (UDP/mDNS discovery). **Mostrar PIN deste PC** opens a five-minute window for the inverse direction.
 - Paired devices are listed on the same leaf; each can be removed or synced on demand.
-- **Auto-sync** toggles the background loop; due agreements are synced every 10 s with a configurable gap (default 60 s).
+- **Auto-sync** toggles the background loop; due agreements are checked every 10 s. Core's default gap is six hours, with failures backing off from 15 minutes (doubling, capped by the gap and one day).
 - The companion endpoint listens on `http://<LAN-IP>:8089` and the signed auto listener on `8090`. Manual sync opens the `/backup.own` container with the session key from `/sync/hello` and seals `/backup` uploads with the pairing secret. Signed auto routes require an agreement created through `/sync/auto-sync`; see [Core protocol contract (F0)](#core-protocol-contract-f0) for routes, headers, signing and refusals.
 - Merge rules: newest `updatedAt` wins, tombstones win ties, remaining ties go to the higher `deviceId`, tombstones older than 30 days are pruned.
 - Payloads are `.own` containers: a plain ZIP (`PK\x03\x04`) with `backup.json` at the root, or `OWNTVBK1` + big-endian header length + plaintext KDF header + `iv ‖ AES-256-GCM(ZIP)` with PBKDF2-HMAC-SHA256 (210k iterations). See [Core protocol contract (F0)](#core-protocol-contract-f0).
@@ -169,12 +169,19 @@ Canonical source: OwnTV_Core tag `core-1.0.72` (`core/src/main/java/tv/own/owntv
 - Without a passphrase the container is a plain ZIP (`PK\x03\x04`) with `backup.json` at the root plus `wallpaper/`, `subtitles/` and `avatars/` assets. With a passphrase it is `OWNTVBK1` + a 4-byte big-endian header length + a plaintext UTF-8 header + `iv(12) ‖ AES-256-GCM(ZIP, 128-bit tag)`.
 - Header JSON: `{"scheme":"container-aes-gcm","kdf":"PBKDF2WithHmacSHA256","iterations":210000,"salt":"<16-byte base64>"}`, capped at 8 KiB. The same passphrase seals individual secret fields as `{"iv","ct"}` under `field-aes-gcm`; a wrong passphrase fails the GCM tag check before any database write. Format detection sniffs the leading bytes, never the file extension.
 - Wire section names are `SOURCES`, `CUSTOMIZE`, `FAVORITES`, `HISTORY`, `RESUME`, `MANUAL_REORDER`, `SETTINGS`. The inner `backup.json` is schema v28; `payload: 21` is the separate sync-compatibility number reported by `/sync/hello`.
-- Compatibility notes for F1: the local session key is currently 32 hex characters versus Core's 64, and the local upload cap is 128 MiB versus Core's 16 MiB (64 KiB for forms). Neither changes the wire format; both should be aligned with Core before the full interoperability matrix in F8.
+- Session keys and pairing secrets are 64 lowercase hex characters. Bodies are capped at 16 MiB (64 KiB for form posts), matching Core.
+
+### Core data and backup preview (F1)
+
+- The inner `backup.json` is read as schema v28. Whole Core blocks (`profiles`, `sources`, `links`, `epgSources`, `settings`, `customizations`, `homeConfigs`, `tombstones`, …) are kept as opaque facts under stable `core:block:` / `core:user:` / `core:tomb:` keys, so fields this client does not interpret yet survive a Windows round trip. `userData` kinds map to `FAVORITES` (`fav`), `HISTORY` (`his`), `RESUME` (`prog`) and `MANUAL_REORDER` (`order`/`sort`/`member`).
+- `--protocol-probe` uses the `/sync/hello` session in memory to read the container and writes only structural counts (sections, facts, tombstones, kinds, blocks and asset names/lengths) into the sanitised fixture. No key, PIN, secret or record body is written to disk.
+- Before a file import the shell shows keep-local / add-remote / remove / conflict counts and lets the person choose **merge** (deterministic, like Core), **replace** (incoming wins an exact tie) or **keep both** (tied incoming fact stored under a stable alias). Sync now and remote sync show the same dry-run counts and require confirmation before applying.
+- Import and sync apply the merged fact set, never a blind overwrite; pinned section defaults are `FAVORITES`, `HISTORY`, `RESUME`, `CUSTOMIZE` and `MANUAL_REORDER`. The active profile travels with the agreement, and tombstones use the same stable identities as live records.
 
 ## Backups (M3)
 
 - **More → Backup & restore** (also under **Ficheiro**) writes the replicated facts plus stored assets to a `.own` file. Leave "Sem palavra-passe" checked for a plain container, or enter a password for AES-256-GCM encryption; section checkboxes select which facts are included.
-- The same leaf imports plain, encrypted or legacy JSON backups, merges facts with the usual version rules and extracts assets to `%LOCALAPPDATA%\OwnTV\assets`. Encrypted files prompt for the password. **Sync now** runs the one-shot remote sync; **Share** copies the last backup path and reveals the file.
+- The same leaf previews the diff, imports plain, encrypted or legacy JSON backups, merges facts with the usual version rules and extracts assets to `%LOCALAPPDATA%\OwnTV\assets`. Encrypted files prompt for the password. **Sync now** previews and then runs the one-shot remote sync; **Share** copies the last backup path and reveals the file.
 - Asset names are validated (`wallpaper/`, `subtitles/`, `avatars/`, `backup.json`); traversal, absolute paths and drive prefixes are rejected before any file is written.
 
 ## EPG and catch-up (M4)

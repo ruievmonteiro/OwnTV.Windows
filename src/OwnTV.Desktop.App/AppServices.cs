@@ -186,6 +186,7 @@ public sealed class AppServices : IAsyncDisposable
         {
             Port = serverPort,
             GapMs = Preferences.GapMs,
+            Sections = Preferences.Sections,
             Mode = Preferences.Protocol
         };
         SyncServer = new LocalSyncServer(SyncHandler, serverPort);
@@ -204,7 +205,8 @@ public sealed class AppServices : IAsyncDisposable
             serverPort,
             Preferences.GapMs,
             discovery: DiscoveryForSync,
-            protocol: Preferences.Protocol);
+            protocol: Preferences.Protocol,
+            sections: Preferences.Sections);
     }
 
     /// <summary>Raised when catalog visibility or provider contents change outside MainWindow.</summary>
@@ -1121,21 +1123,60 @@ public sealed class AppServices : IAsyncDisposable
         }
     }
 
+    public Task<BackupImportResult> ImportBackupAsync(
+        string path,
+        string? password,
+        CancellationToken ct = default) =>
+        ImportBackupAsync(path, password, MergePolicy.Merge, ct);
+
     public async Task<BackupImportResult> ImportBackupAsync(
         string path,
         string? password,
+        MergePolicy policy,
         CancellationToken ct = default)
     {
         var (stream, format) = await OpenBackupAsync(path, ct).ConfigureAwait(false);
         await using (stream)
         {
-            var payload = await _codec.ReadAsync(stream, password, ct).ConfigureAwait(false);
-            await SyncPayloads.ApplyAsync(payload, ct).ConfigureAwait(false);
-            var assets = await _assets.ApplyAsync(payload.Assets, ct).ConfigureAwait(false);
-            var facts = payload.Sections.Values.Sum(section => section.Facts.Count);
-            return new BackupImportResult(facts, assets, format);
+            var incoming = await _codec.ReadAsync(stream, password, ct).ConfigureAwait(false);
+            var local = await SyncPayloads.ExportAsync(ct).ConfigureAwait(false);
+            var merge = _merge.Merge(new MergeInput(
+                local,
+                incoming,
+                Enum.GetValues<BackupSection>().ToHashSet(),
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                Policy: policy));
+
+            await SyncPayloads.ApplyAsync(merge.ToPayload(local.SchemaVersion), ct).ConfigureAwait(false);
+            var assets = await _assets.ApplyAsync(incoming.Assets, ct).ConfigureAwait(false);
+            return new BackupImportResult(merge.Changes.Count, assets, format);
         }
     }
+
+    /// <summary>Read-only diff of a backup against the current facts, for the import preview.</summary>
+    public async Task<MergePreview> PreviewBackupAsync(
+        string path,
+        string? password,
+        MergePolicy policy = MergePolicy.Merge,
+        CancellationToken ct = default)
+    {
+        var (stream, _) = await OpenBackupAsync(path, ct).ConfigureAwait(false);
+        await using (stream)
+        {
+            var incoming = await _codec.ReadAsync(stream, password, ct).ConfigureAwait(false);
+            var local = await SyncPayloads.ExportAsync(ct).ConfigureAwait(false);
+            return _merge.Preview(new MergeInput(
+                local,
+                incoming,
+                Enum.GetValues<BackupSection>().ToHashSet(),
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                Policy: policy));
+        }
+    }
+
+    /// <summary>Read-only diff for every paired device, for the sync preview.</summary>
+    public Task<IReadOnlyList<SyncPreviewReport>> PreviewSyncAsync(CancellationToken ct = default) =>
+        Sync.PreviewAsync(ct);
 
     public Task ExportBackupAsync(string path, string? password, CancellationToken ct = default) =>
         ExportBackupAsync(path, password, null, ct);

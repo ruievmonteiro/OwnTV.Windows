@@ -50,7 +50,9 @@ public static class SyncProtocol
     public const string AutoServiceType = "_owntv-auto._tcp.";
     public const string ServiceIdAttribute = "id";
 
-    public const int MaxBodyBytes = 128 * 1024 * 1024;
+    /// <summary>Core caps a backup/sync body at 16 MiB and a form post at 64 KiB.</summary>
+    public const int MaxBodyBytes = 16 * 1024 * 1024;
+    public const int MaxFormBodyBytes = 64 * 1024;
     public const int MaxHeaderBytes = 16 * 1024;
 
     /// <summary>

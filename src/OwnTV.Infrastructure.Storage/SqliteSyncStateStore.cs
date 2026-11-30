@@ -100,16 +100,18 @@ public sealed class SqliteSyncStateStore(StorageDatabase database) : ISyncStateS
                    a.last_attempt_ms, a.last_success_ms, a.failures
             FROM auto_sync_agreements a
             JOIN paired_devices d ON d.device_id = a.device_id
-            WHERE a.last_attempt_ms + a.gap_ms <= $now
             ORDER BY a.last_attempt_ms, a.device_id;
             """;
-        command.Parameters.AddWithValue("$now", nowUtcMs);
 
         var agreements = new List<AutoSyncAgreement>();
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
         {
-            agreements.Add(ReadAgreement(reader));
+            var agreement = ReadAgreement(reader);
+            if (agreement.IsDue(nowUtcMs))
+            {
+                agreements.Add(agreement);
+            }
         }
 
         return agreements;
