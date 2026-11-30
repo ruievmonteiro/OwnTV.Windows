@@ -33,7 +33,7 @@ Core is the source of truth; this client reimplements its contracts in C#/WPF. A
 | F0 · Protocol | Canonical OwnTV_Core 1.0.72 → Windows contract: ports `8089`/`8090`, `_owntv._tcp.`/`_owntv-auto._tcp.` NSD, `method|path|time|nonce\|sha256(body)` signing with lowercase headers, `OWNTVBK1`/`container-aes-gcm`/PBKDF2 210k, schema `21`, and golden fixtures from a real paired Mobile | done — spec in [Core protocol contract (F0)](#core-protocol-contract-f0); 1.0.73 out of scope |
 | F1 · Sync/backup/data | Core-compatible import/export, VER+ dry-run/diff before merge, per-section auto-sync agreements (favorites, history, resume, playlists, settings), tombstones, merge/replace/keep both, profiles in use | done — see [Core data and backup preview (F1)](#core-data-and-backup-preview-f1) |
 | F2 · Sources/EPG/catch-up | Real Xtream, extra EPG feeds with priority/fill/logos/refresh, per-playlist quirks (Referer, HLS, TZ, give-up), proxy/DNS, `guide_catchup` and the player catch-up button | done — see [Sources, EPG and catch-up (F2)](#sources-epg-and-catch-up-f2) |
-| F3 · Engine/playback | mpv-only engine contract, internal fallback ladder, playback speed, skip intro via TheIntroDB, DRM classification with explicit refusal, timeshift/rewind and live buffer | done — see [Playback engine (F3)](#playback-engine-f3); no WinRT, Media Foundation or second engine |
+| F3 · Engine/playback | mpv-only engine contract, internal fallback ladder, playback speed, skip intro via TheIntroDB, DRM classification with explicit refusal, timeshift/rewind and live buffer | done — see [Playback engine (F3)](#playback-engine-f3); manual validation items still pending listed there; no WinRT, Media Foundation or second engine |
 | F4 · Player/UX | Dynamic stream info from real mpv properties, online subtitles via OpenSubtitles with timing/volume adjustments, PiP/mini/floating, equivalent gestures | planned |
 | F5 · Library/Home | VOD rows on Home from history, hero trailer, specials, multi-connection download limits, recording engine with stream capture and reminder alerts | planned |
 | F6 · Profiles/i18n | Real filter for the kids profile (not just a label), consistent PIN/category lock, remove remaining “N/A” leaves, expand PT-PT/EN-US to 26 languages from Core strings | in progress — F6a (More M8–M14) done; rest planned |
@@ -54,7 +54,7 @@ F6a is the More work previously labelled F1; the M8–M14 rows below belong to F
 
 ### Manual validation gate
 
-With a real Mobile device on the same LAN: pair from **More → Local sync**, run **Sync now** PC → Mobile and Mobile → PC, confirm mDNS discovery, replay a nonce to confirm rejection, and round-trip a `.own` backup in Core and legacy formats. In F6a also check that a live favourite and a VOD favourite survive backup/restore, that Profile switching never asks for a PIN outside Settings, and that every More leaf returns with Back/Escape.
+With a real Mobile device on the same LAN: pair from **More → Local sync**, run **Sync now** PC → Mobile and Mobile → PC, confirm mDNS discovery, replay a nonce to confirm rejection, and round-trip a `.own` backup in Core and legacy formats. In F6a also check that a live favourite and a VOD favourite survive backup/restore, that Profile switching never asks for a PIN outside Settings, and that every More leaf returns with Back/Escape. The F3-specific manual items are listed in [Pending validation (F3)](#pending-validation-f3).
 
 ## Layout
 
@@ -209,6 +209,16 @@ Canonical source: OwnTV_Core tag `core-1.0.72` (`core/src/main/java/tv/own/owntv
 - DRM is classified from Kodi `#KODIPROP inputstream.adaptive.license_type` declarations (Widevine, ClearKey, PlayReady, FairPlay, Unknown). Only the scheme is stored, in migration 13's `channels.drm_scheme`; licence URLs, key ids and key material are never retained. Any declared scheme is refused before `loadfile` with `drm.unsupported`, and a stream already playing is stopped so unprotected video is never substituted.
 - Timeshift/rewind reuse F2's `CatchupResolver` and `CatchupJumps` (15 min … 7 days). The new transport buttons step back and forward through the same ladder while **Go live** returns to the original stream. Live buffering still follows `latency_profile` / `live_latency` and is reported in stream info and the log.
 - F3 settings (`playback_speed`, `skip_intro`, `introdb_key`) are local preferences under **Mais → Reprodução → Velocidade e saltos**. They do not change `backup.json` v28, the F2 Windows facts or `payload=21`; Core blocks stay opaque.
+
+### Pending validation (F3)
+
+These are manual gates; automated coverage exists for parsing, normalisation, clamping, ladder decisions and refusal codes, but the following still need a real device/provider:
+
+- **TheIntroDB**: the v4 endpoint is confirmed, but no key is stored in the repository. Enter a personal key in Settings and confirm a real `/v4/media` lookup for a film and for an episode (TMDB id, season/episode and duration), the 5 000/100 000 daily limits and silent 429 backoff. Without a key the anonymous 5 000/day allowance applies.
+- **DRM**: import a real M3U with `#KODIPROP inputstream.adaptive.license_type` for Widevine, ClearKey, PlayReady and FairPlay, then confirm each stream is refused with `drm.unsupported`, no `loadfile` is issued and no previously playing unprotected stream stays on screen. Confirm licence URLs/key ids are never written to the catalog or log.
+- **Ladder**: exercise a provider stream that fails locally at open/decode and check `Default → TolerantDemux → SoftwareDecoder → ReducedBuffers` in the player log; confirm a 401/timeout/network failure never climbs the ladder. Repeat with a Stalker CDN to verify `UserAgent`, `Referer` and the global proxy survive every rung.
+- **Timeshift/rewind/live buffer**: with an Xtream or Stalker source with real catch-up, step back through the 15 min … 7 day jumps, move forward again, and confirm **Go live** restores the original stream. Check the reported live buffer against `latency_profile` / `live_latency` on both a stable and a lossy connection.
+- **Native engine and transport**: with `mpv-2.dll` absent, confirm the explicit `mpv.unavailable` message instead of a silent fallback. With a real VOD file, confirm speed changes are observed back from mpv, intro/recap auto-skip does not fight manual seeks, and the skip button offers only segments inside the playhead.
 
 ## Stalker live channels (M4.1)
 
