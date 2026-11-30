@@ -1,0 +1,62 @@
+{
+  "fixtureVersion": "core-1.0.72",
+  "capturedAtUtc": "2026-11-30T00:59:06.5334397\u002B00:00",
+  "device": {
+    "id": "f53d48f0-074e-417d-9c4b-14f19854e4ab",
+    "name": "Pixel 7a",
+    "address": "192.168.1.197",
+    "storedPort": 8089,
+    "probedPort": 8089
+  },
+  "routes": {
+    "hello": "/sync/hello",
+    "backup": "/backup.own",
+    "signaturePath": "/sync/auto/hello"
+  },
+  "hello": {
+    "status": 200,
+    "requestHeaders": {
+      "x-companion-pin": "\u003Credacted\u003E",
+      "x-owntv-schema": "21"
+    },
+    "responseHeaders": {
+      "cache-control": "no-store",
+      "connection": "close",
+      "content-length": "171",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "sanitizedBody": {
+      "name": "Pixel 7a",
+      "app": "1.1.2",
+      "payload": 21,
+      "device": "f53d48f0-074e-417d-9c4b-14f19854e4ab",
+      "session": "sha256:8f9970e05ee96699fd46177b2d49c59c91793b060ee80121c0c46f267106f8d6"
+    }
+  },
+  "backup": {
+    "status": 200,
+    "responseHeaders": {
+      "cache-control": "no-store",
+      "connection": "close",
+      "content-disposition": "attachment; filename=\u0022owntv-backup.own\u0022",
+      "content-length": "1281",
+      "content-type": "application/json; charset=utf-8"
+    },
+    "format": "EncryptedContainer",
+    "header": {
+      "scheme": "container-aes-gcm",
+      "kdf": "PBKDF2WithHmacSHA256",
+      "iterations": 210000,
+      "saltBytes": 16
+    },
+    "length": 1281,
+    "sha256": "b549df019434016293d66b832c0a3e81cc9af4a6e7878437afae993734b50e3b",
+    "prefixBase64": "T1dOVFZCSzEAAABxeyJzY2hlbWUiOiJjb250YWluZXItYWVzLWdjbSIsImtkZiI6IlBCS0RGMldpdGhIbWFjU0hBMjU2IiwiaXRlcmF0aW9ucyI6MjEwMDAwLCJzYWx0IjoiKzQ4UVk0UGNJZDNtdXNQa0xxS2l2UT09In1qQgndPwhjk\u002BirVRt7P9oQX/EQW5RkPFjjClEtFuUj1wbW5WKIrhZFJo7ROoa4XTLXMz\u002B/tUgnWx6m9l2icznhpx\u002BlAzVqWyhvNH40mcZBnhnhk\u002BqjaBcWGlhuF\u002BaxOvH1UcTtnlh4l7jxULJzVbEpvWOA0D527PDiTv7LC7JcoyavzA=="
+  },
+  "signature": {
+    "canonical": "GET|/sync/auto/hello|1700000000000|00000000000000000000000000000001|e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "algorithm": "HMAC-SHA256",
+    "isLowerHex64": true
+  },
+  "agreementSections": []
+}

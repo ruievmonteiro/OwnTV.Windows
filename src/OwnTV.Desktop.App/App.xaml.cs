@@ -137,12 +137,15 @@ public partial class App : WpfApplication
     /// <summary>
     /// Headless switches used to seed and measure the catalog without clicking:
     /// <c>--seed-synthetic [count]</c>, <c>--stats</c>, <c>--query-bench</c>,
-    /// <c>--reimport-stalker</c>.
+    /// <c>--reimport-stalker</c> and <c>--protocol-probe [deviceId|all] [outputDir]</c>.
     /// </summary>
     private static int RunCli(AppServices services, string[] args)
     {
         switch (args[0])
         {
+            case "--protocol-probe":
+                return ProtocolProbe.Run(services, args);
+
             case "--seed-synthetic":
             {
                 var count = args.Length > 1 && int.TryParse(args[1], out var parsed) ? parsed : 50_000;

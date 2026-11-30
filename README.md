@@ -30,7 +30,7 @@ Core is the source of truth; this client reimplements its contracts in C#/WPF. A
 
 | Phase | Scope | State |
 | --- | --- | --- |
-| F0 · Protocol | Canonical Core→Windows spec: `/sync/*` vs `/owntv/v1/*`, ports `8710/8711` vs `8090` + `_owntv._tcp.` NSD, `method|path|time|nonce\|sha256(body)` signing with lowercase headers, `OWNTVBK1`/field-AES-GCM/PBKDF2 210k vs `OWNTVENC1`/100k; schema negotiation, temporary dual adapter and golden fixtures from Core (1.0.72 pinned / 1.0.73 unreleased) | blocking — code and tests done; spec and golden fixtures pending |
+| F0 · Protocol | Canonical Core→Windows spec: `/sync/*` vs `/owntv/v1/*`, ports `8710/8711` vs `8090` + `_owntv._tcp.` NSD, `method|path|time|nonce\|sha256(body)` signing with lowercase headers, `OWNTVBK1`/field-AES-GCM/PBKDF2 210k vs `OWNTVENC1`/100k; schema negotiation, temporary dual adapter and golden fixtures from Core (1.0.72 pinned / 1.0.73 unreleased) | blocking — code and Core 1.0.72 golden fixtures done (real paired Mobile); canonical spec and 1.0.73 fixtures pending |
 | F1 · Sync/backup/data | Core-compatible import/export, VER+ dry-run/diff before merge, per-section auto-sync agreements (favorites, history, resume, playlists, settings), tombstones, merge/replace/keep both, profiles in use | planned |
 | F2 · Sources/EPG/catch-up | Real Xtream (`SettingsView.xaml.cs:1713`), extra EPG feeds with priority/fill/logos/refresh, per-playlist quirks (Referer, HLS, TZ, give-up), proxy/DNS, enable `guide_catchup` and the player catch-up button | planned |
 | F3 · Engine/playback | `PlaybackEngine` contract plus a second engine (evaluate Media Foundation/WinRT) with a fallback ladder, playback speed, skip intro via TheIntroDB, DRM (PlayReady/ClearKey mapping and explicit refusal), timeshift/rewind and live buffer | planned |
@@ -189,7 +189,10 @@ Headless switches (useful for seeds and perf checks):
 OwnTV.Desktop.App.exe --seed-synthetic 50000
 OwnTV.Desktop.App.exe --stats
 OwnTV.Desktop.App.exe --query-bench
+OwnTV.Desktop.App.exe --protocol-probe [deviceId|all] [outputDir]
 ```
+
+- `--protocol-probe` rehearses the Core contract against an already paired device using only `GET /sync/hello` and `GET /backup.own`; it never pairs, creates agreements, imports backups or writes to the peer. It writes a sanitised golden fixture (`probe.json`) with redacted credentials, a hashed session key, the container header and a 256-byte encrypted prefix. Default output is `%LOCALAPPDATA%\OwnTV\fixtures\core-1.0.72` (or `.\data\fixtures\core-1.0.72` in portable mode); a summary is saved as `probe-summary.txt` because the app is a WinExe.
 
 ## Catalog notes
 
