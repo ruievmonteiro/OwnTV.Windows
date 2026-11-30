@@ -87,6 +87,23 @@ public sealed class StorageDatabase
             {
                 await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
+            catch (SqliteException ex) when (IsAlreadyApplied(ex))
+            {
+                // A partially stamped database can replay a migration whose schema is already there.
+                foreach (var statement in migration.Sql.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    await using var step = connection.CreateCommand();
+                    step.Transaction = transaction;
+                    step.CommandText = statement;
+                    try
+                    {
+                        await step.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                    }
+                    catch (SqliteException replay) when (IsAlreadyApplied(replay))
+                    {
+                    }
+                }
+            }
             catch (SqliteException ex)
             {
                 throw new InvalidOperationException(
@@ -104,4 +121,9 @@ public sealed class StorageDatabase
 
         transaction.Commit();
     }
+
+    private static bool IsAlreadyApplied(SqliteException ex) =>
+        ex.SqliteErrorCode == 1 &&
+        (ex.Message.Contains("duplicate column name", StringComparison.OrdinalIgnoreCase) ||
+         ex.Message.Contains("already exists", StringComparison.OrdinalIgnoreCase));
 }

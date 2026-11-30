@@ -115,6 +115,10 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     ? "OwnTV/1.0"
                     : request.UserAgent);
                 SetOption("referrer", request.Referer ?? string.Empty);
+                if (!string.IsNullOrWhiteSpace(request.HttpProxy))
+                {
+                    SetOption("http-proxy", request.HttpProxy);
+                }
 
                 // A live feed must not park on its last frame; the app handles the EOF instead.
                 _isLive = request.IsLive;

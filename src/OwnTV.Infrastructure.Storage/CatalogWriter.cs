@@ -7,7 +7,16 @@ public sealed record CatalogSourceDescriptor(
     string Name,
     string Kind,
     string? Url,
-    string? ImportOrigin = null);
+    string? ImportOrigin = null,
+    string? Username = null,
+    string? Password = null,
+    string? UserAgent = null,
+    string? Referer = null,
+    bool PreferHls = false,
+    int CatchupDays = 0,
+    bool CatchupPreferHls = false,
+    string? ServerTimeZone = null,
+    int GiveUpMs = 0);
 
 public sealed record CatalogChannelDraft(
     string NativeId,
@@ -16,7 +25,14 @@ public sealed record CatalogChannelDraft(
     string StreamUrl,
     string? LogoUrl,
     bool IsRadio,
-    string? SortKey = null);
+    string? SortKey = null,
+    bool Catchup = false,
+    int CatchupDays = 0,
+    string? CatchupSource = null,
+    string? CatchupType = null,
+    int CatchupCorrectionMin = 0,
+    string? EpgChannelId = null,
+    string? DirectSource = null);
 
 /// <summary>
 /// Write side of the catalog. The importer owns parsing; this type owns SQL,
@@ -146,12 +162,14 @@ public sealed class CatalogWriter(StorageDatabase database)
                 SELECT id, import_origin FROM sources
                 WHERE kind = $kind
                   AND (($url IS NOT NULL AND url = $url) OR ($url IS NULL AND url IS NULL AND name = $name))
+                  AND (($user IS NULL AND username IS NULL) OR username = $user)
                 ORDER BY id
                 LIMIT 1;
                 """;
             find.Parameters.AddWithValue("$kind", descriptor.Kind);
             find.Parameters.AddWithValue("$url", (object?)descriptor.Url ?? DBNull.Value);
             find.Parameters.AddWithValue("$name", descriptor.Name);
+            find.Parameters.AddWithValue("$user", (object?)descriptor.Username ?? DBNull.Value);
 
             await using var reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
             if (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -166,46 +184,83 @@ public sealed class CatalogWriter(StorageDatabase database)
                 await using var update = connection.CreateCommand();
                 update.CommandText = """
                     UPDATE sources SET name = $name, url = $url, updated_at_ms = $now,
-                                       import_origin = $origin
+                                       import_origin = $origin, username = $user, password = $pass,
+                                       user_agent = $ua, referer = $referer, prefer_hls = $hls,
+                                       catchup_days = $days, catchup_prefer_hls = $catchupHls,
+                                       server_time_zone = $zone, give_up_ms = $giveup
                     WHERE id = $id;
                     """;
-                update.Parameters.AddWithValue("$name", descriptor.Name);
-                update.Parameters.AddWithValue("$url", (object?)descriptor.Url ?? DBNull.Value);
-                update.Parameters.AddWithValue("$now", nowMs);
-                update.Parameters.AddWithValue("$origin", (object?)resolvedOrigin ?? DBNull.Value);
-                update.Parameters.AddWithValue("$id", id);
+                AddProviderParameters(update, descriptor, nowMs, id, resolvedOrigin);
                 await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
-                return new OwnTV.Core.Domain.Source(
-                    id,
-                    descriptor.Name,
-                    descriptor.Kind,
-                    descriptor.Url,
-                    DateTimeOffset.FromUnixTimeMilliseconds(nowMs),
-                    resolvedOrigin);
+                return ProviderSource(id, descriptor, nowMs, resolvedOrigin);
             }
         }
 
         await using var insert = connection.CreateCommand();
         insert.CommandText = """
-            INSERT INTO sources (name, kind, url, updated_at_ms, import_origin)
-            VALUES ($name, $kind, $url, $now, $origin)
+            INSERT INTO sources (
+                name, kind, url, updated_at_ms, import_origin, username, password,
+                user_agent, referer, prefer_hls, catchup_days, catchup_prefer_hls,
+                server_time_zone, give_up_ms)
+            VALUES (
+                $name, $kind, $url, $now, $origin, $user, $pass,
+                $ua, $referer, $hls, $days, $catchupHls, $zone, $giveup)
             RETURNING id;
             """;
-        insert.Parameters.AddWithValue("$name", descriptor.Name);
-        insert.Parameters.AddWithValue("$kind", descriptor.Kind);
-        insert.Parameters.AddWithValue("$url", (object?)descriptor.Url ?? DBNull.Value);
-        insert.Parameters.AddWithValue("$now", nowMs);
-        insert.Parameters.AddWithValue("$origin", (object?)descriptor.ImportOrigin ?? DBNull.Value);
+        AddProviderParameters(insert, descriptor, nowMs, null, descriptor.ImportOrigin);
 
         var created = await insert.ExecuteScalarAsync(ct).ConfigureAwait(false);
         var newId = Convert.ToInt64(created, System.Globalization.CultureInfo.InvariantCulture);
-        return new OwnTV.Core.Domain.Source(
-            newId,
+        return ProviderSource(newId, descriptor, nowMs, descriptor.ImportOrigin);
+    }
+
+    private static void AddProviderParameters(
+        SqliteCommand command,
+        CatalogSourceDescriptor descriptor,
+        long nowMs,
+        long? id,
+        string? origin)
+    {
+        command.Parameters.AddWithValue("$name", descriptor.Name);
+        command.Parameters.AddWithValue("$kind", descriptor.Kind);
+        command.Parameters.AddWithValue("$url", (object?)descriptor.Url ?? DBNull.Value);
+        command.Parameters.AddWithValue("$now", nowMs);
+        command.Parameters.AddWithValue("$origin", (object?)origin ?? DBNull.Value);
+        command.Parameters.AddWithValue("$user", (object?)descriptor.Username ?? DBNull.Value);
+        command.Parameters.AddWithValue("$pass", (object?)descriptor.Password ?? DBNull.Value);
+        command.Parameters.AddWithValue("$ua", (object?)descriptor.UserAgent ?? DBNull.Value);
+        command.Parameters.AddWithValue("$referer", (object?)descriptor.Referer ?? DBNull.Value);
+        command.Parameters.AddWithValue("$hls", descriptor.PreferHls ? 1 : 0);
+        command.Parameters.AddWithValue("$days", Math.Clamp(descriptor.CatchupDays, 0, 30));
+        command.Parameters.AddWithValue("$catchupHls", descriptor.CatchupPreferHls ? 1 : 0);
+        command.Parameters.AddWithValue("$zone", (object?)descriptor.ServerTimeZone ?? DBNull.Value);
+        command.Parameters.AddWithValue("$giveup", Math.Clamp(descriptor.GiveUpMs, 0, 600_000));
+        if (id.HasValue)
+        {
+            command.Parameters.AddWithValue("$id", id.Value);
+        }
+    }
+
+    private static OwnTV.Core.Domain.Source ProviderSource(
+        long id,
+        CatalogSourceDescriptor descriptor,
+        long nowMs,
+        string? origin) =>
+        new(
+            id,
             descriptor.Name,
             descriptor.Kind,
             descriptor.Url,
             DateTimeOffset.FromUnixTimeMilliseconds(nowMs),
-            descriptor.ImportOrigin);
-    }
+            origin,
+            Username: descriptor.Username,
+            Password: descriptor.Password,
+            UserAgent: descriptor.UserAgent,
+            Referer: descriptor.Referer,
+            PreferHls: descriptor.PreferHls,
+            CatchupDays: descriptor.CatchupDays,
+            CatchupPreferHls: descriptor.CatchupPreferHls,
+            ServerTimeZone: descriptor.ServerTimeZone,
+            GiveUpMs: descriptor.GiveUpMs);
 }

@@ -616,8 +616,11 @@
                                         </Button>
                                         <Button Style="{StaticResource PlayerIconButton}"
                                                 Content="{x:Static local:OwnTVIcons.Pip}" IsEnabled="False" />
-                                        <Button Style="{StaticResource PlayerIconButton}"
-                                                Content="{x:Static local:OwnTVIcons.Catchup}" IsEnabled="False" />
+                                        <Button x:Name="CatchupButton" Style="{StaticResource PlayerIconButton}"
+                                                Content="{x:Static local:OwnTVIcons.Catchup}"
+                                                Click="OnCatchup"
+                                                ToolTip="{Binding [Player.Catchup], Source={x:Static loc:TranslationSource.Instance}}"
+                                                IsEnabled="False" />
                                         <Button x:Name="AspectButton" Style="{StaticResource PlayerIconButton}"
                                                 Content="{x:Static local:OwnTVIcons.Aspect}"
                                                 Click="OnAspect" ToolTip="{Binding [Player.Aspect], Source={x:Static loc:TranslationSource.Instance}}" />

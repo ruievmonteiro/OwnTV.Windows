@@ -6,7 +6,8 @@ public sealed record PlaybackRequest(
     string? Referer,
     long? StartPositionSeconds,
     string? Title,
-    bool IsLive = false);
+    bool IsLive = false,
+    string? HttpProxy = null);
 
 public sealed record PlaybackState(
     bool IsPlaying,

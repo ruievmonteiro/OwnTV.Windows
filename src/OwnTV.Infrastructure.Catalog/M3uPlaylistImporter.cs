@@ -68,7 +68,14 @@ public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImp
                         entry.GroupTitle ?? string.Empty,
                         entry.Url,
                         entry.LogoUrl,
-                        entry.IsRadio)))
+                        entry.IsRadio,
+                        Catchup: entry.Catchup,
+                        CatchupDays: entry.CatchupDays,
+                        CatchupSource: entry.CatchupSource,
+                        CatchupType: entry.CatchupType,
+                        CatchupCorrectionMin: entry.CatchupCorrectionMin,
+                        EpgChannelId: entry.EpgChannelId,
+                        DirectSource: entry.DirectSource)))
                 {
                     skipped++;
                     continue;
@@ -155,7 +162,14 @@ public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImp
                         entry.GroupTitle ?? string.Empty,
                         entry.Url,
                         entry.LogoUrl,
-                        entry.IsRadio)))
+                        entry.IsRadio,
+                        Catchup: entry.Catchup,
+                        CatchupDays: entry.CatchupDays,
+                        CatchupSource: entry.CatchupSource,
+                        CatchupType: entry.CatchupType,
+                        CatchupCorrectionMin: entry.CatchupCorrectionMin,
+                        EpgChannelId: entry.EpgChannelId,
+                        DirectSource: entry.DirectSource)))
                 {
                     skipped++;
                     continue;

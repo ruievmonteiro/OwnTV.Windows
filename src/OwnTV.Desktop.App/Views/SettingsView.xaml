@@ -104,6 +104,10 @@
                 <Button x:Name="AddEpgSourceButton" Width="150" Height="32" IsEnabled="False"
                         Content="{Binding [Settings.EpgSources.Add], Source={x:Static loc:TranslationSource.Instance}}"
                         ToolTip="{Binding [Settings.EpgSources.AddHint], Source={x:Static loc:TranslationSource.Instance}}" />
+                <Button x:Name="AddEpgFeedButton" Width="150" Height="32" Margin="8,0,0,0"
+                        Click="OnAddEpgFeed"
+                        Content="{Binding [Settings.EpgSources.AddFeed], Source={x:Static loc:TranslationSource.Instance}}"
+                        ToolTip="{Binding [Settings.EpgSources.AddFeedHint], Source={x:Static loc:TranslationSource.Instance}}" />
             </StackPanel>
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="12,0,12,12">
                 <StackPanel Margin="12,0">

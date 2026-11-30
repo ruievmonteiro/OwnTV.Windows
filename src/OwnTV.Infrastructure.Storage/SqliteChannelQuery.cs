@@ -213,7 +213,9 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
         await using var command = connection.CreateCommand();
 
         var sql = new StringBuilder("""
-            SELECT c.source_id, c.native_id, c.name, c.category_id, c.stream_url, c.logo_url, c.is_radio, c.sort_key
+            SELECT c.source_id, c.native_id, c.name, c.category_id, c.stream_url, c.logo_url, c.is_radio, c.sort_key,
+                   c.catchup, c.catchup_days, c.catchup_source, c.catchup_type,
+                   c.catchup_correction_min, c.epg_channel_id, c.direct_source
             FROM channels c
             WHERE c.deleted = 0
             """);
@@ -261,7 +263,14 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
                         reader.GetInt64(3),
                         reader.GetString(4),
                         reader.IsDBNull(5) ? null : reader.GetString(5),
-                        reader.GetInt64(6) != 0),
+                        reader.GetInt64(6) != 0,
+                        reader.GetInt32(8) != 0,
+                        Math.Clamp(reader.GetInt32(9), 0, 30),
+                        reader.IsDBNull(10) ? null : reader.GetString(10),
+                        reader.IsDBNull(11) ? null : reader.GetString(11),
+                        reader.GetInt32(12),
+                        reader.IsDBNull(13) ? null : reader.GetString(13),
+                        reader.IsDBNull(14) ? null : reader.GetString(14)),
                     reader.GetString(7)));
             }
         }

@@ -33,6 +33,20 @@ public interface ISourceRepository
         bool useLogos,
         CancellationToken ct = default);
 
+    /// <summary>Persists provider-specific Xtream/catch-up settings without touching the origin.</summary>
+    Task SaveProviderConfigAsync(
+        long id,
+        string? username,
+        string? password,
+        string? userAgent,
+        string? referer,
+        bool preferHls,
+        int catchupDays,
+        bool catchupPreferHls,
+        string? serverTimeZone,
+        int giveUpMs,
+        CancellationToken ct = default);
+
     Task SetEpgStatusAsync(long id, EpgSyncStatus status, CancellationToken ct = default);
 
     Task RecordEpgSyncAsync(

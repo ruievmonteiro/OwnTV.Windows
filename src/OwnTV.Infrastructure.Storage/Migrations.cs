@@ -337,6 +337,42 @@ internal static class Migrations
             );
 
             CREATE INDEX IF NOT EXISTS ix_recording_schedules_start ON recording_schedules(start_utc_ms);
+            """),
+
+        new(
+            12,
+            "f2: Xtream accounts, standalone EPG feeds, catch-up and network settings",
+            """
+            ALTER TABLE sources ADD COLUMN username TEXT;
+            ALTER TABLE sources ADD COLUMN password TEXT;
+            ALTER TABLE sources ADD COLUMN user_agent TEXT;
+            ALTER TABLE sources ADD COLUMN referer TEXT;
+            ALTER TABLE sources ADD COLUMN prefer_hls INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE sources ADD COLUMN catchup_days INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE sources ADD COLUMN catchup_prefer_hls INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE sources ADD COLUMN server_time_zone TEXT;
+            ALTER TABLE sources ADD COLUMN give_up_ms INTEGER NOT NULL DEFAULT 0;
+
+            DROP INDEX IF EXISTS ux_sources_kind_url;
+            CREATE UNIQUE INDEX ux_sources_kind_url_account ON sources(kind, url, username) WHERE url IS NOT NULL;
+
+            ALTER TABLE channels ADD COLUMN catchup INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE channels ADD COLUMN catchup_days INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE channels ADD COLUMN catchup_source TEXT;
+            ALTER TABLE channels ADD COLUMN catchup_type TEXT;
+            ALTER TABLE channels ADD COLUMN catchup_correction_min INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE channels ADD COLUMN epg_channel_id TEXT;
+            ALTER TABLE channels ADD COLUMN direct_source TEXT;
+
+            CREATE TABLE epg_feeds (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                url TEXT NOT NULL UNIQUE,
+                user_agent TEXT,
+                last_sync_ms INTEGER,
+                last_error TEXT,
+                sort_order INTEGER NOT NULL DEFAULT 0
+            );
             """)
     ];
 }

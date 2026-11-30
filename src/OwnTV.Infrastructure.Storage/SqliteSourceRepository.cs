@@ -8,7 +8,9 @@ public sealed class SqliteSourceRepository(StorageDatabase database) : ISourceRe
     private const string SelectColumns =
         "id, name, kind, url, updated_at_ms, import_origin, " +
         "epg_enabled, epg_refresh_hours, epg_use_logos, epg_last_sync_ms, " +
-        "epg_status, epg_channels, epg_programmes";
+        "epg_status, epg_channels, epg_programmes, username, password, " +
+        "user_agent, referer, prefer_hls, catchup_days, catchup_prefer_hls, " +
+        "server_time_zone, give_up_ms";
 
     private readonly StorageDatabase _database = database;
 
@@ -87,6 +89,49 @@ public sealed class SqliteSourceRepository(StorageDatabase database) : ISourceRe
                 command.Parameters.AddWithValue("$enabled", enabled ? 1 : 0);
                 command.Parameters.AddWithValue("$hours", Math.Clamp(refreshHours, 1, 720));
                 command.Parameters.AddWithValue("$logos", useLogos ? 1 : 0);
+            },
+            ct).ConfigureAwait(false);
+    }
+
+    public async Task SaveProviderConfigAsync(
+        long id,
+        string? username,
+        string? password,
+        string? userAgent,
+        string? referer,
+        bool preferHls,
+        int catchupDays,
+        bool catchupPreferHls,
+        string? serverTimeZone,
+        int giveUpMs,
+        CancellationToken ct = default)
+    {
+        await ExecuteAsync(
+            """
+            UPDATE sources
+               SET username = $user,
+                   password = $pass,
+                   user_agent = $ua,
+                   referer = $referer,
+                   prefer_hls = $hls,
+                   catchup_days = $days,
+                   catchup_prefer_hls = $catchupHls,
+                   server_time_zone = $zone,
+                   give_up_ms = $giveup
+             WHERE id = $id;
+            """,
+            command =>
+            {
+                command.Parameters.AddWithValue("$id", id);
+                command.Parameters.AddWithValue("$user", (object?)NullIfBlank(username) ?? DBNull.Value);
+                command.Parameters.AddWithValue("$pass", (object?)NullIfBlank(password) ?? DBNull.Value);
+                command.Parameters.AddWithValue("$ua", (object?)NullIfBlank(userAgent) ?? DBNull.Value);
+                command.Parameters.AddWithValue("$referer", (object?)NullIfBlank(referer) ?? DBNull.Value);
+                command.Parameters.AddWithValue("$hls", preferHls ? 1 : 0);
+                command.Parameters.AddWithValue("$days", Math.Clamp(catchupDays, 0, 30));
+                command.Parameters.AddWithValue("$catchupHls", catchupPreferHls ? 1 : 0);
+                command.Parameters.AddWithValue("$zone", (object?)NullIfBlank(serverTimeZone) ?? DBNull.Value);
+                command.Parameters.AddWithValue("$giveup", Math.Clamp(giveUpMs, 0, 600_000));
             },
             ct).ConfigureAwait(false);
     }
@@ -201,6 +246,17 @@ public sealed class SqliteSourceRepository(StorageDatabase database) : ISourceRe
                 : DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(9)),
             Enum.IsDefined(typeof(EpgSyncStatus), status) ? (EpgSyncStatus)status : EpgSyncStatus.NotSynced,
             reader.GetInt32(11),
-            reader.GetInt32(12));
+            reader.GetInt32(12),
+            reader.IsDBNull(13) ? null : reader.GetString(13),
+            reader.IsDBNull(14) ? null : reader.GetString(14),
+            reader.IsDBNull(15) ? null : reader.GetString(15),
+            reader.IsDBNull(16) ? null : reader.GetString(16),
+            reader.GetInt32(17) != 0,
+            Math.Clamp(reader.GetInt32(18), 0, 30),
+            reader.GetInt32(19) != 0,
+            reader.IsDBNull(20) ? null : reader.GetString(20),
+            Math.Clamp(reader.GetInt32(21), 0, 600_000));
     }
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

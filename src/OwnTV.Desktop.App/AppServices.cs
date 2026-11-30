@@ -11,9 +11,11 @@ using OwnTV.Application.Vod;
 using OwnTV.Backup.Own;
 using OwnTV.Core.Ports;
 using OwnTV.Core.Domain;
+using OwnTV.Core.F2;
 using OwnTV.Core.Updates;
 using OwnTV.Desktop.App.Localization;
 using OwnTV.Infrastructure.Catalog;
+using OwnTV.Infrastructure.Network;
 using OwnTV.Infrastructure.Stalker;
 using OwnTV.Infrastructure.Storage;
 using OwnTV.Infrastructure.Updates;
@@ -53,7 +55,8 @@ public sealed class AppServices : IAsyncDisposable
     private readonly OwnBackupPayloadCodec _codec = new();
     private readonly MergeEngine _merge = new();
     private readonly AssetFileStore _assets = new(AppPaths.AssetsRoot);
-    private readonly HttpClient _playlistClient = new();
+    private HttpClient _playlistClient = null!;
+    private HttpClient _f2Client = null!;
     private readonly GitHubReleaseSource _updateSource = new();
     private readonly UpdateDownloader _updateDownloader = new();
     private StalkerPortalSource? _stalkerPortal;
@@ -73,6 +76,10 @@ public sealed class AppServices : IAsyncDisposable
         UiPreferences = UiSettingsStore.LoadAsync().GetAwaiter().GetResult();
         GeneralSettingsStore = new SqliteGeneralSettings(database);
         GeneralSettings = GeneralSettingsStore.LoadAsync().GetAwaiter().GetResult();
+        NetworkSettings = new SqliteNetworkSettingsStore(GeneralSettingsStore);
+        Proxy = NetworkSettings.LoadProxyAsync().GetAwaiter().GetResult();
+        Dns = NetworkSettings.LoadDnsAsync().GetAwaiter().GetResult();
+        RebuildNetworkClients();
         PlaylistPreferencesStore = new SqlitePlaylistPreferences(database);
         WatchHistory = new SqliteWatchHistory(database);
         RecordingScheduleStore = new SqliteRecordingScheduleStore(database);
@@ -107,7 +114,12 @@ public sealed class AppServices : IAsyncDisposable
         OverlaySettingsStore = new SqliteOverlaySettings(database);
         OverlaySettings = OverlaySettingsStore.LoadAsync().GetAwaiter().GetResult();
         EpgStore = new SqliteEpgStore(database);
-        Programmes = new SqliteProgrammeQuery(database);
+        EpgFeeds = new SqliteEpgFeedStore(database);
+        Programmes = new SqliteProgrammeQuery(database, EpgFeeds);
+        Xtream = new XtreamClient(_f2Client);
+        XmltvEpg = new XmltvEpgSource(_f2Client);
+        XtreamImporter = new XtreamCatalogImporter(Xtream, database);
+        Catchup = new CatchupResolver();
         UpdateSettingsStore = new SqliteUpdateSettings(database);
         UpdateSettings = UpdateSettingsStore.LoadAsync().GetAwaiter().GetResult();
 
@@ -209,6 +221,28 @@ public sealed class AppServices : IAsyncDisposable
             sections: Preferences.Sections);
     }
 
+    private void RebuildNetworkClients()
+    {
+        var previousPlaylist = _playlistClient;
+        var previousF2 = _f2Client;
+        _playlistClient = NetworkClientFactory.Create(Proxy, Dns);
+        _f2Client = NetworkClientFactory.Create(Proxy, Dns);
+        Xtream = new XtreamClient(_f2Client);
+        XmltvEpg = new XmltvEpgSource(_f2Client);
+        XtreamImporter = new XtreamCatalogImporter(Xtream, Database);
+        if (ConnectionTester is not null && EpgSettingsStore is not null && SourceConnectionTestStore is not null)
+        {
+            ConnectionTester = new SourceConnectionTester(
+                Channels,
+                () => PlaybackResolver,
+                EpgSettingsStore,
+                SourceConnectionTestStore,
+                _playlistClient);
+        }
+        previousPlaylist?.Dispose();
+        previousF2?.Dispose();
+    }
+
     /// <summary>Raised when catalog visibility or provider contents change outside MainWindow.</summary>
     public event EventHandler? CatalogChanged;
 
@@ -240,7 +274,7 @@ public sealed class AppServices : IAsyncDisposable
     public GeneralSettings GeneralSettings { get; private set; }
     public IPlaylistPreferencesStore PlaylistPreferencesStore { get; }
     public ISourceConnectionTestStore SourceConnectionTestStore { get; }
-    public SourceConnectionTester ConnectionTester { get; }
+    public SourceConnectionTester ConnectionTester { get; private set; }
     public IWatchHistoryStore WatchHistory { get; }
     public IChannelFavoriteStore ChannelFavorites { get; }
     public IRecordingScheduleStore RecordingScheduleStore { get; }
@@ -252,6 +286,15 @@ public sealed class AppServices : IAsyncDisposable
     public ISourceFilterStore SourceFilterStore { get; }
     public IEpgStore EpgStore { get; }
     public IProgrammeQuery Programmes { get; }
+    public IEpgFeedStore EpgFeeds { get; }
+    public IXtreamClient Xtream { get; private set; }
+    public XtreamCatalogImporter XtreamImporter { get; private set; }
+    public IXmltvEpgSource XmltvEpg { get; private set; }
+    public ICatchupResolver Catchup { get; }
+    public INetworkSettingsStore NetworkSettings { get; }
+    public ProxyConfig Proxy { get; private set; }
+    public DnsConfig Dns { get; private set; }
+    public string? MpvProxy => Proxy.ToMpvProxy();
     public IStalkerPortalSource StalkerPortal { get; private set; }
     public IStalkerCatalogImporter StalkerImporter { get; private set; }
     public IPlaybackUrlResolver PlaybackResolver { get; private set; }
@@ -416,8 +459,15 @@ public sealed class AppServices : IAsyncDisposable
         await SyncState.RemovePairedAsync(deviceId, ct).ConfigureAwait(false);
     }
 
-    public async Task<SyncReport> RunSyncAsync(CancellationToken ct = default) =>
-        await Sync.RunOnceAsync(ct).ConfigureAwait(false);
+    public async Task<SyncReport> RunSyncAsync(CancellationToken ct = default)
+    {
+        var report = await Sync.RunOnceAsync(ct).ConfigureAwait(false);
+        var synced = await SyncPayloads.ExportAsync(ct).ConfigureAwait(false);
+        await ApplyF2FactsAsync(
+            synced.Sections.Values.SelectMany(section => section.Facts),
+            ct).ConfigureAwait(false);
+        return report;
+    }
 
     /// <summary>One-shot refresh at startup for imported Stalker sources whose interval elapsed.</summary>
     public async Task RefreshDueEpgSourcesAsync(CancellationToken ct = default)
@@ -427,9 +477,9 @@ public sealed class AppServices : IAsyncDisposable
             var sources = await Sources.ListAsync(ct).ConfigureAwait(false);
             foreach (var source in sources)
             {
-                if (ct.IsCancellationRequested ||
-                    !string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase) ||
-                    !source.EpgEnabled)
+                var knownKind = string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(source.Kind, "xtream", StringComparison.OrdinalIgnoreCase);
+                if (ct.IsCancellationRequested || !knownKind || !source.EpgEnabled)
                 {
                     continue;
                 }
@@ -457,6 +507,8 @@ public sealed class AppServices : IAsyncDisposable
                     AppLogger.Log($"Falha no refresh EPG inicial de '{source.Name}'", ex);
                 }
             }
+
+            await RefreshDueEpgFeedsAsync(ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -507,6 +559,118 @@ public sealed class AppServices : IAsyncDisposable
         }
     }
 
+    public async Task SaveProxyAsync(ProxyConfig config, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        await NetworkSettings.SaveProxyAsync(config, ct).ConfigureAwait(false);
+        Proxy = config;
+        RebuildNetworkClients();
+        GeneralSettingsChanged?.Invoke(this, GeneralSettings);
+    }
+
+    public async Task SaveDnsAsync(DnsConfig config, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        await NetworkSettings.SaveDnsAsync(config, ct).ConfigureAwait(false);
+        Dns = config;
+        RebuildNetworkClients();
+        GeneralSettingsChanged?.Invoke(this, GeneralSettings);
+    }
+
+    public async Task<XtreamLibraryImportResult> ImportXtreamAsync(
+        XtreamImportRequest request,
+        IProgress<PlaylistImportProgress>? progress = null,
+        CancellationToken ct = default)
+    {
+        var result = await XtreamImporter.ImportAsync(request, progress, ct).ConfigureAwait(false);
+        CatalogChanged?.Invoke(this, EventArgs.Empty);
+        return result;
+    }
+
+    public Task<HlsProbeResult> ProbeXtreamHlsAsync(XtreamAccount account, string? streamId = null, CancellationToken ct = default) =>
+        Xtream.ProbeHlsAsync(account, streamId, ct);
+
+    public Task<IReadOnlyList<EpgFeed>> ListEpgFeedsAsync(CancellationToken ct = default) =>
+        EpgFeeds.ListAsync(ct);
+
+    public Task<EpgFeed> AddEpgFeedAsync(string name, string url, string? userAgent, CancellationToken ct = default) =>
+        EpgFeeds.AddAsync(name, url, userAgent, ct);
+
+    public Task UpdateEpgFeedAsync(EpgFeed feed, CancellationToken ct = default) =>
+        EpgFeeds.UpdateAsync(feed, ct);
+
+    public async Task RemoveEpgFeedAsync(long id, CancellationToken ct = default)
+    {
+        await EpgFeeds.RemoveAsync(id, ct).ConfigureAwait(false);
+        EpgChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task<bool> MoveEpgFeedAsync(long id, bool up, CancellationToken ct = default)
+    {
+        var moved = await EpgFeeds.MoveAsync(id, up, ct).ConfigureAwait(false);
+        if (moved)
+        {
+            EpgChanged?.Invoke(this, EventArgs.Empty);
+        }
+        return moved;
+    }
+
+    public async Task<EpgRefreshResult> RefreshEpgFeedAsync(long id, CancellationToken ct = default)
+    {
+        var feed = await EpgFeeds.GetAsync(id, ct).ConfigureAwait(false)
+            ?? throw new InvalidOperationException(T.Get("Error.EpgPortal"));
+        await EpgFeeds.MarkErrorAsync(id, null, CancellationToken.None).ConfigureAwait(false);
+        ReportProgress(T.Get("Progress.EpgRefresh"), feed.Name);
+        try
+        {
+            var batch = await XmltvEpg
+                .FetchAsync(feed.Id, feed.Url, feed.UserAgent, ct)
+                .ConfigureAwait(false);
+            var written = await EpgStore.ApplyAsync(feed.Id, batch, ct).ConfigureAwait(false);
+            await EpgFeeds.MarkAsync(
+                id,
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                null,
+                CancellationToken.None).ConfigureAwait(false);
+            return new EpgRefreshResult(0, written, id);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log($"Falha no feed EPG '{feed.Name}'", ex);
+            await EpgFeeds.MarkErrorAsync(id, ex.Message, CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
+        finally
+        {
+            ClearProgress();
+            EpgChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private async Task RefreshDueEpgFeedsAsync(CancellationToken ct)
+    {
+        var interval = TimeSpan.FromHours(Math.Clamp(GeneralSettings.GetInt("epg.feed_refresh_hours"), 1, 720));
+        foreach (var feed in await EpgFeeds.ListAsync(ct).ConfigureAwait(false))
+        {
+            if (ct.IsCancellationRequested)
+            {
+                break;
+            }
+            if (feed.LastSyncAtMs is { } last && DateTimeOffset.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(last) < interval)
+            {
+                continue;
+            }
+            try
+            {
+                await RefreshEpgFeedAsync(feed.Id, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Log($"Falha no refresh inicial do feed EPG '{feed.Name}'", ex);
+            }
+        }
+    }
+
     public async Task<EpgRefreshResult> RefreshEpgAsync(
         long sourceId,
         DateTimeOffset fromUtc,
@@ -516,8 +680,9 @@ public sealed class AppServices : IAsyncDisposable
     {
         var source = await Sources.GetAsync(sourceId, ct).ConfigureAwait(false)
             ?? throw new InvalidOperationException(T.Get("Error.EpgPortal"));
-        if (!string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase) ||
-            string.IsNullOrWhiteSpace(source.Url))
+        var isXtream = string.Equals(source.Kind, "xtream", StringComparison.OrdinalIgnoreCase);
+        var isStalker = string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase);
+        if ((!isXtream && !isStalker) || string.IsNullOrWhiteSpace(source.Url))
         {
             throw new InvalidOperationException(T.Get("Error.EpgPortal"));
         }
@@ -527,6 +692,11 @@ public sealed class AppServices : IAsyncDisposable
         ReportProgress(T.Get("Progress.EpgRefresh"), T.Get("Progress.Starting"));
         try
         {
+            if (isXtream)
+            {
+                return await RefreshXtreamEpgAsync(source, fromUtc, toUtc, progress, ct).ConfigureAwait(false);
+            }
+
             var options = await OptionsForEpgSourceAsync(source, ct).ConfigureAwait(false);
             var keys = await Channels.ListEpgKeysAsync(sourceId, ct).ConfigureAwait(false);
             var channelIds = await Channels.ListStalkerChannelIdsAsync(sourceId, ct).ConfigureAwait(false);
@@ -605,6 +775,145 @@ public sealed class AppServices : IAsyncDisposable
             EpgChanged?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    private async Task<EpgRefreshResult> RefreshXtreamEpgAsync(
+        Source source,
+        DateTimeOffset fromUtc,
+        DateTimeOffset? toUtc,
+        IProgress<EpgFetchProgress>? progress,
+        CancellationToken ct)
+    {
+        var account = new XtreamAccount(source.Url!, source.Username!, source.Password!, source.PreferHls);
+        var zone = XtreamServerTimeZone.ToTimeZone(source.ServerTimeZone) ?? TimeZoneInfo.Utc;
+        var allowed = (await Channels.ListEpgKeysAsync(source.Id, ct).ConfigureAwait(false))
+            .ToHashSet(StringComparer.Ordinal);
+        var streams = new Dictionary<string, string>(StringComparer.Ordinal);
+        await foreach (var channel in Channels
+                           .StreamAsync(new ChannelFilter(source.Id, null, null, 10_000), ct)
+                           .ConfigureAwait(false))
+        {
+            var marker = channel.Id.NativeId.IndexOf('#');
+            if (marker <= 0)
+            {
+                continue;
+            }
+            var key = channel.Id.NativeId[..marker];
+            var native = channel.Id.NativeId[(marker + 1)..];
+            if (!allowed.Contains(key) ||
+                !native.StartsWith("xtream:", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            streams.TryAdd(key, native["xtream:".Length..]);
+        }
+
+        if (streams.Count == 0)
+        {
+            await Sources.RecordEpgSyncAsync(
+                source.Id, EpgSyncStatus.Synced, 0, 0, DateTimeOffset.UtcNow, CancellationToken.None)
+                .ConfigureAwait(false);
+            return new EpgRefreshResult(0, 0, source.Id);
+        }
+
+        var fetched = DateTimeOffset.UtcNow;
+        var live = new List<Programme>();
+        var archive = new List<Programme>();
+        var archiveKey = $"xtream.archive.{source.Id}";
+        var archiveId = ArchiveGuidePlan.StoreId(source.Id);
+        var attempted = false;
+        var completed = 0;
+
+        foreach (var (key, streamId) in streams)
+        {
+            ct.ThrowIfCancellationRequested();
+            var shortEpg = await Xtream.ShortEpgAsync(account, streamId, 50, ct).ConfigureAwait(false);
+            foreach (var entry in shortEpg)
+            {
+                var start = DateTimeOffset.FromUnixTimeMilliseconds(entry.StartUtcMs);
+                var stop = DateTimeOffset.FromUnixTimeMilliseconds(entry.StopUtcMs);
+                if (stop <= fromUtc || (toUtc is { } to && start >= to))
+                {
+                    continue;
+                }
+                var url = CatchupUrl.ForXtream(account, streamId, start, stop, zone, source.CatchupPreferHls);
+                live.Add(new Programme(
+                    key,
+                    start,
+                    stop,
+                    entry.Title,
+                    entry.Description,
+                    url is not null ? CatchupUrl.TimeshiftPhpAlternate(url) ?? url : null,
+                    source.Id));
+            }
+
+            var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (!attempted && ArchiveGuidePlan.Due(ReadLongSetting(archiveKey), nowMs))
+            {
+                attempted = true;
+                try
+                {
+                    var schedule = await Xtream.ScheduleAsync(account, streamId, ct).ConfigureAwait(false);
+                    var windowStart = ArchiveGuidePlan.WindowStart(
+                        nowMs,
+                        source.CatchupDays > 0 ? source.CatchupDays : ArchiveGuidePlan.DefaultCatchupDays,
+                        7 * 24 * 60 * 60 * 1000L);
+                    var blockers = (await Programmes.ListAsync(
+                            new GuideWindow([key], DateTimeOffset.FromUnixTimeMilliseconds(windowStart), DateTimeOffset.FromUnixTimeMilliseconds(nowMs)),
+                            ct)
+                        .ConfigureAwait(false))
+                        .Select(p => (p.StartUtc.ToUnixTimeMilliseconds(), p.EndUtc.ToUnixTimeMilliseconds()))
+                        .ToList();
+                    foreach (var entry in ArchiveGuidePlan.ToStore(schedule, blockers, windowStart, nowMs))
+                    {
+                        var start = DateTimeOffset.FromUnixTimeMilliseconds(entry.StartUtcMs);
+                        var stop = DateTimeOffset.FromUnixTimeMilliseconds(entry.StopUtcMs);
+                        var url = CatchupUrl.ForXtream(account, streamId, start, stop, zone, source.CatchupPreferHls);
+                        archive.Add(new Programme(
+                            key,
+                            start,
+                            stop,
+                            entry.Title,
+                            entry.Description,
+                            url is not null ? CatchupUrl.TimeshiftPhpAlternate(url) ?? url : null,
+                            archiveId));
+                    }
+                    await SaveGeneralSettingAsync(archiveKey, nowMs.ToString(System.Globalization.CultureInfo.InvariantCulture), ct)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Log($"Falha no arquivo EPG de '{source.Name}'", ex);
+                    var retry = ArchiveGuidePlan.FailedAt(nowMs);
+                    await SaveGeneralSettingAsync(archiveKey, retry.ToString(System.Globalization.CultureInfo.InvariantCulture), CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+            }
+
+            completed++;
+            progress?.Report(new EpgFetchProgress(completed, streams.Count));
+        }
+
+        var written = await EpgStore.ApplyAsync(source.Id, new EpgBatch(live, fetched), ct).ConfigureAwait(false);
+        if (archive.Count > 0)
+        {
+            written += await EpgStore.ApplyAsync(archiveId, new EpgBatch(archive, fetched), ct).ConfigureAwait(false);
+        }
+
+        await Sources.RecordEpgSyncAsync(
+            source.Id,
+            EpgSyncStatus.Synced,
+            streams.Count,
+            written,
+            DateTimeOffset.UtcNow,
+            CancellationToken.None).ConfigureAwait(false);
+        return new EpgRefreshResult(streams.Count, written, source.Id);
+    }
+
+    private long? ReadLongSetting(string key) =>
+        long.TryParse(GeneralSettings.Get(key), System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture, out var value)
+            ? value
+            : null;
 
     private async Task<StalkerEpgOptions> OptionsForEpgSourceAsync(Source source, CancellationToken ct)
     {
@@ -914,6 +1223,34 @@ public sealed class AppServices : IAsyncDisposable
             return new SourceResyncResult(channels, vod);
         }
 
+        if (string.Equals(source.Kind, "xtream", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(source.Url) ||
+                string.IsNullOrWhiteSpace(source.Username) ||
+                string.IsNullOrWhiteSpace(source.Password))
+            {
+                throw new InvalidOperationException(T.Get("Error.StalkerImportPortal"));
+            }
+            var result = await XtreamImporter.ImportAsync(
+                new XtreamImportRequest(
+                    source.Name,
+                    source.Url,
+                    source.Username,
+                    source.Password,
+                    source.PreferHls,
+                    source.CatchupDays,
+                    source.CatchupPreferHls,
+                    source.UserAgent,
+                    source.Referer,
+                    source.ServerTimeZone,
+                    source.GiveUpMs,
+                    removeMissing,
+                    cleanup),
+                ct: ct).ConfigureAwait(false);
+            CatalogChanged?.Invoke(this, EventArgs.Empty);
+            return new SourceResyncResult(result.Channels, result.Vod);
+        }
+
         if (!string.Equals(source.Kind, "m3u", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(T.Get("Error.SourceKind", source.Kind));
@@ -1148,8 +1485,105 @@ public sealed class AppServices : IAsyncDisposable
                 Policy: policy));
 
             await SyncPayloads.ApplyAsync(merge.ToPayload(local.SchemaVersion), ct).ConfigureAwait(false);
+            await ApplyF2FactsAsync(
+                incoming.Sections.Values.SelectMany(section => section.Facts),
+                ct).ConfigureAwait(false);
             var assets = await _assets.ApplyAsync(incoming.Assets, ct).ConfigureAwait(false);
             return new BackupImportResult(merge.Changes.Count, assets, format);
+        }
+    }
+
+    private async Task PersistF2FactsAsync(CancellationToken ct)
+    {
+        var current = await SyncPayloads.ExportAsync(ct).ConfigureAwait(false);
+        var snapshot = await CaptureF2SnapshotAsync(ct).ConfigureAwait(false);
+        var facts = F2BackupFacts.ToFacts(
+            snapshot,
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            DeviceIdentity.DeviceId);
+        var payload = new BackupPayload(
+            current.SchemaVersion,
+            new Dictionary<BackupSection, SectionData>(current.Sections)
+            {
+                [BackupSection.Settings] = new SectionData(BackupSection.Settings, facts),
+            },
+            current.Assets);
+        await SyncPayloads.ApplyAsync(payload, ct).ConfigureAwait(false);
+    }
+
+    private async Task<F2Snapshot> CaptureF2SnapshotAsync(CancellationToken ct)
+    {
+        var sources = await Sources.ListAsync(ct).ConfigureAwait(false);
+        var xtream = sources
+            .Where(source => string.Equals(source.Kind, "xtream", StringComparison.OrdinalIgnoreCase))
+            .Select(source => new F2XtreamSourceSnapshot(
+                source.Name,
+                source.Url ?? string.Empty,
+                source.Username ?? string.Empty,
+                source.Password ?? string.Empty,
+                source.PreferHls,
+                source.CatchupDays,
+                source.CatchupPreferHls,
+                source.UserAgent,
+                source.Referer,
+                source.ServerTimeZone,
+                source.GiveUpMs))
+            .ToList();
+        var feeds = await EpgFeeds.ListAsync(ct).ConfigureAwait(false);
+        return new F2Snapshot(xtream, feeds, Proxy, Dns);
+    }
+
+    private async Task ApplyF2FactsAsync(IEnumerable<Fact> facts, CancellationToken ct)
+    {
+        var relevant = facts
+            .Where(fact => fact.EntityKey is F2BackupFacts.XtreamKey or F2BackupFacts.FeedsKey
+                or F2BackupFacts.ProxyKey or F2BackupFacts.DnsKey)
+            .ToList();
+        if (relevant.Count == 0)
+        {
+            return;
+        }
+
+        var snapshot = F2BackupFacts.FromFacts(relevant);
+        if (relevant.Any(fact => fact.EntityKey == F2BackupFacts.XtreamKey))
+        {
+            foreach (var account in snapshot.XtreamSources)
+            {
+                await new CatalogWriter(Database)
+                    .EnsureSourceAsync(
+                        new CatalogSourceDescriptor(
+                            account.Name,
+                            "xtream",
+                            account.Url,
+                            account.Url,
+                            account.Username,
+                            account.Password,
+                            account.UserAgent,
+                            account.Referer,
+                            account.PreferHls,
+                            account.CatchupDays,
+                            account.CatchupPreferHls,
+                            account.ServerTimeZone,
+                            account.GiveUpMs),
+                        ct)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        if (relevant.Any(fact => fact.EntityKey == F2BackupFacts.FeedsKey))
+        {
+            await EpgFeeds.MergeJsonAsync(EpgFeedJson.Write(snapshot.EpgFeeds), ct).ConfigureAwait(false);
+            EpgChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        if (relevant.Any(fact => fact.EntityKey == F2BackupFacts.ProxyKey))
+        {
+            await SaveProxyAsync(snapshot.Proxy, ct).ConfigureAwait(false);
+        }
+
+        if (relevant.Any(fact => fact.EntityKey == F2BackupFacts.DnsKey))
+        {
+            await SaveDnsAsync(snapshot.Dns, ct).ConfigureAwait(false);
         }
     }
 
@@ -1187,6 +1621,7 @@ public sealed class AppServices : IAsyncDisposable
         IReadOnlySet<BackupSection>? sections,
         CancellationToken ct = default)
     {
+        await PersistF2FactsAsync(ct).ConfigureAwait(false);
         var facts = await SyncPayloads.ExportAsync(ct).ConfigureAwait(false);
         var chosen = sections is null
             ? facts.Sections

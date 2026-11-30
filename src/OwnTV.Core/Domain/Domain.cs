@@ -24,7 +24,16 @@ public sealed record Source(
     DateTimeOffset? EpgLastSyncUtc = null,
     EpgSyncStatus EpgStatus = EpgSyncStatus.NotSynced,
     int EpgChannels = 0,
-    int EpgProgrammes = 0);
+    int EpgProgrammes = 0,
+    string? Username = null,
+    string? Password = null,
+    string? UserAgent = null,
+    string? Referer = null,
+    bool PreferHls = false,
+    int CatchupDays = 0,
+    bool CatchupPreferHls = false,
+    string? ServerTimeZone = null,
+    int GiveUpMs = 0);
 
 public sealed record Category(long Id, long SourceId, string Name);
 
@@ -34,7 +43,14 @@ public sealed record Channel(
     long CategoryId,
     string StreamUrl,
     string? LogoUrl,
-    bool IsRadio);
+    bool IsRadio,
+    bool Catchup = false,
+    int CatchupDays = 0,
+    string? CatchupSource = null,
+    string? CatchupType = null,
+    int CatchupCorrectionMin = 0,
+    string? EpgChannelId = null,
+    string? DirectSource = null);
 
 public sealed record Programme(
     string ChannelKey,
@@ -42,7 +58,8 @@ public sealed record Programme(
     DateTimeOffset EndUtc,
     string Title,
     string? Description,
-    string? CatchupUrl);
+    string? CatchupUrl,
+    long SourceId = 0);
 
 public sealed record Profile(long Id, string Name, bool IsKids, string? PinHash);
 

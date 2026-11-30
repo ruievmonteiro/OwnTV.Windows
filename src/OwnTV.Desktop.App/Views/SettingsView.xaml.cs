@@ -7,6 +7,7 @@ using Microsoft.Win32;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using OwnTV.Core.Domain;
+using OwnTV.Core.F2;
 using OwnTV.Core.Playback;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
@@ -1565,6 +1566,7 @@ public partial class SettingsView : UserControl
         var serverBox = new TextBox();
         var usernameBox = new TextBox();
         var passwordBox = new PasswordBox();
+        var hlsBox = new CheckBox { Content = T.Get("Settings.Playlists.Add.PreferHls") };
         var m3uBox = new TextBox();
         var portalBox = new TextBox();
         var macBox = new TextBox();
@@ -1602,6 +1604,7 @@ public partial class SettingsView : UserControl
                 SheetChoices.Children.Add(usernameBox);
                 SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Password"));
                 SheetChoices.Children.Add(passwordBox);
+                SheetChoices.Children.Add(hlsBox);
             }
             else if (kind == "m3u")
             {
@@ -1656,7 +1659,10 @@ public partial class SettingsView : UserControl
                     "m3u" => m3uBox.Text,
                     _ => portalBox.Text,
                 },
-                kind == "stalker" ? macBox.Text : string.Empty);
+                kind == "stalker" ? macBox.Text : string.Empty,
+                usernameBox.Text,
+                passwordBox.Password,
+                hlsBox.IsChecked == true);
             SheetChoices.Children.Add(start);
         }
 
@@ -1684,7 +1690,14 @@ public partial class SettingsView : UserControl
         return button;
     }
 
-    private async Task AddPlaylistAsync(string kind, string name, string origin, string mac)
+    private async Task AddPlaylistAsync(
+        string kind,
+        string name,
+        string origin,
+        string mac,
+        string username = "",
+        string password = "",
+        bool preferHls = false)
     {
         var sourceName = string.IsNullOrWhiteSpace(name)
             ? T.Get(kind switch
@@ -1700,11 +1713,39 @@ public partial class SettingsView : UserControl
         {
             if (kind == "xtream")
             {
-                SetStatus(T.Get("Settings.Playlists.Add.XtreamUnavailable"));
-                return;
-            }
+                var link = XtreamM3uLink.Parse(origin);
+                var server = link?.Server ?? origin;
+                var user = link?.Username ?? username.Trim();
+                var pass = link?.Password ?? password.Trim();
+                if (string.IsNullOrWhiteSpace(server) ||
+                    string.IsNullOrWhiteSpace(user) ||
+                    string.IsNullOrWhiteSpace(pass))
+                {
+                    SetStatus(T.Get("Settings.Playlists.Add.XtreamRequired"));
+                    return;
+                }
 
-            if (kind == "m3u")
+                var progress = StartImport(out var token);
+                AddPlaylistButton.IsEnabled = false;
+                SetStatus(T.Get("Settings.Playlists.Add.Importing", sourceName));
+                var result = await Task.Run(
+                    () => _services.ImportXtreamAsync(
+                        new XtreamImportRequest(
+                            sourceName,
+                            server,
+                            user,
+                            pass,
+                            link?.PreferHls == true || preferHls),
+                        progress,
+                        token));
+                SetStatus(T.Get(
+                    "Settings.Playlists.Add.Imported",
+                    result.Channels.Channels,
+                    result.Channels.Categories,
+                    result.Vod.Titles,
+                    result.Vod.Episodes));
+            }
+            else if (kind == "m3u")
             {
                 if (string.IsNullOrWhiteSpace(origin))
                 {
@@ -2476,13 +2517,16 @@ public partial class SettingsView : UserControl
     {
         var sources = await _services.Sources.ListAsync(CancellationToken.None);
         var epgSources = sources
-            .Where(source => string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase))
+            .Where(source => string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(source.Kind, "xtream", StringComparison.OrdinalIgnoreCase))
             .ToList();
+        var feeds = await _services.ListEpgFeedsAsync(CancellationToken.None);
         if (_route == "leaf:epg-sources")
         {
-            Breadcrumb.Text = T.Get("Nav.Settings") + " · " + T.Get("Settings.EpgSources.Count", epgSources.Count);
+            Breadcrumb.Text = T.Get("Nav.Settings") + " · " +
+                              T.Get("Settings.EpgSources.Count", epgSources.Count + feeds.Count);
         }
-        RenderEpgFeedRows(epgSources);
+        RenderEpgFeedRows(epgSources, feeds);
     }
 
     private static string DescribeEpgState(Source source)
@@ -2502,10 +2546,10 @@ public partial class SettingsView : UserControl
                T.Get("Settings.Sources.Epg.Programmes", source.EpgProgrammes);
     }
 
-    private void RenderEpgFeedRows(IReadOnlyList<Source> sources)
+    private void RenderEpgFeedRows(IReadOnlyList<Source> sources, IReadOnlyList<EpgFeed> feeds)
     {
         EpgFeedRows.Children.Clear();
-        if (sources.Count == 0)
+        if (sources.Count == 0 && feeds.Count == 0)
         {
             EpgFeedRows.Children.Add(new TextBlock
             {
@@ -2597,6 +2641,157 @@ public partial class SettingsView : UserControl
             border.Child = grid;
             EpgFeedRows.Children.Add(border);
         }
+
+        for (var i = 0; i < feeds.Count; i++)
+        {
+            EpgFeedRows.Children.Add(BuildEpgFeedRow(feeds[i], i, feeds.Count));
+        }
+    }
+
+    private UIElement BuildEpgFeedRow(EpgFeed feed, int index, int total)
+    {
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(new TextBlock
+        {
+            Text = $"#{index + 1} · {feed.Name}",
+            Style = (Style)FindResource("SettingsRowTitle"),
+        });
+        var state = string.IsNullOrWhiteSpace(feed.LastError)
+            ? feed.LastSyncAtMs is { } at
+                ? T.Get("Settings.EpgSources.FeedSynced", DateTimeOffset.FromUnixTimeMilliseconds(at).ToLocalTime())
+                : T.Get("Settings.EpgSources.FeedNever")
+            : T.Get("Settings.EpgSources.FeedError", feed.LastError);
+        text.Children.Add(new TextBlock { Text = feed.Url, Style = (Style)FindResource("SettingsRowLine") });
+        text.Children.Add(new TextBlock { Text = state, Style = (Style)FindResource("SettingsRowLine") });
+
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        actions.Children.Add(SmallActionButton(T.Get("Settings.EpgSources.SyncNow"), feed.Id, OnSyncEpgFeed));
+        if (index > 0)
+        {
+            actions.Children.Add(SmallActionButton("↑", feed.Id, OnMoveEpgFeedUp));
+        }
+        if (index < total - 1)
+        {
+            actions.Children.Add(SmallActionButton("↓", feed.Id, OnMoveEpgFeedDown));
+        }
+        actions.Children.Add(SmallActionButton(T.Get("Settings.EpgSources.Delete"), feed.Id, OnRemoveEpgFeed));
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(text, 0);
+        Grid.SetColumn(actions, 1);
+        grid.Children.Add(text);
+        grid.Children.Add(actions);
+        return new Border
+        {
+            Style = (Style)FindResource("SettingsRow"),
+            Margin = new Thickness(0, 0, 0, 6),
+            Child = grid,
+        };
+    }
+
+    private Button SmallActionButton(string label, long id, RoutedEventHandler handler)
+    {
+        var button = new Button
+        {
+            Content = label,
+            Tag = id,
+            Margin = new Thickness(4, 0, 0, 0),
+            Padding = new Thickness(8, 4, 8, 4),
+            Style = (Style)FindResource("BrandButton"),
+        };
+        button.Click += handler;
+        return button;
+    }
+
+    private async void OnAddEpgFeed(object sender, RoutedEventArgs e)
+    {
+        SheetEyebrow.Text = T.Get("Settings.EpgSources.MenuEyebrow");
+        SheetTitle.Text = T.Get("Settings.EpgSources.AddFeed");
+        SheetText.Text = T.Get("Settings.EpgSources.AddFeedHint");
+        SheetChoices.Children.Clear();
+
+        var nameBox = new TextBox { Margin = new Thickness(0, 0, 0, 6) };
+        var urlBox = new TextBox { Margin = new Thickness(0, 0, 0, 6) };
+        var uaBox = new TextBox { Margin = new Thickness(0, 0, 0, 6) };
+        SheetChoices.Children.Add(EditFieldLabel("Settings.EpgSources.FeedName"));
+        SheetChoices.Children.Add(nameBox);
+        SheetChoices.Children.Add(EditFieldLabel("Settings.EpgSources.FeedUrl"));
+        SheetChoices.Children.Add(urlBox);
+        SheetChoices.Children.Add(EditFieldLabel("Settings.EpgSources.FeedUserAgent"));
+        SheetChoices.Children.Add(uaBox);
+        var save = new Button
+        {
+            Content = T.Get("Common.Save"),
+            Style = (Style)FindResource("BrandButton"),
+        };
+        save.Click += async (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(nameBox.Text) || string.IsNullOrWhiteSpace(urlBox.Text))
+            {
+                SetStatus(T.Get("Settings.EpgSources.FeedRequired"));
+                return;
+            }
+            try
+            {
+                await _services.AddEpgFeedAsync(nameBox.Text, urlBox.Text, uaBox.Text);
+                HideSheet();
+                await LoadEpgSourcesAsync();
+                SetStatus(T.Get("Settings.EpgSources.FeedSaved"));
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Log("Failed to add EPG feed", ex);
+                SetStatus(ex.Message);
+            }
+        };
+        SheetChoices.Children.Add(save);
+        ShowSheet();
+    }
+
+    private static long FeedId(object sender) => sender is Button { Tag: long id } ? id : 0;
+
+    private async void OnSyncEpgFeed(object sender, RoutedEventArgs e)
+    {
+        var id = FeedId(sender);
+        if (id == 0) return;
+        try
+        {
+            await _services.RefreshEpgFeedAsync(id);
+            await LoadEpgSourcesAsync();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to refresh EPG feed", ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async void OnMoveEpgFeedUp(object sender, RoutedEventArgs e) => await MoveFeedAsync(sender, true);
+
+    private async void OnMoveEpgFeedDown(object sender, RoutedEventArgs e) => await MoveFeedAsync(sender, false);
+
+    private async Task MoveFeedAsync(object sender, bool up)
+    {
+        var id = FeedId(sender);
+        if (id != 0)
+        {
+            await _services.MoveEpgFeedAsync(id, up);
+            await LoadEpgSourcesAsync();
+        }
+    }
+
+    private async void OnRemoveEpgFeed(object sender, RoutedEventArgs e)
+    {
+        var id = FeedId(sender);
+        if (id == 0) return;
+        await _services.RemoveEpgFeedAsync(id);
+        await LoadEpgSourcesAsync();
     }
 
     private static string EpgStatusLabel(Source source) => source.EpgStatus switch
@@ -2879,10 +3074,61 @@ public partial class SettingsView : UserControl
         AppSections.Children.Clear();
         _general = _services.GeneralSettings;
 
-        if (slug is "sports" or "proxy" or "dns")
+        if (slug == "sports")
         {
             AddHeading(AppSections, T.Get("Settings.App.UnavailableTitle"));
             AddNote(AppSections, T.Get("Settings.App.UnavailableNote"));
+            return;
+        }
+
+        if (slug == "proxy")
+        {
+            var proxy = _services.Proxy;
+            AddHeading(AppSections, T.Get("Settings.Network.Proxy"));
+            AddNote(AppSections, T.Get("Settings.Network.ProxyHint"));
+            var enabled = AddCheck(AppSections, T.Get("Settings.Network.Enabled"), proxy.Enabled);
+            var host = AddField(AppSections, T.Get("Settings.Network.Host"), proxy.Host);
+            var port = AddField(AppSections, T.Get("Settings.Network.Port"),
+                proxy.Port > 0 ? proxy.Port.ToString(CultureInfo.InvariantCulture) : string.Empty);
+            var username = AddField(AppSections, T.Get("Settings.Network.Username"), proxy.Username);
+            var password = AddPasswordField(AppSections, T.Get("Settings.Network.Password"));
+            AddButton(AppSections, T.Get("Common.Save"), () => _ = SaveProxyAsync(
+                new ProxyConfig(
+                    enabled.IsChecked == true,
+                    host.Text,
+                    int.TryParse(port.Text, out var p) ? p : 0,
+                    username.Text,
+                    password.Password)));
+            return;
+        }
+
+        if (slug == "dns")
+        {
+            var dns = _services.Dns;
+            AddHeading(AppSections, T.Get("Settings.Network.Dns"));
+            AddNote(AppSections, T.Get("Settings.Network.DnsHint"));
+            var enabled = AddCheck(AppSections, T.Get("Settings.Network.Enabled"), dns.Enabled);
+            var host = AddField(AppSections, T.Get("Settings.Network.DnsHost"), dns.Host);
+            var port = AddField(AppSections, T.Get("Settings.Network.Port"),
+                dns.Port.ToString(CultureInfo.InvariantCulture));
+            var presets = new[] { T.Get("Settings.Network.DnsCustom") }
+                .Concat(DohPresets.All.Select(preset => preset.Name)).ToList();
+            var selected = DohPresets.All.FirstOrDefault(preset => preset.Url == dns.DohUrl).Name ?? presets[0];
+            var presetBox = AddCombo(AppSections, T.Get("Settings.Network.DnsPreset"), presets, selected);
+            var doh = AddField(AppSections, T.Get("Settings.Network.DnsUrl"), dns.DohUrl);
+            presetBox.SelectionChanged += (_, _) =>
+            {
+                if (presetBox.SelectedIndex > 0)
+                {
+                    doh.Text = DohPresets.All[presetBox.SelectedIndex - 1].Url;
+                }
+            };
+            AddButton(AppSections, T.Get("Common.Save"), () => _ = SaveDnsAsync(
+                new DnsConfig(
+                    enabled.IsChecked == true,
+                    host.Text,
+                    int.TryParse(port.Text, out var p) ? p : 53,
+                    doh.Text)));
             return;
         }
 
@@ -2946,6 +3192,36 @@ public partial class SettingsView : UserControl
                 SetStatus(T.Get("Settings.Status.Saved"));
             }
         });
+    }
+
+    private async Task SaveProxyAsync(ProxyConfig config)
+    {
+        try
+        {
+            await _services.SaveProxyAsync(config);
+            SetStatus(T.Get("Settings.Status.Saved"));
+            await LoadAppAsync("proxy");
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task SaveDnsAsync(DnsConfig config)
+    {
+        try
+        {
+            await _services.SaveDnsAsync(config);
+            SetStatus(T.Get("Settings.Status.Saved"));
+            await LoadAppAsync("dns");
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
     }
 
     private async Task SaveLanguageAsync(string culture)
@@ -3838,9 +4114,11 @@ public partial class SettingsView : UserControl
                     var path = AddField(LiveSections, T.Get("Settings.Watch.Storage.Path"), _services.DownloadsDirectory);
                     path.IsReadOnly = true;
                     break;
+                case "catchup-sources":
+                    await LoadCatchupSourcesPanelAsync();
+                    break;
                 case "preroll":
                 case "tune-timeout":
-                case "catchup-sources":
                     AddHeading(LiveSections, T.Get("Settings.Watch.UnavailableTitle"));
                     AddNote(LiveSections, T.Get("Settings.Watch.UnavailableNote"));
                     break;
@@ -3849,6 +4127,89 @@ public partial class SettingsView : UserControl
         catch (Exception ex)
         {
             AppLogger.Log(T.Get("Settings.Status.LoadFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    private async Task LoadCatchupSourcesPanelAsync()
+    {
+        AddHeading(LiveSections, T.Get("Settings.Live.CatchupSources.Title"));
+        AddNote(LiveSections, T.Get("Settings.Live.CatchupSources.Hint"));
+        var sources = (await _services.Sources.ListAsync(CancellationToken.None))
+            .OrderBy(source => source.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        if (sources.Count == 0)
+        {
+            AddNote(LiveSections, T.Get("Settings.Live.CatchupSources.None"));
+            return;
+        }
+
+        var picker = AddCombo(LiveSections, T.Get("Settings.Live.CatchupSources.Source"),
+            sources.Select(source => source.Name).ToList(), sources[0].Name);
+        var days = AddField(LiveSections, T.Get("Settings.Live.CatchupSources.Days"), string.Empty);
+        var zone = AddField(LiveSections, T.Get("Settings.Live.CatchupSources.TimeZone"), string.Empty);
+        var giveUp = AddField(LiveSections, T.Get("Settings.Live.CatchupSources.GiveUp"), string.Empty);
+        var referer = AddField(LiveSections, T.Get("Settings.Live.CatchupSources.Referer"), string.Empty);
+        var hls = AddCheck(LiveSections, T.Get("Settings.Live.CatchupSources.PreferHls"), false);
+
+        void Fill(Source source)
+        {
+            days.Text = source.CatchupDays.ToString(CultureInfo.InvariantCulture);
+            zone.Text = source.ServerTimeZone ?? string.Empty;
+            giveUp.Text = source.GiveUpMs.ToString(CultureInfo.InvariantCulture);
+            referer.Text = source.Referer ?? string.Empty;
+            hls.IsChecked = source.CatchupPreferHls;
+        }
+
+        Fill(sources[0]);
+        picker.SelectionChanged += (_, _) =>
+        {
+            var index = picker.SelectedIndex;
+            if (index >= 0 && index < sources.Count)
+            {
+                Fill(sources[index]);
+            }
+        };
+        AddButton(LiveSections, T.Get("Common.Save"), () => _ = SaveCatchupSourceAsync(
+            sources[Math.Clamp(picker.SelectedIndex, 0, sources.Count - 1)],
+            days.Text,
+            zone.Text,
+            giveUp.Text,
+            referer.Text,
+            hls.IsChecked == true));
+    }
+
+    private async Task SaveCatchupSourceAsync(
+        Source source,
+        string days,
+        string zone,
+        string giveUp,
+        string referer,
+        bool preferHls)
+    {
+        try
+        {
+            await _services.Sources.SaveProviderConfigAsync(
+                source.Id,
+                source.Username,
+                source.Password,
+                source.UserAgent,
+                string.IsNullOrWhiteSpace(referer) ? null : referer.Trim(),
+                source.PreferHls,
+                int.TryParse(days, NumberStyles.Integer, CultureInfo.InvariantCulture, out var d)
+                    ? Math.Clamp(d, 0, 30)
+                    : 0,
+                preferHls,
+                string.IsNullOrWhiteSpace(zone) ? null : zone.Trim(),
+                int.TryParse(giveUp, NumberStyles.Integer, CultureInfo.InvariantCulture, out var g)
+                    ? Math.Max(0, g)
+                    : 0,
+                CancellationToken.None).ConfigureAwait(false);
+            SetStatus(T.Get("Settings.Live.CatchupSources.Saved"));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
             SetStatus(ex.Message);
         }
     }

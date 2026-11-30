@@ -56,10 +56,14 @@ public sealed class CatalogImportSession : IDisposable
         _insertChannel.CommandText = """
             INSERT INTO channels (
                 source_id, native_id, name, name_search, sort_key, category_id,
-                stream_url, logo_url, is_radio, version_ms, version_device, deleted)
+                stream_url, logo_url, is_radio, version_ms, version_device, deleted,
+                catchup, catchup_days, catchup_source, catchup_type,
+                catchup_correction_min, epg_channel_id, direct_source)
             VALUES (
                 $source, $native, $name, $search, $sort, $category,
-                $url, $logo, $radio, $version, '', 0)
+                $url, $logo, $radio, $version, '', 0,
+                $catchup, $catchupDays, $catchupSource, $catchupType,
+                $catchupCorrection, $epgId, $direct)
             ON CONFLICT (source_id, native_id) DO UPDATE SET
                 name = excluded.name,
                 name_search = excluded.name_search,
@@ -69,10 +73,22 @@ public sealed class CatalogImportSession : IDisposable
                 logo_url = excluded.logo_url,
                 is_radio = excluded.is_radio,
                 version_ms = excluded.version_ms,
-                deleted = 0
+                deleted = 0,
+                catchup = excluded.catchup,
+                catchup_days = excluded.catchup_days,
+                catchup_source = excluded.catchup_source,
+                catchup_type = excluded.catchup_type,
+                catchup_correction_min = excluded.catchup_correction_min,
+                epg_channel_id = excluded.epg_channel_id,
+                direct_source = excluded.direct_source
             WHERE excluded.version_ms >= channels.version_ms;
             """;
-        foreach (var name in new[] { "$source", "$native", "$name", "$search", "$sort", "$category", "$url", "$logo", "$radio", "$version" })
+        foreach (var name in new[]
+                 {
+                     "$source", "$native", "$name", "$search", "$sort", "$category", "$url", "$logo",
+                     "$radio", "$version", "$catchup", "$catchupDays", "$catchupSource", "$catchupType",
+                     "$catchupCorrection", "$epgId", "$direct"
+                 })
         {
             _insertChannel.Parameters.AddWithValue(name, name == "$source" ? sourceId : (object)DBNull.Value);
         }
@@ -108,6 +124,13 @@ public sealed class CatalogImportSession : IDisposable
         parameters["$logo"].Value = (object?)draft.LogoUrl ?? DBNull.Value;
         parameters["$radio"].Value = draft.IsRadio ? 1 : 0;
         parameters["$version"].Value = _versionMs;
+        parameters["$catchup"].Value = draft.Catchup ? 1 : 0;
+        parameters["$catchupDays"].Value = Math.Clamp(draft.CatchupDays, 0, 30);
+        parameters["$catchupSource"].Value = (object?)draft.CatchupSource ?? DBNull.Value;
+        parameters["$catchupType"].Value = (object?)draft.CatchupType ?? DBNull.Value;
+        parameters["$catchupCorrection"].Value = draft.CatchupCorrectionMin;
+        parameters["$epgId"].Value = (object?)draft.EpgChannelId ?? DBNull.Value;
+        parameters["$direct"].Value = (object?)draft.DirectSource ?? DBNull.Value;
 
         _insertChannel.ExecuteNonQuery();
         _written++;

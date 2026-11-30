@@ -205,6 +205,8 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Playlists.Add.Username" xml:space="preserve"><value>Username:</value></data>
   <data name="Settings.Playlists.Add.Password" xml:space="preserve"><value>Password:</value></data>
   <data name="Settings.Playlists.Add.XtreamUnavailable" xml:space="preserve"><value>Xtream import is not available in this build yet.</value></data>
+  <data name="Settings.Playlists.Add.PreferHls" xml:space="preserve"><value>Prefer HLS (.m3u8)</value></data>
+  <data name="Settings.Playlists.Add.XtreamRequired" xml:space="preserve"><value>Enter the server URL, username and password of the Xtream panel.</value></data>
   <data name="Settings.Playlists.Add.OriginRequired" xml:space="preserve"><value>Enter the playlist URL or choose an M3U file.</value></data>
   <data name="Settings.Playlists.Add.PortalRequired" xml:space="preserve"><value>Enter a valid portal URL.</value></data>
   <data name="Settings.Playlists.Add.MacInvalid" xml:space="preserve"><value>The MAC must have six hexadecimal pairs separated by ':'.</value></data>
@@ -305,6 +307,16 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.EpgSources.AddHint" xml:space="preserve"><value>Unavailable in this build</value></data>
   <data name="Settings.EpgSources.Empty" xml:space="preserve"><value>No EPG feeds yet.</value></data>
   <data name="Settings.EpgSources.Count" xml:space="preserve"><value>{0} feeds</value></data>
+  <data name="Settings.EpgSources.AddFeed" xml:space="preserve"><value>Add XMLTV feed</value></data>
+  <data name="Settings.EpgSources.AddFeedHint" xml:space="preserve"><value>Extra feeds ranked by their order in the list.</value></data>
+  <data name="Settings.EpgSources.FeedName" xml:space="preserve"><value>Name:</value></data>
+  <data name="Settings.EpgSources.FeedUrl" xml:space="preserve"><value>XMLTV URL:</value></data>
+  <data name="Settings.EpgSources.FeedUserAgent" xml:space="preserve"><value>User-Agent (optional):</value></data>
+  <data name="Settings.EpgSources.FeedRequired" xml:space="preserve"><value>Enter the feed name and URL.</value></data>
+  <data name="Settings.EpgSources.FeedSaved" xml:space="preserve"><value>Feed added.</value></data>
+  <data name="Settings.EpgSources.FeedSynced" xml:space="preserve"><value>Synced: {0}</value></data>
+  <data name="Settings.EpgSources.FeedNever" xml:space="preserve"><value>Never synced</value></data>
+  <data name="Settings.EpgSources.FeedError" xml:space="preserve"><value>Error: {0}</value></data>
   <data name="Settings.EpgSources.Counts" xml:space="preserve"><value>{0} channels · {1} programmes</value></data>
   <data name="Settings.EpgSources.Priority" xml:space="preserve"><value>Priority {0} of {1}</value></data>
   <data name="Settings.EpgSources.MenuEyebrow" xml:space="preserve"><value>EPG sources</value></data>
@@ -518,6 +530,8 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Player.Aspect169" xml:space="preserve"><value>Force 16:9</value></data>
   <data name="Player.Aspect43" xml:space="preserve"><value>Force 4:3</value></data>
   <data name="Player.Info" xml:space="preserve"><value>Stream info</value></data>
+  <data name="Player.Catchup" xml:space="preserve"><value>Watch past programme</value></data>
+  <data name="Player.CatchupUnavailable" xml:space="preserve"><value>No catch-up is available for this programme.</value></data>
   <data name="Player.InfoEngine" xml:space="preserve"><value>Engine</value></data>
   <data name="Player.InfoVideo" xml:space="preserve"><value>Video</value></data>
   <data name="Player.InfoDecoder" xml:space="preserve"><value>Decoder</value></data>
@@ -811,6 +825,16 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Watch.Storage.Path" xml:space="preserve"><value>Location</value></data>
   <data name="Settings.Watch.UnavailableTitle" xml:space="preserve"><value>Unavailable on Windows</value></data>
   <data name="Settings.Watch.UnavailableNote" xml:space="preserve"><value>This preference has no consumer in the desktop application.</value></data>
+  <data name="Settings.Live.CatchupSources.Title" xml:space="preserve"><value>Catch-up per playlist</value></data>
+  <data name="Settings.Live.CatchupSources.Hint" xml:space="preserve"><value>Adjust archive depth, time zone and catch-up origin for each imported playlist.</value></data>
+  <data name="Settings.Live.CatchupSources.None" xml:space="preserve"><value>Import a playlist to configure catch-up.</value></data>
+  <data name="Settings.Live.CatchupSources.Source" xml:space="preserve"><value>Playlist:</value></data>
+  <data name="Settings.Live.CatchupSources.Days" xml:space="preserve"><value>Archive days:</value></data>
+  <data name="Settings.Live.CatchupSources.TimeZone" xml:space="preserve"><value>Server time zone:</value></data>
+  <data name="Settings.Live.CatchupSources.GiveUp" xml:space="preserve"><value>Connection timeout (ms):</value></data>
+  <data name="Settings.Live.CatchupSources.Referer" xml:space="preserve"><value>Referer:</value></data>
+  <data name="Settings.Live.CatchupSources.PreferHls" xml:space="preserve"><value>Prefer HLS for catch-up</value></data>
+  <data name="Settings.Live.CatchupSources.Saved" xml:space="preserve"><value>Preferences saved.</value></data>
   <data name="Settings.Watch.WifiWait" xml:space="preserve"><value>Waiting for a Wi-Fi connection.</value></data>
   <data name="Settings.Lock.Title" xml:space="preserve"><value>Settings locked</value></data>
   <data name="Settings.Lock.Hint" xml:space="preserve"><value>Enter the PIN to open settings.</value></data>
@@ -819,6 +843,19 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.AppUpdates.Manual" xml:space="preserve"><value>Manual check</value></data>
   <data name="Settings.App.UnavailableTitle" xml:space="preserve"><value>Not available on Windows</value></data>
   <data name="Settings.App.UnavailableNote" xml:space="preserve"><value>This preference has no consumer in the desktop application.</value></data>
+  <data name="Settings.Network.Proxy" xml:space="preserve"><value>HTTP proxy</value></data>
+  <data name="Settings.Network.ProxyHint" xml:space="preserve"><value>Applied to app requests and mpv.</value></data>
+  <data name="Settings.Network.Dns" xml:space="preserve"><value>Custom DNS</value></data>
+  <data name="Settings.Network.DnsHint" xml:space="preserve"><value>UDP or DNS over HTTPS, with system fallback.</value></data>
+  <data name="Settings.Network.Enabled" xml:space="preserve"><value>Enabled</value></data>
+  <data name="Settings.Network.Host" xml:space="preserve"><value>Host:</value></data>
+  <data name="Settings.Network.Port" xml:space="preserve"><value>Port:</value></data>
+  <data name="Settings.Network.Username" xml:space="preserve"><value>Username:</value></data>
+  <data name="Settings.Network.Password" xml:space="preserve"><value>Password:</value></data>
+  <data name="Settings.Network.DnsHost" xml:space="preserve"><value>DNS server (host:port):</value></data>
+  <data name="Settings.Network.DnsPreset" xml:space="preserve"><value>DoH preset:</value></data>
+  <data name="Settings.Network.DnsCustom" xml:space="preserve"><value>Custom</value></data>
+  <data name="Settings.Network.DnsUrl" xml:space="preserve"><value>DoH URL:</value></data>
   <data name="Settings.AppLock.Title" xml:space="preserve"><value>Lock settings</value></data>
   <data name="Settings.AppLock.Hint" xml:space="preserve"><value>Set a local PIN to protect access to settings.</value></data>
   <data name="Settings.AppLock.Enabled" xml:space="preserve"><value>Lock is active.</value></data>

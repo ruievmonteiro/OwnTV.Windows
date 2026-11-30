@@ -14,7 +14,14 @@ public sealed record M3uEntry(
     string? LogoUrl,
     bool IsRadio,
     string? Type = null,
-    string? TvgType = null)
+    string? TvgType = null,
+    bool Catchup = false,
+    int CatchupDays = 0,
+    string? CatchupSource = null,
+    string? CatchupType = null,
+    int CatchupCorrectionMin = 0,
+    string? EpgChannelId = null,
+    string? DirectSource = null)
 {
     /// <summary><c>type/tvg-type="series"</c> or a series group — per-episode entries grouped into shows.</summary>
     public bool IsSeries =>
@@ -186,6 +193,12 @@ public static partial class M3uPlaylistParser
         string? tvgName = null;
         string? type = null;
         string? tvgType = null;
+        string? catchup = null;
+        string? catchupSource = null;
+        string? catchupDays = null;
+        string? catchupCorrection = null;
+        string? epgChannelId = null;
+        string? directSource = null;
 
         foreach (Match match in AttributePattern().Matches(attributes))
         {
@@ -215,6 +228,25 @@ public static partial class M3uPlaylistParser
                 case "tvg-type":
                     tvgType = value;
                     break;
+                case "catchup":
+                    catchup = value;
+                    break;
+                case "catchup-source":
+                    catchupSource = value;
+                    break;
+                case "catchup-days":
+                    catchupDays = value;
+                    break;
+                case "catchup-correction":
+                case "catchup-correction-min":
+                    catchupCorrection = value;
+                    break;
+                case "epg-channel-id":
+                    epgChannelId = value;
+                    break;
+                case "direct-source":
+                    directSource = value;
+                    break;
             }
         }
 
@@ -225,7 +257,13 @@ public static partial class M3uPlaylistParser
             group,
             logo,
             type,
-            tvgType);
+            tvgType,
+            catchup,
+            catchupSource,
+            catchupDays,
+            catchupCorrection,
+            epgChannelId,
+            directSource);
     }
 
     /// <summary>Finds the comma that terminates the attribute list, ignoring quoted commas.</summary>
@@ -304,7 +342,13 @@ public static partial class M3uPlaylistParser
         string? groupTitle,
         string? logoUrl,
         string? type,
-        string? tvgType)
+        string? tvgType,
+        string? catchup,
+        string? catchupSource,
+        string? catchupDays,
+        string? catchupCorrection,
+        string? epgChannelId,
+        string? directSource)
     {
         internal string? GroupTitle { get; set; } = groupTitle;
 
@@ -312,6 +356,11 @@ public static partial class M3uPlaylistParser
         {
             var group = string.IsNullOrWhiteSpace(GroupTitle) ? inheritedGroup : GroupTitle;
             var displayName = string.IsNullOrWhiteSpace(name) ? FallbackName(url) : name;
+            var catchupType = Blank(catchup);
+            var hasCatchup = catchupType is not null &&
+                             !catchupType.Equals("0", StringComparison.Ordinal) &&
+                             !catchupType.Equals("false", StringComparison.OrdinalIgnoreCase) &&
+                             !catchupType.Equals("none", StringComparison.OrdinalIgnoreCase);
             return new M3uEntry(
                 lineNumber,
                 displayName,
@@ -321,8 +370,25 @@ public static partial class M3uPlaylistParser
                 logoUrl,
                 LooksLikeRadio(group, displayName, url),
                 type,
-                tvgType);
+                tvgType,
+                hasCatchup,
+                Positive(catchupDays),
+                Blank(catchupSource),
+                catchupType,
+                Integer(catchupCorrection),
+                Blank(epgChannelId),
+                Blank(directSource));
         }
+
+        private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+        private static int Positive(string? value) =>
+            int.TryParse(value, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var n) && n > 0 ? n : 0;
+
+        private static int Integer(string? value) =>
+            int.TryParse(value, System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0;
 
         private static string FallbackName(string url)
         {

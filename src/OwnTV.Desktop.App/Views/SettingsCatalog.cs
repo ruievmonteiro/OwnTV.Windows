@@ -147,7 +147,7 @@ public static class SettingsCatalog
                 R("reminder_lead", L("Antecedência do lembrete", "Reminder lead"), L("Quando avisar · N/A no Windows", "When to alert · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Clock),
                 R("guide_days", L("Dias no guia", "Guide days"), L("Histórico mantido · N/A no Windows", "History kept · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Calendar),
                 R("catchup", L("Catch-up", "Catch-up"), L("Fuso horário e reprodutor · N/A no Windows", "Timezone and player · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Catchup),
-                R("catchup_sources", L("Catch-up por lista", "Catch-up per playlist"), L("Substituições por fonte · N/A no Windows", "Per-source overrides · N/A on Windows"), SettingValueKind.Opens, "N/A", OwnTVIcons.Layers))));
+                R("catchup_sources", L("Catch-up por lista", "Catch-up per playlist"), L("Substituições por fonte", "Per-source overrides"), SettingValueKind.Opens, "0", OwnTVIcons.Layers, "leaf:catchup-sources"))));
 
         groups.Add(Group("appearance", L("Aparência", "Appearance"), L("Tema, cores e transições", "Theme, colours and transitions"), OwnTVIcons.Palette,
             S(null,

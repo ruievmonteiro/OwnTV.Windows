@@ -690,7 +690,8 @@ public partial class PlayerView : UserControl
             await _player.OpenAsync(
                 new PlaybackRequest(
                     _playback.Url, _playback.UserAgent, _playback.Referer, start, _title,
-                    IsLive: !_vodMode && _channel is not null),
+                    IsLive: !_vodMode && _channel is not null,
+                    HttpProxy: _services.MpvProxy),
                 CancellationToken.None);
             _needsFresh = false;
             _started = true;
@@ -922,6 +923,56 @@ public partial class PlayerView : UserControl
         SetReconnecting(false);
     }
 
+    private async Task UpdateCatchupAvailabilityAsync(CancellationToken ct)
+    {
+        var enabled = false;
+        if (_channel is not null && !_vodMode)
+        {
+            var source = await _services.Sources.GetAsync(_channel.Id.SourceId, ct);
+            enabled = source is not null && (_channel.Catchup || source.CatchupDays > 0 ||
+                string.Equals(source.Kind, "xtream", StringComparison.OrdinalIgnoreCase));
+        }
+        await Dispatcher.InvokeAsync(() => CatchupButton.IsEnabled = enabled);
+    }
+
+    private async void OnCatchup(object sender, RoutedEventArgs e)
+    {
+        if (_channel is null || _services is null)
+        {
+            return;
+        }
+
+        var source = await _services.Sources.GetAsync(_channel.Id.SourceId, CancellationToken.None);
+        if (source is null)
+        {
+            return;
+        }
+        var key = _channel.Id.NativeId.Split('#')[0];
+        var now = DateTimeOffset.UtcNow;
+        var programmes = await _services.Programmes.ListAsync(
+            new GuideWindow([key], now.AddDays(-7), now.AddHours(3)), CancellationToken.None);
+        var current = programmes
+            .Where(p => p.StartUtc <= now && p.EndUtc > now)
+            .OrderByDescending(p => p.StartUtc)
+            .FirstOrDefault();
+        if (current is null)
+        {
+            ShowError(T.Get("Player.CatchupUnavailable"));
+            return;
+        }
+
+        var url = _services.Catchup.Resolve(source, _channel, current, now);
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            ShowError(T.Get("Player.CatchupUnavailable"));
+            return;
+        }
+
+        _playback = new ResolvedPlayback(url, source.UserAgent, source.Referer);
+        _needsFresh = false;
+        await StartPlaybackCoreAsync();
+    }
+
     private void ShowError(string message)
     {
         SetReconnecting(false);
@@ -933,6 +984,7 @@ public partial class PlayerView : UserControl
 
     private async Task LoadEpgAsync(CancellationToken ct)
     {
+        await UpdateCatchupAvailabilityAsync(ct);
         if (_channel is null)
         {
             return;
