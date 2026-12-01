@@ -1,5 +1,9 @@
+using System.Runtime.CompilerServices;
+using System.Xml.Linq;
 using OwnTV.Core.Ports;
 using OwnTV.Core.Sports;
+using Regex = System.Text.RegularExpressions.Regex;
+using RegexOptions = System.Text.RegularExpressions.RegexOptions;
 
 namespace OwnTV.Core.Tests;
 
@@ -254,4 +258,56 @@ public sealed class SportsF7Tests
         WatchTier tier) => new(
         new SportsChannel(name, null, language, quality, true, guideTitle),
         tier);
+
+    // Matches the tell-tale pairs produced when UTF-8 bytes are decoded as Windows-1252
+    // (for example "Defini\u00c3\u00a7\u00c3\u00b5es", "A carregar\u00e2\u20ac\u00a6").
+    private static readonly Regex MojibakePattern = new(
+        "[\u00c3\u00c2][\u00a0-\u00bf\u2013-\u2026\u20ac\u2122\u0152\u0153\u0160\u0161\u0178\u02c6\u02dc\u2018-\u201e\u2020-\u2022]|\u00e2\u20ac",
+        RegexOptions.Compiled);
+
+    [Fact]
+    public void ResxPortugueseSportsStringsAreCorrect()
+    {
+        var resources = Path.GetFullPath(Path.Combine(
+            Path.GetDirectoryName(SourceFile())!, "..", "..", "src", "OwnTV.Desktop.App", "Resources"));
+
+        // No resource file may contain double-encoded UTF-8 text.
+        foreach (var file in Directory.EnumerateFiles(resources, "Strings*.resx"))
+        {
+            foreach (var (key, value) in ResxEntries(file))
+            {
+                Assert.False(
+                    MojibakePattern.IsMatch(value),
+                    $"{Path.GetFileName(file)}:{key} contains mojibake: {value}");
+            }
+        }
+
+        // The Portuguese satellites and the neutral (Portuguese) file must hold readable text.
+        foreach (var suffix in new[] { string.Empty, ".pt-PT", ".pt-BR" })
+        {
+            var entries = ResxEntries(Path.Combine(resources, $"Strings{suffix}.resx"));
+            Assert.Equal("Desporto", entries["Sports.Title"]);
+            Assert.Equal("Definições", entries["Sports.Settings"]);
+            Assert.Equal("Calendário", entries["Sports.Calendar"]);
+            Assert.Equal("A carregar…", entries["Sports.Loading"]);
+        }
+    }
+
+    private static IReadOnlyDictionary<string, string> ResxEntries(string path)
+    {
+        var entries = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var data in XDocument.Parse(File.ReadAllText(path)).Root!.Elements("data"))
+        {
+            var name = data.Attribute("name")?.Value;
+            var value = data.Element("value")?.Value;
+            if (name is not null && value is not null)
+            {
+                entries[name] = value;
+            }
+        }
+
+        return entries;
+    }
+
+    private static string SourceFile([CallerFilePath] string path = "") => path;
 }

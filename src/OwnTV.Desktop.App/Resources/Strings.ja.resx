@@ -1055,7 +1055,7 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Sports.Alert.FULL_TIME" xml:space="preserve"><value>Full-time</value></data>
   <data name="Sports.Alert.POSTPONED" xml:space="preserve"><value>Postponed</value></data>
   <data name="Sports.Alert.CORRECTED" xml:space="preserve"><value>Corrected</value></data>
-  <data name="Sports.Loading" xml:space="preserve"><value>Loadingâ€¦</value></data>
+  <data name="Sports.Loading" xml:space="preserve"><value>Loading…</value></data>
   <data name="Sports.Updated" xml:space="preserve"><value>Updated at {0}</value></data>
   <data name="Sports.NotUpdated" xml:space="preserve"><value>Not updated yet</value></data>
   <data name="Sports.LeagueNext" xml:space="preserve"><value>{0}: next match {1}</value></data>

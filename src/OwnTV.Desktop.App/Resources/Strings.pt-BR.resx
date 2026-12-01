@@ -1031,97 +1031,97 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Parental.Manage" xml:space="preserve"><value>Manage profiles</value></data>
   <data name="Settings.Parental.LockSettings" xml:space="preserve"><value>Lock settings</value></data>
   <data name="Sports.Title" xml:space="preserve"><value>Desporto</value></data>
-  <data name="Sports.Settings" xml:space="preserve"><value>DefiniÃ§Ãµes</value></data>
+  <data name="Sports.Settings" xml:space="preserve"><value>Definições</value></data>
   <data name="Sports.Refresh" xml:space="preserve"><value>Atualizar</value></data>
   <data name="Sports.Hub" xml:space="preserve"><value>Resumo</value></data>
-  <data name="Sports.Calendar" xml:space="preserve"><value>CalendÃ¡rio</value></data>
+  <data name="Sports.Calendar" xml:space="preserve"><value>Calendário</value></data>
   <data name="Sports.Leagues" xml:space="preserve"><value>Ligas</value></data>
   <data name="Sports.Teams" xml:space="preserve"><value>Equipas</value></data>
   <data name="Sports.Alerts" xml:space="preserve"><value>Alertas</value></data>
   <data name="Sports.TeamSearchHint" xml:space="preserve"><value>Escreva pelo menos 2 caracteres</value></data>
   <data name="Sports.Search" xml:space="preserve"><value>Pesquisar</value></data>
   <data name="Sports.MatchDetails" xml:space="preserve"><value>Detalhes do jogo</value></data>
-  <data name="Sports.Statistics" xml:space="preserve"><value>EstatÃ­sticas</value></data>
-  <data name="Sports.WatchOptions" xml:space="preserve"><value>OpÃ§Ãµes de ver</value></data>
+  <data name="Sports.Statistics" xml:space="preserve"><value>Estatísticas</value></data>
+  <data name="Sports.WatchOptions" xml:space="preserve"><value>Opções de ver</value></data>
   <data name="Sports.WatchLive" xml:space="preserve"><value>Ver em direto</value></data>
-  <data name="Sports.Multiview" xml:space="preserve"><value>MultivisÃ£o</value></data>
+  <data name="Sports.Multiview" xml:space="preserve"><value>Multivisão</value></data>
   <data name="Sports.HomeTitle" xml:space="preserve"><value>Desporto em direto</value></data>
   <data name="Sports.AlertToast" xml:space="preserve"><value>{0}: {1}</value></data>
-  <data name="Sports.Alert.KICKOFF" xml:space="preserve"><value>InÃ­cio</value></data>
+  <data name="Sports.Alert.KICKOFF" xml:space="preserve"><value>Início</value></data>
   <data name="Sports.Alert.GOAL" xml:space="preserve"><value>Golo</value></data>
   <data name="Sports.Alert.WICKET" xml:space="preserve"><value>Wicket</value></data>
-  <data name="Sports.Alert.RED_CARD" xml:space="preserve"><value>CartÃ£o vermelho</value></data>
+  <data name="Sports.Alert.RED_CARD" xml:space="preserve"><value>Cartão vermelho</value></data>
   <data name="Sports.Alert.HALF_TIME" xml:space="preserve"><value>Intervalo</value></data>
   <data name="Sports.Alert.FULL_TIME" xml:space="preserve"><value>Fim de jogo</value></data>
   <data name="Sports.Alert.POSTPONED" xml:space="preserve"><value>Adiado</value></data>
   <data name="Sports.Alert.CORRECTED" xml:space="preserve"><value>Corrigido</value></data>
-  <data name="Sports.Loading" xml:space="preserve"><value>A carregarâ€¦</value></data>
-  <data name="Sports.Updated" xml:space="preserve"><value>Atualizado Ã s {0}</value></data>
-  <data name="Sports.NotUpdated" xml:space="preserve"><value>Ainda nÃ£o atualizado</value></data>
-  <data name="Sports.LeagueNext" xml:space="preserve"><value>{0}: prÃ³ximo jogo {1}</value></data>
-  <data name="Sports.LeagueLeader" xml:space="preserve"><value>LÃ­der: {0}</value></data>
+  <data name="Sports.Loading" xml:space="preserve"><value>A carregar…</value></data>
+  <data name="Sports.Updated" xml:space="preserve"><value>Atualizado às {0}</value></data>
+  <data name="Sports.NotUpdated" xml:space="preserve"><value>Ainda não atualizado</value></data>
+  <data name="Sports.LeagueNext" xml:space="preserve"><value>{0}: próximo jogo {1}</value></data>
+  <data name="Sports.LeagueLeader" xml:space="preserve"><value>Líder: {0}</value></data>
   <data name="Sports.Unfollow" xml:space="preserve"><value>Deixar de seguir</value></data>
   <data name="Sports.Follow" xml:space="preserve"><value>Seguir</value></data>
   <data name="Sports.Tier.GUIDE" xml:space="preserve"><value>Guia</value></data>
   <data name="Sports.Tier.EVENT" xml:space="preserve"><value>Evento</value></data>
   <data name="Sports.Tier.REMEMBERED" xml:space="preserve"><value>Guardado</value></data>
-  <data name="Sports.Tier.LIKELY" xml:space="preserve"><value>ProvÃ¡vel</value></data>
+  <data name="Sports.Tier.LIKELY" xml:space="preserve"><value>Provável</value></data>
   <data name="Sports.Event.GOAL" xml:space="preserve"><value>Golo</value></data>
   <data name="Sports.Event.OWN_GOAL" xml:space="preserve"><value>Golo contra</value></data>
-  <data name="Sports.Event.PENALTY_GOAL" xml:space="preserve"><value>Golo de penÃ¡lti</value></data>
-  <data name="Sports.Event.YELLOW_CARD" xml:space="preserve"><value>CartÃ£o amarelo</value></data>
-  <data name="Sports.Event.RED_CARD" xml:space="preserve"><value>CartÃ£o vermelho</value></data>
-  <data name="Sports.Event.SUBSTITUTION" xml:space="preserve"><value>SubstituiÃ§Ã£o</value></data>
+  <data name="Sports.Event.PENALTY_GOAL" xml:space="preserve"><value>Golo de penálti</value></data>
+  <data name="Sports.Event.YELLOW_CARD" xml:space="preserve"><value>Cartão amarelo</value></data>
+  <data name="Sports.Event.RED_CARD" xml:space="preserve"><value>Cartão vermelho</value></data>
+  <data name="Sports.Event.SUBSTITUTION" xml:space="preserve"><value>Substituição</value></data>
   <data name="Sports.Event.WICKET" xml:space="preserve"><value>Wicket</value></data>
-  <data name="Sports.Event.KICKOFF" xml:space="preserve"><value>InÃ­cio</value></data>
+  <data name="Sports.Event.KICKOFF" xml:space="preserve"><value>Início</value></data>
   <data name="Sports.Event.HALF_TIME" xml:space="preserve"><value>Intervalo</value></data>
   <data name="Sports.Event.FULL_TIME" xml:space="preserve"><value>Fim de jogo</value></data>
   <data name="Sports.TeamResults" xml:space="preserve"><value>{0} resultados</value></data>
-  <data name="Sports.NoFeed" xml:space="preserve"><value>Sem fonte disponÃ­vel</value></data>
-  <data name="Sports.DrmRefused" xml:space="preserve"><value>TransmissÃ£o protegida por DRM: reproduÃ§Ã£o recusada</value></data>
+  <data name="Sports.NoFeed" xml:space="preserve"><value>Sem fonte disponível</value></data>
+  <data name="Sports.DrmRefused" xml:space="preserve"><value>Transmissão protegida por DRM: reprodução recusada</value></data>
   <data name="Sports.MultiviewHint" xml:space="preserve"><value>{0} fluxos independentes</value></data>
-  <data name="Sports.SettingsTitle" xml:space="preserve"><value>DefiniÃ§Ãµes de Desporto</value></data>
+  <data name="Sports.SettingsTitle" xml:space="preserve"><value>Definições de Desporto</value></data>
   <data name="Sports.SettingsHint" xml:space="preserve"><value>Ligas, equipas e alertas por perfil</value></data>
   <data name="Sports.AutoRebuild.H1" xml:space="preserve"><value>De hora em hora</value></data>
   <data name="Sports.AutoRebuild.H2" xml:space="preserve"><value>De 2 em 2 horas</value></data>
   <data name="Sports.AutoRebuild.H4" xml:space="preserve"><value>De 4 em 4 horas</value></data>
   <data name="Sports.AutoRebuild.H8" xml:space="preserve"><value>De 8 em 8 horas</value></data>
-  <data name="Sports.AutoRebuild.AppStart" xml:space="preserve"><value>Ao iniciar a aplicaÃ§Ã£o</value></data>
+  <data name="Sports.AutoRebuild.AppStart" xml:space="preserve"><value>Ao iniciar a aplicação</value></data>
   <data name="Sports.AutoRebuild.Manual" xml:space="preserve"><value>Manual</value></data>
   <data name="Sports.AutoRebuild" xml:space="preserve"><value>Atualizar quadro</value></data>
-  <data name="Sports.RefreshSeconds" xml:space="preserve"><value>AtualizaÃ§Ã£o ao vivo (s)</value></data>
+  <data name="Sports.RefreshSeconds" xml:space="preserve"><value>Atualização ao vivo (s)</value></data>
   <data name="Sports.SpoilerFree" xml:space="preserve"><value>Sem spoilers</value></data>
-  <data name="Sports.ScoreInInfoBar" xml:space="preserve"><value>Resultado na barra de informaÃ§Ã£o</value></data>
-  <data name="Sports.LiveCard" xml:space="preserve"><value>CartÃ£o em direto</value></data>
-  <data name="Sports.SettingsProfileHint" xml:space="preserve"><value>Estas definiÃ§Ãµes sÃ£o guardadas por perfil</value></data>
+  <data name="Sports.ScoreInInfoBar" xml:space="preserve"><value>Resultado na barra de informação</value></data>
+  <data name="Sports.LiveCard" xml:space="preserve"><value>Cartão em direto</value></data>
+  <data name="Sports.SettingsProfileHint" xml:space="preserve"><value>Estas definições são guardadas por perfil</value></data>
   <data name="Sports.LeagueHint" xml:space="preserve"><value>Ligas favoritas</value></data>
   <data name="Sports.Sport.SOCCER" xml:space="preserve"><value>Futebol</value></data>
   <data name="Sports.Sport.BASKETBALL" xml:space="preserve"><value>Basquetebol</value></data>
-  <data name="Sports.Sport.TENNIS" xml:space="preserve"><value>TÃ©nis</value></data>
-  <data name="Sports.Sport.CRICKET" xml:space="preserve"><value>CrÃ­quete</value></data>
+  <data name="Sports.Sport.TENNIS" xml:space="preserve"><value>Ténis</value></data>
+  <data name="Sports.Sport.CRICKET" xml:space="preserve"><value>Críquete</value></data>
   <data name="Sports.Sport.RACING" xml:space="preserve"><value>Automobilismo</value></data>
-  <data name="Sports.Sport.HOCKEY" xml:space="preserve"><value>HÃ³quei</value></data>
+  <data name="Sports.Sport.HOCKEY" xml:space="preserve"><value>Hóquei</value></data>
   <data name="Sports.Sport.FOOTBALL" xml:space="preserve"><value>Futebol americano</value></data>
   <data name="Sports.Sport.MMA" xml:space="preserve"><value>Artes marciais mistas</value></data>
   <data name="Sports.Sport.BASEBALL" xml:space="preserve"><value>Basebol</value></data>
   <data name="Sports.Sport.GOLF" xml:space="preserve"><value>Golfe</value></data>
-  <data name="Sports.Sport.RUGBY" xml:space="preserve"><value>RÃ¢guebi</value></data>
-  <data name="Sports.Sport.RUGBY_LEAGUE" xml:space="preserve"><value>RÃ¢guebi league</value></data>
+  <data name="Sports.Sport.RUGBY" xml:space="preserve"><value>Râguebi</value></data>
+  <data name="Sports.Sport.RUGBY_LEAGUE" xml:space="preserve"><value>Râguebi league</value></data>
   <data name="Sports.Sport.AUSSIE_RULES" xml:space="preserve"><value>Futebol australiano</value></data>
   <data name="Sports.Sport.VOLLEYBALL" xml:space="preserve"><value>Voleibol</value></data>
   <data name="Sports.Sport.LACROSSE" xml:space="preserve"><value>Lacrosse</value></data>
-  <data name="Sports.AllSports" xml:space="preserve"><value>Todas as competiÃ§Ãµes</value></data>
+  <data name="Sports.AllSports" xml:space="preserve"><value>Todas as competições</value></data>
   <data name="Sports.TeamHint" xml:space="preserve"><value>Equipas favoritas</value></data>
   <data name="Sports.TeamSearch" xml:space="preserve"><value>Pesquisar equipa</value></data>
   <data name="Sports.AlertHint" xml:space="preserve"><value>Alertas de golos e resultados</value></data>
   <data name="Sports.AlertKind.GOALS" xml:space="preserve"><value>Golos</value></data>
-  <data name="Sports.AlertKind.KICKOFF_FULL_TIME" xml:space="preserve"><value>InÃ­cio e fim de jogo</value></data>
+  <data name="Sports.AlertKind.KICKOFF_FULL_TIME" xml:space="preserve"><value>Início e fim de jogo</value></data>
   <data name="Sports.AlertKind.HALF_TIME" xml:space="preserve"><value>Intervalo</value></data>
-  <data name="Sports.AlertKind.RED_CARDS" xml:space="preserve"><value>CartÃµes vermelhos</value></data>
+  <data name="Sports.AlertKind.RED_CARDS" xml:space="preserve"><value>Cartões vermelhos</value></data>
   <data name="Sports.AlertMyTeams" xml:space="preserve"><value>Minhas equipas</value></data>
   <data name="Sports.AlertLeagues" xml:space="preserve"><value>Ligas seguidas</value></data>
-  <data name="Sports.AlertWhenClosed" xml:space="preserve"><value>Mesmo com a aplicaÃ§Ã£o fechada</value></data>
-  <data name="Sports.ReminderLead" xml:space="preserve"><value>AntecedÃªncia do lembrete (min)</value></data>
+  <data name="Sports.AlertWhenClosed" xml:space="preserve"><value>Mesmo com a aplicação fechada</value></data>
+  <data name="Sports.ReminderLead" xml:space="preserve"><value>Antecedência do lembrete (min)</value></data>
   <data name="Sports.CheckAlerts" xml:space="preserve"><value>Verificar alertas</value></data>
   <data name="Sports.AlertsChecked" xml:space="preserve"><value>Alertas verificados</value></data>
 </root>
