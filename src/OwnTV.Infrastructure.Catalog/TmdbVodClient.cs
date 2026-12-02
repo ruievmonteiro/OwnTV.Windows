@@ -122,7 +122,8 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
             {
                 index++;
                 if (!item.TryGetProperty("id", out var idElement) ||
-                    !idElement.TryGetInt32(out var tmdbId))
+                    !idElement.TryGetInt32(out var tmdbId) ||
+                    tmdbId <= 0)
                 {
                     continue;
                 }
@@ -146,7 +147,10 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
                     tmdbId,
                     kind,
                     title,
-                    string.Equals(original, title, StringComparison.Ordinal) ? null : original,
+                    string.IsNullOrWhiteSpace(original) || original == "null" ||
+                    string.Equals(original, title, StringComparison.Ordinal)
+                        ? null
+                        : original,
                     YearFromDate(date),
                     Text(item, "overview"),
                     Image(ImagePath(item, "poster_path"), "w500"),
@@ -232,7 +236,9 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
             : null;
 
     private static string? Image(string? path, string size) =>
-        string.IsNullOrWhiteSpace(path) ? null : string.Concat(Images, "/", size, EnsureLeadingSlash(path));
+        string.IsNullOrWhiteSpace(path) || path == "null"
+            ? null
+            : string.Concat(Images, "/", size, EnsureLeadingSlash(path));
 
     // Backdrop size matches OwnTV_Mobile `MetadataImages.backdrop(..., size="w1280")`.
     private const string BackdropSize = "w1280";
