@@ -42,7 +42,14 @@ Core is the source of truth; this client reimplements its contracts in C#/WPF. A
 
 ## Port Status
 
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20this%20port-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/ruievmon)
+
 This project is a Windows client reimplementing the OwnTV mobile experience. The objective is to port the Android application from [OwnTV_Mobile](https://github.com/ahXN00/OwnTV_Mobile).
+
+**Important notes:**
+- This project is **not officially connected** to the original OwnTV application or its developers.
+- Users are encouraged to also support the original Android application at [OwnTV_Mobile](https://github.com/ahXN00/OwnTV_Mobile).
+- Donations received via ko-fi will be converted into AI subscription credits to accelerate development of new features and improvements.
 
 **Current focus:** Guaranteeing visual parity on the home screen and remaining menus, with several functionalities still not fully implemented.
 
