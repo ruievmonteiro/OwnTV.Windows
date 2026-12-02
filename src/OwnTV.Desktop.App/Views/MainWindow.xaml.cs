@@ -1066,7 +1066,7 @@ public partial class MainWindow : Window
         HeroDots.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         ChannelLogo.SetRequest(HeroLogo, hero.Logo);
         // TMDB backdrop -> HeroBackdrop; TMDB title logo -> replaces title text (hero-texto/text59).
-        SetHeroImage(HeroBackdrop, hero.BackdropUrl);
+        SetHeroBackdrop(hero.BackdropUrl);
         _heroHasLogo = false;
         SetHeroTitleLogo(hero.LogoUrl, enabled);
         ApplyHeroTitleVisibility(enabled);
@@ -1092,7 +1092,7 @@ public partial class MainWindow : Window
         HeroMetadata.Text = string.Empty;
         HeroSynopsis.Text = T.Get("Home.TrendingEmptyBody");
         HeroLogo.Source = null;
-        SetHeroImage(HeroBackdrop, null);
+        SetHeroBackdrop(null);
         SetHeroTitleLogo(null, enabled);
         _heroHasLogo = false;
         ApplyHeroTitleVisibility(enabled);
@@ -1135,7 +1135,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var source = await ChannelLogoCache.GetAsync(url, CancellationToken.None).ConfigureAwait(true);
+            var source = await HeroImageLoader.LoadAsync(url, CancellationToken.None).ConfigureAwait(true);
             if (source is not null && ReferenceEquals(HeroTitleLogo.Tag, token))
             {
                 HeroTitleLogo.Source = source;
@@ -1143,36 +1143,44 @@ public partial class MainWindow : Window
                 ApplyHeroTitleVisibility(heroEnabled);
             }
         }
+        catch (OperationCanceledException)
+        {
+            // Hero changed; ignore.
+        }
         catch (Exception)
         {
             // No title art; keep the plain title text.
         }
     }
 
-    /// <summary>Loads a URL image into <paramref name="element"/>, clearing it when null.</summary>
-    private void SetHeroImage(System.Windows.Controls.Image element, string? url)
+    /// <summary>Full-resolution backdrop into `HeroBackdrop` (not the 256px channel-logo cache), clearing when null.</summary>
+    private void SetHeroBackdrop(string? url)
     {
-        element.Source = null;
-        element.Tag = null;
+        HeroBackdrop.Source = null;
+        HeroBackdrop.Tag = null;
         if (string.IsNullOrWhiteSpace(url))
         {
             return;
         }
 
         var token = (object)url!;
-        element.Tag = token;
-        _ = LoadHeroImageAsync(element, url!, token);
+        HeroBackdrop.Tag = token;
+        _ = LoadHeroBackdropAsync(url!, token);
     }
 
-    private async Task LoadHeroImageAsync(System.Windows.Controls.Image element, string url, object token)
+    private async Task LoadHeroBackdropAsync(string url, object token)
     {
         try
         {
-            var source = await ChannelLogoCache.GetAsync(url, CancellationToken.None).ConfigureAwait(true);
-            if (source is not null && ReferenceEquals(element.Tag, token))
+            var source = await HeroImageLoader.LoadAsync(url, CancellationToken.None).ConfigureAwait(true);
+            if (source is not null && ReferenceEquals(HeroBackdrop.Tag, token))
             {
-                element.Source = source;
+                HeroBackdrop.Source = source;
             }
+        }
+        catch (OperationCanceledException)
+        {
+            // Hero changed; ignore.
         }
         catch (Exception)
         {
