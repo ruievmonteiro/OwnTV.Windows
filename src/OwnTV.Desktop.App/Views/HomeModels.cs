@@ -18,7 +18,8 @@ public sealed record HomeHero(
     VodTitle? Vod = null,
     VodEpisode? Episode = null,
     string? TrailerKey = null,
-    string? TrailerUrl = null)
+    string? TrailerUrl = null,
+    bool Favorite = false)
 {
     public bool HasTrailer => !string.IsNullOrWhiteSpace(TrailerUrl);
 }

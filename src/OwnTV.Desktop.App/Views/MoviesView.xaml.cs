@@ -833,20 +833,150 @@ public sealed partial class MoviesView : UserControl
     private async void OnTmdbClick(object sender, RoutedEventArgs e)
     {
         var current = await _services.VodLibraryStore.GetSettingAsync("tmdbKey");
-        var value = AskText(
-            T.Get("Movies.TmdbKey"),
-            T.Get("Movies.TmdbKeyHint"),
-            false,
-            current);
+        var value = AskTmdbKey(current);
         if (value is null)
         {
             return;
         }
 
-        await _services.VodLibraryStore.SetSettingAsync(
-            "tmdbKey",
-            string.IsNullOrWhiteSpace(value) ? null : value.Trim());
-        StatusMessage?.Invoke(this, T.Get("Movies.TmdbSaved"));
+        var trimmed = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        await _services.VodLibraryStore.SetSettingAsync("tmdbKey", trimmed);
+        if (trimmed is null)
+        {
+            StatusMessage?.Invoke(this, T.Get("Movies.TmdbSaved"));
+            return;
+        }
+
+        var trending = await _services.TmdbVod.TrendingAsync(OwnTV.Core.Domain.VodKind.Movie, 1);
+        if (trending.Count > 0)
+        {
+            StatusMessage?.Invoke(this, T.Get("Movies.TmdbVerified"));
+            _services.QueueTrendingRefresh();
+        }
+        else
+        {
+            StatusMessage?.Invoke(this, T.Get("Movies.TmdbCheckFailed"));
+        }
+    }
+
+    /// <summary>
+    /// TMDB key dialog with a shortcut to the TMDB API page and an inline "Test" action, so the key
+    /// can be validated before it is saved and a broken key never silently disables Trending.
+    /// </summary>
+    private string? AskTmdbKey(string? current)
+    {
+        var dialog = new Window
+        {
+            Title = T.Get("Movies.TmdbKey"),
+            Width = 420,
+            Height = 260,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = Window.GetWindow(this),
+            ResizeMode = ResizeMode.NoResize
+        };
+
+        var stack = new StackPanel { Margin = new Thickness(18) };
+        stack.Children.Add(new TextBlock
+        {
+            Text = T.Get("Movies.TmdbKeyHint"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12)
+        });
+
+        var input = new TextBox { Height = 30, Text = current ?? string.Empty };
+        stack.Children.Add(input);
+
+        var status = new TextBlock
+        {
+            Margin = new Thickness(0, 8, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = System.Windows.Media.Brushes.Gray
+        };
+        stack.Children.Add(status);
+
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 10, 0, 0)
+        };
+        var getKey = new Button
+        {
+            Content = T.Get("Movies.TmdbGetKey"),
+            Padding = new Thickness(10, 4, 10, 4)
+        };
+        getKey.Click += (_, _) => OpenExternal("https://www.themoviedb.org/settings/api");
+        var test = new Button
+        {
+            Content = T.Get("Movies.TmdbTest"),
+            Padding = new Thickness(10, 4, 10, 4),
+            Margin = new Thickness(8, 0, 0, 0)
+        };
+        test.Click += async (_, _) =>
+        {
+            var key = input.Text.Trim();
+            if (key.Length == 0)
+            {
+                status.Text = T.Get("Movies.TmdbInvalid");
+                return;
+            }
+
+            status.Text = T.Get("Movies.TmdbTesting");
+            test.IsEnabled = false;
+            try
+            {
+                var valid = await _services.TmdbVod.VerifyKeyAsync(key);
+                status.Text = valid ? T.Get("Movies.TmdbValid") : T.Get("Movies.TmdbInvalid");
+            }
+            catch (Exception)
+            {
+                status.Text = T.Get("Movies.TmdbInvalid");
+            }
+            finally
+            {
+                test.IsEnabled = true;
+            }
+        };
+        actions.Children.Add(getKey);
+        actions.Children.Add(test);
+        stack.Children.Add(actions);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 16, 0, 0)
+        };
+        var ok = new Button
+        {
+            Content = T.Get("Common.OK"),
+            Width = 80,
+            Margin = new Thickness(0, 0, 8, 0),
+            IsDefault = true
+        };
+        var cancel = new Button { Content = T.Get("Common.Cancel"), Width = 80, IsCancel = true };
+        ok.Click += (_, _) => { dialog.DialogResult = true; dialog.Close(); };
+        cancel.Click += (_, _) => { dialog.DialogResult = false; dialog.Close(); };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+        stack.Children.Add(buttons);
+        dialog.Content = stack;
+
+        return dialog.ShowDialog() == true ? input.Text : null;
+    }
+
+    private static void OpenExternal(string url)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url)
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception)
+        {
+            // A missing browser must not break the settings flow.
+        }
     }
 
     private string? AskText(string title, string hint, bool password, string? initial = null)

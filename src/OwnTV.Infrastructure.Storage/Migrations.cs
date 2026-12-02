@@ -415,6 +415,36 @@ internal static class Migrations
                 schedule_id INTEGER PRIMARY KEY,
                 fired_at_utc_ms INTEGER NOT NULL
             );
+            """),
+
+        new(
+            15,
+            "home: TMDB Trending snapshots per IPTV source",
+            """
+            CREATE TABLE IF NOT EXISTS trending_snapshots (
+                source_id INTEGER PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,
+                status INTEGER NOT NULL,
+                language TEXT NOT NULL,
+                refreshed_at_ms INTEGER NOT NULL,
+                candidate_fetched_at_ms INTEGER NOT NULL,
+                next_refresh_at_ms INTEGER NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS trending_items (
+                source_id INTEGER NOT NULL REFERENCES trending_snapshots(source_id) ON DELETE CASCADE,
+                position INTEGER NOT NULL,
+                kind INTEGER NOT NULL,
+                item_key TEXT NOT NULL,
+                tmdb_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                year INTEGER,
+                poster_url TEXT,
+                backdrop_url TEXT,
+                overview TEXT,
+                rating REAL,
+                trailer_key TEXT,
+                PRIMARY KEY (source_id, position)
+            );
             """)
     ];
 }

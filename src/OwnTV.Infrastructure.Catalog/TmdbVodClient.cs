@@ -6,10 +6,11 @@ using OwnTV.Core.Ports;
 namespace OwnTV.Infrastructure.Catalog;
 
 /// <summary>
-/// Optional TMDB enrichment. Disabled when no API key is stored in Settings → VOD.
-/// Failures are deliberately soft: the local catalog always remains usable.
+/// Optional TMDB enrichment and Trending feed. Disabled when no API key is stored in
+/// Settings → VOD. Failures are deliberately soft: the local catalog always remains usable.
 /// </summary>
-public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = null) : ITmdbVodClient
+public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = null)
+    : ITmdbVodClient, ITmdbTrendingClient
 {
     private const string Base = "https://api.themoviedb.org/3";
     private const string Images = "https://image.tmdb.org/t/p";
@@ -52,34 +53,174 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
             }
 
             var id = idElement.GetRawText().Trim('"');
-            var detailUrl = string.Concat(
-                Base,
-                kind == VodKind.Series ? "/tv/" : "/movie/",
-                Uri.EscapeDataString(id),
-                "?api_key=", Uri.EscapeDataString(key),
-                "&language=", Uri.EscapeDataString(Language),
-                "&append_to_response=videos,credits");
-            using var detail = JsonDocument.Parse(await _http.GetStringAsync(detailUrl, ct).ConfigureAwait(false));
-            var root = detail.RootElement;
-
-            return new VodMetadata(
-                string.Empty,
-                id,
-                Image(ImagePath(root, "poster_path"), "w500"),
-                Image(ImagePath(root, "backdrop_path"), "original"),
-                Text(root, "overview"),
-                Genres(root),
-                Cast(root),
-                Trailer(root),
-                Double(root, "vote_average"),
-                Year(root, kind),
-                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            return await DetailsAsync(key, id, kind, ct).ConfigureAwait(false);
         }
         catch (Exception) when (!ct.IsCancellationRequested)
         {
             return null;
         }
     }
+
+    public async Task<bool> IsConfiguredAsync(CancellationToken ct = default)
+    {
+        var key = await _store.GetSettingAsync("tmdbKey", ct).ConfigureAwait(false);
+        return !string.IsNullOrWhiteSpace(key);
+    }
+
+    /// <summary>Checks an API key without persisting it; used by the Settings → VOD test button.</summary>
+    public async Task<bool> VerifyKeyAsync(string apiKey, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return false;
+        }
+
+        try
+        {
+            var url = string.Concat(
+                Base,
+                "/configuration?api_key=",
+                Uri.EscapeDataString(apiKey.Trim()));
+            using var document = JsonDocument.Parse(await _http.GetStringAsync(url, ct).ConfigureAwait(false));
+            return document.RootElement.TryGetProperty("images", out _);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    public async Task<IReadOnlyList<TrendingCandidate>> TrendingAsync(
+        VodKind kind,
+        int page,
+        CancellationToken ct = default)
+    {
+        var key = await _store.GetSettingAsync("tmdbKey", ct).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(key) || page < 1)
+        {
+            return [];
+        }
+
+        try
+        {
+            var url = string.Concat(
+                Base,
+                kind == VodKind.Series ? "/trending/tv/day?page=" : "/trending/movie/day?page=",
+                page.ToString(CultureInfo.InvariantCulture),
+                "&language=", Uri.EscapeDataString(Language),
+                "&api_key=", Uri.EscapeDataString(key));
+            using var document = JsonDocument.Parse(await _http.GetStringAsync(url, ct).ConfigureAwait(false));
+            if (!document.RootElement.TryGetProperty("results", out var results) ||
+                results.ValueKind != JsonValueKind.Array)
+            {
+                return [];
+            }
+
+            var items = new List<TrendingCandidate>();
+            var index = 0;
+            foreach (var item in results.EnumerateArray())
+            {
+                index++;
+                if (!item.TryGetProperty("id", out var idElement) ||
+                    !idElement.TryGetInt32(out var tmdbId))
+                {
+                    continue;
+                }
+
+                var title = kind == VodKind.Series
+                    ? Text(item, "name") ?? Text(item, "original_name")
+                    : Text(item, "title") ?? Text(item, "original_title");
+                if (string.IsNullOrWhiteSpace(title))
+                {
+                    continue;
+                }
+
+                var original = kind == VodKind.Series
+                    ? Text(item, "original_name")
+                    : Text(item, "original_title");
+                var date = kind == VodKind.Series
+                    ? Text(item, "first_air_date")
+                    : Text(item, "release_date");
+
+                items.Add(new TrendingCandidate(
+                    tmdbId,
+                    kind,
+                    title,
+                    string.Equals(original, title, StringComparison.Ordinal) ? null : original,
+                    YearFromDate(date),
+                    Text(item, "overview"),
+                    Image(ImagePath(item, "poster_path"), "w500"),
+                    Image(ImagePath(item, "backdrop_path"), "w780"),
+                    Double(item, "vote_average"),
+                    Double(item, "popularity") ?? 0,
+                    (page - 1) * 20 + index));
+            }
+
+            return items;
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return [];
+        }
+    }
+
+    public async Task<VodMetadata?> DetailsAsync(
+        int tmdbId,
+        VodKind kind,
+        CancellationToken ct = default)
+    {
+        var key = await _store.GetSettingAsync("tmdbKey", ct).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return null;
+        }
+
+        try
+        {
+            return await DetailsAsync(key, tmdbId.ToString(CultureInfo.InvariantCulture), kind, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    private async Task<VodMetadata?> DetailsAsync(
+        string key,
+        string id,
+        VodKind kind,
+        CancellationToken ct)
+    {
+        var detailUrl = string.Concat(
+            Base,
+            kind == VodKind.Series ? "/tv/" : "/movie/",
+            Uri.EscapeDataString(id),
+            "?api_key=", Uri.EscapeDataString(key),
+            "&language=", Uri.EscapeDataString(Language),
+            "&append_to_response=videos,credits");
+        using var detail = JsonDocument.Parse(await _http.GetStringAsync(detailUrl, ct).ConfigureAwait(false));
+        var root = detail.RootElement;
+
+        return new VodMetadata(
+            string.Empty,
+            id,
+            Image(ImagePath(root, "poster_path"), "w500"),
+            Image(ImagePath(root, "backdrop_path"), "original"),
+            Text(root, "overview"),
+            Genres(root),
+            Cast(root),
+            Trailer(root),
+            Double(root, "vote_average"),
+            Year(root, kind),
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+    }
+
+    private static int? YearFromDate(string? value) =>
+        value is { Length: >= 4 } &&
+        int.TryParse(value.AsSpan(0, 4), NumberStyles.Integer, CultureInfo.InvariantCulture, out var year)
+            ? year
+            : null;
 
     private static string? ImagePath(JsonElement root, string name) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String

@@ -65,6 +65,7 @@ public partial class App : WpfApplication
         // One-shot refresh at startup only: no polling or background service is started.
         _ = services.RefreshDueEpgSourcesAsync();
         _ = services.RefreshDuePlaylistsAsync();
+        services.QueueTrendingRefresh();
 
         _ = CheckUpdatesOnStartupAsync(services);
     }

@@ -654,6 +654,10 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Home.EmptyEyebrow" xml:space="preserve"><value>OWNTV</value></data>
   <data name="Home.EmptyTitle" xml:space="preserve"><value>No channels to show</value></data>
   <data name="Home.EmptyHint" xml:space="preserve"><value>Import a playlist or configure a Stalker portal to get started.</value></data>
+  <data name="Home.TrendingEyebrow" xml:space="preserve"><value>Now trending</value></data>
+  <data name="Home.TrendingEmptyTitle" xml:space="preserve"><value>Nothing trending to show</value></data>
+  <data name="Home.TrendingEmptyBody" xml:space="preserve"><value>Add your TMDB key in Settings → VOD and import some movies or series to see what is trending in your catalogue.</value></data>
+  <data name="Home.TrendingEmptyAction" xml:space="preserve"><value>Open settings</value></data>
   <data name="Home.DetailsTitle" xml:space="preserve"><value>Programme details</value></data>
   <data name="Home.FavoriteOn" xml:space="preserve"><value>Added to favourites</value></data>
   <data name="Home.FavoriteOff" xml:space="preserve"><value>Removed from favourites</value></data>
@@ -744,8 +748,15 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Movies.PinEnabled" xml:space="preserve"><value>PIN enabled.</value></data>
   <data name="Movies.PinCleared" xml:space="preserve"><value>PIN removed.</value></data>
   <data name="Movies.TmdbKey" xml:space="preserve"><value>TMDB key</value></data>
-  <data name="Movies.TmdbKeyHint" xml:space="preserve"><value>Optional key for posters, plots, cast and trailers. Leave empty to disable.</value></data>
+  <data name="Movies.TmdbKeyHint" xml:space="preserve"><value>Optional key for posters, plots, cast, trailers and trending. Leave empty to disable.</value></data>
   <data name="Movies.TmdbSaved" xml:space="preserve"><value>TMDB key saved.</value></data>
+  <data name="Movies.TmdbVerified" xml:space="preserve"><value>TMDB key verified.</value></data>
+  <data name="Movies.TmdbCheckFailed" xml:space="preserve"><value>Key saved, but TMDB did not answer. Check the connection.</value></data>
+  <data name="Movies.TmdbGetKey" xml:space="preserve"><value>Get TMDB key</value></data>
+  <data name="Movies.TmdbTest" xml:space="preserve"><value>Test</value></data>
+  <data name="Movies.TmdbTesting" xml:space="preserve"><value>Testing…</value></data>
+  <data name="Movies.TmdbValid" xml:space="preserve"><value>Key is valid.</value></data>
+  <data name="Movies.TmdbInvalid" xml:space="preserve"><value>Key is invalid or offline.</value></data>
   <data name="Settings.Content.Customize.Categories" xml:space="preserve"><value>Visible categories</value></data>
   <data name="Settings.Content.Customize.CategoriesHint" xml:space="preserve"><value>Choose which categories appear in movies and series. Changes apply immediately.</value></data>
   <data name="Settings.Content.Customize.ShowRegexHidden" xml:space="preserve"><value>Show categories hidden by the source filter</value></data>

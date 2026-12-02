@@ -71,6 +71,7 @@ public sealed class AppServices : IAsyncDisposable
     private FileSportsConfigStore _sportsConfigs = null!;
     private CancellationTokenSource? _measurementCts;
     private readonly Dictionary<string, string> _stalkerMacs = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim _trendingGate = new(1, 1);
     private bool _syncStarted;
 
     private static TranslationSource T => TranslationSource.Instance;
@@ -180,6 +181,17 @@ public sealed class AppServices : IAsyncDisposable
             KidsOnly = CurrentProfile?.IsKids == true,
         };
         HomeLibrary = new HomeLibraryService(VodQuery, VodLibraryStore);
+        TrendingStore = new SqliteTrendingStore(database);
+        Trending = new TrendingService(VodQuery, TrendingStore, TmdbVod, Sources, VodLibraryStore)
+        {
+            Enabled = !string.Equals(
+                GeneralSettings.Get("metadata_source"),
+                "off",
+                StringComparison.OrdinalIgnoreCase),
+            Language = GeneralSettings.Get("metadata_language"),
+            OnError = ex => AppLogger.Log("Trending refresh failed", ex)
+        };
+        Trending.Changed += (_, _) => CatalogChanged?.Invoke(this, EventArgs.Empty);
         Profiles.Changed += OnProfilesChanged;
         VodLibrary.MetadataSource = GeneralSettings.Get("metadata_source");
         TmdbVod.Language = GeneralSettings.Get("metadata_language");
@@ -376,6 +388,8 @@ public sealed class AppServices : IAsyncDisposable
     public TmdbVodClient TmdbVod { get; }
     public VodLibraryService VodLibrary { get; }
     public HomeLibraryService HomeLibrary { get; }
+    public SqliteTrendingStore TrendingStore { get; }
+    public TrendingService Trending { get; }
     public VodDownloadService VodDownload { get; }
     public string DownloadsDirectory { get; }
     public IRecordingStore RecordingStore { get; }
@@ -402,6 +416,27 @@ public sealed class AppServices : IAsyncDisposable
 
     public SyncPreferences Preferences { get; private set; }
     public bool IsSyncRunning => SyncServer.IsRunning;
+
+    /// <summary>Starts a background Trending refresh; never blocks the caller.</summary>
+    public void QueueTrendingRefresh() => _ = WarmTrendingAsync();
+
+    private async Task WarmTrendingAsync()
+    {
+        // Serialize refreshes started by startup and by several imports in a row.
+        await _trendingGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await Trending.WarmAllAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Trending refresh failed", ex);
+        }
+        finally
+        {
+            _trendingGate.Release();
+        }
+    }
 
     /// <summary>Starts the local endpoint and, if enabled, the background sync loop.</summary>
     public async Task StartSyncAsync(CancellationToken ct = default)
@@ -655,6 +690,7 @@ public sealed class AppServices : IAsyncDisposable
     {
         var result = await XtreamImporter.ImportAsync(request, progress, ct).ConfigureAwait(false);
         CatalogChanged?.Invoke(this, EventArgs.Empty);
+        QueueTrendingRefresh();
         return result;
     }
 
@@ -1093,10 +1129,16 @@ public sealed class AppServices : IAsyncDisposable
         if (key == "metadata_source")
         {
             VodLibrary.MetadataSource = value;
+            Trending.Enabled = !string.Equals(value, "off", StringComparison.OrdinalIgnoreCase);
+            if (Trending.Enabled)
+            {
+                QueueTrendingRefresh();
+            }
         }
         else if (key == "metadata_language")
         {
             TmdbVod.Language = value;
+            Trending.Language = value;
         }
         else if (key == "wifi_only")
         {
@@ -1282,6 +1324,7 @@ public sealed class AppServices : IAsyncDisposable
         }
 
         CatalogChanged?.Invoke(this, EventArgs.Empty);
+        QueueTrendingRefresh();
         return result;
     }
 
@@ -1314,6 +1357,7 @@ public sealed class AppServices : IAsyncDisposable
                     source.Name, options, ct, prune: removeMissing)
                 .ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
+            QueueTrendingRefresh();
             return new SourceResyncResult(channels, vod);
         }
 
@@ -1342,6 +1386,7 @@ public sealed class AppServices : IAsyncDisposable
                     cleanup),
                 ct: ct).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
+            QueueTrendingRefresh();
             return new SourceResyncResult(result.Channels, result.Vod);
         }
 
@@ -1369,6 +1414,7 @@ public sealed class AppServices : IAsyncDisposable
                     PruneMissingVod: removeMissing),
                 ct: ct).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
+            QueueTrendingRefresh();
             return new SourceResyncResult(result.Channels, result.Vod);
         }
 
@@ -1389,6 +1435,7 @@ public sealed class AppServices : IAsyncDisposable
                     PruneMissingVod: removeMissing),
                 ct: ct).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
+            QueueTrendingRefresh();
             return new SourceResyncResult(result.Channels, result.Vod);
         }
 
@@ -1496,6 +1543,7 @@ public sealed class AppServices : IAsyncDisposable
             .ConfigureAwait(false);
 
         CatalogChanged?.Invoke(this, EventArgs.Empty);
+        QueueTrendingRefresh();
         return new StalkerLibraryImportResult(channels, vod);
     }
 
@@ -1527,12 +1575,14 @@ public sealed class AppServices : IAsyncDisposable
         }
 
         using var vodSource = new StalkerVodSource(options);
-        return await new StalkerVodImporter(Database, vodSource, Sources)
+        var result = await new StalkerVodImporter(Database, vodSource, Sources)
             .ImportAsync(new VodImportRequest(sourceName, kind, true, progress), ct)
             .ConfigureAwait(false);
+        QueueTrendingRefresh();
+        return result;
     }
 
-    public Task<VodImportResult> ImportM3uVodAsync(
+    public async Task<VodImportResult> ImportM3uVodAsync(
         string sourceName,
         Stream content,
         IProgress<PlaylistImportProgress>? progress = null,
@@ -1542,7 +1592,9 @@ public sealed class AppServices : IAsyncDisposable
         {
             Content = content
         };
-        return M3uVodImporter.ImportAsync(request, ct);
+        var result = await M3uVodImporter.ImportAsync(request, ct).ConfigureAwait(false);
+        QueueTrendingRefresh();
+        return result;
     }
 
     public async Task<BackupFormat> ProbeBackupAsync(string path, CancellationToken ct = default)
