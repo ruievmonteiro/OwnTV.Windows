@@ -1067,8 +1067,8 @@ public partial class MainWindow : Window
         ChannelLogo.SetRequest(HeroLogo, hero.Logo);
         // TMDB backdrop -> HeroBackdrop; TMDB title logo -> replaces title text (hero-texto/text59).
         SetHeroImage(HeroBackdrop, hero.BackdropUrl);
-        SetHeroImage(HeroTitleLogo, hero.LogoUrl);
-        _heroHasLogo = !string.IsNullOrWhiteSpace(hero.LogoUrl);
+        _heroHasLogo = false;
+        SetHeroTitleLogo(hero.LogoUrl, enabled);
         ApplyHeroTitleVisibility(enabled);
         var favorite = hero.Channel is { } heroChannel && _favoriteKeys.Contains(WatchKey(heroChannel)) ||
                        hero.Vod is not null && hero.Favorite;
@@ -1093,7 +1093,7 @@ public partial class MainWindow : Window
         HeroSynopsis.Text = T.Get("Home.TrendingEmptyBody");
         HeroLogo.Source = null;
         SetHeroImage(HeroBackdrop, null);
-        SetHeroImage(HeroTitleLogo, null);
+        SetHeroTitleLogo(null, enabled);
         _heroHasLogo = false;
         ApplyHeroTitleVisibility(enabled);
         HeroPlay.IsEnabled = false;
@@ -1116,10 +1116,44 @@ public partial class MainWindow : Window
         HeroTitleLogo.Visibility = heroEnabled && _heroHasLogo ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Title-art logo replacing title text; reverts to text when absent or it fails to load.</summary>
+    private void SetHeroTitleLogo(string? url, bool heroEnabled)
+    {
+        HeroTitleLogo.Source = null;
+        HeroTitleLogo.Tag = null;
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return;
+        }
+
+        var token = (object)url!;
+        HeroTitleLogo.Tag = token;
+        _ = LoadHeroTitleLogoAsync(url!, token, heroEnabled);
+    }
+
+    private async Task LoadHeroTitleLogoAsync(string url, object token, bool heroEnabled)
+    {
+        try
+        {
+            var source = await ChannelLogoCache.GetAsync(url, CancellationToken.None).ConfigureAwait(true);
+            if (source is not null && ReferenceEquals(HeroTitleLogo.Tag, token))
+            {
+                HeroTitleLogo.Source = source;
+                _heroHasLogo = true;
+                ApplyHeroTitleVisibility(heroEnabled);
+            }
+        }
+        catch (Exception)
+        {
+            // No title art; keep the plain title text.
+        }
+    }
+
     /// <summary>Loads a URL image into <paramref name="element"/>, clearing it when null.</summary>
     private void SetHeroImage(System.Windows.Controls.Image element, string? url)
     {
         element.Source = null;
+        element.Tag = null;
         if (string.IsNullOrWhiteSpace(url))
         {
             return;
