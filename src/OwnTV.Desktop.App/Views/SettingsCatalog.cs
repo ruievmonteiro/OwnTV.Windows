@@ -16,6 +16,7 @@ public enum SettingValueKind
     Saved,
     Action,
     Tag,
+    Text,
 }
 
 /// <summary>One row of a settings page, mirroring the mobile app's SettingItem.</summary>
@@ -255,7 +256,8 @@ public static class SettingsCatalog
                 R("logging", L("Registo detalhado", "Detailed logging"), L("Logs de reprodução", "Playback logs"), SettingValueKind.Opens, OnOff(false), OwnTVIcons.Edit, "leaf:app-diagnostics")),
             S(L("Avançado", "Advanced"),
                 R("advanced_sources", L("Filtros de catálogo", "Catalog filters"), L("Regex e categorias ocultas", "Regex and hidden categories"), SettingValueKind.Opens, "", OwnTVIcons.Folder, "leaf:source-filters"),
-                R("advanced_app", L("Aplicação e dados", "App & data"), L("Versão e caminhos", "Version and paths"), SettingValueKind.Opens, "", OwnTVIcons.Info, "leaf:app-info")),
+                R("advanced_app", L("Aplicação e dados", "App & data"), L("Versão e caminhos", "Version and paths"), SettingValueKind.Opens, "", OwnTVIcons.Info, "leaf:app-info"),
+                I(R("tmdbKey", L("TMDB KEY", "TMDB KEY"), L("Chave da API TMDB (opcional)", "TMDB API key (optional)"), SettingValueKind.Text, "", OwnTVIcons.Info))),
             S(L("Funcionalidades", "Features"),
                 I(R(FeatureFlags.Key(RolloutFeature.F2), L("Fontes e guia", "Sources & guide"), L("Playlists, EPG e catch-up", "Playlists, EPG and catch-up"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Playlist)),
                 I(R(FeatureFlags.Key(RolloutFeature.F3), L("Reprodução", "Playback"), L("Engine mpv e controlos", "mpv engine and controls"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Play)),

@@ -316,6 +316,7 @@ public partial class SettingsView : UserControl
         SetValue("updates", _services.UpdateSettings.AutoCheckEnabled
             ? T.Get("Settings.AppUpdates.Auto")
             : T.Get("Settings.AppUpdates.Manual"));
+        SetValue("tmdbKey", (await _services.VodLibraryStore.GetSettingAsync("tmdbKey")) ?? string.Empty);
         SetValue("metadata_source", GeneralChoiceLabel("metadata_source", _general.Get("metadata_source")));
         SetValue("metadata_language", _general.Get("metadata_language"));
         SetValue("subtitle_language", _general.Get("subtitle_language"));
@@ -895,6 +896,27 @@ public partial class SettingsView : UserControl
                 }
                 return panel;
             }
+            case SettingValueKind.Text:
+            {
+                var box = new TextBox
+                {
+                    Width = 220,
+                    Text = row.Value,
+                    Tag = row,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                void Save() => _ = SaveTextSettingAsync(row, box.Text);
+                box.LostFocus += (_, _) => Save();
+                box.KeyDown += (_, keyEvent) =>
+                {
+                    if (keyEvent.Key == System.Windows.Input.Key.Enter)
+                    {
+                        Save();
+                        keyEvent.Handled = true;
+                    }
+                };
+                return box;
+            }
             case SettingValueKind.Tag:
             {
                 var tag = new Border
@@ -978,6 +1000,34 @@ public partial class SettingsView : UserControl
             row.Value = System.IO.Path.GetFileName(dialog.FileName);
             SetStatus(T.Get("Settings.Status.Saved"));
             RenderCurrentPage();
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    /// <summary>Persists a free-text inline setting (currently the TMDB key) without re-rendering.</summary>
+    private async Task SaveTextSettingAsync(SettingRowInfo row, string value)
+    {
+        if (row.Key != "tmdbKey")
+        {
+            return;
+        }
+
+        var trimmed = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        if (string.Equals(row.Value, trimmed ?? string.Empty, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        try
+        {
+            await _services.VodLibraryStore.SetSettingAsync("tmdbKey", trimmed);
+            row.Value = trimmed ?? string.Empty;
+            _services.QueueTrendingRefresh();
+            SetStatus(T.Get("Settings.Status.Saved"));
         }
         catch (Exception ex)
         {
