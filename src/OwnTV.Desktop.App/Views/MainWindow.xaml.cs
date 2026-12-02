@@ -55,6 +55,8 @@ public partial class MainWindow : Window
     private bool _navigatingFromPlayer;
     private bool _heroHover;
     private readonly IDisposable _sportsHomeDemand;
+    private readonly DispatcherTimer _statusTimer = new() { Interval = TimeSpan.FromSeconds(4) };
+    private readonly StatusSink _status = new();
 
     private static TranslationSource T => TranslationSource.Instance;
 
@@ -124,7 +126,7 @@ public partial class MainWindow : Window
             await _services.ChannelFavorites
                 .SetAsync(_services.CurrentProfile?.Id ?? 1, key, channel.Name, favorite)
                 .ConfigureAwait(true);
-            StatusText.Text = T.Get(favorite ? "Home.FavoriteOn" : "Home.FavoriteOff");
+            _status.Text = T.Get(favorite ? "Home.FavoriteOn" : "Home.FavoriteOff");
             ShowHero();
         };
         _playerView.BackRequested += OnPlayerBack;
@@ -141,6 +143,9 @@ public partial class MainWindow : Window
         _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _clockTimer.Tick += OnClockTick;
         UpdateClock();
+
+        _statusTimer.Tick += OnStatusTimerTick;
+        _status.OnMessage = ShowStatus;
 
         Loaded += OnLoaded;
         IsVisibleChanged += OnVisibleChanged;
@@ -159,6 +164,46 @@ public partial class MainWindow : Window
         _services.RecordingManager.ReminderDue += OnReminderDue;
         _services.RecordingManager.RecordingChanged += OnRecordingChanged;
         ApplyFeatureVisibility();
+    }
+
+    /// <summary>Shows a transient status message (replaces the former title-bar StatusText).</summary>
+    private void ShowStatus(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return;
+        }
+
+        StatusToastText.Text = message;
+        StatusToast.Visibility = Visibility.Visible;
+        _statusTimer.Stop();
+        _statusTimer.Start();
+    }
+
+    private void OnStatusTimerTick(object? sender, EventArgs e)
+    {
+        _statusTimer.Stop();
+        StatusToast.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// Write-only sink kept so the many existing <c>_status.Text = ...</c> call sites stay
+    /// untouched after the title-bar <c>StatusText</c> control was removed.
+    /// </summary>
+    private sealed class StatusSink
+    {
+        public Action<string>? OnMessage { get; set; }
+
+        public string Text
+        {
+            set
+            {
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    OnMessage?.Invoke(value);
+                }
+            }
+        }
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -180,14 +225,14 @@ public partial class MainWindow : Window
     }
 
     private void OnSportsAlert(object? sender, MatchAlert alert) => Dispatcher.BeginInvoke(() =>
-        StatusText.Text = string.Format(
+        _status.Text = string.Format(
             CultureInfo.CurrentCulture,
             T.Get("Sports.AlertToast"),
             alert.Match.LeagueName,
             T.Get("Sports.Alert." + alert.Kind)));
 
     private void OnReminderDue(object? sender, OwnTV.Core.Ports.RecordingSchedule schedule) =>
-        Dispatcher.BeginInvoke(() => StatusText.Text = string.Format(
+        Dispatcher.BeginInvoke(() => _status.Text = string.Format(
             CultureInfo.CurrentCulture,
             T.Get("Home.ReminderDue"),
             schedule.ChannelName,
@@ -198,7 +243,7 @@ public partial class MainWindow : Window
         if (recording.State is OwnTV.Core.Ports.LocalRecordingState.Recording or
             OwnTV.Core.Ports.LocalRecordingState.Refused)
         {
-            Dispatcher.BeginInvoke(() => StatusText.Text = string.Format(
+            Dispatcher.BeginInvoke(() => _status.Text = string.Format(
                 CultureInfo.CurrentCulture,
                 T.Get("Home.RecordingChanged"),
                 recording.Title,
@@ -545,7 +590,7 @@ public partial class MainWindow : Window
                 T.Get("Settings.Lock.Hint"));
             if (pin is null || !await _services.VerifySettingsPinAsync(pin))
             {
-                StatusText.Text = T.Get("Settings.Lock.Wrong");
+                _status.Text = T.Get("Settings.Lock.Wrong");
                 return false;
             }
         }
@@ -570,7 +615,7 @@ public partial class MainWindow : Window
         SetActive(NavDownloads, true);
     }
 
-    private void OnVodStatus(object? sender, string message) => StatusText.Text = message;
+    private void OnVodStatus(object? sender, string message) => _status.Text = message;
 
     private async void OnVodPlaybackRequested(object? sender, VodPlaybackRequest request) =>
         await OpenVodPlaybackAsync(request);
@@ -598,7 +643,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             ShellViewbox.Visibility = Visibility.Visible;
-            StatusText.Text = T.Get("Common.Error", ex.Message);
+            _status.Text = T.Get("Common.Error", ex.Message);
         }
     }
 
@@ -690,7 +735,7 @@ public partial class MainWindow : Window
 
         var search = SearchBox.Text;
         _services.ReportProgress(T.Get("Progress.Catalog"), T.Get("Progress.Loading"));
-        StatusText.Text = T.Get("Main.QueryingDatabase");
+        _status.Text = T.Get("Main.QueryingDatabase");
 
         try
         {
@@ -775,7 +820,7 @@ public partial class MainWindow : Window
             _channelsByKey = channels.ToDictionary(node => WatchKey(node.Channel), StringComparer.Ordinal);
             CountText.Text = T.Get("Main.ChannelsCount", count);
             TimingText.Text = $"{stopwatch.ElapsedMilliseconds:N0} ms";
-            StatusText.Text = count == 0
+            _status.Text = count == 0
                 ? T.Get("Main.NoChannelsFilter")
                 : T.Get("Main.ReadyChannels", count);
             EmptyState.Visibility = count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -797,7 +842,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusText.Text = T.Get("Common.Error", ex.Message);
+            _status.Text = T.Get("Common.Error", ex.Message);
         }
         finally
         {
@@ -855,62 +900,18 @@ public partial class MainWindow : Window
         VodFavoritesList.ItemsSource = vodRows.Favorites.Select(tile => new HomeVodCard(tile)).ToArray();
         VodContinueCount.Text = vodRows.Continue.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-        var candidates = recent.Select(item => item.Channel).ToList();
-        candidates.AddRange(_channels.Where(node => !node.Channel.IsRadio).Select(node => node.Channel));
-        candidates = candidates.DistinctBy(WatchKey).Take(5).ToList();
+        var trending = await _services.Trending
+            .HomeAsync(_services.VodLibrary.ProfileId, _services.VodLibrary.KidsOnly, ct)
+            .ConfigureAwait(true);
 
         _heroes.Clear();
-        for (var i = 0; i < candidates.Count; i++)
+        for (var i = 0; i < trending.Count; i++)
         {
-            _heroes.Add(await BuildHeroAsync(candidates[i], i, ct).ConfigureAwait(true));
-        }
-
-        var trailerTile = vodRows.Continue.Concat(vodRows.Favorites)
-            .FirstOrDefault(tile => !string.IsNullOrWhiteSpace(tile.TrailerKey));
-        if (trailerTile is not null)
-        {
-            _heroes.Add(BuildVodHero(trailerTile, _heroes.Count));
+            _heroes.Add(BuildVodHero(trending[i], i));
         }
 
         _heroIndex = 0;
         ShowHero();
-    }
-
-    private async Task<HomeHero> BuildHeroAsync(Channel channel, int index, CancellationToken ct)
-    {
-        var node = _channelsByKey.GetValueOrDefault(WatchKey(channel));
-        var category = node?.Category ?? T.Get("Home.UnknownCategory");
-        var epgKey = channel.Id.NativeId.Split('#')[0];
-        var now = DateTimeOffset.UtcNow.AddMinutes(-10);
-        Programme? current = null;
-
-        try
-        {
-            await foreach (var programme in _services.Programmes.StreamAsync(
-                               new EpgGuideRequest([epgKey], now, now.AddHours(2)),
-                               ct))
-            {
-                current = programme;
-                break;
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Log("Failed to load Home EPG preview", ex);
-        }
-
-        var kind = channel.IsRadio ? T.Get("Main.Radio") : T.Get("Main.TV");
-        return new HomeHero(
-            T.Get("Home.Featured", category),
-            current?.Title ?? channel.Name,
-            T.Get("Home.HeroMetadata", category, kind),
-            string.IsNullOrWhiteSpace(current?.Description)
-                ? T.Get("Home.NoSynopsis")
-                : current.Description,
-            new LogoRequest(channel.LogoUrl, channel.Name),
-            channel,
-            category,
-            index);
     }
 
     private HomeHero BuildVodHero(HomeVodTile tile, int index)
@@ -919,12 +920,14 @@ public partial class MainWindow : Window
             ? null
             : "https://www.youtube.com/watch?v=" + Uri.EscapeDataString(tile.TrailerKey!);
         return new HomeHero(
-            T.Get("Home.FeaturedVod"),
+            T.Get("Home.TrendingEyebrow"),
             tile.Name,
             tile.Subtitle,
-            string.IsNullOrWhiteSpace(tile.Title.Plot)
-                ? T.Get("Home.NoSynopsis")
-                : tile.Title.Plot,
+            string.IsNullOrWhiteSpace(tile.Overview)
+                ? string.IsNullOrWhiteSpace(tile.Title.Plot)
+                    ? T.Get("Home.NoSynopsis")
+                    : tile.Title.Plot
+                : tile.Overview,
             new LogoRequest(tile.ImageUrl, tile.Name),
             null,
             tile.Title.CategoryName,
@@ -932,7 +935,8 @@ public partial class MainWindow : Window
             tile.Title,
             tile.Episode,
             tile.TrailerKey,
-            url);
+            url,
+            tile.Favorite);
     }
 
     private void OnGeneralSettingsChanged(object? sender, GeneralSettings settings)
@@ -984,6 +988,11 @@ public partial class MainWindow : Window
         HeroInfo.Visibility = heroVisibility;
         HeroFavorite.Visibility = heroVisibility;
         HeroDots.Visibility = heroVisibility;
+        if (heroVisibility == Visibility.Collapsed)
+        {
+            HeroEmptyAction.Visibility = Visibility.Collapsed;
+        }
+
         HeroTitle.FontSize = general.Get("home_trending_style") == "strip" ? 42 : 68;
         ApplyHeroPreview();
 
@@ -1032,16 +1041,12 @@ public partial class MainWindow : Window
     {
         if (_heroes.Count == 0)
         {
-            HeroEyebrow.Text = T.Get("Home.EmptyEyebrow");
-            HeroTitle.Text = T.Get("Home.EmptyTitle");
-            HeroMetadata.Text = string.Empty;
-            HeroSynopsis.Text = T.Get("Home.EmptyHint");
-            HeroLogo.Source = null;
-            HeroPlay.IsEnabled = false;
+            ShowTrendingEmptyState();
             return;
         }
 
         var hero = _heroes[Math.Clamp(_heroIndex, 0, _heroes.Count - 1)];
+        var enabled = _services.GeneralSettings.GetBool("home_trending");
         HeroEyebrow.Text = hero.Eyebrow;
         HeroTitle.Text = hero.Title;
         HeroMetadata.Text = hero.Metadata;
@@ -1049,20 +1054,51 @@ public partial class MainWindow : Window
         HeroPlay.IsEnabled = hero.Channel is not null || hero.Vod is not null;
         HeroTrailer.IsEnabled = hero.HasTrailer;
         HeroTrailer.Opacity = hero.HasTrailer ? 1 : 0.45;
-        HeroFavorite.IsEnabled = hero.Channel is not null;
+        HeroInfo.IsEnabled = true;
+        HeroFavorite.IsEnabled = hero.Channel is not null || hero.Vod is not null;
+        HeroEmptyAction.Visibility = Visibility.Collapsed;
+        HeroPlay.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        HeroTrailer.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        HeroInfo.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        HeroFavorite.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        HeroDots.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         ChannelLogo.SetRequest(HeroLogo, hero.Logo);
-        HeroFavorite.Content = hero.Channel is { } heroChannel && _favoriteKeys.Contains(WatchKey(heroChannel))
-            ? OwnTVIcons.FavoriteFilled
-            : OwnTVIcons.FavoriteOutline;
+        var favorite = hero.Channel is { } heroChannel && _favoriteKeys.Contains(WatchKey(heroChannel)) ||
+                       hero.Vod is not null && hero.Favorite;
+        HeroFavorite.Content = favorite ? OwnTVIcons.FavoriteFilled : OwnTVIcons.FavoriteOutline;
 
         for (var i = 0; i < HeroDots.Children.Count; i++)
         {
             if (HeroDots.Children[i] is Button dot)
             {
+                dot.Visibility = i < _heroes.Count ? Visibility.Visible : Visibility.Collapsed;
                 dot.Style = (Style)FindResource(i == hero.Index ? "DotButtonActive" : "DotButton");
             }
         }
     }
+
+    private void ShowTrendingEmptyState()
+    {
+        var enabled = _services.GeneralSettings.GetBool("home_trending");
+        HeroEyebrow.Text = T.Get("Home.TrendingEyebrow");
+        HeroTitle.Text = T.Get("Home.TrendingEmptyTitle");
+        HeroMetadata.Text = string.Empty;
+        HeroSynopsis.Text = T.Get("Home.TrendingEmptyBody");
+        HeroLogo.Source = null;
+        HeroPlay.IsEnabled = false;
+        HeroPlay.Visibility = Visibility.Collapsed;
+        HeroTrailer.IsEnabled = false;
+        HeroTrailer.Opacity = 0.45;
+        HeroTrailer.Visibility = Visibility.Collapsed;
+        HeroInfo.IsEnabled = false;
+        HeroInfo.Visibility = Visibility.Collapsed;
+        HeroFavorite.IsEnabled = false;
+        HeroFavorite.Visibility = Visibility.Collapsed;
+        HeroDots.Visibility = Visibility.Collapsed;
+        HeroEmptyAction.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnHeroEmptyAction(object sender, RoutedEventArgs e) => Navigate(ShellView.Settings);
 
     private void OnHeroDot(object sender, RoutedEventArgs e)
     {
@@ -1091,7 +1127,7 @@ public partial class MainWindow : Window
         var hero = _heroes.ElementAtOrDefault(_heroIndex);
         if (hero?.TrailerUrl is null)
         {
-            StatusText.Text = T.Get("Movies.NoTrailer");
+            _status.Text = T.Get("Movies.NoTrailer");
             return;
         }
 
@@ -1174,7 +1210,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            StatusText.Text = T.Get("Common.Error", ex.Message);
+            _status.Text = T.Get("Common.Error", ex.Message);
         }
     }
 
@@ -1214,6 +1250,16 @@ public partial class MainWindow : Window
     private async void OnHeroFavorite(object sender, RoutedEventArgs e)
     {
         var hero = _heroes.ElementAtOrDefault(_heroIndex);
+        if (hero?.Vod is not null)
+        {
+            var vodFavorite = !hero.Favorite;
+            await _services.VodLibrary.SetFavoriteAsync(hero.Vod, vodFavorite).ConfigureAwait(true);
+            _heroes[Math.Clamp(_heroIndex, 0, _heroes.Count - 1)] = hero with { Favorite = vodFavorite };
+            _status.Text = T.Get(vodFavorite ? "Home.FavoriteOn" : "Home.FavoriteOff");
+            ShowHero();
+            return;
+        }
+
         if (hero?.Channel is null)
         {
             return;
@@ -1234,7 +1280,7 @@ public partial class MainWindow : Window
         await _services.ChannelFavorites
             .SetAsync(_services.CurrentProfile?.Id ?? 1, key, channel.Name, favorite)
             .ConfigureAwait(true);
-        StatusText.Text = T.Get(favorite ? "Home.FavoriteOn" : "Home.FavoriteOff");
+        _status.Text = T.Get(favorite ? "Home.FavoriteOn" : "Home.FavoriteOff");
         ShowHero();
     }
 
@@ -1272,20 +1318,20 @@ public partial class MainWindow : Window
         }
 
         IsEnabled = false;
-        StatusText.Text = T.Get("Main.Clearing");
+        _status.Text = T.Get("Main.Clearing");
         try
         {
             var removed = await Task.Run(() => _services.ClearChannelsAsync(CancellationToken.None));
             await ReloadAsync();
 
             CountText.Text = T.Get("Main.ChannelsCount", 0);
-            StatusText.Text = T.Get("Main.RemovedChannels", removed);
+            _status.Text = T.Get("Main.RemovedChannels", removed);
         }
         catch (Exception ex)
         {
             var message = T.Get("Main.ClearFailed", ex.Message);
             AppLogger.Log(message, ex);
-            StatusText.Text = message;
+            _status.Text = message;
             MessageBox.Show(
                 this,
                 ex.Message,
@@ -1314,7 +1360,7 @@ public partial class MainWindow : Window
         }
 
         IsEnabled = false;
-        StatusText.Text = T.Get("Main.ReadingBackup");
+        _status.Text = T.Get("Main.ReadingBackup");
         try
         {
             var format = await _services.ProbeBackupAsync(dialog.FileName);
@@ -1335,7 +1381,7 @@ public partial class MainWindow : Window
                 () => _services.PreviewBackupAsync(dialog.FileName, password, ct: CancellationToken.None));
             if (preview.Total == 0)
             {
-                StatusText.Text = T.Get("Main.BackupImportNoChanges");
+                _status.Text = T.Get("Main.BackupImportNoChanges");
                 return;
             }
 
@@ -1349,7 +1395,7 @@ public partial class MainWindow : Window
                 () => _services.ImportBackupAsync(
                     dialog.FileName, password, previewWindow.Policy, CancellationToken.None));
 
-            StatusText.Text = T.Get(
+            _status.Text = T.Get(
                 "Main.BackupImported",
                 result.Facts,
                 result.Assets,
@@ -1365,7 +1411,7 @@ public partial class MainWindow : Window
         {
             var message = T.Get("Main.BackupImportFailed", ex.Message);
             AppLogger.Log(message, ex);
-            StatusText.Text = message;
+            _status.Text = message;
             MessageBox.Show(
                 this,
                 ex.Message,
@@ -1401,18 +1447,18 @@ public partial class MainWindow : Window
         }
 
         IsEnabled = false;
-        StatusText.Text = T.Get("Main.ExportingBackup");
+        _status.Text = T.Get("Main.ExportingBackup");
         try
         {
             await Task.Run(() => _services.ExportBackupAsync(
                 dialog.FileName, prompt.EffectivePassword, CancellationToken.None));
-            StatusText.Text = T.Get("Main.BackupExported", dialog.FileName);
+            _status.Text = T.Get("Main.BackupExported", dialog.FileName);
         }
         catch (Exception ex)
         {
             var message = T.Get("Main.BackupExportFailed", ex.Message);
             AppLogger.Log(message, ex);
-            StatusText.Text = message;
+            _status.Text = message;
             MessageBox.Show(
                 this,
                 ex.Message,
@@ -1467,7 +1513,7 @@ public partial class MainWindow : Window
         {
             var message = T.Get("Main.ResolveFailed", ex.Message);
             AppLogger.Log(message, ex);
-            StatusText.Text = message;
+            _status.Text = message;
             MessageBox.Show(
                 this,
                 ex.Message,
@@ -1619,17 +1665,17 @@ public partial class MainWindow : Window
 
     private async void OnSyncNow(object sender, RoutedEventArgs e)
     {
-        StatusText.Text = T.Get("Main.Syncing");
+        _status.Text = T.Get("Main.Syncing");
         try
         {
             var report = await _services.RunSyncAsync();
-            StatusText.Text = report.Success
+            _status.Text = report.Success
                 ? T.Get("Main.SyncResult", report.AppliedChanges, report.Conflicts)
                 : T.Get("Main.SyncFailed", report.Error ?? T.Get("Common.UnknownError"));
         }
         catch (Exception ex)
         {
-            StatusText.Text = T.Get("Main.SyncFailed", ex.Message);
+            _status.Text = T.Get("Main.SyncFailed", ex.Message);
         }
     }
 
@@ -1638,13 +1684,13 @@ public partial class MainWindow : Window
         try
         {
             var enabled = await _services.SetAutoSyncAsync(AutoSyncMenu.IsChecked);
-            StatusText.Text = enabled
+            _status.Text = enabled
                 ? T.Get("Main.AutoSyncOn")
                 : T.Get("Main.AutoSyncOff");
         }
         catch (Exception ex)
         {
-            StatusText.Text = T.Get("Main.AutoSyncFailed", ex.Message);
+            _status.Text = T.Get("Main.AutoSyncFailed", ex.Message);
         }
     }
 
@@ -1716,6 +1762,7 @@ public partial class MainWindow : Window
         _playerView.Dispose();
         _clockTimer.Stop();
         _searchTimer.Stop();
+        _statusTimer.Stop();
         _reload?.Cancel();
         _reload?.Dispose();
         _reload = null;

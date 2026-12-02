@@ -163,28 +163,50 @@
 
     <Grid x:Name="WindowRoot">
         <Viewbox x:Name="ShellViewbox" Stretch="Uniform" StretchDirection="Both">
-            <Canvas x:Name="ShellSurface" Width="1280" Height="800" Background="{DynamicResource AppBackgroundBrush}">
+            <Canvas x:Name="ShellSurface" Width="1280" Height="800" Background="{DynamicResource AppBackdropBrush}">
 
-                <!-- Title bar: 0,0 1920x54. -->
+                <!-- Fundo-App glows, in SVG paint order (rect286, rect291, rect288).
+                     SVG coords are in the 1920x1080 canvas, so every x/w is /1920 and every y/h is /1080. -->
+                <Rectangle Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.678897}"
+                           Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.5594728}"
+                           Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.321103}"
+                           Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.4405272}"
+                           Fill="{DynamicResource BackdropGlowBlueBrush}"
+                           Panel.ZIndex="-2" IsHitTestVisible="False" />
+                <Rectangle Canvas.Left="0" Canvas.Top="0"
+                           Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.1474597}"
+                           Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.2290283}"
+                           Fill="{DynamicResource AccentGlowBrush}"
+                           Panel.ZIndex="-2" IsHitTestVisible="False" />
+                <Rectangle Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.6456768}"
+                           Canvas.Top="0"
+                           Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.3543232}"
+                           Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.447375}"
+                           Fill="{DynamicResource BackdropGlowWarmBrush}"
+                           Panel.ZIndex="-2" IsHitTestVisible="False" />
+
+                <!-- Title bar: 0,0 1920x54, from `barra-titulo`: no bar background,
+                     no bottom divider (rect82 is display:none in the SVG). -->
                 <Border Canvas.Left="0" Canvas.Top="0"
                         Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
                         Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
-                        Background="#E605080A" MouseLeftButtonDown="OnTitleBarMouseDown">
+                        Background="Transparent" MouseLeftButtonDown="OnTitleBarMouseDown">
                     <Canvas>
-                        <Rectangle Canvas.Left="0"
-                                   Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0493519}"
-                                   Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
-                                   Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.000648148}"
-                                   Fill="#2AFFFFFF" />
+                        <!-- text83: x=28.644531, vertical centre y=27, 16px/700, #E8EFEC.
+                             A Grid gives the TextBlock a real layout slot: a bare Canvas child
+                             with an explicit Height is top-aligned, which put the clock too high. -->
+                        <Grid Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.01491902}"
+                              Canvas.Top="0"
+                              Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.08}"
+                              Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}">
+                            <TextBlock x:Name="ClockText" Text="--:--" FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0148148}"
+                                       Foreground="#FFE8EFEC" />
+                        </Grid>
 
-                        <TextBlock x:Name="StatusText"
-                                   Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0148021}"
-                                   Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0138889}"
-                                   Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.10}"
-                                   Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0222222}"
-                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                   Foreground="{DynamicResource MutedTextBrush}"
-                                   Text="{Binding [Common.Ready], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <!-- StatusText was removed from the title bar; its messages now
+                             surface in the transient StatusToast at the bottom (see below). -->
 
                         <TextBlock x:Name="TimingText"
                                    Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.681953}"
@@ -194,21 +216,8 @@
                                    TextAlignment="Right" VerticalAlignment="Center"
                                    Foreground="{DynamicResource MutedTextBrush}" />
 
-                        <Border Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.793859}"
-                                Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.00185185}"
-                                Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0805938}"
-                                Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0462963}"
-                                CornerRadius="999" Background="Transparent">
-                            <Canvas>
-                                <TextBlock x:Name="ClockText" Text="--:--" FontWeight="Bold"
-                                           FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0148148}"
-                                           Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0219323}"
-                                           Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.012731}"
-                                           Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0148148}"
-                                           VerticalAlignment="Center" Foreground="#FFA7B3AE" />
-                            </Canvas>
-                        </Border>
-
+                        <!-- Window controls: 48.32x45.9 rx14 at y=4.05, 24px glyphs at y=14.85
+                             (MoreButton kept: it is the only entry point to the app menu). -->
                         <Button x:Name="MoreButton" Style="{StaticResource WindowButton}"
                                 Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.883104}"
                                 Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.00375}"
@@ -267,26 +276,35 @@
                     </Canvas>
                 </Border>
 
-                <!-- Rail: 14,248 70x583. -->
+                <!-- Rail: 14,248 70x583 rx36 in the SVG's 1920x1080 space. Shell px = SVG px / 1.35,
+                     so rx36 -> 26.67; 25.93 (previous value) is the exact equivalent of rx35. -->
                 <Border Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.00729167}"
                         Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.22963}"
                         Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0364583}"
                         Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.539815}"
-                        CornerRadius="25.93" Background="#F0121A1E"
-                        BorderBrush="#12FFFFFF" BorderThickness="0.74" />
+                        CornerRadius="25.93" Background="{DynamicResource RailBrush}"
+                        BorderBrush="{DynamicResource RailBorderBrush}" BorderThickness="1.48" />
 
-                <Image Source="/Resources/Brand/owntv_icon.png"
-                       Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0156771}"
-                       Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.24213}"
-                       Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0196875}"
-                       Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.035}"
-                       Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
-                <Image Source="/Resources/Brand/owntv_logo.png"
-                       Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0125}"
-                       Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.27963}"
-                       Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0260417}"
-                       Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.00925926}"
-                       Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                <!-- OwnTV mark: logo plate + accent play glyph from `marca-owntv`, positioned relative to the rail. -->
+                <Viewbox Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.01640625}"
+                         Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.2457407}"
+                         Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0182292}"
+                         Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0277778}"
+                         Stretch="Fill" IsHitTestVisible="False">
+                    <Canvas Width="35" Height="30">
+                        <Rectangle Canvas.Left="0" Canvas.Top="11.5" Width="35" Height="7"
+                                   RadiusX="2" RadiusY="2" Fill="{DynamicResource LogoPlateBarBrush}" />
+                        <Rectangle Canvas.Left="3" Canvas.Top="0" Width="29" Height="30"
+                                   RadiusX="8" RadiusY="8" Fill="{DynamicResource LogoPlateBrush}" />
+                        <Path Data="m 187.27008,267.18071 9.5095,5.09659 a 1.9886407,1.9886407 90 0 1 0,3.50556 l -9.49325,5.08788 a 1.7226058,1.7226058 30.905509 0 1 -2.53633,-1.5183 v -10.66317 a 1.7115661,1.7115661 149.09449 0 1 2.52008,-1.50856 z"
+                              Fill="{DynamicResource AccentBrush}"
+                              Stroke="#331B3839" StrokeThickness="0.842646">
+                            <Path.RenderTransform>
+                                <MatrixTransform Matrix="1.1867378,0,0,1.1867378,-209.51037,-310.19746" />
+                            </Path.RenderTransform>
+                        </Path>
+                    </Canvas>
+                </Viewbox>
 
                 <!-- Nav buttons: positions from mockups/home-window-1920.svg (effective y after Inkscape transforms). -->
                 <Button x:Name="NavSearch" Style="{StaticResource NavButton}" Click="OnNavigateSearch"
@@ -387,29 +405,26 @@
                 <Canvas x:Name="HomePanel" Canvas.Left="0" Canvas.Top="0" Panel.ZIndex="-1"
                         Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
                         Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}">
-                    <Rectangle Canvas.Left="0"
-                               Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
-                               Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
-                               Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.551019}">
-                        <Rectangle.Fill>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                <GradientStop Color="#0A1418" Offset="0" />
-                                <GradientStop Color="#070C10" Offset="0.48" />
-                                <GradientStop Color="#05080A" Offset="1" />
-                            </LinearGradientBrush>
-                        </Rectangle.Fill>
-                    </Rectangle>
-                    <Rectangle Canvas.Left="0"
-                               Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
-                               Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
-                               Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.551019}">
-                        <Rectangle.Fill>
+                    <!-- rect54: hero / trending image, 0,0 1920x616.57306 (current SVG).
+                         No Source -> renders nothing (transparent) when the trending item
+                         has no image. The alpha fades over the last 80 vertical px:
+                         (616.57306-80)/616.57306 = 0.8702506.
+                         rect55 (grad-hero-v) is intentionally removed. -->
+                    <Image x:Name="HeroBackdrop"
+                           Canvas.Left="0"
+                           Canvas.Top="0"
+                           Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
+                           Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.570901}"
+                           Stretch="UniformToFill" IsHitTestVisible="False"
+                           RenderOptions.BitmapScalingMode="HighQuality">
+                        <Image.OpacityMask>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Color="#0005080A" Offset="0.28" />
-                                <GradientStop Color="#FF05080A" Offset="1" />
+                                <GradientStop Color="#FFFFFFFF" Offset="0" />
+                                <GradientStop Color="#FFFFFFFF" Offset="0.8702506" />
+                                <GradientStop Color="#00FFFFFF" Offset="1" />
                             </LinearGradientBrush>
-                        </Rectangle.Fill>
-                    </Rectangle>
+                        </Image.OpacityMask>
+                    </Image>
 
                     <!-- Halo and channel mark. -->
                     <Ellipse x:Name="HeroHalo" Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.71375}"
@@ -417,7 +432,7 @@
                              Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.267188}"
                              Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.475}">
                         <Ellipse.Fill>
-                            <RadialGradientBrush Center="0.5,0.45" RadiusX="0.55" RadiusY="0.55">
+                            <RadialGradientBrush Center="0.5,0.45" GradientOrigin="0.5,0.45" RadiusX="0.55" RadiusY="0.55">
                                 <GradientStop Color="#3352DBC8" Offset="0" />
                                 <GradientStop Color="#0052DBC8" Offset="1" />
                             </RadialGradientBrush>
@@ -503,6 +518,19 @@
                             ToolTip="{Binding [Player.Favorite], Source={x:Static loc:TranslationSource.Instance}}"
                             AutomationProperties.Name="{Binding [Player.Favorite], Source={x:Static loc:TranslationSource.Instance}}" />
 
+                    <!-- Shown instead of the channel hero when Trending has nothing to publish. -->
+                    <Button x:Name="HeroEmptyAction" Style="{StaticResource BrandButton}" Padding="0"
+                            Visibility="Collapsed"
+                            Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0640625}"
+                            Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.486093}"
+                            Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.16}"
+                            Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0499259}"
+                            Click="OnHeroEmptyAction">
+                        <TextBlock Text="{Binding [Home.TrendingEmptyAction], Source={x:Static loc:TranslationSource.Instance}}"
+                                   FontSize="13" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"
+                                   Margin="18,0" />
+                    </Button>
+
                     <!-- Pagination: y593.5. -->
                     <Canvas x:Name="HeroDots" Canvas.Left="0" Canvas.Top="0"
                             Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
@@ -521,6 +549,21 @@
                             Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.549537}" />
                     <Button Style="{StaticResource DotButton}" Tag="4" Click="OnHeroDot"
                             Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.156979}"
+                            Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.549537}" />
+                    <Button Style="{StaticResource DotButton}" Tag="5" Click="OnHeroDot"
+                            Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.17599}"
+                            Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.549537}" />
+                    <Button Style="{StaticResource DotButton}" Tag="6" Click="OnHeroDot"
+                            Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.195}"
+                            Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.549537}" />
+                    <Button Style="{StaticResource DotButton}" Tag="7" Click="OnHeroDot"
+                            Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.21401}"
+                            Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.549537}" />
+                    <Button Style="{StaticResource DotButton}" Tag="8" Click="OnHeroDot"
+                            Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.233021}"
+                            Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.549537}" />
+                    <Button Style="{StaticResource DotButton}" Tag="9" Click="OnHeroDot"
+                            Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.252031}"
                             Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.549537}" />
                     </Canvas>
 
@@ -904,6 +947,19 @@
                       Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
                       Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}"
                       Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}" />
+
+                <!-- Transient status toast: replaces the former title-bar StatusText. -->
+                <Border x:Name="StatusToast" Visibility="Collapsed" IsHitTestVisible="False"
+                        Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.20}"
+                        Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.86}"
+                        Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.60}"
+                        Padding="18,12" CornerRadius="18"
+                        Background="{DynamicResource SurfaceHoverBrush}"
+                        BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1">
+                    <TextBlock x:Name="StatusToastText" TextAlignment="Center" TextWrapping="Wrap"
+                               FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0129629}"
+                               Foreground="{DynamicResource SoftTextBrush}" />
+                </Border>
 
                 <!-- Progress toast: 729.6,988.2 460.8x59.4. -->
                 <Border x:Name="ProgressToast" Visibility="Collapsed" IsHitTestVisible="False"

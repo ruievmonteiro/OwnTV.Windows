@@ -5,6 +5,44 @@
     <Application.Resources>
         <!-- Stage dark tokens, mirrored from OwnTV's StageTokens.kt / OwnTVColors.kt. -->
         <SolidColorBrush x:Key="AppBackgroundBrush" Color="#05080A" />
+        <!-- Home backdrop from mockups/home/home-screen-current-teal.svg `Fundo-App`. -->
+        <LinearGradientBrush x:Key="AppBackdropBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#0B1216" Offset="0" />
+            <GradientStop Color="#060A0C" Offset="0.5" />
+            <GradientStop Color="#070A10" Offset="1" />
+        </LinearGradientBrush>
+        <!-- Accent glow (rect291 + radialGradient293): the gradient centre is the rect's top-left
+             corner and the ellipse reaches the right/bottom edges, so centre 0,0 and radius 1,1.
+             Replaced at runtime by UiThemeService (accent hue, fixed S/V). -->
+        <RadialGradientBrush x:Key="AccentGlowBrush" Center="0,0" GradientOrigin="0,0" RadiusX="1" RadiusY="1">
+            <GradientStop Color="#1A3D3C" Offset="0" />
+            <GradientStop Color="#001A3D3C" Offset="1" />
+        </RadialGradientBrush>
+        <!-- rect286 + radialGradient288: centre at the box's bottom-right corner,
+             r = 309.0x238.6 on a 616.5x475.8 box -> 0.5012 / 0.5016. -->
+        <RadialGradientBrush x:Key="BackdropGlowBlueBrush" Center="1,1" GradientOrigin="1,1" RadiusX="0.5012" RadiusY="0.5016">
+            <GradientStop Color="#151B36" Offset="0" />
+            <GradientStop Color="#00151B36" Offset="1" />
+        </RadialGradientBrush>
+        <!-- rect288 + radialGradient291: centre (1630.06,241.59) inside a 680.3x483.2 box at
+             1239.7,0 -> relative centre 0.574,0.5 and r 241.6 -> 0.3551 / 0.5. -->
+        <RadialGradientBrush x:Key="BackdropGlowWarmBrush" Center="0.574,0.5" GradientOrigin="0.574,0.5" RadiusX="0.3551" RadiusY="0.5">
+            <GradientStop Color="#1A1818" Offset="0" />
+            <GradientStop Color="#001A1818" Offset="1" />
+        </RadialGradientBrush>
+        <SolidColorBrush x:Key="RailBrush" Color="#F0121A1E" />
+        <SolidColorBrush x:Key="RailBorderBrush" Color="#12FFFFFF" />
+        <!-- `marca-owntv` plate: rect293 (linearGradient293) and rect297 (linearGradient299). -->
+        <LinearGradientBrush x:Key="LogoPlateBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#F5EDDA" Offset="0" />
+            <GradientStop Color="#F5EDDA" Offset="0.48" />
+            <GradientStop Color="#EADDC0" Offset="0.52" />
+            <GradientStop Color="#EADDC0" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="LogoPlateBarBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#CEBB99" Offset="0" />
+            <GradientStop Color="#9F9279" Offset="1" />
+        </LinearGradientBrush>
         <SolidColorBrush x:Key="SidebarBrush" Color="#121A1C" />
         <SolidColorBrush x:Key="SurfaceBrush" Color="#121A1E" />
         <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#1C262A" />
@@ -12,6 +50,9 @@
         <SolidColorBrush x:Key="AccentHoverBrush" Color="#6FF8E4" />
         <SolidColorBrush x:Key="AccentPressedBrush" Color="#004F46" />
         <SolidColorBrush x:Key="AccentSoftBrush" Color="#2152DBC8" />
+        <SolidColorBrush x:Key="OnAccentBrush" Color="#003730" />
+        <SolidColorBrush x:Key="PrimaryContainerBrush" Color="#004F46" />
+        <SolidColorBrush x:Key="OnPrimaryContainerBrush" Color="#6FF8E4" />
         <SolidColorBrush x:Key="SelectionBrush" Color="#52DBC8" />
         <Thickness x:Key="SelectionThickness">3</Thickness>
         <SolidColorBrush x:Key="SubtleBorderBrush" Color="#2AFFFFFF" />
@@ -254,7 +295,7 @@
         <Style x:Key="BrandButton" TargetType="{x:Type Button}">
             <Setter Property="OverridesDefaultStyle" Value="True" />
             <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="14,6" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -268,7 +309,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="18"
+                                CornerRadius="16"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
@@ -307,7 +348,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="18"
+                                CornerRadius="16"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
@@ -697,7 +738,7 @@
             </Setter>
             <Setter Property="BorderBrush" Value="#1FFFFFFF" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="24" />
+            <Setter Property="CornerRadius" Value="28" />
             <Setter Property="Padding" Value="24" />
             <Setter Property="TextElement.FontFamily" Value="{DynamicResource PopupFontFamily}" />
             <Setter Property="TextElement.FontSize" Value="{DynamicResource PopupFontSize}" />
@@ -1112,6 +1153,137 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+        <!-- ============ OwnTV_Mobile parity (Stage / OwnTV_Core) ============ -->
+        <!-- Stage palette (dark defaults; replaced at runtime by UiThemeService). -->
+        <SolidColorBrush x:Key="StagePageBrush" Color="#05080A" />
+        <SolidColorBrush x:Key="StageCardSolidBrush" Color="#111A1E" />
+        <SolidColorBrush x:Key="StageGlassTintBrush" Color="#121A1E" />
+        <SolidColorBrush x:Key="StageGlassOffBrush" Color="#121A1C" />
+        <SolidColorBrush x:Key="StageControlFillBrush" Color="#0FFFFFFF" />
+        <SolidColorBrush x:Key="StageTextBrush" Color="#F1F5F3" />
+        <SolidColorBrush x:Key="StageMutedBrush" Color="#A7B3AE" />
+        <SolidColorBrush x:Key="StageDimBrush" Color="#6D7A75" />
+        <SolidColorBrush x:Key="StageBodyBrush" Color="#C9D3CF" />
+        <SolidColorBrush x:Key="StageItemBrush" Color="#DBE4E0" />
+        <SolidColorBrush x:Key="StageTagTextBrush" Color="#C8D3CE" />
+        <SolidColorBrush x:Key="StageNavTextBrush" Color="#C4CFCA" />
+        <SolidColorBrush x:Key="StageInkBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="StageScrimBrush" Color="#8C020506" />
+        <SolidColorBrush x:Key="StageWashBrush" Color="#05080A" />
+        <SolidColorBrush x:Key="StageOkBrush" Color="#7BE3A4" />
+        <SolidColorBrush x:Key="StageWarnBrush" Color="#FFB86B" />
+        <SolidColorBrush x:Key="StageDangerBrush" Color="#FF8A7A" />
+        <SolidColorBrush x:Key="StageShadowBrush" Color="#000000" />
+        <!-- Material 3 `OwnTVPalette` aliases. -->
+        <SolidColorBrush x:Key="SurfaceContainerLowestBrush" Color="#090F0E" />
+        <SolidColorBrush x:Key="SurfaceContainerLowBrush" Color="#161D1B" />
+        <SolidColorBrush x:Key="SurfaceContainerBrush" Color="#1B211F" />
+        <SolidColorBrush x:Key="SurfaceContainerHighBrush" Color="#252B29" />
+        <SolidColorBrush x:Key="SurfaceContainerHighestBrush" Color="#303634" />
+        <SolidColorBrush x:Key="SurfaceVariantBrush" Color="#252B29" />
+        <SolidColorBrush x:Key="OutlineBrush" Color="#89938F" />
+        <SolidColorBrush x:Key="OutlineVariantBrush" Color="#3F4945" />
+        <SolidColorBrush x:Key="OnSurfaceBrush" Color="#DEE4E1" />
+        <SolidColorBrush x:Key="OnSurfaceVariantBrush" Color="#BFC9C4" />
+        <SolidColorBrush x:Key="ErrorBrush" Color="#FFB4AB" />
+        <!-- Stage `StageRadii` (logical px on a 1920x1080 OwnTVWindows canvas). -->
+        <sys:Double x:Key="StageBottomBarCorner">26</sys:Double>
+        <sys:Double x:Key="StageSheetCorner">28</sys:Double>
+        <sys:Double x:Key="StageVideoCorner">20</sys:Double>
+        <sys:Double x:Key="StageRowCorner">16</sys:Double>
+        <sys:Double x:Key="StageButtonCorner">16</sys:Double>
+        <sys:Double x:Key="StageSearchCorner">14</sys:Double>
+        <sys:Double x:Key="StageMenuItemCorner">13</sys:Double>
+        <sys:Double x:Key="StagePillCorner">13</sys:Double>
+        <sys:Double x:Key="StageToolCorner">12</sys:Double>
+        <sys:Double x:Key="StagePosterCorner">12</sys:Double>
+        <sys:Double x:Key="StageStillCorner">12</sys:Double>
+        <sys:Double x:Key="StageSettingIconCorner">11</sys:Double>
+        <sys:Double x:Key="StagePlateCorner">9</sys:Double>
+        <sys:Double x:Key="StageTagCorner">5</sys:Double>
+        <Thickness x:Key="StageGapTiny">4</Thickness>
+        <Thickness x:Key="StageGapSmall">8</Thickness>
+        <Thickness x:Key="StageGapMedium">16</Thickness>
+        <Thickness x:Key="StageGapLarge">24</Thickness>
+        <Thickness x:Key="StageScreenPaddingH">16,0,16,0</Thickness>
+        <Thickness x:Key="StageListRowPaddingH">12,0,12,0</Thickness>
+        <sys:Double x:Key="StageSheetGap">9</sys:Double>
+        <sys:Double x:Key="StageSheetCornerSmoothing">0.6</sys:Double>
+
+        <!-- Stage additive controls. Existing WPF styles remain; new screens can use these. -->
+        <Style x:Key="StageButton" TargetType="{x:Type Button}" BasedOn="{StaticResource BrandButton}">
+            <Setter Property="Height" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="Padding" Value="18,0" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style x:Key="StageTool" TargetType="{x:Type Button}">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Background" Value="{DynamicResource StageControlFillBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource StageMutedBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="11,0" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="12"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="StageTag" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="{DynamicResource StageControlFillBrush}" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="5,2" />
+            <Setter Property="TextElement.FontSize" Value="9.5" />
+            <Setter Property="TextElement.FontWeight" Value="ExtraBold" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource StageTagTextBrush}" />
+        </Style>
+        <Style x:Key="StageRow" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="MinHeight" Value="64" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource StageItemBrush}" />
+        </Style>
+        <Style x:Key="StageBottomBar" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="{DynamicResource StageGlassOffBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="26" />
+            <Setter Property="Padding" Value="8" />
+        </Style>
+        <Style x:Key="MobileBottomSheet" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1,1,0,0" />
+            <Setter Property="CornerRadius" Value="28,28,0,0" />
+            <Setter Property="Padding" Value="24" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="TextElement.FontFamily" Value="{DynamicResource PopupFontFamily}" />
+            <Setter Property="TextElement.FontSize" Value="{DynamicResource PopupFontSize}" />
+            <Setter Property="Effect" Value="{DynamicResource SettingsSheetEffect}" />
         </Style>
     </Application.Resources>
 </Application>

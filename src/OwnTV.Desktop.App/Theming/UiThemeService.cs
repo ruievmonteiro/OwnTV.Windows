@@ -40,12 +40,16 @@ internal static class UiThemeService
         Color.FromRgb(0x5A, 0x6B, 0x66), Color.FromRgb(0x83, 0x91, 0x8C),
         Color.FromArgb(0x33, 0x10, 0x20, 0x1C));
 
+    // Accents aligned with OwnTV_Mobile core `AccentColor` (TEAL/BLUE/VIOLET/GREEN/AMBER) on dark.
+    // `orange` kept as alias for `amber` for existing backups; values match OwnTV_Mobile `AmberPalette`.
     private static readonly Dictionary<string, Color> Accents = new(StringComparer.OrdinalIgnoreCase)
     {
         ["teal"] = Color.FromRgb(0x52, 0xDB, 0xC8),
-        ["blue"] = Color.FromRgb(0x5B, 0xA9, 0xFF),
-        ["violet"] = Color.FromRgb(0xB4, 0x8C, 0xF5),
-        ["orange"] = Color.FromRgb(0xFF, 0xA0, 0x5C),
+        ["blue"] = Color.FromRgb(0x6F, 0xB0, 0xFF),
+        ["violet"] = Color.FromRgb(0xCB, 0xBE, 0xFF),
+        ["green"] = Color.FromRgb(0x6F, 0xDB, 0x94),
+        ["amber"] = Color.FromRgb(0xFF, 0xB9, 0x5C),
+        ["orange"] = Color.FromRgb(0xFF, 0xB9, 0x5C),
     };
 
     private static readonly Dictionary<string, string> Families = new(StringComparer.OrdinalIgnoreCase)
@@ -91,8 +95,48 @@ internal static class UiThemeService
         SetBrush("AccentHoverBrush", Lighten(accent));
         SetBrush("AccentPressedBrush", Shade(accent, 0.45));
         SetBrush("AccentSoftBrush", WithAlpha(accent, 0.13));
+        SetAccentGlow(accent);
+        SetBrush("OnAccentBrush", OnAccent(accent));
+        SetBrush("PrimaryContainerBrush", Shade(accent, 0.45));
+        SetBrush("OnPrimaryContainerBrush", Lighten(accent));
         SetBrush("SheetDividerBrush", WithAlpha(palette.Text, 0.08));
         SetBrush("SheetScrimBrush", WithAlpha(Colors.Black, string.Equals(theme, "light", StringComparison.OrdinalIgnoreCase) ? 0.44 : 0.66));
+
+        // OwnTV_Mobile parity aliases. OwnTVWindows keeps its historical resource names, but exposes
+        // the shared OwnTV_Core `OwnTVPalette` / `StagePalette` / `StageRadii` values for new screens.
+        var isLight = string.Equals(theme, "light", StringComparison.OrdinalIgnoreCase);
+        var stage = isLight ? StagePalette.Light : StagePalette.Dark;
+        SetBrush("StagePageBrush", stage.Page);
+        SetBrush("StageCardSolidBrush", stage.CardSolid);
+        SetBrush("StageGlassTintBrush", stage.GlassTint);
+        SetBrush("StageGlassOffBrush", stage.GlassOff);
+        SetBrush("StageControlFillBrush", stage.ControlFill);
+        SetBrush("StageTextBrush", stage.Text);
+        SetBrush("StageMutedBrush", stage.Muted);
+        SetBrush("StageDimBrush", stage.Dim);
+        SetBrush("StageBodyBrush", stage.Body);
+        SetBrush("StageItemBrush", stage.Item);
+        SetBrush("StageTagTextBrush", stage.TagText);
+        SetBrush("StageNavTextBrush", stage.NavText);
+        SetBrush("StageInkBrush", stage.Ink);
+        SetBrush("StageScrimBrush", stage.Scrim);
+        SetBrush("StageWashBrush", stage.Wash);
+        SetBrush("StageOkBrush", stage.Ok);
+        SetBrush("StageWarnBrush", stage.Warn);
+        SetBrush("StageDangerBrush", stage.Danger);
+        SetBrush("StageShadowBrush", stage.Shadow);
+        // Material 3 aliases from OwnTV_Core `OwnTVPalette`.
+        SetBrush("SurfaceContainerLowestBrush", isLight ? OwnTVPalette.LightSurfaceContainerLowest : OwnTVPalette.DarkSurfaceContainerLowest);
+        SetBrush("SurfaceContainerLowBrush", isLight ? OwnTVPalette.LightSurfaceContainerLow : OwnTVPalette.DarkSurfaceContainerLow);
+        SetBrush("SurfaceContainerBrush", isLight ? OwnTVPalette.LightSurfaceContainer : OwnTVPalette.DarkSurfaceContainer);
+        SetBrush("SurfaceContainerHighBrush", isLight ? OwnTVPalette.LightSurfaceContainerHigh : OwnTVPalette.DarkSurfaceContainerHigh);
+        SetBrush("SurfaceContainerHighestBrush", isLight ? OwnTVPalette.LightSurfaceContainerHighest : OwnTVPalette.DarkSurfaceContainerHighest);
+        SetBrush("SurfaceVariantBrush", isLight ? OwnTVPalette.LightSurfaceContainerHigh : OwnTVPalette.DarkSurfaceContainerHigh);
+        SetBrush("OutlineBrush", isLight ? OwnTVPalette.LightOutline : OwnTVPalette.DarkOutline);
+        SetBrush("OutlineVariantBrush", isLight ? OwnTVPalette.LightOutlineVariant : OwnTVPalette.DarkOutlineVariant);
+        SetBrush("OnSurfaceBrush", isLight ? OwnTVPalette.LightOnSurface : OwnTVPalette.DarkOnSurface);
+        SetBrush("OnSurfaceVariantBrush", isLight ? OwnTVPalette.LightOnSurfaceVariant : OwnTVPalette.DarkOnSurfaceVariant);
+        SetBrush("ErrorBrush", isLight ? OwnTVPalette.LightError : OwnTVPalette.DarkError);
 
         ApplyPicture(settings, palette.Background);
         ApplyFonts(settings);
@@ -169,10 +213,96 @@ internal static class UiThemeService
             return;
         }
 
-        resources["UiFontFamily"] = new FontFamily(Families.GetValueOrDefault(settings.Get("ui_font"), Families["system"]));
-        resources["PopupFontFamily"] = new FontFamily(Families.GetValueOrDefault(settings.Get("popup_font"), Families["system"]));
+        // OwnTV_Mobile default is PLUS_JAKARTA_SANS; `system` still maps to Segoe UI.
+        resources["UiFontFamily"] = new FontFamily(Families.GetValueOrDefault(settings.Get("ui_font"), Families["jakarta"]));
+        resources["PopupFontFamily"] = new FontFamily(Families.GetValueOrDefault(settings.Get("popup_font"), Families["jakarta"]));
         resources["UiFontSize"] = (double)Math.Clamp(settings.GetInt("font_size"), 10, 20);
         resources["PopupFontSize"] = (double)Math.Clamp(settings.GetInt("popup_font_size"), 10, 20);
+    }
+
+    /// <summary>
+    /// Home `Fundo-App` glow (`rect291`): keep the accent hue but the SVG's fixed S/V
+    /// (0.57 / 0.24) so the glow stays a dark backdrop in every accent.
+    /// </summary>
+    private static void SetAccentGlow(Color accent)
+    {
+        var resources = System.Windows.Application.Current?.Resources;
+        if (resources is null)
+        {
+            return;
+        }
+
+        var (hue, _, _) = ToHsv(accent);
+        var center = FromHsv(hue, 0.57, 0.24);
+        // radialGradient293 sits on the rect's top-left corner and spans the full rect.
+        resources["AccentGlowBrush"] = new RadialGradientBrush
+        {
+            Center = new System.Windows.Point(0, 0),
+            // WPF defaults GradientOrigin to (0.5,0.5); SVG fx/fy here equal the centre,
+            // so the focal point must match Center or the glow shifts to the box middle.
+            GradientOrigin = new System.Windows.Point(0, 0),
+            RadiusX = 1,
+            RadiusY = 1,
+            GradientStops =
+            {
+                new GradientStop(center, 0),
+                new GradientStop(Color.FromArgb(0, center.R, center.G, center.B), 1),
+            },
+        };
+    }
+
+    private static (double Hue, double Saturation, double Value) ToHsv(Color color)
+    {
+        var r = color.R / 255d;
+        var g = color.G / 255d;
+        var b = color.B / 255d;
+        var max = Math.Max(r, Math.Max(g, b));
+        var min = Math.Min(r, Math.Min(g, b));
+        var delta = max - min;
+        var hue = 0d;
+        if (delta > 0)
+        {
+            if (max == r)
+            {
+                hue = 60 * (((g - b) / delta) % 6);
+            }
+            else if (max == g)
+            {
+                hue = 60 * ((b - r) / delta + 2);
+            }
+            else
+            {
+                hue = 60 * ((r - g) / delta + 4);
+            }
+        }
+
+        if (hue < 0)
+        {
+            hue += 360;
+        }
+
+        var saturation = max <= 0 ? 0 : delta / max;
+        return (hue, saturation, max);
+    }
+
+    private static Color FromHsv(double hue, double saturation, double value)
+    {
+        var c = value * saturation;
+        var x = c * (1 - Math.Abs((hue / 60d) % 2 - 1));
+        var m = value - c;
+        var (r, g, b) = (hue % 360) switch
+        {
+            < 60 => (c, x, 0d),
+            < 120 => (x, c, 0d),
+            < 180 => (0d, c, x),
+            < 240 => (0d, x, c),
+            < 300 => (x, 0d, c),
+            _ => (c, 0d, x),
+        };
+        return Color.FromRgb(
+            (byte)Math.Round((r + m) * 255),
+            (byte)Math.Round((g + m) * 255),
+            (byte)Math.Round((b + m) * 255));
     }
 
     private static void SetBrush(string key, Color color)
@@ -211,4 +341,18 @@ internal static class UiThemeService
         (byte)(color.R * factor), (byte)(color.G * factor), (byte)(color.B * factor));
 
     private static Color Lighten(Color color) => Blend(color, Colors.White, 0.22);
+
+    // Matches OwnTV_Mobile `accentRolesFromSeed` `onPrimary`: readable ink on the exact accent.
+    private static Color OnAccent(Color color) => Luminance(color) > 0.5 ? Colors.Black : Colors.White;
+
+    private static double Luminance(Color color)
+    {
+        static double Linearize(byte c)
+        {
+            var v = c / 255d;
+            return v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+        }
+
+        return 0.2126 * Linearize(color.R) + 0.7152 * Linearize(color.G) + 0.0722 * Linearize(color.B);
+    }
 }
