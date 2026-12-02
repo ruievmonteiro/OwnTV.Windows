@@ -1,0 +1,267 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1160" viewBox="0 0 1920 1160" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif">
+  <title>OwnTV Windows — Diferenças: spec Windows vs OwnTV_Mobile</title>
+  <desc>Prancha alternativa a style-guide-board.svg. Compara docs/design/ui-style-guide.md (OwnTV Windows, WPF/XAML) contra OwnTV_Mobile (ahXN00/OwnTV_Mobile, Android Jetpack Compose Material3) + OwnTV_Core (OwnTVPalette, StagePalette, AppFontFamily). Fontes verificadas no código. Aviso: plataformas diferentes; objetivo "idêntica" não é atingível sem portar.</desc>
+
+  <g id="fundo-diff"><rect x="0" y="0" width="1920" height="1160" fill="#05080A" /></g>
+
+  <g id="cabecalho-diff">
+    <text x="40" y="54" font-size="31" font-weight="700" fill="#F1F5F3">OwnTV Windows (spec) — Diferenças vs OwnTV_Mobile</text>
+    <text x="40" y="80" font-size="12" fill="#A7B3AE">Alternativa a <tspan fill="#C9D3CF">style-guide-board.svg</tspan>. spec=<tspan fill="#C9D3CF">docs/design/ui-style-guide.md</tspan> (WPF) → app=<tspan fill="#C9D3CF">ahXN00/OwnTV_Mobile</tspan> (Compose M3) + <tspan fill="#C9D3CF">OwnTV_Core</tspan>.</text>
+    <text x="1880" y="54" font-size="12" font-weight="600" fill="#52DBC8" text-anchor="end">27 diferenças relevantes</text>
+    <text x="1880" y="80" font-size="11" fill="#6D7A75" text-anchor="end"><tspan fill="#C53030">spec</tspan> → <tspan fill="#52DBC8">app</tspan> · não idêntica por design</text>
+    <rect x="0" y="94" width="1920" height="1" fill="#2AFFFFFF" />
+  </g>
+
+  <!-- ============ COLUNA A - PLATAFORMA / COR ============ -->
+  <g id="coluna-plataforma">
+    <g id="d-plataforma">
+      <rect x="24" y="102" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="24" y="102" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="42" y="124" font-size="11.5" font-weight="700" fill="#F1F5F3">Plataforma / sistema de UI</text>
+      <text x="42" y="144" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">OwnTV Windows WPF/XAML, App.xaml, DynamicResource</tspan></text>
+      <text x="42" y="162" font-size="10.5" fill="#52DBC8">app: <tspan fill="#C9D3CF">Android Jetpack Compose Material3</tspan>, não WPF</text>
+      <text x="42" y="180" font-size="10.5" fill="#C9D3CF">`MobileTheme` + `MaterialTheme`, sem estilos `BrandButton`/`Settings*`</text>
+      <text x="42" y="198" font-size="10" fill="#6D7A75">"UI idêntica" exige portar; `OwnTVPalette` é partilhado por Core.</text>
+    </g>
+
+    <g id="d-canvas">
+      <rect x="24" y="217" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="24" y="217" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="42" y="239" font-size="11.5" font-weight="700" fill="#F1F5F3">Escala / canvas</text>
+      <text x="42" y="259" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">canvas 1920×1080, 1px=1u, Viewbox Uniform, px abs</tspan></text>
+      <text x="42" y="277" font-size="10.5" fill="#52DBC8">app: <tspan fill="#C9D3CF">`dp`/`sp`, sem canvas 1920; `UiZoom.factor` + `UiFontScale`</tspan></text>
+      <text x="42" y="295" font-size="10.5" fill="#C9D3CF">`LocalDensity(density*zoom, fontScale*font)`; Stage: px=dp @100%; `UiZoom.DEFAULT`</text>
+      <text x="42" y="313" font-size="10" fill="#6D7A75">Mobile `ui_scale`→`UiZoom`; popup_size/ui_scale WPF inexistentes.</text>
+    </g>
+
+    <g id="d-shell">
+      <rect x="24" y="332" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="24" y="332" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="42" y="354" font-size="11.5" font-weight="700" fill="#F1F5F3">Shell: title bar + rail vs bottom nav</text>
+      <text x="42" y="374" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">barra54 + rail70 + conteúdo96,54 1824×1026</tspan></text>
+      <text x="42" y="392" font-size="10.5" fill="#52DBC8">app: <tspan fill="#C9D3CF">sem barra WPF/rail; `MobileDimens.ScreenPaddingH16`</tspan></text>
+      <text x="42" y="410" font-size="10.5" fill="#C9D3CF">`StageRadii.BottomBar26`, `MobileBottomSheet`, `TwoPane`, `MobileSheetHost`; métricas 1920 N/A</text>
+      <text x="42" y="428" font-size="10" fill="#6D7A75">"TV app values ~double; 48dp→16dp" (MobileDimens). shell não comparável 1:1.</text>
+    </g>
+
+    <g id="d-palette">
+      <rect x="24" y="447" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="24" y="447" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="42" y="469" font-size="11.5" font-weight="700" fill="#F1F5F3">Paleta base</text>
+      <text x="42" y="489" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">#05080A #121A1C #121A1E #1C262A #F1F5F3 #C9D3CF #A7B3AE #6D7A75</tspan></text>
+      <text x="42" y="507" font-size="10.5" fill="#52DBC8">app M3: <tspan fill="#C9D3CF">#040E0B #0E1513 #... #DEE4E1 #BFC9C4 #89938F #3F4945</tspan> `OwnTVPalette`</text>
+      <text x="42" y="525" font-size="10.5" fill="#C9D3CF">E <tspan fill="#6D7A75">`StagePalette.Dark`</tspan>= #05080A #111A1E #F1F5F3 #A7B3AE #6D7A75 #C9D3CF +glass</text>
+      <text x="42" y="543" font-size="10" fill="#6D7A75">dois sistemas em Mobile! M3 ≠ Stage ≠ spec Windows.</text>
+    </g>
+
+    <g id="d-error">
+      <rect x="24" y="562" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="24" y="562" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="42" y="584" font-size="11.5" font-weight="700" fill="#F1F5F3">Bordas, erro, superfícies</text>
+      <text x="42" y="604" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">SubtleBorder #2AFFFFFF; erro #C53030; Surface opaco</tspan></text>
+      <text x="42" y="622" font-size="10.5" fill="#52DBC8">app M3: <tspan fill="#C9D3CF">outline #89938F / outlineVariant #3F4945; error #FFB4AB/#BA1A1A</tspan></text>
+      <text x="42" y="640" font-size="10.5" fill="#C9D3CF">Stage `controlFill` ink@6%; vidro `Glass`/`MobileGlass`; `Surface*Container*`</text>
+      <text x="42" y="658" font-size="10" fill="#6D7A75">`#2AFFFFFF`, `SheetDividerBrush`, `SheetScrollBar` track N/A em Compose.</text>
+    </g>
+
+    <g id="d-accent-teal">
+      <rect x="24" y="677" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="24" y="677" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="42" y="699" font-size="11.5" font-weight="700" fill="#F1F5F3">Acento · teal</text>
+      <text x="42" y="719" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">teal #52DBC8 + (hover/pressed/soft Windows)</tspan></text>
+      <text x="42" y="737" font-size="10.5" fill="#52DBC8">app dark `TEAL`: <tspan fill="#C9D3CF">primary #52DBC8, onPrimary #003730, container #004F46, onContainer #6FF8E4</tspan></text>
+      <text x="42" y="755" font-size="10.5" fill="#C9D3CF">`TEAL` <tspan fill="#6D7A75">light #006B5E</tspan>, não #52DBC8; `AccentCyan #52DBC8` só marca. `accentOnVideo`→dark</text>
+      <text x="42" y="773" font-size="10" fill="#6D7A75">M3 roles ≠ Windows `AccentHover/Pressed/Soft`.</text>
+    </g>
+
+    <g id="d-accent-set">
+      <rect x="24" y="792" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="24" y="792" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="42" y="814" font-size="11.5" font-weight="700" fill="#F1F5F3">Acento · conjunto + custom</text>
+      <text x="42" y="834" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">teal/blue/violet/orange; #5BA9FF/#B48CF5/#FFA05C</tspan></text>
+      <text x="42" y="852" font-size="10.5" fill="#52DBC8">app `AccentColor`: <tspan fill="#C9D3CF">TEAL BLUE VIOLET GREEN AMBER</tspan> (sem `orange`, há `amber/green`)</text>
+      <text x="42" y="870" font-size="10.5" fill="#C9D3CF">dark: blue #6FB0FF violet #CBBEFF amber #FFB95C green #6FDB94; light darker</text>
+      <text x="42" y="888" font-size="10" fill="#6D7A75">`customAccent` hex `accentRolesFromSeed`; default `AccentColor.TEAL`. `LocalFocusHighlight`.</text>
+    </g>
+
+    <g id="d-accent-states">
+      <rect x="24" y="907" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="24" y="907" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="42" y="929" font-size="11.5" font-weight="700" fill="#F1F5F3">AccentHover / Pressed / Soft</text>
+      <text x="42" y="949" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">#6FF8E4 +22%; #004F46 −55%; #2152DBC8 @12,9%</tspan></text>
+      <text x="42" y="967" font-size="10.5" fill="#52DBC8">app: <tspan fill="#C9D3CF">M3 onPrimaryContainer/onPrimary; primaryContainer; controlFill</tspan></text>
+      <text x="42" y="985" font-size="10.5" fill="#C9D3CF">não recalcula +22%/×0.45 como `UiThemeService`; teal `#6FF8E4`=onPrimaryContainer coincide</text>
+      <text x="42" y="1003" font-size="10" fill="#6D7A75">`#004F46`=primaryContainer teal mas não pressed; `primaryContainer`≠soft.</text>
+    </g>
+
+    <g id="d-scrim">
+      <rect x="24" y="1022" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="24" y="1022" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="42" y="1044" font-size="11.5" font-weight="700" fill="#F1F5F3">Scrim + sombra de folha</text>
+      <text x="42" y="1064" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">scrim #A8000000 66%/44%; sombra 0/18/28 op.55</tspan></text>
+      <text x="42" y="1082" font-size="10.5" fill="#52DBC8">app: <tspan fill="#C9D3CF">`StagePalette.scrim` #020506@55% dark / #14201C@28% light</tspan></text>
+      <text x="42" y="1100" font-size="10.5" fill="#C9D3CF">`SheetScrimBrush` WPF N/A; sombra `shadow` + vidro `MobileGlass` (`MaxBlur44dp`)</text>
+      <text x="42" y="1118" font-size="10" fill="#6D7A75">`SheetDividerBrush`, `SettingsSheetEffect`, `glass_*` não mapeiam.</text>
+    </g>
+  </g>
+
+  <!-- ============ COLUNA B - TIPOGRAFIA / FONTE / FORMA ============ -->
+  <g id="coluna-tipografia">
+    <g id="d-fonte">
+      <rect x="648" y="102" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="648" y="102" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="666" y="124" font-size="11.5" font-weight="700" fill="#F1F5F3">Família tipográfica</text>
+      <text x="666" y="144" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">Plus Jakarta Sans + Segoe UI; ui_font system/jakarta/segoe; popup_font</tspan></text>
+      <text x="666" y="162" font-size="10.5" fill="#52DBC8">app `AppFontFamily`: <tspan fill="#C9D3CF">PLUS_JAKARTA_SANS defeito</tspan>, SYSTEM_SANS, MONOSPACE</text>
+      <text x="666" y="180" font-size="10.5" fill="#C9D3CF">+ LORA, PLAYFAIR_DISPLAY, DANCING_SCRIPT, POPPINS; `JetBrainsMono`; `FontCustomization`</text>
+      <text x="666" y="198" font-size="10" fill="#6D7A75">Windows default `ui_font=system`→Segoe UI ≠ mobile default. sem `popup_font`/`popup_size`.</text>
+    </g>
+
+    <g id="d-fontscale">
+      <rect x="648" y="217" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="648" y="217" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="666" y="239" font-size="11.5" font-weight="700" fill="#F1F5F3">Escala de fonte / popup</text>
+      <text x="666" y="259" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">UiFontSize13/Popup12, 10–20; ui_scale; popup_size80–150</tspan></text>
+      <text x="666" y="277" font-size="10.5" fill="#52DBC8">app: <tspan fill="#C9D3CF">`fontScale *= UiFontScale.factor(sizePercent)`</tspan>, não `UiFontSize`</text>
+      <text x="666" y="295" font-size="10.5" fill="#C9D3CF">escala texto+caixas (`fontScale`); `UiZoom` escala `density`; `popup_size`/sheet scaling WPF N/A</text>
+      <text x="666" y="313" font-size="10" fill="#6D7A75">`PopupFontFamily/PopupFontSize` não existem em Compose; sheet usa `PopupFont*`? Mobile usa mesma família.</text>
+    </g>
+
+    <g id="d-ramp">
+      <rect x="648" y="332" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="648" y="332" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="666" y="354" font-size="11.5" font-weight="700" fill="#F1F5F3">Escala tipográfica</text>
+      <text x="666" y="374" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">68/26/22/18/15/14.5/13/12/11 +9–10.5; lineheights; 2 pesos</tspan></text>
+      <text x="666" y="392" font-size="10.5" fill="#52DBC8">app `mobileTypography`: <tspan fill="#C9D3CF">titleLarge20/26 titleMedium16/22 titleSmall14/20</tspan></text>
+      <text x="666" y="410" font-size="10.5" fill="#C9D3CF">body15/21 body14/20 body12/16 label13/18 label12/16 labelSmall11/15; `display*` default; sem68/26/22</text>
+      <text x="666" y="428" font-size="10" fill="#6D7A75">`fontFamily`; não usa `PopupFontSize`. Página title WPF26 N/A.</text>
+    </g>
+
+    <g id="d-stage">
+      <rect x="648" y="447" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="648" y="447" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="666" y="469" font-size="11.5" font-weight="700" fill="#F1F5F3">Stage type (3º sistema)</text>
+      <text x="666" y="489" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">uma escala; sentence case; uppercase só badges</tspan></text>
+      <text x="666" y="507" font-size="10.5" fill="#52DBC8">app `StageTokens`: <tspan fill="#C9D3CF">`stageText(size,weight,...,lineHeight=1.35)`</tspan></text>
+      <text x="666" y="525" font-size="10.5" fill="#C9D3CF">`stageLabel` <tspan fill="#6D7A75">10.5/800 +0.12em UPPERCASE</tspan>; line-height1.35 ≠1.45; `LineHeightStyle`</text>
+      <text x="666" y="543" font-size="10" fill="#6D7A75">`StagePalette` mas tipo Material3 separado. `stageAccent`. `stageLabel` caller uppercase.</text>
+    </g>
+
+    <g id="d-shapes">
+      <rect x="648" y="562" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="648" y="562" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="666" y="584" font-size="11.5" font-weight="700" fill="#F1F5F3">Forma / raios</text>
+      <text x="666" y="604" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">CornerRadius 24/18/16/14/12/10/8/7/6/999 px; rx18 pill</tspan></text>
+      <text x="666" y="622" font-size="10.5" fill="#52DBC8">app `StageRadii`: <tspan fill="#C9D3CF">Sheet28 BottomBar26 Video20 Row16 Button16 Search14 MenuItem13 Pill13</tspan></text>
+      <text x="666" y="640" font-size="10.5" fill="#C9D3CF">Tool12 Poster12 Still12 SettingIcon11 Plate9 Tag5; **`SquircleShape`** curvatura contínua 0.6!</text>
+      <text x="666" y="658" font-size="10" fill="#6D7A75">`MobileSheetShape`28dp; não é `CornerRadius` recto; `MobileDimens` gaps 4/8/16/24; pad16.</text>
+    </g>
+
+    <g id="d-sheet">
+      <rect x="648" y="677" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="648" y="677" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="666" y="699" font-size="11.5" font-weight="700" fill="#F1F5F3">Folhas modais</text>
+      <text x="666" y="719" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">480×520 centrada rx24 pad24; `SettingsSheetBorder`; popup scale</tspan></text>
+      <text x="666" y="737" font-size="10.5" fill="#52DBC8">app `MobileBottomSheet`: <tspan fill="#C9D3CF">bottom sheet, edge-to-edge, rx28, `MobileSheetHost`</tspan></text>
+      <text x="666" y="755" font-size="10.5" fill="#C9D3CF">`SheetScroll`, `SheetGap9`, `sheetListHeight` .5/.78; `MobileSheetShape`; `StageSheetHeader`</text>
+      <text x="666" y="773" font-size="10" fill="#6D7A75">não `SheetActionButton/SheetClose/SheetTreeButton`; scrim/rail N/A; `Esc`→back.</text>
+    </g>
+
+    <g id="d-motion">
+      <rect x="648" y="792" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="648" y="792" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="666" y="814" font-size="11.5" font-weight="700" fill="#F1F5F3">Movimento</text>
+      <text x="666" y="834" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">discreto; sem decorativo; ~160ms; scroll easing; auto-hide4s</tspan></text>
+      <text x="666" y="852" font-size="10.5" fill="#52DBC8">app `MobileMotion`: <tspan fill="#C9D3CF">springs! spatial damping0.85 stiff380 (bounce) + fast900 no-bounce</tspan></text>
+      <text x="666" y="870" font-size="10.5" fill="#C9D3CF">`AnimationLevel FULL/OFF`→snap; não Material `MotionScheme`; `LocalMobileMotion`; `LocalAnimations`</text>
+      <text x="666" y="888" font-size="10" fill="#6D7A75">contrariamente ao §1/§9 Windows. player auto-hide não comparável.</text>
+    </g>
+
+    <g id="d-glass">
+      <rect x="648" y="907" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="648" y="907" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="666" y="929" font-size="11.5" font-weight="700" fill="#F1F5F3">Vidro / fundo</text>
+      <text x="666" y="949" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">§1 sem vidro; WPF simples; `glass_*`</tspan></text>
+      <text x="666" y="967" font-size="10.5" fill="#52DBC8">app `MobileGlass` `GlassConfig`: <tspan fill="#C9D3CF">backdrop blur real API31 `MaxBlur44dp`</tspan></text>
+      <text x="666" y="985" font-size="10.5" fill="#C9D3CF">`FROST_LEVELS10`/low5; `BackgroundConfig` picture+dim/blur; `LocalStageBackground`; API&lt;31 sem frost</text>
+      <text x="666" y="1003" font-size="10" fill="#6D7A75">`GlassBackdropRoot`, `frostFor`; `GlassBackground`; `LocalGlass`. Distinto de WPF glass.</text>
+    </g>
+
+    <g id="d-theme">
+      <rect x="648" y="1022" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="648" y="1022" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="666" y="1044" font-size="11.5" font-weight="700" fill="#F1F5F3">Tema claro/escuro</text>
+      <text x="666" y="1064" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">dark defeito + light + system; tokens Windows</tspan></text>
+      <text x="666" y="1082" font-size="10.5" fill="#52DBC8">app `ThemeMode DARK/LIGHT/SYSTEM`; <tspan fill="#C9D3CF">`isSystemInDarkTheme`; `darkColorScheme/lightColorScheme`</tspan></text>
+      <text x="666" y="1100" font-size="10.5" fill="#C9D3CF">valores claro diferem (`LightBackground #F5FBF8`, Stage `#F4F7F5`, `LightOnSurface #171D1B`...)</text>
+      <text x="666" y="1118" font-size="10" fill="#6D7A75">`owntv_window_bg #040e0b`, `StagePalette.Light`, `isLight`. não `#F4F7F6`.</text>
+    </g>
+  </g>
+
+  <!-- ============ COLUNA C - COMPONENTES / ACESSIBILIDADE ============ -->
+  <g id="coluna-componentes">
+    <g id="d-icons">
+      <rect x="1272" y="102" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="1272" y="102" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="1290" y="124" font-size="11.5" font-weight="700" fill="#F1F5F3">Iconografia</text>
+      <text x="1290" y="144" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">`OwnTVIcons`; 24×24 traço1.8; sizes24/20/17/16/14; `FilledGeometryButton`</tspan></text>
+      <text x="1290" y="162" font-size="10.5" fill="#52DBC8">app `MobileIcons` + `StageGlyph` core; <tspan fill="#C9D3CF">24×24 stroke1.8 round</tspan> ✓</text>
+      <text x="1290" y="180" font-size="10.5" fill="#C9D3CF">Material `Icon` tint + contentDescription; `autoMirror`; `filled` play/star/favorite; sem size token</text>
+      <text x="1290" y="198" font-size="10" fill="#6D7A75">`MobileIcons`, não `OwnTVIcons`; `CastRouteButton` plataforma; tamanho por callsite.</text>
+    </g>
+
+    <g id="d-buttons">
+      <rect x="1272" y="217" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="1272" y="217" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="1290" y="239" font-size="11.5" font-weight="700" fill="#F1F5F3">Botões / estilos</text>
+      <text x="1290" y="259" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">`BrandButton`,`OverlayButton`,`GeometryButton`,`Circle*`,`GuideTool*`,`Sheet*`</tspan></text>
+      <text x="1290" y="277" font-size="10.5" fill="#52DBC8">app: <tspan fill="#C9D3CF">Compose; sem nomes WPF; `StageRadii`; `StageControls`</tspan></text>
+      <text x="1290" y="295" font-size="10.5" fill="#C9D3CF">`Button`, `FilledTonalButton`, `IconButton`, `stage*`; `MobileDimens`. Guide mobile `Stage`. não 1:1</text>
+      <text x="1290" y="313" font-size="10" fill="#6D7A75">App.xaml resource map §14 não se aplica a OwnTV_Mobile.</text>
+    </g>
+
+    <g id="d-toggle">
+      <rect x="1272" y="332" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="1272" y="332" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="1290" y="354" font-size="11.5" font-weight="700" fill="#F1F5F3">Interruptor</text>
+      <text x="1290" y="374" font-size="10.5" fill="#C53030">spec `SettingsToggle`: <tspan fill="#C9D3CF">64×40, track52×28, thumb22, foco#5952DBC8, `#0B1416`, .45</tspan></text>
+      <text x="1290" y="392" font-size="10.5" fill="#52DBC8">app: <tspan fill="#C9D3CF">Material3 `Switch`, não `SettingsToggle`</tspan></text>
+      <text x="1290" y="410" font-size="10.5" fill="#C9D3CF">tamanhos/cores Material; 70 usos; `scheme.primary`; sem token `SettingsSwitch*`; `LocalFocusHighlight`</text>
+      <text x="1290" y="428" font-size="10" fill="#6D7A75">"Settings toggle" WPF não existe no Compose.</text>
+    </g>
+
+    <g id="d-scrollbar">
+      <rect x="1272" y="447" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="1272" y="447" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="1290" y="469" font-size="11.5" font-weight="700" fill="#F1F5F3">Scrollbars</text>
+      <text x="1290" y="489" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">5,4 rx2,7 no-arrow; track#2EFFFFFF thumb accent; `SheetScrollBar`; roda notch</tspan></text>
+      <text x="1290" y="507" font-size="10.5" fill="#52DBC8">app: <tspan fill="#C9D3CF">nenhum scrollbar custom em Mobile!</tspan> Android sem scrollbar default</text>
+      <text x="1290" y="525" font-size="10.5" fill="#C9D3CF">`SheetScroll` verticalScroll; `rememberScrollState`; sem 5,4px token; `SheetScrollBar` WPF N/A</text>
+      <text x="1290" y="543" font-size="10" fill="#6D7A75">`GuideScrollBar*`, `SheetScrollBar*`, `ScrollThumbConverter` só Windows.</text>
+    </g>
+
+    <g id="d-settings">
+      <rect x="1272" y="562" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="1272" y="562" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="1290" y="584" font-size="11.5" font-weight="700" fill="#F1F5F3">SettingsCard / SettingsRow</text>
+      <text x="1290" y="604" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">`SettingsCard`250×112 rx18; `SettingsRow` pad12,10; gutter30 icon17</tspan></text>
+      <text x="1290" y="622" font-size="10.5" fill="#52DBC8">app: <tspan fill="#C9D3CF">não `SettingsCard/SettingsRow`; `MobileDimens.ListRowPaddingH12`, `SheetGap9`</tspan></text>
+      <text x="1290" y="640" font-size="10.5" fill="#C9D3CF">`StageMenuItem`, `StageGroupLabel`, `StageSheetHeader`; `StageRadii.SettingIcon11`; sem 250px</text>
+      <text x="1290" y="658" font-size="10" fill="#6D7A75">`Settings*` styles são WPF OwnTV.Windows, não Mobile.</text>
+    </g>
+
+    <g id="d-resource">
+      <rect x="1272" y="677" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="1272" y="677" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="1290" y="699" font-size="11.5" font-weight="700" fill="#F1F5F3">Recursos / DynamicResource</text>
+      <text x="1290" y="719" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">`DynamicResource`; `App.xaml`; `UiThemeService.SetBrush`; `Strings*.resx`</tspan></text>
+      <text x="1290" y="737" font-size="10.5" fill="#52DBC8">app: <tspan fill="#C9D3CF">Compose recomposition; `MaterialTheme.colorScheme`; `CompositionLocalProvider`</tspan></text>
+      <text x="1290" y="755" font-size="10.5" fill="#C9D3CF">`LocalStagePalette`, `LocalGlass`, `LocalMobileMotion`, `LocalFocusHighlight`, `LocalContentColor`; Android res/strings</text>
+      <text x="1290" y="773" font-size="10" fill="#6D7A75">conceito XAML N/A. `MobileTheme`. strings Android, não `.resx`. `28+base resx` vs Mobile.</text>
+    </g>
+
+    <g id="d-focus">
+      <rect x="1272" y="792" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="1272" y="792" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="1290" y="814" font-size="11.5" font-weight="700" fill="#F1F5F3">Foco / seleção</text>
+      <text x="1290" y="834" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">`SelectionBrush`+thickness1–6; `FocusVisualStyle`; foco WPF</tspan></text>
+      <text x="1290" y="852" font-size="10.5" fill="#52DBC8">app: <tspan fill="#C9D3CF">`LocalFocusHighlight` + `stageAccent(accent,onAccent,focus)`</tspan></text>
+      <text x="1290" y="870" font-size="10.5" fill="#C9D3CF">`highlight_color`→`parseAccentHex`; in light focus=accent; `focusHighlight` core; `SettingsToggle` N/A</text>
+      <text x="1290" y="888" font-size="10" fill="#6D7A75">sem `SelectionThickness`/`SelectionBrush`. Android foco acessibilidade.</text>
+    </g>
+
+    <g id="d-a11y">
+      <rect x="1272" y="907" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="1272" y="907" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="1290" y="929" font-size="11.5" font-weight="700" fill="#F1F5F3">Acessibilidade / interação</text>
+      <text x="1290" y="949" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">`AutomationProperties`, `ToolTip`, foco, `Esc/Ctrl+F5/Space/M`, contraste</tspan></text>
+      <text x="1290" y="967" font-size="10.5" fill="#52DBC8">app: <tspan fill="#C9D3CF">`contentDescription`, `Modifier`, touch, `UiZoom`, `fontScale`, `LocalContentColor`</tspan></text>
+      <text x="1290" y="985" font-size="10.5" fill="#C9D3CF">`MobileIcons` sem nome; `AnimationLevel OFF`; não WPF keybindings; `UiFontScale`. `RTL autoMirror`</text>
+      <text x="1290" y="1003" font-size="10" fill="#6D7A75">`contentDescription` obrigatório; `CastRouteButton`; `autoMirror`; back; `UiZoom`.</text>
+    </g>
+
+    <g id="d-lang">
+      <rect x="1272" y="1022" width="610" height="110" rx="14" fill="#0BFFFFFF" stroke="#2AFFFFFF" /><rect x="1272" y="1022" width="5" height="110" rx="2" fill="#C53030" />
+      <text x="1290" y="1044" font-size="11.5" font-weight="700" fill="#F1F5F3">Conteúdo / localização</text>
+      <text x="1290" y="1064" font-size="10.5" fill="#C53030">spec: <tspan fill="#C9D3CF">PT-PT+EN-US; `Strings*.resx`; 28+base; zero literais</tspan></text>
+      <text x="1290" y="1082" font-size="10.5" fill="#52DBC8">app: <tspan fill="#C9D3CF">Android `res/values-*` strings; `R.string`; i18n gate; `MobileIcons` sem nomes</tspan></text>
+      <text x="1290" y="1100" font-size="10.5" fill="#C9D3CF">não `.resx`; `OwnTV_Core` partilhado; `FontCustomization`; `metadata_language` Core; não comparável</text>
+      <text x="1290" y="1118" font-size="10" fill="#6D7A75">`RTL`; `autoMirror`. `ChannelDisplayName`. `MobileBottomSheet.title` só leitor de ecrã.</text>
+    </g>
+  </g>
+
+  </svg>

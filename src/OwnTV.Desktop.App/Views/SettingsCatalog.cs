@@ -151,7 +151,7 @@ public static class SettingsCatalog
                 I(R("theme", L("Tema", "Theme"), L("Escuro, claro ou sistema", "Dark, light or system"), SettingValueKind.Segmented, L("Escuro", "Dark"), OwnTVIcons.Palette, null,
                     L("Sistema", "System"), L("Escuro", "Dark"), L("Claro", "Light"))),
                 I(R("accent", L("Cor de destaque", "Accent colour"), L("Cor dos controlos ativos", "Colour of active controls"), SettingValueKind.Choice, L("Turquesa", "Teal"), OwnTVIcons.Palette, null,
-                    L("Turquesa", "Teal"), L("Azul", "Blue"), L("Violeta", "Violet"), L("Laranja", "Orange"))),
+                    L("Turquesa", "Teal"), L("Azul", "Blue"), L("Violeta", "Violet"), L("Verde", "Green"), L("Âmbar", "Amber"))),
                 R("focus_highlight", L("Realce de seleção", "Selection highlight"), L("Cor e espessura do anel", "Ring colour and width"), SettingValueKind.Opens, L("Normal", "Normal"), OwnTVIcons.Star, "leaf:highlight"),
                 R("glass", L("Fundo e transparência", "Background & glass"), L("Imagem, desfoque e opacidade", "Picture, blur and opacity"), SettingValueKind.Opens, L("Simples · 0%", "Plain · 0%"), OwnTVIcons.Layers, "leaf:glass"),
                 R("fonts", L("Fontes", "Fonts"), L("Tamanho e família", "Size and family"), SettingValueKind.Opens, L("Sistema · 100%", "System · 100%"), OwnTVIcons.Edit, "leaf:fonts"),
@@ -336,7 +336,7 @@ public static class SettingsCatalog
         LeafRows("highlight", L("Realce de seleção", "Selection highlight"), L("Aparência", "Appearance"), OwnTVIcons.Star,
             I(R("highlight_thickness", L("Espessura", "Thickness"), L("Anel de foco", "Focus ring"), SettingValueKind.Stepper, "3", OwnTVIcons.Star)),
             I(R("highlight_color", L("Cor", "Colour"), L("Cor do anel", "Ring colour"), SettingValueKind.Segmented, L("Turquesa", "Teal"), OwnTVIcons.Palette, null,
-                L("Turquesa", "Teal"), L("Azul", "Blue"), L("Violeta", "Violet"), L("Laranja", "Orange"))));
+                L("Turquesa", "Teal"), L("Azul", "Blue"), L("Violeta", "Violet"), L("Verde", "Green"), L("Âmbar", "Amber"))));
         LeafRows("glass", L("Fundo e transparência", "Background & glass"), L("Aparência", "Appearance"), OwnTVIcons.Layers,
             I(R("glass_background", L("Fundo", "Background"), L("Imagem ou cor", "Picture or colour"), SettingValueKind.Segmented, L("Simples", "Plain"), OwnTVIcons.Layers, null,
                 L("Simples", "Plain"), L("Imagem", "Picture"))),
@@ -349,9 +349,9 @@ public static class SettingsCatalog
         LeafRows("fonts", L("Fontes", "Fonts"), L("Aparência", "Appearance"), OwnTVIcons.Edit,
             I(R("font_size", L("Tamanho da fonte", "Font size"), L("Texto principal", "Main text"), SettingValueKind.Stepper, "13", OwnTVIcons.Edit)),
             I(R("popup_font_size", L("Tamanho da fonte popup", "Popup font size"), L("Janelas flutuantes", "Floating windows"), SettingValueKind.Stepper, "12", OwnTVIcons.Edit)),
-            I(R("ui_font", L("Fonte da interface", "Main interface font"), L("Família principal", "Primary family"), SettingValueKind.Segmented, L("Sistema", "System"), OwnTVIcons.Edit, null,
+            I(R("ui_font", L("Fonte da interface", "Main interface font"), L("Família principal", "Primary family"), SettingValueKind.Segmented, L("Jakarta", "Jakarta"), OwnTVIcons.Edit, null,
                 L("Sistema", "System"), L("Jakarta", "Jakarta"), L("Segoe", "Segoe"))),
-            I(R("popup_font", L("Fonte dos popups", "Popup font"), L("Família secundária", "Secondary family"), SettingValueKind.Segmented, L("Sistema", "System"), OwnTVIcons.Edit, null,
+            I(R("popup_font", L("Fonte dos popups", "Popup font"), L("Família secundária", "Secondary family"), SettingValueKind.Segmented, L("Jakarta", "Jakarta"), OwnTVIcons.Edit, null,
                 L("Sistema", "System"), L("Jakarta", "Jakarta"), L("Segoe", "Segoe"))));
         LeafRows("home", L("Ecrã inicial", "Home screen"), L("Layout", "Layout"), OwnTVIcons.Home,
             I(R("home_trending", L("Em destaque", "Now trending"), L("Linha principal", "Hero row"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Home)),

@@ -99,10 +99,10 @@ public partial class SettingsView : UserControl
     private static readonly Dictionary<string, string[]> GeneralChoiceCanonicals = new(StringComparer.Ordinal)
     {
         ["theme"] = ["system", "dark", "light"],
-        ["accent"] = ["teal", "blue", "violet", "orange"],
+        ["accent"] = ["teal", "blue", "violet", "green", "amber"],
         ["live_opens_in"] = ["list", "guide"],
         ["vod_view"] = ["list", "grid"],
-        ["highlight_color"] = ["teal", "blue", "violet", "orange"],
+        ["highlight_color"] = ["teal", "blue", "violet", "green", "amber"],
         ["glass_background"] = ["plain", "picture"],
         ["glass_look"] = ["sharp", "soft"],
         ["ui_font"] = ["system", "jakarta", "segoe"],
