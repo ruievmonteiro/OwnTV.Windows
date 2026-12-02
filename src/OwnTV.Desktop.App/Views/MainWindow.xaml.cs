@@ -54,6 +54,7 @@ public partial class MainWindow : Window
     private Channel? _currentChannel;
     private bool _navigatingFromPlayer;
     private bool _heroHover;
+    private bool _heroHasLogo;
     private readonly IDisposable _sportsHomeDemand;
     private readonly DispatcherTimer _statusTimer = new() { Interval = TimeSpan.FromSeconds(4) };
     private readonly StatusSink _status = new();
@@ -936,7 +937,9 @@ public partial class MainWindow : Window
             tile.Episode,
             tile.TrailerKey,
             url,
-            tile.Favorite);
+            tile.Favorite,
+            tile.BackdropUrl ?? tile.ImageUrl,
+            tile.LogoUrl);
     }
 
     private void OnGeneralSettingsChanged(object? sender, GeneralSettings settings)
@@ -977,11 +980,10 @@ public partial class MainWindow : Window
         var general = _services.GeneralSettings;
         TimingText.Visibility = general.GetBool("measured_stats") ? Visibility.Visible : Visibility.Collapsed;
         var heroVisibility = general.GetBool("home_trending") ? Visibility.Visible : Visibility.Collapsed;
-        HeroHalo.Visibility = heroVisibility;
         HeroMark.Visibility = heroVisibility;
         HeroLogo.Visibility = heroVisibility;
         HeroEyebrow.Visibility = heroVisibility;
-        HeroTitle.Visibility = heroVisibility;
+        ApplyHeroTitleVisibility(heroVisibility == Visibility.Visible);
         HeroMetadata.Visibility = heroVisibility;
         HeroPlay.Visibility = heroVisibility;
         HeroTrailer.Visibility = heroVisibility;
@@ -1063,6 +1065,11 @@ public partial class MainWindow : Window
         HeroFavorite.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         HeroDots.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         ChannelLogo.SetRequest(HeroLogo, hero.Logo);
+        // TMDB backdrop -> HeroBackdrop; TMDB title logo -> replaces title text (hero-texto/text59).
+        SetHeroImage(HeroBackdrop, hero.BackdropUrl);
+        SetHeroImage(HeroTitleLogo, hero.LogoUrl);
+        _heroHasLogo = !string.IsNullOrWhiteSpace(hero.LogoUrl);
+        ApplyHeroTitleVisibility(enabled);
         var favorite = hero.Channel is { } heroChannel && _favoriteKeys.Contains(WatchKey(heroChannel)) ||
                        hero.Vod is not null && hero.Favorite;
         HeroFavorite.Content = favorite ? OwnTVIcons.FavoriteFilled : OwnTVIcons.FavoriteOutline;
@@ -1085,6 +1092,10 @@ public partial class MainWindow : Window
         HeroMetadata.Text = string.Empty;
         HeroSynopsis.Text = T.Get("Home.TrendingEmptyBody");
         HeroLogo.Source = null;
+        SetHeroImage(HeroBackdrop, null);
+        SetHeroImage(HeroTitleLogo, null);
+        _heroHasLogo = false;
+        ApplyHeroTitleVisibility(enabled);
         HeroPlay.IsEnabled = false;
         HeroPlay.Visibility = Visibility.Collapsed;
         HeroTrailer.IsEnabled = false;
@@ -1096,6 +1107,43 @@ public partial class MainWindow : Window
         HeroFavorite.Visibility = Visibility.Collapsed;
         HeroDots.Visibility = Visibility.Collapsed;
         HeroEmptyAction.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Title text hides when a TMDB title logo stands in for it (hero-texto/text59).</summary>
+    private void ApplyHeroTitleVisibility(bool heroEnabled)
+    {
+        HeroTitle.Visibility = heroEnabled && !_heroHasLogo ? Visibility.Visible : Visibility.Collapsed;
+        HeroTitleLogo.Visibility = heroEnabled && _heroHasLogo ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Loads a URL image into <paramref name="element"/>, clearing it when null.</summary>
+    private void SetHeroImage(System.Windows.Controls.Image element, string? url)
+    {
+        element.Source = null;
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return;
+        }
+
+        var token = (object)url!;
+        element.Tag = token;
+        _ = LoadHeroImageAsync(element, url!, token);
+    }
+
+    private async Task LoadHeroImageAsync(System.Windows.Controls.Image element, string url, object token)
+    {
+        try
+        {
+            var source = await ChannelLogoCache.GetAsync(url, CancellationToken.None).ConfigureAwait(true);
+            if (source is not null && ReferenceEquals(element.Tag, token))
+            {
+                element.Source = source;
+            }
+        }
+        catch (Exception)
+        {
+            // A failed image load simply leaves the fallback in place.
+        }
     }
 
     private void OnHeroEmptyAction(object sender, RoutedEventArgs e) => Navigate(ShellView.Settings);

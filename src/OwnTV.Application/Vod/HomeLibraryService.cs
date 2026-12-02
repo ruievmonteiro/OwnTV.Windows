@@ -14,7 +14,9 @@ public sealed record HomeVodTile(
     string? TrailerKey,
     bool Favorite,
     long ResumeSeconds = 0,
-    string? Overview = null)
+    string? Overview = null,
+    string? BackdropUrl = null,
+    string? LogoUrl = null)
 {
     public string Name => Episode?.Name ?? Title.Name;
 

@@ -38,7 +38,8 @@ public sealed record TrendingItem(
     string? BackdropUrl,
     string? Overview,
     double? Rating,
-    string? TrailerKey);
+    string? TrailerKey,
+    string? LogoUrl = null);
 
 /// <summary>Persisted result of the most recent completed Trending refresh for one source.</summary>
 public sealed record TrendingSnapshot(

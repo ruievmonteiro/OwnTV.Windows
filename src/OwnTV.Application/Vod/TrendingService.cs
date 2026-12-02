@@ -225,7 +225,8 @@ public sealed class TrendingService(
                         Overview = details.Overview ?? item.Overview,
                         Rating = details.Rating ?? item.Rating,
                         TrailerKey = details.TrailerKey ?? item.TrailerKey,
-                        Year = details.Year ?? item.Year
+                        Year = details.Year ?? item.Year,
+                        LogoUrl = details.LogoUrl ?? item.LogoUrl
                     };
                 }
             }
@@ -308,7 +309,9 @@ public sealed class TrendingService(
                     item.TrailerKey,
                     favorites.Contains(item.ItemKey),
                     0,
-                    item.Overview));
+                    item.Overview,
+                    item.BackdropUrl ?? title.BackdropUrl,
+                    item.LogoUrl));
             }
 
             if (tiles.Count >= TrendingMatcher.MinEligibleItems)

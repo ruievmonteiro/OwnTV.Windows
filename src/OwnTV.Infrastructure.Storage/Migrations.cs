@@ -445,6 +445,10 @@ internal static class Migrations
                 trailer_key TEXT,
                 PRIMARY KEY (source_id, position)
             );
-            """)
+            """),
+        new(
+            16,
+            "home: TMDB title logo on Trending items",
+            "ALTER TABLE trending_items ADD COLUMN logo_url TEXT;")
     ];
 }

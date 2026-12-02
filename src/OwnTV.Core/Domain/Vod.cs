@@ -129,7 +129,8 @@ public sealed record VodMetadata(
     string? TrailerKey = null,
     double? Rating = null,
     int? Year = null,
-    long FetchedAtMs = 0);
+    long FetchedAtMs = 0,
+    string? LogoUrl = null);
 
 public enum VodDownloadState
 {

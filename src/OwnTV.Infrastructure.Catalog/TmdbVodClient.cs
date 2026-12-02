@@ -150,7 +150,7 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
                     YearFromDate(date),
                     Text(item, "overview"),
                     Image(ImagePath(item, "poster_path"), "w500"),
-                    Image(ImagePath(item, "backdrop_path"), "w780"),
+                    Image(ImagePath(item, "backdrop_path"), BackdropSize),
                     Double(item, "vote_average"),
                     Double(item, "popularity") ?? 0,
                     (page - 1) * 20 + index));
@@ -198,7 +198,10 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
             Uri.EscapeDataString(id),
             "?api_key=", Uri.EscapeDataString(key),
             "&language=", Uri.EscapeDataString(Language),
-            "&append_to_response=videos,credits");
+            "&append_to_response=videos,credits,images",
+            ImageLangParam(),
+            // videoLangParam identical to OwnTV_Mobile core
+            "&include_video_language=" + VideoLangParam());
         using var detail = JsonDocument.Parse(await _http.GetStringAsync(detailUrl, ct).ConfigureAwait(false));
         var root = detail.RootElement;
 
@@ -206,14 +209,15 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
             string.Empty,
             id,
             Image(ImagePath(root, "poster_path"), "w500"),
-            Image(ImagePath(root, "backdrop_path"), "original"),
+            Image(ImagePath(root, "backdrop_path"), BackdropSize),
             Text(root, "overview"),
             Genres(root),
             Cast(root),
             Trailer(root),
             Double(root, "vote_average"),
             Year(root, kind),
-            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            Image(ParseLogoPath(root, PreferredImageLanguage()), "w500"));
     }
 
     private static int? YearFromDate(string? value) =>
@@ -228,7 +232,99 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
             : null;
 
     private static string? Image(string? path, string size) =>
-        string.IsNullOrWhiteSpace(path) ? null : string.Concat(Images, "/", size, path);
+        string.IsNullOrWhiteSpace(path) ? null : string.Concat(Images, "/", size, EnsureLeadingSlash(path));
+
+    // Backdrop size matches OwnTV_Mobile `MetadataImages.backdrop(..., size="w1280")`.
+    private const string BackdropSize = "w1280";
+
+    /// <summary>TMDB image `include_image_language`: base + en + null (textless art), base first.</summary>
+    private string ImageLangParam()
+    {
+        var baseLang = PreferredImageLanguage();
+        return "&include_image_language=" +
+            (baseLang is not null && !string.Equals(baseLang, "en", StringComparison.OrdinalIgnoreCase)
+                ? baseLang + ",en,null"
+                : "en,null");
+    }
+
+    /// <summary>`include_video_language`, same as OwnTV_Mobile: base,en,null.</summary>
+    private string VideoLangParam()
+    {
+        var baseLang = PreferredImageLanguage();
+        return baseLang is not null && !string.Equals(baseLang, "en", StringComparison.OrdinalIgnoreCase)
+            ? baseLang + ",en,null"
+            : "en,null";
+    }
+
+    private string? PreferredImageLanguage()
+    {
+        var lang = Language;
+        if (string.IsNullOrWhiteSpace(lang))
+        {
+            return null;
+        }
+
+        var baseLang = lang.Split('-', '_')[0].Trim();
+        return baseLang.Length == 0 ? null : baseLang;
+    }
+
+    /// <summary>
+    /// Best title logo, identical to OwnTV_Mobile `parseLogoPath`: images.logos, skip `.svg`, rank
+    /// preferred language then en then textless then other, widest wins. Null when none.
+    /// </summary>
+    private static string? ParseLogoPath(JsonElement root, string? preferredLang)
+    {
+        if (!root.TryGetProperty("images", out var images) ||
+            !images.TryGetProperty("logos", out var logos) ||
+            logos.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        string? best = null;
+        var bestRank = int.MaxValue;
+        var bestWidth = -1;
+        var preferred = string.IsNullOrWhiteSpace(preferredLang) ||
+                        string.Equals(preferredLang, "en", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : preferredLang;
+
+        foreach (var logo in logos.EnumerateArray())
+        {
+            var path = Text(logo, "file_path");
+            if (string.IsNullOrWhiteSpace(path) || path == "null" ||
+                path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var lang = Text(logo, "iso_639_1");
+            lang = string.IsNullOrWhiteSpace(lang) || lang == "null" ? null : lang;
+            var rank = preferred is not null && string.Equals(lang, preferred, StringComparison.OrdinalIgnoreCase)
+                ? 0
+                : string.Equals(lang, "en", StringComparison.OrdinalIgnoreCase)
+                    ? 1
+                    : lang is null
+                        ? 2
+                        : 3;
+            var width = logo.TryGetProperty("width", out var w) && w.ValueKind == JsonValueKind.Number &&
+                        w.TryGetInt32(out var widthValue)
+                ? widthValue
+                : 0;
+
+            if (rank < bestRank || (rank == bestRank && width > bestWidth))
+            {
+                best = path;
+                bestRank = rank;
+                bestWidth = width;
+            }
+        }
+
+        return best;
+    }
+
+    private static string EnsureLeadingSlash(string path) =>
+        path.StartsWith('/') ? path : string.Concat("/", path);
 
     private static string? Text(JsonElement root, string name) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String

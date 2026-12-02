@@ -426,18 +426,7 @@
                         </Image.OpacityMask>
                     </Image>
 
-                    <!-- Halo and channel mark. -->
-                    <Ellipse x:Name="HeroHalo" Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.71375}"
-                             Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.087963}"
-                             Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.267188}"
-                             Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.475}">
-                        <Ellipse.Fill>
-                            <RadialGradientBrush Center="0.5,0.45" GradientOrigin="0.5,0.45" RadiusX="0.55" RadiusY="0.55">
-                                <GradientStop Color="#3352DBC8" Offset="0" />
-                                <GradientStop Color="#0052DBC8" Offset="1" />
-                            </RadialGradientBrush>
-                        </Ellipse.Fill>
-                    </Ellipse>
+                    <!-- Hero mark. -->
                     <Image x:Name="HeroLogo"
                            MouseEnter="OnHeroPreviewEnter" MouseLeave="OnHeroPreviewLeave"
                            Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.790938}"
@@ -460,6 +449,15 @@
                                VerticalAlignment="Center" FontSize="15" FontWeight="Bold"
                                Foreground="{DynamicResource AccentBrush}" />
 
+                    <!-- TMDB title logo replaces the title text (hero-texto -> text59); falls back to HeroTitle. -->
+                    <Image x:Name="HeroTitleLogo"
+                           MouseEnter="OnHeroPreviewEnter" MouseLeave="OnHeroPreviewLeave"
+                           Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0640625}"
+                           Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.194444}"
+                           Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.4}"
+                           Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.101852}"
+                           Stretch="Uniform" HorizontalAlignment="Left" Visibility="Collapsed"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock x:Name="HeroTitle"
                                MouseEnter="OnHeroPreviewEnter" MouseLeave="OnHeroPreviewLeave"
                                Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0640625}"
