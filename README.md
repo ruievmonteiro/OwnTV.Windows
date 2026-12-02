@@ -77,6 +77,28 @@ tests/                         see tests/README.md
 
 The wordmark, icon and fonts under `src/OwnTV.Desktop.App/Resources` come from the [OwnTV reference project](https://github.com/ahXN00/OwnTV), which is licensed under GPL-3.0. See `THIRD_PARTY_NOTICES.md` for the full attribution.
 
+## About this project
+
+**OwnTV.Windows** is a Windows client reimplementing the OwnTV mobile experience. The objective is to port the Android application from [OwnTV_Mobile](https://github.com/ahXN00/OwnTV_Mobile).
+
+**Important notes:**
+- This project is **not officially connected** to the original OwnTV application or its developers.
+- Users are encouraged to also support the original Android application at [OwnTV_Mobile](https://github.com/ahXN00/OwnTV_Mobile).
+- Donations received via ko-fi will be converted into AI subscription credits to accelerate development of new features and improvements.
+
+## Support the project
+
+Your support helps accelerate development! Consider contributing via [ko-fi.com/ruievmon](https://ko-fi.com/ruievmon). Donations will be used to purchase AI subscription time for faster feature implementation.
+
+## Reference repositories
+
+The canonical OwnTV references for this client are always:
+
+- [OwnTV_Mobile](https://github.com/ahXN00/OwnTV_Mobile) — reference UI and feature parity for the phone client.
+- [OwnTV_Core](https://github.com/ahXN00/OwnTV_Core) — headless engine and canonical data contracts (catalog, EPG, playback, sync, backup); the Windows sync contract is pinned to tag `core-1.0.72`.
+
+This Windows client reimplements those contracts in C#/WPF; the two repositories above are the reference for behaviour whenever local code and upstream differ.
+
 ## Reference repositories
 
 The canonical OwnTV references for this client are always:
@@ -348,10 +370,11 @@ Com um dispositivo real na mesma LAN, repetir os gates já pendentes antes de am
 
 ## Updates (M5)
 
-- Automatic updates are **disabled** in the shipped build: the repository `ruievmonteiro/OwnTV.Windows` is private, so the anonymous `/releases/latest` endpoint returns 404. No HTTP check runs at startup.
-- **Ajuda → Abrir página de versões…** opens `https://github.com/ruievmonteiro/OwnTV.Windows/releases` in the logged-in browser. The private `v0.2.0` release contains `OwnTV-0.2.0-portable.zip`.
-- The GitHub Releases client, version comparison, secure downloader and tests remain in the codebase. To enable automatic checks, make the repository public and set `UpdateDistribution.UpdatesEnabled` to `true`; the dialog, startup check and `update.*` settings then work unchanged.
+- Automatic updates are **disabled** by default. The repository `ruievmonteiro/OwnTV.Windows` is now public, so the anonymous `/releases/latest` endpoint returns the latest release.
+- **Ajuda → Abrir página de versões…** opens `https://github.com/ruievmonteiro/OwnTV.Windows/releases` in the logged-in browser.
+- The GitHub Releases client, version comparison, secure downloader and tests remain in the codebase. To enable automatic checks, set `UpdateDistribution.UpdatesEnabled` to `true`; the dialog, startup check and `update.*` settings then work unchanged.
 - The portable ZIP is the supported package; it is opened with the shell, so Windows extracts it and the user runs the extracted exe — there is no silent self-update.
+- A **Support** button is available in the **About** page (accessible from **More → App → About**) which links to [ko-fi.com/ruievmon](https://ko-fi.com/ruievmon) for voluntary contributions.
 
 ## Portable build (M5)
 
