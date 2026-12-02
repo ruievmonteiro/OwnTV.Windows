@@ -257,7 +257,7 @@ public static class SettingsCatalog
             S(L("Avançado", "Advanced"),
                 R("advanced_sources", L("Filtros de catálogo", "Catalog filters"), L("Regex e categorias ocultas", "Regex and hidden categories"), SettingValueKind.Opens, "", OwnTVIcons.Folder, "leaf:source-filters"),
                 R("advanced_app", L("Aplicação e dados", "App & data"), L("Versão e caminhos", "Version and paths"), SettingValueKind.Opens, "", OwnTVIcons.Info, "leaf:app-info"),
-                I(R("tmdbKey", L("TMDB KEY", "TMDB KEY"), L("Chave da API TMDB (opcional)", "TMDB API key (optional)"), SettingValueKind.Text, "", OwnTVIcons.Info))),
+                R("advanced_tmdb", L("TMDB API", "TMDB API"), L("Chave da API TMDB", "TMDB API key"), SettingValueKind.Opens, "", OwnTVIcons.Info, "leaf:tmdb-api")),
             S(L("Funcionalidades", "Features"),
                 I(R(FeatureFlags.Key(RolloutFeature.F2), L("Fontes e guia", "Sources & guide"), L("Playlists, EPG e catch-up", "Playlists, EPG and catch-up"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Playlist)),
                 I(R(FeatureFlags.Key(RolloutFeature.F3), L("Reprodução", "Playback"), L("Engine mpv e controlos", "mpv engine and controls"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Play)),
@@ -318,6 +318,8 @@ public static class SettingsCatalog
             L("Ligação e importação|Endereço, MAC e GUI", "Connection and import|Address, MAC and guide"));
         Leaf("source-filters", L("Filtros de catálogo", "Catalog filters"), L("Aplicação", "App"), OwnTVIcons.Folder,
             L("Categorias|Regex e visibilidade", "Categories|Regex and visibility"));
+        LeafRows("tmdb-api", L("TMDB API", "TMDB API"), L("Aplicação", "App"), OwnTVIcons.Info,
+            I(R("tmdbKey", L("TMDB KEY", "TMDB KEY"), L("Chave da API TMDB (opcional)", "TMDB API key (optional)"), SettingValueKind.Text, "", OwnTVIcons.Info)));
         Leaf("clock", L("Relógio do overlay", "Overlay clock"), L("Aplicação", "App"), OwnTVIcons.Clock,
             L("Tamanho da fonte|18 a 56", "Font size|18 to 56"));
         Leaf("updates", L("Atualizações", "Updates"), L("Aplicação", "App"), OwnTVIcons.Refresh,
