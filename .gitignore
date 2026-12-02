@@ -10,3 +10,6 @@ native/mpv/x64/*.dll
 
 # Local build artifacts from scripts/publish-portable.ps1
 artifacts/
+
+# Development readme - not for public upload
+dev-readme.md
