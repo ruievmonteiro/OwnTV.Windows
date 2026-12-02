@@ -202,7 +202,7 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
             Uri.EscapeDataString(id),
             "?api_key=", Uri.EscapeDataString(key),
             "&language=", Uri.EscapeDataString(Language),
-            "&append_to_response=videos,credits,images",
+            "&append_to_response=credits,external_ids,videos,images",
             ImageLangParam(),
             // videoLangParam identical to OwnTV_Mobile core
             "&include_video_language=" + VideoLangParam());
