@@ -426,16 +426,6 @@
                         </Image.OpacityMask>
                     </Image>
 
-                    <!-- Hero mark. -->
-                    <Image x:Name="HeroLogo"
-                           MouseEnter="OnHeroPreviewEnter" MouseLeave="OnHeroPreviewLeave"
-                           Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.790938}"
-                           Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.225463}"
-                           Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.1125}"
-                           Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.2}"
-                           Stretch="Uniform" Opacity="0.28"
-                           RenderOptions.BitmapScalingMode="HighQuality" />
-
                     <!-- Hero copy: x123 after the -81 translation in the spec. -->
                     <Ellipse x:Name="HeroMark" Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0640625}"
                              Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.162963}"

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Windows.Media.Imaging;
@@ -54,16 +55,19 @@ public static class HeroImageLoader
 
             if (response.Content.Headers.ContentLength is > MaxBytes)
             {
+                Debug.WriteLine($"[HEROIMG] REJECT too-large contentLength={response.Content.Headers.ContentLength} url={uri}");
                 return null;
             }
 
             var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(true);
             if (bytes.Length is 0 or > MaxBytes)
             {
+                Debug.WriteLine($"[HEROIMG] REJECT empty-or-too-large bytes={bytes.Length} url={uri}");
                 return null;
             }
 
             var image = DecodeFullResolution(bytes);
+            Debug.WriteLine($"[HEROIMG] OK {image.PixelWidth}x{image.PixelHeight} url={uri}");
             Memory[uri.AbsoluteUri] = image;
             return image;
         }
@@ -71,8 +75,9 @@ public static class HeroImageLoader
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Debug.WriteLine($"[HEROIMG] FAIL {ex.GetType().Name}: {ex.Message} url={uri}");
             return null;
         }
     }
