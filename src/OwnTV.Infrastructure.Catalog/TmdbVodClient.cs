@@ -209,6 +209,8 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
         using var detail = JsonDocument.Parse(await _http.GetStringAsync(detailUrl, ct).ConfigureAwait(false));
         var root = detail.RootElement;
 
+        var logoPath = ParseLogoPath(root, PreferredImageLanguage());
+        System.Diagnostics.Debug.WriteLine($"[TMDB] Details id={id} kind={kind} hasImages={root.TryGetProperty("images", out _)} logoPath={logoPath ?? "<null>"}");
         return new VodMetadata(
             string.Empty,
             id,
@@ -221,7 +223,7 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
             Double(root, "vote_average"),
             Year(root, kind),
             DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-            Image(ParseLogoPath(root, PreferredImageLanguage()), "w500"));
+            Image(logoPath, "w500"));
     }
 
     private static int? YearFromDate(string? value) =>
@@ -284,8 +286,11 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
             !images.TryGetProperty("logos", out var logos) ||
             logos.ValueKind != JsonValueKind.Array)
         {
+            System.Diagnostics.Debug.WriteLine($"[TMDB] ParseLogoPath no images.logos array");
             return null;
         }
+
+        System.Diagnostics.Debug.WriteLine($"[TMDB] ParseLogoPath logos count={logos.GetArrayLength()}");
 
         string? best = null;
         var bestRank = int.MaxValue;

@@ -990,7 +990,6 @@ public partial class MainWindow : Window
         TimingText.Visibility = general.GetBool("measured_stats") ? Visibility.Visible : Visibility.Collapsed;
         var heroVisibility = general.GetBool("home_trending") ? Visibility.Visible : Visibility.Collapsed;
         HeroMark.Visibility = heroVisibility;
-        HeroLogo.Visibility = heroVisibility;
         HeroEyebrow.Visibility = heroVisibility;
         ApplyHeroTitleVisibility(heroVisibility == Visibility.Visible);
         HeroMetadata.Visibility = heroVisibility;
@@ -1050,6 +1049,7 @@ public partial class MainWindow : Window
 
     private void ShowHero()
     {
+        Debug.WriteLine($"[HERO] ShowHero count={_heroes.Count} home_trending={_services.GeneralSettings.GetBool("home_trending")}");
         if (_heroes.Count == 0)
         {
             ShowTrendingEmptyState();
@@ -1058,6 +1058,7 @@ public partial class MainWindow : Window
 
         var hero = _heroes[Math.Clamp(_heroIndex, 0, _heroes.Count - 1)];
         var enabled = _services.GeneralSettings.GetBool("home_trending");
+        Debug.WriteLine($"[HERO] index={_heroIndex} title={hero.Title} backdrop={hero.BackdropUrl ?? "<null>"} logo={hero.LogoUrl ?? "<null>"}");
         HeroEyebrow.Text = hero.Eyebrow;
         HeroTitle.Text = hero.Title;
         HeroMetadata.Text = hero.Metadata;
@@ -1073,9 +1074,8 @@ public partial class MainWindow : Window
         HeroInfo.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         HeroFavorite.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         HeroDots.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
-        ChannelLogo.SetRequest(HeroLogo, hero.Logo);
         // TMDB backdrop -> HeroBackdrop; TMDB title logo -> replaces title text (hero-texto/text59).
-        SetHeroImage(HeroBackdrop, hero.BackdropUrl);
+        SetHeroBackdrop(hero.BackdropUrl);
         _heroHasLogo = false;
         SetHeroTitleLogo(hero.LogoUrl, enabled);
         ApplyHeroTitleVisibility(enabled);
@@ -1100,8 +1100,7 @@ public partial class MainWindow : Window
         HeroTitle.Text = T.Get("Home.TrendingEmptyTitle");
         HeroMetadata.Text = string.Empty;
         HeroSynopsis.Text = T.Get("Home.TrendingEmptyBody");
-        HeroLogo.Source = null;
-        SetHeroImage(HeroBackdrop, null);
+        SetHeroBackdrop(null);
         SetHeroTitleLogo(null, enabled);
         _heroHasLogo = false;
         ApplyHeroTitleVisibility(enabled);
@@ -1121,6 +1120,7 @@ public partial class MainWindow : Window
     /// <summary>Title text hides when a TMDB title logo stands in for it (hero-texto/text59).</summary>
     private void ApplyHeroTitleVisibility(bool heroEnabled)
     {
+        Debug.WriteLine($"[HERO] ApplyHeroTitleVisibility enabled={heroEnabled} _heroHasLogo={_heroHasLogo}");
         HeroTitle.Visibility = heroEnabled && !_heroHasLogo ? Visibility.Visible : Visibility.Collapsed;
         HeroTitleLogo.Visibility = heroEnabled && _heroHasLogo ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -1128,6 +1128,7 @@ public partial class MainWindow : Window
     /// <summary>Title-art logo replacing title text; reverts to text when absent or it fails to load.</summary>
     private void SetHeroTitleLogo(string? url, bool heroEnabled)
     {
+        Debug.WriteLine($"[HERO] SetHeroTitleLogo url={url ?? "<null>"} enabled={heroEnabled}");
         HeroTitleLogo.Source = null;
         HeroTitleLogo.Tag = null;
         if (string.IsNullOrWhiteSpace(url))
@@ -1144,7 +1145,8 @@ public partial class MainWindow : Window
     {
         try
         {
-            var source = await ChannelLogoCache.GetAsync(url, CancellationToken.None).ConfigureAwait(true);
+            var source = await HeroImageLoader.LoadAsync(url, CancellationToken.None).ConfigureAwait(true);
+            Debug.WriteLine($"[HERO] LoadHeroTitleLogo source={(source is not null ? "OK" : "NULL")} tagMatch={ReferenceEquals(HeroTitleLogo.Tag, token)}");
             if (source is not null && ReferenceEquals(HeroTitleLogo.Tag, token))
             {
                 HeroTitleLogo.Source = source;
@@ -1152,39 +1154,51 @@ public partial class MainWindow : Window
                 ApplyHeroTitleVisibility(heroEnabled);
             }
         }
-        catch (Exception)
+        catch (OperationCanceledException)
         {
+            // Hero changed; ignore.
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[HERO] LoadHeroTitleLogo EXCEPTION {ex.GetType().Name}: {ex.Message}");
             // No title art; keep the plain title text.
         }
     }
 
-    /// <summary>Loads a URL image into <paramref name="element"/>, clearing it when null.</summary>
-    private void SetHeroImage(System.Windows.Controls.Image element, string? url)
+    /// <summary>Full-resolution backdrop into `HeroBackdrop` (not the 256px channel-logo cache), clearing when null.</summary>
+    private void SetHeroBackdrop(string? url)
     {
-        element.Source = null;
-        element.Tag = null;
+        Debug.WriteLine($"[HERO] SetHeroBackdrop url={url ?? "<null>"}");
+        HeroBackdrop.Source = null;
+        HeroBackdrop.Tag = null;
         if (string.IsNullOrWhiteSpace(url))
         {
             return;
         }
 
         var token = (object)url!;
-        element.Tag = token;
-        _ = LoadHeroImageAsync(element, url!, token);
+        HeroBackdrop.Tag = token;
+        _ = LoadHeroBackdropAsync(url!, token);
     }
 
-    private async Task LoadHeroImageAsync(System.Windows.Controls.Image element, string url, object token)
+    private async Task LoadHeroBackdropAsync(string url, object token)
     {
         try
         {
-            var source = await ChannelLogoCache.GetAsync(url, CancellationToken.None).ConfigureAwait(true);
-            if (source is not null && ReferenceEquals(element.Tag, token))
+            var source = await HeroImageLoader.LoadAsync(url, CancellationToken.None).ConfigureAwait(true);
+            Debug.WriteLine($"[HERO] LoadHeroBackdrop source={(source is not null ? "OK" : "NULL")} tagMatch={ReferenceEquals(HeroBackdrop.Tag, token)}");
+            if (source is not null && ReferenceEquals(HeroBackdrop.Tag, token))
             {
-                element.Source = source;
+                HeroBackdrop.Source = source;
             }
         }
-        catch (Exception)
+        catch (OperationCanceledException)
         {
+            // Hero changed; ignore.
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[HERO] LoadHeroBackdrop EXCEPTION {ex.GetType().Name}: {ex.Message}");
             // A failed image load simply leaves the fallback in place.
         }
     }
