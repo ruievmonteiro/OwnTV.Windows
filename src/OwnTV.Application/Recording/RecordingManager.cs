@@ -46,8 +46,9 @@ public sealed class RecordingManager : IAsyncDisposable
         set => _engine.ChannelLookup = value;
     }
 
-    public IReadOnlyList<LocalRecording> Recordings =>
-        _recordings.ListAsync().GetAwaiter().GetResult();
+    /// <summary>Lists local captures without blocking the caller thread.</summary>
+    public Task<IReadOnlyList<LocalRecording>> ListAsync(CancellationToken ct = default) =>
+        _recordings.ListAsync(ct);
 
     public void Start()
     {

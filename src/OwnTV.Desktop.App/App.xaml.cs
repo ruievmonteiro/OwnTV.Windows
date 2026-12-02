@@ -17,7 +17,7 @@ public partial class App : WpfApplication
 
     private static TranslationSource T => TranslationSource.Instance;
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
@@ -30,8 +30,8 @@ public partial class App : WpfApplication
 
         try
         {
-            // One-time, indexed DDL: blocking here keeps the window from opening on a broken schema.
-            database.MigrateAsync().GetAwaiter().GetResult();
+            // One-time, indexed DDL; awaited (not blocked) so a broken schema never opens the window.
+            await database.MigrateAsync().ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -45,13 +45,13 @@ public partial class App : WpfApplication
             return;
         }
 
-        var services = new AppServices(database);
+        var services = await AppServices.CreateAsync(database).ConfigureAwait(true);
         _services = services;
         services.GeneralSettingsChanged += OnGeneralSettingsChanged;
 
         if (e.Args.Length > 0 && e.Args[0].StartsWith("--", StringComparison.Ordinal))
         {
-            Shutdown(RunCli(services, e.Args));
+            Shutdown(await RunCliAsync(services, e.Args).ConfigureAwait(true));
             return;
         }
 
@@ -141,7 +141,7 @@ public partial class App : WpfApplication
     /// <c>--seed-synthetic [count]</c>, <c>--stats</c>, <c>--query-bench</c>,
     /// <c>--reimport-stalker</c> and <c>--protocol-probe [deviceId|all] [outputDir]</c>.
     /// </summary>
-    private static int RunCli(AppServices services, string[] args)
+    private static async Task<int> RunCliAsync(AppServices services, string[] args)
     {
         switch (args[0])
         {
@@ -152,25 +152,23 @@ public partial class App : WpfApplication
             {
                 var count = args.Length > 1 && int.TryParse(args[1], out var parsed) ? parsed : 50_000;
                 using var content = new MemoryStream(Encoding.UTF8.GetBytes(SyntheticPlaylist.Build(count)));
-                var result = services.Importer
+                var result = await services.Importer
                     .ImportAsync(new PlaylistImportRequest("Sintético 50k", Content: content))
-                    .GetAwaiter()
-                    .GetResult();
+                    .ConfigureAwait(false);
                 Console.WriteLine($"seeded={result.Channels} categories={result.Categories} elapsedMs={result.Duration.TotalMilliseconds:0}");
                 return 0;
             }
 
             case "--stats":
             {
-                var counts = services.Stats.GetCountsAsync(CancellationToken.None).GetAwaiter().GetResult();
+                var counts = await services.Stats.GetCountsAsync(CancellationToken.None).ConfigureAwait(false);
                 Console.WriteLine($"sources={counts.Sources} categories={counts.Categories} channels={counts.Channels}");
                 return 0;
             }
 
             case "--reimport-stalker":
             {
-                var sources = services.Sources
-                    .ListAsync(CancellationToken.None).GetAwaiter().GetResult()
+                var sources = (await services.Sources.ListAsync(CancellationToken.None).ConfigureAwait(false))
                     .Where(source => string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase))
                     .ToArray();
                 if (sources.Length == 0)
@@ -184,7 +182,7 @@ public partial class App : WpfApplication
                 {
                     try
                     {
-                        var result = services.ResyncSourceAsync(source.Id).GetAwaiter().GetResult();
+                        var result = await services.ResyncSourceAsync(source.Id).ConfigureAwait(false);
                         Console.WriteLine(
                             $"reimported={source.Name} channels={result.Channels.Channels} categories={result.Channels.Categories} movies={result.Vod.Titles} episodes={result.Vod.Episodes} elapsedMs={result.Channels.Duration.TotalMilliseconds:0}");
                         foreach (var warning in result.Vod.Warnings)
@@ -212,14 +210,14 @@ public partial class App : WpfApplication
 
                 try
                 {
-                    while (enumerator.MoveNextAsync().GetAwaiter().GetResult())
+                    while (await enumerator.MoveNextAsync().ConfigureAwait(false))
                     {
                         count++;
                     }
                 }
                 finally
                 {
-                    enumerator.DisposeAsync().GetAwaiter().GetResult();
+                    await enumerator.DisposeAsync().ConfigureAwait(false);
                 }
 
                 stopwatch.Stop();

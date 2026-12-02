@@ -764,7 +764,8 @@ public sealed partial class MoviesView : UserControl
     }
 
     // Saving the category regex or re-syncing a source changes what this view should show.
-    private void OnCatalogChanged(object? sender, EventArgs e) => _ = RefreshAsync();
+    // CatalogChanged can be raised off the UI thread; marshal back before touching the UI.
+    private void OnCatalogChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() => _ = RefreshAsync());
 
     private async void OnRefreshClick(object sender, RoutedEventArgs e) => await RefreshAsync();
 

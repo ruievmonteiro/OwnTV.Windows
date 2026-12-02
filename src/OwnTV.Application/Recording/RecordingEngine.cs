@@ -37,12 +37,20 @@ public sealed class RecordingEngine
     /// <summary>Looks up a channel by the same key used in <see cref="RecordingSchedule.ChannelKey"/>.</summary>
     public Func<string, Channel?>? ChannelLookup { get; set; }
 
-    public IReadOnlyList<LocalRecording> Active =>
-        _active.Keys
-            .Select(key => _store.GetByScheduleAsync(key).GetAwaiter().GetResult())
-            .Where(item => item is not null)
-            .Select(item => item!)
-            .ToArray();
+    /// <summary>Active captures, resolved without blocking the caller thread.</summary>
+    public async Task<IReadOnlyList<LocalRecording>> ListActiveAsync(CancellationToken ct = default)
+    {
+        var items = new List<LocalRecording>();
+        foreach (var key in _active.Keys.ToArray())
+        {
+            if (await _store.GetByScheduleAsync(key, ct).ConfigureAwait(false) is { } item)
+            {
+                items.Add(item);
+            }
+        }
+
+        return items;
+    }
 
     /// <summary>Starts one capture, or returns the existing row for that schedule.</summary>
     public async Task<LocalRecording?> StartAsync(RecordingSchedule schedule, CancellationToken ct = default)

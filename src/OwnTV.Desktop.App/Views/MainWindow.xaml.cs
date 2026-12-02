@@ -35,7 +35,7 @@ public partial class MainWindow : Window
     private readonly SportsView _sportsView;
     private readonly MoviesView _moviesView;
     private readonly MoviesView _seriesView;
-    private readonly SettingsView _settingsView;
+    private SettingsView? _settingsView;
     private readonly MoreView _moreView;
     private readonly MoreLeafView _moreLeafView;
     private readonly LocalSyncView _localSyncView;
@@ -85,8 +85,7 @@ public partial class MainWindow : Window
         SeriesPanel.Children.Add(_seriesView);
         _seriesView.PlaybackRequested += OnVodPlaybackRequested;
         _seriesView.StatusMessage += OnVodStatus;
-        _settingsView = new SettingsView(services);
-        SettingsPanel.Children.Add(_settingsView);
+        // SettingsView is created lazily on first navigation to keep startup work off the critical path.
         _moreView = new MoreView(services);
         MorePanel.Children.Add(_moreView);
         _moreView.SettingsRequested += OnMoreSettingsRequested;
@@ -498,7 +497,7 @@ public partial class MainWindow : Window
 
         if (view == ShellView.Settings)
         {
-            _ = _settingsView.RefreshAsync();
+            _ = EnsureSettingsView().RefreshAsync();
         }
 
         if (view == ShellView.More)
@@ -529,7 +528,7 @@ public partial class MainWindow : Window
 
     private void OnSportsSettingsRequested(object? sender, EventArgs e)
     {
-        _settingsView.OpenSports();
+        EnsureSettingsView().OpenSports();
         Navigate(ShellView.Settings);
     }
 
@@ -581,6 +580,18 @@ public partial class MainWindow : Window
 
     private void OnMoreAboutRequested(object? sender, EventArgs e) => OpenMoreLeaf(MoreLeafKind.About);
 
+    /// <summary>Creates the Settings view on first use instead of on the startup critical path.</summary>
+    private SettingsView EnsureSettingsView()
+    {
+        if (_settingsView is null)
+        {
+            _settingsView = new SettingsView(_services);
+            SettingsPanel.Children.Add(_settingsView);
+        }
+
+        return _settingsView;
+    }
+
     private async Task<bool> OpenSettingsAsync(string? route = null)
     {
         if (_services.SettingsLocked)
@@ -599,7 +610,7 @@ public partial class MainWindow : Window
         Navigate(ShellView.Settings);
         if (route == "profiles")
         {
-            _settingsView.OpenProfiles();
+            _settingsView!.OpenProfiles();
         }
 
         return true;
@@ -710,9 +721,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnProgressChanged(object? sender, UiProgress? progress)
-    {
-        Dispatcher.Invoke(() =>
+    private void OnProgressChanged(object? sender, UiProgress? progress) =>
+        OnUiThread(() =>
         {
             if (progress is null)
             {
@@ -724,7 +734,6 @@ public partial class MainWindow : Window
             ProgressDetail.Text = progress.Detail;
             ProgressToast.Visibility = Visibility.Visible;
         });
-    }
 
     private async Task ReloadAsync()
     {
@@ -834,7 +843,7 @@ public partial class MainWindow : Window
 
             if (_view == ShellView.Settings)
             {
-                await _settingsView.RefreshAsync();
+                await EnsureSettingsView().RefreshAsync();
             }
         }
         catch (OperationCanceledException)
@@ -1382,7 +1391,7 @@ public partial class MainWindow : Window
     {
         if (await OpenSettingsAsync())
         {
-            _settingsView.OpenStalkerPortal();
+            _settingsView!.OpenStalkerPortal();
         }
     }
 

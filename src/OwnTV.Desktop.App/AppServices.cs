@@ -72,38 +72,124 @@ public sealed class AppServices : IAsyncDisposable
     private CancellationTokenSource? _measurementCts;
     private readonly Dictionary<string, string> _stalkerMacs = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _trendingGate = new(1, 1);
+    private readonly SqliteRecordingStore _recordingStore;
     private bool _syncStarted;
 
     private static TranslationSource T => TranslationSource.Instance;
 
-    public AppServices(StorageDatabase database)
+    /// <summary>Creates a fully initialized instance without blocking the caller thread.</summary>
+    public static async Task<AppServices> CreateAsync(StorageDatabase database, CancellationToken ct = default)
+    {
+        var services = new AppServices(database);
+        await services.InitializeAsync(ct).ConfigureAwait(false);
+        return services;
+    }
+
+    /// <summary>Synchronous, side-effect-free object graph; all I/O happens in <see cref="InitializeAsync"/>.</summary>
+    private AppServices(StorageDatabase database)
     {
         Database = database;
         LanguageSettingsStore = new SqliteLanguageSettingsStore(database);
-        Language = LanguageSettingsStore.LoadAsync().GetAwaiter().GetResult();
-        T.SetCulture(Language.Culture);
         UiSettingsStore = new SqliteUiSettings(database);
-        UiPreferences = UiSettingsStore.LoadAsync().GetAwaiter().GetResult();
         GeneralSettingsStore = new SqliteGeneralSettings(database);
-        GeneralSettings = GeneralSettingsStore.LoadAsync().GetAwaiter().GetResult();
         NetworkSettings = new SqliteNetworkSettingsStore(GeneralSettingsStore);
-        Proxy = NetworkSettings.LoadProxyAsync().GetAwaiter().GetResult();
-        Dns = NetworkSettings.LoadDnsAsync().GetAwaiter().GetResult();
-        RebuildNetworkClients();
         PlaylistPreferencesStore = new SqlitePlaylistPreferences(database);
         WatchHistory = new SqliteWatchHistory(database);
         RecordingScheduleStore = new SqliteRecordingScheduleStore(database);
         Pins = new PinGate();
         Profiles = new ProfileManager(new SqliteProfileRepository(database), Pins);
-        CurrentProfile = Profiles.CurrentAsync().GetAwaiter().GetResult();
-        AppLogger.Detailed = GeneralSettings.GetBool("logging");
+        Profiles.Changed += OnProfilesChanged;
         Categories = new SqliteCategoryQuery(database);
         Channels = new KidsChannelQuery(
             new SqliteChannelQuery(database), Categories, () => CurrentProfile?.IsKids == true);
         Sources = new SqliteSourceRepository(database);
+        Stats = new SqliteCatalogStats(database);
+        PlaylistImporter = new M3uPlaylistImporter(database);
+        Importer = PlaylistImporter;
+        EpgSettingsStore = new SqliteEpgSettings(database);
+        OverlaySettingsStore = new SqliteOverlaySettings(database);
+        EpgStore = new SqliteEpgStore(database);
+        EpgFeeds = new SqliteEpgFeedStore(database);
+        Programmes = new SqliteProgrammeQuery(database, EpgFeeds);
+        _sportsConfigs = new FileSportsConfigStore(AppPaths.DataRoot);
+        UpdateSettingsStore = new SqliteUpdateSettings(database);
+        Catchup = new CatchupResolver();
+        SourceConnectionTestStore = new SqliteSourceConnectionTestStore(database);
+        VodQuery = new SqliteVodQuery(database);
+        VodWriter = new SqliteVodWriter(database);
+        VodLibraryStore = new SqliteVodLibraryStore(database);
+        VodDownloadStore = new SqliteVodDownloadStore(database);
+        M3uVodImporter = new M3uVodImporter(database);
+        TmdbVod = new TmdbVodClient(VodLibraryStore);
+        HomeLibrary = new HomeLibraryService(VodQuery, VodLibraryStore);
+        TrendingStore = new SqliteTrendingStore(database);
+        _recordingStore = new SqliteRecordingStore(database);
+        SyncSettingsStore = new SqliteSyncSettings(database);
+        SourceFilterStore = new SqliteSourceFilterStore(database);
+        SyncState = new SqliteSyncStateStore(database);
+        SyncPayloads = new SqliteSyncPayloadStore(database);
+        Pairing = new PairingState();
+        Discovery = new UdpDeviceDiscovery();
+        DiscoveryForSync = new CompositeDeviceDiscovery([Discovery, _mdns]);
+    }
+
+    private async Task InitializeAsync(CancellationToken ct)
+    {
+        // Independent reads run concurrently off the caller thread instead of serially blocking it.
+        var languageTask = LanguageSettingsStore.LoadAsync(ct);
+        var uiPreferencesTask = UiSettingsStore.LoadAsync(ct);
+        var generalSettingsTask = GeneralSettingsStore.LoadAsync(ct);
+        var overlaySettingsTask = OverlaySettingsStore.LoadAsync(ct);
+        var updateSettingsTask = UpdateSettingsStore.LoadAsync(ct);
+        var currentProfileTask = Profiles.CurrentAsync(ct);
+        var epgSettingsTask = EpgSettingsStore.LoadAsync(ct);
+        var stalkerMacsTask = EpgSettingsStore.LoadStalkerMacsAsync(ct);
+        var syncPreferencesTask = SyncSettingsStore.LoadAsync(ct);
+
+        await Task.WhenAll(
+            languageTask,
+            uiPreferencesTask,
+            generalSettingsTask,
+            overlaySettingsTask,
+            updateSettingsTask,
+            currentProfileTask,
+            epgSettingsTask,
+            stalkerMacsTask,
+            syncPreferencesTask).ConfigureAwait(false);
+
+        Language = await languageTask.ConfigureAwait(false);
+        T.SetCulture(Language.Culture);
+        UiPreferences = await uiPreferencesTask.ConfigureAwait(false);
+        GeneralSettings = await generalSettingsTask.ConfigureAwait(false);
+        OverlaySettings = await overlaySettingsTask.ConfigureAwait(false);
+        UpdateSettings = await updateSettingsTask.ConfigureAwait(false);
+        CurrentProfile = await currentProfileTask.ConfigureAwait(false);
+        var epgSettings = await epgSettingsTask.ConfigureAwait(false);
+        foreach (var (portal, mac) in await stalkerMacsTask.ConfigureAwait(false))
+        {
+            _stalkerMacs[portal] = mac;
+        }
+        Preferences = await syncPreferencesTask.ConfigureAwait(false);
+
+        // Reuse the already-loaded general document instead of re-reading it for proxy/DNS.
+        Proxy = new ProxyConfig(
+            GeneralSettings.GetBool("proxy.enabled"),
+            GeneralSettings.Get("proxy.host"),
+            GeneralSettings.GetInt("proxy.port"),
+            GeneralSettings.Get("proxy.username"),
+            GeneralSettings.Get("proxy.password"));
+        Dns = new DnsConfig(
+            GeneralSettings.GetBool("dns.enabled"),
+            GeneralSettings.Get("dns.host"),
+            GeneralSettings.GetInt("dns.port") is var dnsPort && dnsPort > 0 ? dnsPort : 53,
+            GeneralSettings.Get("dns.doh"));
+        RebuildNetworkClients();
+
+        AppLogger.Detailed = GeneralSettings.GetBool("logging");
+
         try
         {
-            StalkerSources.RepairAsync(database, Sources, CancellationToken.None).GetAwaiter().GetResult();
+            await StalkerSources.RepairAsync(Database, Sources, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -112,25 +198,14 @@ public sealed class AppServices : IAsyncDisposable
 
         try
         {
-            M3uSources.RepairAsync(database, Sources, CancellationToken.None).GetAwaiter().GetResult();
+            await M3uSources.RepairAsync(Database, Sources, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             AppLogger.Log("Falha ao reunificar fontes M3U", ex);
         }
 
-        Stats = new SqliteCatalogStats(database);
-        PlaylistImporter = new M3uPlaylistImporter(database);
-        Importer = PlaylistImporter;
-        EpgSettingsStore = new SqliteEpgSettings(database);
-        OverlaySettingsStore = new SqliteOverlaySettings(database);
-        OverlaySettings = OverlaySettingsStore.LoadAsync().GetAwaiter().GetResult();
-        EpgStore = new SqliteEpgStore(database);
-        EpgFeeds = new SqliteEpgFeedStore(database);
-        Programmes = new SqliteProgrammeQuery(database, EpgFeeds);
-
-        _sportsConfigs = new FileSportsConfigStore(AppPaths.DataRoot);
-        _sportsClient = NetworkClientFactory.Create(Proxy, Dns);
+        // RebuildNetworkClients already created _sportsClient for this Proxy/Dns snapshot.
         _espnSports = new EspnSportsSource(_sportsClient);
         Sports = new SportsService(
             _espnSports,
@@ -140,26 +215,16 @@ public sealed class AppServices : IAsyncDisposable
             new CatalogSportsChannelSource(Channels, Programmes));
         Sports.SetEnabled(FeatureFlags.IsEnabled(GeneralSettings, RolloutFeature.F7));
         Sports.SetContext((int)(CurrentProfile?.Id ?? 1), Language.Culture);
-        Sports.InitializeAsync().GetAwaiter().GetResult();
+        await Sports.InitializeAsync(ct).ConfigureAwait(false);
 
         Xtream = new XtreamClient(_f2Client);
         XmltvEpg = new XmltvEpgSource(_f2Client);
-        XtreamImporter = new XtreamCatalogImporter(Xtream, database);
-        Catchup = new CatchupResolver();
-        UpdateSettingsStore = new SqliteUpdateSettings(database);
-        UpdateSettings = UpdateSettingsStore.LoadAsync().GetAwaiter().GetResult();
-
-        var epgSettings = EpgSettingsStore.LoadAsync().GetAwaiter().GetResult();
-        foreach (var (portal, mac) in EpgSettingsStore.LoadStalkerMacsAsync().GetAwaiter().GetResult())
-        {
-            _stalkerMacs[portal] = mac;
-        }
+        XtreamImporter = new XtreamCatalogImporter(Xtream, Database);
 
         _stalkerPortal = new StalkerPortalSource(StalkerEpgOptions.From(epgSettings));
         StalkerPortal = _stalkerPortal;
-        StalkerImporter = new StalkerCatalogImporter(database, StalkerPortal);
+        StalkerImporter = new StalkerCatalogImporter(Database, StalkerPortal);
         PlaybackResolver = CreatePlaybackResolver(epgSettings);
-        SourceConnectionTestStore = new SqliteSourceConnectionTestStore(database);
         ConnectionTester = new SourceConnectionTester(
             Channels,
             () => PlaybackResolver,
@@ -167,21 +232,13 @@ public sealed class AppServices : IAsyncDisposable
             SourceConnectionTestStore,
             _playlistClient);
 
-        VodQuery = new SqliteVodQuery(database);
-        VodWriter = new SqliteVodWriter(database);
-        VodLibraryStore = new SqliteVodLibraryStore(database);
-        VodDownloadStore = new SqliteVodDownloadStore(database);
         StalkerVod = new StalkerVodSource(StalkerEpgOptions.From(epgSettings));
-        StalkerVodImporter = new StalkerVodImporter(database, StalkerVod, Sources);
-        M3uVodImporter = new M3uVodImporter(database);
-        TmdbVod = new TmdbVodClient(VodLibraryStore);
+        StalkerVodImporter = new StalkerVodImporter(Database, StalkerVod, Sources);
         VodLibrary = new VodLibraryService(VodQuery, VodLibraryStore, TmdbVod, StalkerVod, VodWriter, Pins)
         {
             ProfileId = CurrentProfile?.Id ?? 1,
             KidsOnly = CurrentProfile?.IsKids == true,
         };
-        HomeLibrary = new HomeLibraryService(VodQuery, VodLibraryStore);
-        TrendingStore = new SqliteTrendingStore(database);
         Trending = new TrendingService(VodQuery, TrendingStore, TmdbVod, Sources, VodLibraryStore)
         {
             Enabled = !string.Equals(
@@ -192,7 +249,6 @@ public sealed class AppServices : IAsyncDisposable
             OnError = ex => AppLogger.Log("Trending refresh failed", ex)
         };
         Trending.Changed += (_, _) => CatalogChanged?.Invoke(this, EventArgs.Empty);
-        Profiles.Changed += OnProfilesChanged;
         VodLibrary.MetadataSource = GeneralSettings.Get("metadata_source");
         TmdbVod.Language = GeneralSettings.Get("metadata_language");
         VodPlaybackResolver = new VodPlaybackUrlResolver(StalkerVod, StalkerVod.PortalUrl);
@@ -216,38 +272,27 @@ public sealed class AppServices : IAsyncDisposable
             GeneralSettings.GetInt("download_provider_cap"),
             1,
             OwnTV.Core.Download.ConnectionRamp.MaxConnections);
-        VodDownload.InitializeAsync().GetAwaiter().GetResult();
+        await VodDownload.InitializeAsync(ct).ConfigureAwait(false);
 
         RecordingsDirectory = Path.Combine(
             Path.GetDirectoryName(Database.Path) ?? AppContext.BaseDirectory,
             "recordings");
-        var recordingStore = new SqliteRecordingStore(database);
-        RecordingStore = recordingStore;
         var recordingEngine = new RecordingEngine(
-            recordingStore,
+            _recordingStore,
             PlaybackResolver,
             RecordingsDirectory);
         RecordingManager = new RecordingManager(
             RecordingScheduleStore,
-            recordingStore,
-            recordingStore,
+            _recordingStore,
+            _recordingStore,
             recordingEngine)
         {
             OnError = ex => AppLogger.Log("Recording scheduler failed", ex)
         };
 
-        DeviceIdentity = new SqliteDeviceIdentity(database);
-        ChannelFavorites = new SqliteChannelFavoriteStore(database, DeviceIdentity);
-        SyncSettingsStore = new SqliteSyncSettings(database);
-        SourceFilterStore = new SqliteSourceFilterStore(database);
-        SyncState = new SqliteSyncStateStore(database);
-        SyncPayloads = new SqliteSyncPayloadStore(database);
-        Pairing = new PairingState();
-        Discovery = new UdpDeviceDiscovery();
-        _mdns = new MdnsDeviceDiscovery();
-        DiscoveryForSync = new CompositeDeviceDiscovery([Discovery, _mdns]);
+        DeviceIdentity = await SqliteDeviceIdentity.CreateAsync(Database, ct: ct).ConfigureAwait(false);
+        ChannelFavorites = new SqliteChannelFavoriteStore(Database, DeviceIdentity);
 
-        Preferences = SyncSettingsStore.LoadAsync().GetAwaiter().GetResult();
         // Core hosts its companion routes on 8089. This is what a Mobile peer records at pairing,
         // so listening on the Windows-only 8710 made both "Sync now" buttons unreachable.
         var serverPort = Preferences.Protocol == SyncProtocolMode.Core
@@ -341,67 +386,67 @@ public sealed class AppServices : IAsyncDisposable
     public M3uPlaylistImporter PlaylistImporter { get; }
     public IEpgSettingsStore EpgSettingsStore { get; }
     public ILanguageSettingsStore LanguageSettingsStore { get; }
-    public LanguageSettings Language { get; private set; }
+    public LanguageSettings Language { get; private set; } = null!;
     public IUiSettingsStore UiSettingsStore { get; }
-    public UiPreferences UiPreferences { get; private set; }
+    public UiPreferences UiPreferences { get; private set; } = null!;
     public IGeneralSettingsStore GeneralSettingsStore { get; }
-    public GeneralSettings GeneralSettings { get; private set; }
+    public GeneralSettings GeneralSettings { get; private set; } = null!;
     public IPlaylistPreferencesStore PlaylistPreferencesStore { get; }
     public ISourceConnectionTestStore SourceConnectionTestStore { get; }
-    public SourceConnectionTester ConnectionTester { get; private set; }
+    public SourceConnectionTester ConnectionTester { get; private set; } = null!;
     public IWatchHistoryStore WatchHistory { get; }
-    public IChannelFavoriteStore ChannelFavorites { get; }
+    public IChannelFavoriteStore ChannelFavorites { get; private set; } = null!;
     public IRecordingScheduleStore RecordingScheduleStore { get; }
     public ProfileManager Profiles { get; }
     public Profile? CurrentProfile { get; private set; }
     public event EventHandler? ProfilesChanged;
     public IOverlaySettingsStore OverlaySettingsStore { get; }
-    public OverlayPreferences OverlaySettings { get; private set; }
+    public OverlayPreferences OverlaySettings { get; private set; } = null!;
     public ISourceFilterStore SourceFilterStore { get; }
     public IEpgStore EpgStore { get; }
     public IProgrammeQuery Programmes { get; }
-    public SportsService Sports { get; }
+    public SportsService Sports { get; private set; } = null!;
     public SportsNotifier SportsNotifier => _sportsNotifier;
     public IEpgFeedStore EpgFeeds { get; }
-    public IXtreamClient Xtream { get; private set; }
-    public XtreamCatalogImporter XtreamImporter { get; private set; }
-    public IXmltvEpgSource XmltvEpg { get; private set; }
+    public IXtreamClient Xtream { get; private set; } = null!;
+    public XtreamCatalogImporter XtreamImporter { get; private set; } = null!;
+    public IXmltvEpgSource XmltvEpg { get; private set; } = null!;
     public ICatchupResolver Catchup { get; }
     public INetworkSettingsStore NetworkSettings { get; }
-    public ProxyConfig Proxy { get; private set; }
-    public DnsConfig Dns { get; private set; }
+    public ProxyConfig Proxy { get; private set; } = null!;
+    public DnsConfig Dns { get; private set; } = null!;
     public string? MpvProxy => Proxy.ToMpvProxy();
 
     /// <summary>Read-only TheIntroDB client; direct from this device, never through a relay.</summary>
     public TheIntroDbClient IntroDb { get; private set; } = null!;
-    public IStalkerPortalSource StalkerPortal { get; private set; }
-    public IStalkerCatalogImporter StalkerImporter { get; private set; }
-    public IPlaybackUrlResolver PlaybackResolver { get; private set; }
+    public IStalkerPortalSource StalkerPortal { get; private set; } = null!;
+    public IStalkerCatalogImporter StalkerImporter { get; private set; } = null!;
+    public IPlaybackUrlResolver PlaybackResolver { get; private set; } = null!;
 
     public IVodQuery VodQuery { get; }
     public IVodWriter VodWriter { get; }
     public IVodLibraryStore VodLibraryStore { get; }
     public IVodDownloadStore VodDownloadStore { get; }
-    public IVodImporter StalkerVodImporter { get; private set; }
+    public IVodImporter StalkerVodImporter { get; private set; } = null!;
     public IVodImporter M3uVodImporter { get; }
-    public IStalkerVodSource StalkerVod { get; private set; }
+    public IStalkerVodSource StalkerVod { get; private set; } = null!;
     public TmdbVodClient TmdbVod { get; }
-    public VodLibraryService VodLibrary { get; }
+    public VodLibraryService VodLibrary { get; private set; } = null!;
     public HomeLibraryService HomeLibrary { get; }
     public SqliteTrendingStore TrendingStore { get; }
-    public TrendingService Trending { get; }
-    public VodDownloadService VodDownload { get; }
-    public string DownloadsDirectory { get; }
-    public IRecordingStore RecordingStore { get; }
-    public RecordingManager RecordingManager { get; }
-    public string RecordingsDirectory { get; }
-    public IVodPlaybackResolver VodPlaybackResolver { get; private set; }
+    public TrendingService Trending { get; private set; } = null!;
+    public VodDownloadService VodDownload { get; private set; } = null!;
+    public string DownloadsDirectory { get; private set; } = null!;
+    public IRecordingStore RecordingStore => _recordingStore;
+    public RecordingManager RecordingManager { get; private set; } = null!;
+    public string RecordingsDirectory { get; private set; } = null!;
+    public IVodPlaybackResolver VodPlaybackResolver { get; private set; } = null!;
 
     public IUpdateSettingsStore UpdateSettingsStore { get; }
-    public UpdateSettings UpdateSettings { get; private set; }
+    public UpdateSettings UpdateSettings { get; private set; } = null!;
     public string CurrentVersion { get; } = ReadCurrentVersion();
 
-    public IDeviceIdentity DeviceIdentity { get; }
+    public IDeviceIdentity DeviceIdentity { get; private set; } = null!;
     public ISyncSettingsStore SyncSettingsStore { get; }
     public ISyncStateStore SyncState { get; }
     public ISyncPayloadStore SyncPayloads { get; }
@@ -409,12 +454,12 @@ public sealed class AppServices : IAsyncDisposable
     public UdpDeviceDiscovery Discovery { get; }
 
     public CompositeDeviceDiscovery DiscoveryForSync { get; }
-    public SyncEndpointHandler SyncHandler { get; }
-    public LocalSyncServer SyncServer { get; }
-    public LocalSyncServer? AutoSyncServer { get; }
-    public SyncCoordinator Sync { get; }
+    public SyncEndpointHandler SyncHandler { get; private set; } = null!;
+    public LocalSyncServer SyncServer { get; private set; } = null!;
+    public LocalSyncServer? AutoSyncServer { get; private set; }
+    public SyncCoordinator Sync { get; private set; } = null!;
 
-    public SyncPreferences Preferences { get; private set; }
+    public SyncPreferences Preferences { get; private set; } = null!;
     public bool IsSyncRunning => SyncServer.IsRunning;
 
     /// <summary>Starts a background Trending refresh; never blocks the caller.</summary>

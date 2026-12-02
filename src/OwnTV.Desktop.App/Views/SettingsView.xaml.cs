@@ -4693,7 +4693,7 @@ public partial class SettingsView : UserControl
             });
         }
 
-        var recordings = _services.RecordingManager.Recordings;
+        var recordings = await _services.RecordingManager.ListAsync();
         if (recordings.Count == 0)
         {
             return;
