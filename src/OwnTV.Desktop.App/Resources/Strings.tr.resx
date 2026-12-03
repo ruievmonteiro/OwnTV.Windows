@@ -156,6 +156,9 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Status.Cancelling" xml:space="preserve"><value>Cancelling…</value></data>
   <data name="Settings.Status.ImportCancelled" xml:space="preserve"><value>Import cancelled.</value></data>
   <data name="Settings.Status.SaveFailed" xml:space="preserve"><value>Failed to save settings</value></data>
+  <data name="Settings.Status.TmdbSyncing" xml:space="preserve"><value>Syncing TMDB…</value></data>
+  <data name="Settings.Status.TmdbSynced" xml:space="preserve"><value>TMDB synced.</value></data>
+  <data name="Settings.Status.TmdbSyncFailed" xml:space="preserve"><value>Could not sync TMDB (no key, disabled or network failure).</value></data>
   <data name="Settings.Status.RefreshHoursInvalid" xml:space="preserve"><value>Enter a whole number of hours between 1 and 720.</value></data>
   <data name="Settings.Status.ClockSizeInvalid" xml:space="preserve"><value>Enter a whole-number font size between {0} and {1}.</value></data>
   <data name="Settings.Status.Catalog" xml:space="preserve"><value>{0:N0} channels · {1:N0} categories · {2:N0} sources</value></data>

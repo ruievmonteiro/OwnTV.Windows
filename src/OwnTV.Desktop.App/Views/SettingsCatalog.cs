@@ -319,7 +319,8 @@ public static class SettingsCatalog
         Leaf("source-filters", L("Filtros de catálogo", "Catalog filters"), L("Aplicação", "App"), OwnTVIcons.Folder,
             L("Categorias|Regex e visibilidade", "Categories|Regex and visibility"));
         LeafRows("tmdb-api", L("TMDB API", "TMDB API"), L("Aplicação", "App"), OwnTVIcons.Info,
-            I(R("tmdbKey", L("TMDB KEY", "TMDB KEY"), L("Chave da API TMDB (opcional)", "TMDB API key (optional)"), SettingValueKind.Text, "", OwnTVIcons.Info)));
+            I(R("tmdbKey", L("TMDB KEY", "TMDB KEY"), L("Chave da API TMDB (opcional)", "TMDB API key (optional)"), SettingValueKind.Text, "", OwnTVIcons.Info)),
+            I(R("tmdb_resync", L("Forçar re-sync", "Force re-sync"), L("Reconstrói o destaque TMDB agora", "Rebuild the TMDB showcase now"), SettingValueKind.Action, L("Sincronizar", "Sync"), OwnTVIcons.Refresh)));
         Leaf("clock", L("Relógio do overlay", "Overlay clock"), L("Aplicação", "App"), OwnTVIcons.Clock,
             L("Tamanho da fonte|18 a 56", "Font size|18 to 56"));
         Leaf("updates", L("Atualizações", "Updates"), L("Aplicação", "App"), OwnTVIcons.Refresh,

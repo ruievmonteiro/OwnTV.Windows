@@ -56,7 +56,20 @@ public sealed class TrendingService(
     // ---------------------------------------------------------------- refresh
 
     /// <summary>Refreshes every source whose deadline elapsed. Returns how many snapshots changed.</summary>
-    public async Task<int> WarmAllAsync(CancellationToken ct = default)
+    public Task<int> WarmAllAsync(CancellationToken ct = default) => WarmAllAsync(false, ct);
+
+    /// <summary>
+    /// Rebuilds every source now, ignoring the per-source deadline and the cached Trending feed,
+    /// so Settings → TMDB API can force a re-sync. Returns how many snapshots changed.
+    /// </summary>
+    public Task<int> RefreshNowAsync(CancellationToken ct = default)
+    {
+        _candidateCache.Clear();
+        _detailsCache.Clear();
+        return WarmAllAsync(true, ct);
+    }
+
+    private async Task<int> WarmAllAsync(bool force, CancellationToken ct)
     {
         if (!Enabled || !await _tmdb.IsConfiguredAsync(ct).ConfigureAwait(false))
         {
@@ -71,7 +84,7 @@ public sealed class TrendingService(
             ct.ThrowIfCancellationRequested();
             try
             {
-                if (await WarmAsync(source, now, ct).ConfigureAwait(false))
+                if (await WarmAsync(source, now, force, ct).ConfigureAwait(false))
                 {
                     changed++;
                 }
@@ -90,10 +103,10 @@ public sealed class TrendingService(
         return changed;
     }
 
-    private async Task<bool> WarmAsync(Source source, long now, CancellationToken ct)
+    private async Task<bool> WarmAsync(Source source, long now, bool force, CancellationToken ct)
     {
         var existing = await _store.GetAsync(source.Id, ct).ConfigureAwait(false);
-        if (existing is not null && now < existing.NextRefreshAtMs)
+        if (!force && existing is not null && now < existing.NextRefreshAtMs)
         {
             return false;
         }

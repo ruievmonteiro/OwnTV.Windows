@@ -483,6 +483,23 @@ public sealed class AppServices : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Forces a TMDB Trending re-sync now, ignoring the per-source refresh deadline. Used by the
+    /// Settings → TMDB API button. Returns how many snapshots changed.
+    /// </summary>
+    public async Task<int> ForceTrendingRefreshAsync(CancellationToken ct = default)
+    {
+        await _trendingGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await Trending.RefreshNowAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _trendingGate.Release();
+        }
+    }
+
     /// <summary>Starts the local endpoint and, if enabled, the background sync loop.</summary>
     public async Task StartSyncAsync(CancellationToken ct = default)
     {

@@ -972,6 +972,11 @@ public partial class SettingsView : UserControl
 
     private async void OpenInlineEditor(SettingRowInfo row)
     {
+        if (row.Key == "tmdb_resync")
+        {
+            await ForceTmdbResyncAsync();
+            return;
+        }
         if (row.Key == "language" || (row.Inline && GeneralChoiceKeys.Contains(row.Key)))
         {
             OpenChoiceSheet(row);
@@ -1032,6 +1037,24 @@ public partial class SettingsView : UserControl
         catch (Exception ex)
         {
             AppLogger.Log(T.Get("Settings.Status.SaveFailed"), ex);
+            SetStatus(ex.Message);
+        }
+    }
+
+    /// <summary>Forces a TMDB Trending rebuild from Settings → TMDB API and reports the outcome.</summary>
+    private async Task ForceTmdbResyncAsync()
+    {
+        SetStatus(T.Get("Settings.Status.TmdbSyncing"));
+        try
+        {
+            var changed = await _services.ForceTrendingRefreshAsync();
+            SetStatus(changed > 0
+                ? T.Get("Settings.Status.TmdbSynced")
+                : T.Get("Settings.Status.TmdbSyncFailed"));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("TMDB resync failed", ex);
             SetStatus(ex.Message);
         }
     }
