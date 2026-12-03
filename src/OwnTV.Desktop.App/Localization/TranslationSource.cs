@@ -14,7 +14,7 @@ public sealed class TranslationSource : INotifyPropertyChanged
         "OwnTV.Desktop.App.Resources.Strings",
         typeof(TranslationSource).Assembly);
 
-    private CultureInfo _culture = CultureInfo.GetCultureInfo(AppLanguages.Portuguese);
+    private CultureInfo _culture = CultureInfo.GetCultureInfo(AppLanguages.English);
 
     public static TranslationSource Instance { get; } = new();
 

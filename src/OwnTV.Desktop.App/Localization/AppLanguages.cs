@@ -4,8 +4,8 @@ namespace OwnTV.Desktop.App.Localization;
 public sealed record AppLanguage(string Culture, string Endonym);
 
 /// <summary>
-/// Interface cultures mirrored from Core 1.0.72's shipped Android locales. Unknown values fall back
-/// to European Portuguese; the neutral resource is pt-PT and en-US is the complete English fallback.
+/// Interface cultures mirrored from Core 1.0.72's shipped Android locales. The default and fallback
+/// culture is English; the neutral resource is pt-PT and en-US is the complete English satellite.
 /// </summary>
 public static class AppLanguages
 {
@@ -56,7 +56,7 @@ public static class AppLanguages
     {
         if (string.IsNullOrWhiteSpace(culture))
         {
-            return Portuguese;
+            return English;
         }
 
         var clean = culture.Trim();
@@ -75,7 +75,7 @@ public static class AppLanguages
             "zh-hant" or "zh-tw" => "zh-TW",
             "es" or "es-es" => "es-ES",
             "es-419" => "es-US",
-            _ => Portuguese,
+            _ => English,
         };
     }
 }

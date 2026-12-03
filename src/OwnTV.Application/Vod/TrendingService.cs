@@ -31,7 +31,7 @@ public sealed class TrendingService(
     /// <summary>Gate from <c>metadata_source</c>; false means TMDB metadata is disabled.</summary>
     public bool Enabled { get; set; } = true;
 
-    private string _language = "pt-PT";
+    private string _language = "en-US";
 
     /// <summary>TMDB language tag used for the Trending feed.</summary>
     public string Language
@@ -106,7 +106,9 @@ public sealed class TrendingService(
     private async Task<bool> WarmAsync(Source source, long now, bool force, CancellationToken ct)
     {
         var existing = await _store.GetAsync(source.Id, ct).ConfigureAwait(false);
-        if (!force && existing is not null && now < existing.NextRefreshAtMs)
+        if (!force && existing is not null &&
+            string.Equals(existing.Language, Language, StringComparison.Ordinal) &&
+            now < existing.NextRefreshAtMs)
         {
             return false;
         }

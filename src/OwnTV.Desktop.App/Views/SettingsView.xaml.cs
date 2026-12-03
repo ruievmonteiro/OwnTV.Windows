@@ -3506,7 +3506,7 @@ public partial class SettingsView : UserControl
                 var index = Array.FindIndex(names, name => string.Equals(name, combo.SelectedItem as string, StringComparison.OrdinalIgnoreCase));
                 var culture = index >= 0
                     ? AppLanguages.Languages[index].Culture
-                    : AppLanguages.Languages[0].Culture;
+                    : AppLanguages.English;
                 _ = SaveLanguageAsync(culture);
             });
             return;
@@ -4075,7 +4075,7 @@ public partial class SettingsView : UserControl
                 };
                 await _services.SaveGeneralSettingAsync("metadata_source", canonical);
                 await _services.SaveGeneralSettingAsync("metadata_language",
-                    string.IsNullOrWhiteSpace(language.Text) ? "pt-PT" : language.Text.Trim());
+                    string.IsNullOrWhiteSpace(language.Text) ? "en-US" : language.Text.Trim());
                 await _services.VodLibraryStore.SetSettingAsync(
                     "tmdbKey",
                     string.IsNullOrWhiteSpace(apiKey.Text) ? null : apiKey.Text.Trim());
@@ -4107,7 +4107,7 @@ public partial class SettingsView : UserControl
             try
             {
                 await _services.SaveGeneralSettingAsync("subtitle_language",
-                    string.IsNullOrWhiteSpace(language.Text) ? "pt-PT" : language.Text.Trim());
+                    string.IsNullOrWhiteSpace(language.Text) ? "en-US" : language.Text.Trim());
                 await _services.SaveGeneralSettingAsync("subtitle_normalize", normalize.IsChecked == true);
                 _general = _services.GeneralSettings;
                 SetStatus(T.Get("Settings.Status.Saved"));

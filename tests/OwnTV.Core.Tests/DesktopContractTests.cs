@@ -21,9 +21,9 @@ public sealed class DesktopContractTests
         Assert.Equal(26, AppLanguages.All.Count(culture =>
             culture is not (AppLanguages.Portuguese or AppLanguages.English)));
 
-        Assert.Equal(AppLanguages.Portuguese, AppLanguages.Normalize(null));
+        Assert.Equal(AppLanguages.English, AppLanguages.Normalize(null));
         Assert.Equal(AppLanguages.Portuguese, AppLanguages.Normalize("pt"));
-        Assert.Equal(AppLanguages.Portuguese, AppLanguages.Normalize("xx-XX"));
+        Assert.Equal(AppLanguages.English, AppLanguages.Normalize("xx-XX"));
         Assert.Equal(AppLanguages.English, AppLanguages.Normalize("en-GB"));
         Assert.Equal("pt-BR", AppLanguages.Normalize("pt-BR"));
         Assert.Equal("zh-CN", AppLanguages.Normalize("zh-Hans"));

@@ -1201,6 +1201,7 @@ public sealed class AppServices : IAsyncDisposable
         {
             TmdbVod.Language = value;
             Trending.Language = value;
+            QueueTrendingRefresh();
         }
         else if (key == "wifi_only")
         {

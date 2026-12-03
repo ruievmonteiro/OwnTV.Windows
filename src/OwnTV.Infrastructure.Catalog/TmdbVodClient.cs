@@ -18,7 +18,7 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
     private readonly HttpClient _http = http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
 
     /// <summary>TMDB language tag used for search and detail requests.</summary>
-    public string Language { get; set; } = "pt-PT";
+    public string Language { get; set; } = "en-US";
 
     public async Task<VodMetadata?> FindAsync(
         string title,

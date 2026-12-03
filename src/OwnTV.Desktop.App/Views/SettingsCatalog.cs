@@ -243,7 +243,7 @@ public static class SettingsCatalog
             S(L("Aplicação", "Application"),
                 R("sports", L("Desporto", "Sports"), L("Ligas, equipas e alertas", "Leagues, teams and alerts"), SettingValueKind.Opens, "", OwnTVIcons.Star, "leaf:sports"),
                 R("language", L("Idioma", "Language"), L("Idioma da interface", "Interface language"), SettingValueKind.Opens,
-                    TranslationSource.Instance.Get("Settings.App.LanguagePortuguese"), OwnTVIcons.Translate, "leaf:language"),
+                    TranslationSource.Instance.Get("Settings.App.LanguageEnglish"), OwnTVIcons.Translate, "leaf:language"),
                 I(R("clock", L("Relógio do overlay", "Overlay clock"), L("Mostrar relógio digital", "Show a digital clock"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Clock)),
                 R("clock_size", L("Tamanho do relógio", "Clock size"), L("Fonte do relógio no overlay", "Overlay clock font"), SettingValueKind.Opens, "36", OwnTVIcons.Edit, "leaf:clock"),
                 R("settings_lock", L("Bloquear definições", "Lock settings"), L("Proteger com PIN", "Protect with a PIN"), SettingValueKind.Opens, OnOff(false), OwnTVIcons.Lock, "leaf:app-lock"),
@@ -379,9 +379,9 @@ public static class SettingsCatalog
         LeafRows("metadata", L("Metadados", "Metadata"), L("Conteúdo", "Content"), OwnTVIcons.Info,
             I(R("metadata_source", L("Fonte de metadados", "Metadata source"), L("Provedor, TMDB ou desativado", "Provider, TMDB or off"), SettingValueKind.Segmented, L("Provedor", "Provider"), OwnTVIcons.Info, null,
                 L("Desativado", "Off"), L("Provedor", "Provider"), "TMDB")),
-            R("metadata_language", L("Idioma dos metadados", "Metadata language"), L("Idioma preferido", "Preferred language"), SettingValueKind.Choice, "pt-PT", OwnTVIcons.Translate, "leaf:metadata"));
+            R("metadata_language", L("Idioma dos metadados", "Metadata language"), L("Idioma preferido", "Preferred language"), SettingValueKind.Choice, "en-US", OwnTVIcons.Translate, "leaf:metadata"));
         LeafRows("open-subtitles", L("OpenSubtitles", "OpenSubtitles"), L("Conteúdo", "Content"), OwnTVIcons.Subtitles,
-            R("subtitle_language", L("Idioma de pesquisa", "Search language"), L("Idioma preferido", "Preferred language"), SettingValueKind.Choice, "pt-PT", OwnTVIcons.Translate, "leaf:open-subtitles"),
+            R("subtitle_language", L("Idioma de pesquisa", "Search language"), L("Idioma preferido", "Preferred language"), SettingValueKind.Choice, "en-US", OwnTVIcons.Translate, "leaf:open-subtitles"),
             I(R("subtitle_normalize", L("Filtro de título", "Title filter"), L("Normalizar ao procurar", "Normalise when searching"), SettingValueKind.Switch, OnOff(true), OwnTVIcons.Edit)),
             R("subtitle_local_search", L("Pesquisar legendas locais", "Search local subtitles"), L("Junto do vídeo", "Next to the video"), SettingValueKind.Action, L("Pesquisar", "Search"), OwnTVIcons.Search, "leaf:open-subtitles"));
         LeafRows("delete-subtitles", L("Apagar legendas", "Delete subtitles"), L("Conteúdo", "Content"), OwnTVIcons.Close,

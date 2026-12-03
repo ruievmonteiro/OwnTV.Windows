@@ -6,7 +6,7 @@ namespace OwnTV.Infrastructure.Storage;
 /// <summary>Persists the interface culture in the shared settings table.</summary>
 public sealed class SqliteLanguageSettingsStore(StorageDatabase database) : ILanguageSettingsStore
 {
-    public const string DefaultCulture = "pt-PT";
+    public const string DefaultCulture = "en-US";
     private const string Key = "app.language";
 
     private readonly StorageDatabase _database = database;
