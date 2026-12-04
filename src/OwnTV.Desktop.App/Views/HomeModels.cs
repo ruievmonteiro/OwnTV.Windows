@@ -40,15 +40,21 @@ public sealed record HomeSportsCard(Match Match, string Title, string Status);
 /// <summary>Binding-friendly VOD tile for the two Home library rows.</summary>
 public sealed class HomeVodCard
 {
-    public HomeVodCard(HomeVodTile tile)
+    private readonly bool _showResume;
+
+    public HomeVodCard(HomeVodTile tile, bool showResume = false)
     {
         Tile = tile;
         ResumeSeconds = tile.ResumeSeconds;
         Progress = tile.Progress;
+        _showResume = showResume;
         Logo = new LogoRequest(tile.ImageUrl, tile.Name);
     }
 
     public HomeVodTile Tile { get; }
+
+    /// <summary>Line under the card: resume time for History, year/genre for Favorites.</summary>
+    public string Caption => _showResume ? ResumeText : Subtitle;
 
     public string Name => Tile.Name;
 

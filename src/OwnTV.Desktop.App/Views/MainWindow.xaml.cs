@@ -305,9 +305,16 @@ public partial class MainWindow : Window
 
     private void SetAvatarInitial(string? initial)
     {
-        var template = ProfileButton.Template;
-        if (template?.FindName("ProfileInitial", ProfileButton) is not TextBlock text ||
-            template.FindName("ProfileFallback", ProfileButton) is not Path fallback)
+        SetAvatarInitial(ProfileButton, initial);
+        SetAvatarInitial(HomeAvatar, initial);
+    }
+
+    /// <summary>Both the rail avatar and the Home header avatar share the same template parts.</summary>
+    private static void SetAvatarInitial(Button button, string? initial)
+    {
+        var template = button.Template;
+        if (template?.FindName("ProfileInitial", button) is not TextBlock text ||
+            template.FindName("ProfileFallback", button) is not Path fallback)
         {
             return;
         }
@@ -888,6 +895,9 @@ public partial class MainWindow : Window
 
         RecentList.ItemsSource = recent;
         RecentCount.Text = recent.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        PlaylistPillText.Text = _providers.Count > 0
+            ? _providers[0].Name
+            : T.Get("Settings.Tab.Sources");
 
         var sports = FeatureVisibility.Enabled(RolloutFeature.F7, _services.GeneralSettings)
             ? _services.Sports.HomeRow().Select(match => new HomeSportsCard(
@@ -906,9 +916,14 @@ public partial class MainWindow : Window
         var vodRows = await _services.HomeLibrary
             .BuildAsync(_services.VodLibrary.ProfileId, 8, _services.VodLibrary.KidsOnly, ct)
             .ConfigureAwait(true);
-        VodContinueList.ItemsSource = vodRows.Continue.Select(tile => new HomeVodCard(tile)).ToArray();
-        VodFavoritesList.ItemsSource = vodRows.Favorites.Select(tile => new HomeVodCard(tile)).ToArray();
+        VodContinueList.ItemsSource = vodRows.Continue
+            .Select(tile => new HomeVodCard(tile, showResume: true))
+            .ToArray();
+        VodFavoritesList.ItemsSource = vodRows.Favorites
+            .Select(tile => new HomeVodCard(tile))
+            .ToArray();
         VodContinueCount.Text = vodRows.Continue.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        VodFavoritesCount.Text = vodRows.Favorites.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         var trending = await _services.Trending
             .HomeAsync(_services.VodLibrary.ProfileId, _services.VodLibrary.KidsOnly, ct)
@@ -989,21 +1004,25 @@ public partial class MainWindow : Window
         var general = _services.GeneralSettings;
         TimingText.Visibility = general.GetBool("measured_stats") ? Visibility.Visible : Visibility.Collapsed;
         var heroVisibility = general.GetBool("home_trending") ? Visibility.Visible : Visibility.Collapsed;
-        HeroMark.Visibility = heroVisibility;
-        HeroEyebrow.Visibility = heroVisibility;
+        HeroEyebrowGroup.Visibility = heroVisibility;
         ApplyHeroTitleVisibility(heroVisibility == Visibility.Visible);
         HeroMetadata.Visibility = heroVisibility;
         HeroPlay.Visibility = heroVisibility;
         HeroTrailer.Visibility = heroVisibility;
+        HeroVersions.Visibility = Visibility.Collapsed;
         HeroInfo.Visibility = heroVisibility;
         HeroFavorite.Visibility = heroVisibility;
         HeroDots.Visibility = heroVisibility;
         if (heroVisibility == Visibility.Collapsed)
         {
             HeroEmptyAction.Visibility = Visibility.Collapsed;
+            HeroRatingStar.Visibility = Visibility.Collapsed;
+            HeroRating.Visibility = Visibility.Collapsed;
         }
 
-        HeroTitle.FontSize = general.Get("home_trending_style") == "strip" ? 42 : 68;
+        // The two hero title sizes are separate styles so FontSize follows the shell height.
+        HeroTitle.Style = (Style)FindResource(
+            general.Get("home_trending_style") == "strip" ? "HeroTitleStrip" : "HeroTitleLarge");
         ApplyHeroPreview();
 
         var rowVisibility = general.GetBool("home_live_row") ? Visibility.Visible : Visibility.Collapsed;
@@ -1018,6 +1037,7 @@ public partial class MainWindow : Window
         VodContinueCount.Visibility = vodVisibility;
         VodContinueList.Visibility = vodVisibility;
         VodFavoritesTitle.Visibility = vodVisibility;
+        VodFavoritesCount.Visibility = vodVisibility;
         VodFavoritesList.Visibility = vodVisibility;
     }
 
@@ -1063,6 +1083,18 @@ public partial class MainWindow : Window
         HeroTitle.Text = hero.Title;
         HeroMetadata.Text = hero.Metadata;
         HeroSynopsis.Text = hero.Synopsis;
+
+        // TMDB rating from the title; the star chip only exists when a score is known.
+        var rating = hero.Vod?.Rating ?? 0;
+        var hasRating = enabled && rating > 0;
+        HeroRating.Text = hasRating
+            ? rating.ToString("0.0", CultureInfo.CurrentCulture)
+            : string.Empty;
+        HeroRatingStar.Visibility = hasRating ? Visibility.Visible : Visibility.Collapsed;
+        HeroRating.Visibility = hasRating ? Visibility.Visible : Visibility.Collapsed;
+        HeroEyebrowGroup.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        // The catalog exposes no per-title version count, so the chip stays hidden.
+        HeroVersions.Visibility = Visibility.Collapsed;
         HeroPlay.IsEnabled = hero.Channel is not null || hero.Vod is not null;
         HeroTrailer.IsEnabled = hero.HasTrailer;
         HeroTrailer.Opacity = hero.HasTrailer ? 1 : 0.45;
@@ -1081,7 +1113,8 @@ public partial class MainWindow : Window
         ApplyHeroTitleVisibility(enabled);
         var favorite = hero.Channel is { } heroChannel && _favoriteKeys.Contains(WatchKey(heroChannel)) ||
                        hero.Vod is not null && hero.Favorite;
-        HeroFavorite.Content = favorite ? OwnTVIcons.FavoriteFilled : OwnTVIcons.FavoriteOutline;
+        HeroFavorite.Style = (Style)FindResource(
+            favorite ? "HeroFavoriteActiveButton" : "HeroFavoriteButton");
 
         for (var i = 0; i < HeroDots.Children.Count; i++)
         {
@@ -1100,6 +1133,11 @@ public partial class MainWindow : Window
         HeroTitle.Text = T.Get("Home.TrendingEmptyTitle");
         HeroMetadata.Text = string.Empty;
         HeroSynopsis.Text = T.Get("Home.TrendingEmptyBody");
+        HeroRating.Text = string.Empty;
+        HeroRatingStar.Visibility = Visibility.Collapsed;
+        HeroRating.Visibility = Visibility.Collapsed;
+        HeroVersions.Visibility = Visibility.Collapsed;
+        HeroEyebrowGroup.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         SetHeroBackdrop(null);
         SetHeroTitleLogo(null, enabled);
         _heroHasLogo = false;
@@ -1112,6 +1150,7 @@ public partial class MainWindow : Window
         HeroInfo.IsEnabled = false;
         HeroInfo.Visibility = Visibility.Collapsed;
         HeroFavorite.IsEnabled = false;
+        HeroFavorite.Style = (Style)FindResource("HeroFavoriteButton");
         HeroFavorite.Visibility = Visibility.Collapsed;
         HeroDots.Visibility = Visibility.Collapsed;
         HeroEmptyAction.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
@@ -1678,25 +1717,35 @@ public partial class MainWindow : Window
     private string? GetCategory(Channel channel) =>
         _channelsByKey.GetValueOrDefault(WatchKey(channel))?.Category;
 
-    private void OnRecentMouseWheel(object sender, MouseWheelEventArgs e)
+    private void OnRecentMouseWheel(object sender, MouseWheelEventArgs e) => ScrollRow(RecentList, e);
+
+    private void OnHomeRowMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        var scroll = FindVisualChild<ScrollViewer>(RecentList);
+        if (sender is DependencyObject row)
+        {
+            ScrollRow(row, e);
+        }
+    }
+
+    private void ScrollRow(DependencyObject row, MouseWheelEventArgs e)
+    {
+        var scroll = FindVisualChild<ScrollViewer>(row);
         if (scroll is null || e.Delta == 0)
         {
             return;
         }
 
         // Each notch moves exactly one card; pixel scroll units keep the offset in pixels.
-        var step = RecentCardStep();
+        var step = RowCardStep(row);
         var direction = e.Delta < 0 ? 1 : -1;
         var target = scroll.HorizontalOffset + direction * step;
         scroll.ScrollToHorizontalOffset(Math.Clamp(target, 0, scroll.ScrollableWidth));
         e.Handled = true;
     }
 
-    private double RecentCardStep()
+    private double RowCardStep(DependencyObject row)
     {
-        var panel = FindVisualChild<VirtualizingStackPanel>(RecentList);
+        var panel = FindVisualChild<VirtualizingStackPanel>(row);
         if (panel is not null)
         {
             foreach (var child in panel.Children)
@@ -1708,9 +1757,24 @@ public partial class MainWindow : Window
             }
         }
 
-        // Card width (0.119792) plus its right margin (0.00625) in MainWindow.xaml.
-        return _shellMetrics.Width * 0.126042;
+        // Card width (0.11875) plus its right margin (0.00625) in MainWindow.xaml.
+        return _shellMetrics.Width * 0.125;
     }
+
+    /// <summary>Wheel over the hero scrolls the Home content instead of a row.</summary>
+    private void OnHomePageMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Delta == 0 || HomeScroll.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        var target = HomeScroll.VerticalOffset - e.Delta;
+        HomeScroll.ScrollToVerticalOffset(Math.Clamp(target, 0, HomeScroll.ScrollableHeight));
+        e.Handled = true;
+    }
+
+    private void OnPlaylistPillClick(object sender, RoutedEventArgs e) => Navigate(ShellView.More);
 
     private void OnRecentKeyDown(object sender, KeyEventArgs e)
     {

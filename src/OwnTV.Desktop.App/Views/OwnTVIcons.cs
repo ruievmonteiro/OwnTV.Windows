@@ -61,6 +61,7 @@ public static class OwnTVIcons
     public static Geometry WindowClose { get; } = G("M5 5 L19 19 M19 5 L5 19");
     public static Geometry BrandPlay { get; } = G("M8 4 L20 12 L8 20 Z");
     public static Geometry Star { get; } = G("M12 3 L14.8 8.8 L21 9.6 L16.4 14 L17.7 20.2 L12 17 L6.3 20.2 L7.6 14 L3 9.6 L9.2 8.8 Z");
+    public static Geometry Trend { get; } = G("M3 17 L9 11 L13 15 L20 8 M14 8 H20 V14");
 
     // Settings' Stage glyphs. The mobile app uses Material icons; these are the same shapes at 24px.
     public static Geometry Palette { get; } = G("M12 3 A9 9 0 1 0 12 21 A2 2 0 0 0 14 19 A2 2 0 0 0 12 17 H10 A2 2 0 0 1 10 13 H12 A6 6 0 0 0 12 1 M7 11 A1.5 1.5 0 1 0 7 8 A1.5 1.5 0 0 0 7 11 M10 8 A1.5 1.5 0 1 0 10 5 A1.5 1.5 0 0 0 10 8 M15 8 A1.5 1.5 0 1 0 15 5 A1.5 1.5 0 0 0 15 8");
