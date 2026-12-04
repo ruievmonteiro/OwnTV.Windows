@@ -314,6 +314,12 @@
         <!-- Vertical scrollbar from `barra-scroll-vertical-proposta`: 5.4px at x=1884. -->
         <Style x:Key="HomeScrollBar" TargetType="{x:Type ScrollBar}">
             <Setter Property="Background" Value="Transparent" />
+            <!-- The built-in ScrollBar style pins MinWidth=17; the mockup scrollbar is 5.4px. -->
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MaxWidth" Value="Infinity" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type ScrollBar}">
