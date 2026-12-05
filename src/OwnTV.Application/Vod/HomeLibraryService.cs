@@ -171,6 +171,40 @@ public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store, 
         return tiles;
     }
 
+    private async Task<(VodTitle? Title, VodEpisode? Episode)> ResolveEpisodeAsync(
+        string itemKey,
+        CancellationToken ct)
+    {
+        var first = itemKey.IndexOf(':');
+        if (first <= 0)
+        {
+            return (null, null);
+        }
+
+        for (var split = first + 1; split < itemKey.Length - 1; split++)
+        {
+            if (itemKey[split] != ':' ||
+                !VodKey.TryParse(itemKey[..split], out var seriesKey))
+            {
+                continue;
+            }
+
+            var series = await query.GetAsync(seriesKey, ct).ConfigureAwait(false);
+            if (series is null || series.Kind != VodKind.Series)
+            {
+                continue;
+            }
+
+            var episodeId = itemKey[(split + 1)..];
+            var episodes = await query.ListEpisodesAsync(seriesKey, ct).ConfigureAwait(false);
+            var episode = episodes.FirstOrDefault(item =>
+                string.Equals(item.NativeId, episodeId, StringComparison.Ordinal));
+            return (series, episode);
+        }
+
+        return (null, null);
+    }
+
     private async Task<HomeVodTile?> BuildTileAsync(
         string itemKey,
         IReadOnlySet<string> favorites,
@@ -180,37 +214,20 @@ public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store, 
         bool kidsOnly,
         CancellationToken ct)
     {
-        var first = itemKey.IndexOf(':');
-        var second = first < 0 ? -1 : itemKey.IndexOf(':', first + 1);
-        if (first <= 0)
+        VodTitle? title;
+        VodEpisode? episode = null;
+        var resolvedKey = itemKey;
+        if (!VodKey.TryParse(itemKey, out var key))
         {
             return null;
         }
 
-        VodTitle? title;
-        VodEpisode? episode = null;
-        var resolvedKey = itemKey;
-        if (second > 0 && VodKey.TryParse(itemKey[..second], out var seriesKey))
+        title = await query.GetAsync(key, ct).ConfigureAwait(false);
+        if (title is null)
         {
-            title = await query.GetAsync(seriesKey, ct).ConfigureAwait(false);
-            if (title is null)
-            {
-                return null;
-            }
-
-            var episodeId = itemKey[(second + 1)..];
-            var episodes = await query.ListEpisodesAsync(seriesKey, ct).ConfigureAwait(false);
-            episode = episodes.FirstOrDefault(item =>
-                string.Equals(item.NativeId, episodeId, StringComparison.Ordinal));
-        }
-        else
-        {
-            if (!VodKey.TryParse(itemKey, out var key))
-            {
-                return null;
-            }
-
-            title = await query.GetAsync(key, ct).ConfigureAwait(false);
+            // Series native ids can themselves contain ':' (e.g. `6:s:35:35`).
+            // Only split off the episode when no catalog title exists for the whole key.
+            (title, episode) = await ResolveEpisodeAsync(itemKey, ct).ConfigureAwait(false);
         }
 
         if (title is null || !AdultCategoryClassifier.Allows(kidsOnly, title.CategoryName))

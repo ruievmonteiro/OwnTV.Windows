@@ -61,6 +61,12 @@ public sealed class HomeVodCard
 
     public string Subtitle => Tile.Subtitle;
 
+    public bool HasRating => Tile.Title.Rating is > 0;
+
+    public string RatingText => HasRating
+        ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "★ {0:F1}", Tile.Title.Rating!.Value)
+        : string.Empty;
+
     public double Progress { get; }
 
     public LogoRequest Logo { get; }

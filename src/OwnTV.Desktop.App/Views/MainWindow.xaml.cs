@@ -1658,6 +1658,22 @@ public partial class MainWindow : Window
         await OpenChannelAsync(item.Channel, item.Category);
     }
 
+    // Keep-watching cards need rounded child clipping: WPF ClipToBounds only clips to a rectangle.
+    private const double KeepWatchingCornerRadius = 10.67;
+
+    private void OnKeepWatchingCardSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is not FrameworkElement element || e.NewSize.Width <= 0 || e.NewSize.Height <= 0)
+        {
+            return;
+        }
+
+        element.Clip = new RectangleGeometry(
+            new Rect(0, 0, e.NewSize.Width, e.NewSize.Height),
+            KeepWatchingCornerRadius,
+            KeepWatchingCornerRadius);
+    }
+
     private async void OnRecentActivated(object sender, MouseButtonEventArgs e)
     {
         switch (RecentList.SelectedItem)
