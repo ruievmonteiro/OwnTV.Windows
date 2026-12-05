@@ -1011,6 +1011,10 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Player.Playback.IntroKey" xml:space="preserve"><value>TheIntroDB key (optional)</value></data>
   <data name="Home.ContinueVod" xml:space="preserve"><value>Keep watching · Movies and series</value></data>
   <data name="Home.FavoriteVod" xml:space="preserve"><value>Movie and series favourites</value></data>
+  <data name="Home.ContinueWatchingMovies" xml:space="preserve"><value>Continuar assistindo filmes</value></data>
+  <data name="Home.ContinueWatchingSeries" xml:space="preserve"><value>Continuar assistindo séries</value></data>
+  <data name="Home.FavoriteMovies" xml:space="preserve"><value>Filmes favoritos</value></data>
+  <data name="Home.FavoriteSeries" xml:space="preserve"><value>Séries favoritas</value></data>
   <data name="Home.FeaturedVod" xml:space="preserve"><value>Featured · VOD</value></data>
   <data name="Home.ReminderDue" xml:space="preserve"><value>Reminder: {0} · {1}</value></data>
   <data name="Home.RecordingChanged" xml:space="preserve"><value>Recording: {0} · {1}</value></data>

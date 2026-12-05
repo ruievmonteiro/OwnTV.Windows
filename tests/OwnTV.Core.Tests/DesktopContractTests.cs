@@ -46,7 +46,7 @@ public sealed class DesktopContractTests
     public void Satellites_MirrorEveryEnglishKeyForFallback()
     {
         var english = Load("Strings.en-US.resx");
-        Assert.Equal(1129, english.Count);
+        Assert.Equal(1133, english.Count);
         foreach (var culture in AppLanguages.All.Where(culture =>
                      culture is not (AppLanguages.Portuguese or AppLanguages.English)))
         {

@@ -215,6 +215,26 @@ public static class ChannelLogo
         typeof(ChannelLogo),
         new PropertyMetadata(null, OnRequestChanged));
 
+    /// <summary>
+    /// When true, no monogram bitmap is rendered; Source stays empty until a real logo loads,
+    /// so a caller can show its own text fallback via <see cref="ShowFallbackProperty"/>.
+    /// </summary>
+    public static readonly DependencyProperty NoMonogramProperty = DependencyProperty.RegisterAttached(
+        "NoMonogram",
+        typeof(bool),
+        typeof(ChannelLogo),
+        new PropertyMetadata(false, OnRequestChanged));
+
+    private static readonly DependencyPropertyKey ShowFallbackPropertyKey =
+        DependencyProperty.RegisterAttachedReadOnly(
+            "ShowFallback",
+            typeof(bool),
+            typeof(ChannelLogo),
+            new PropertyMetadata(false));
+
+    /// <summary>True while no real logo is displayed (missing URL, loading, or load failure).</summary>
+    public static readonly DependencyProperty ShowFallbackProperty = ShowFallbackPropertyKey.DependencyProperty;
+
     private static readonly ConditionalWeakTable<Image, CancellationTokenSource> Loads = new();
 
     public static void SetRequest(Image element, LogoRequest? value) =>
@@ -222,6 +242,15 @@ public static class ChannelLogo
 
     public static LogoRequest? GetRequest(Image element) =>
         (LogoRequest?)element.GetValue(RequestProperty);
+
+    public static void SetNoMonogram(Image element, bool value) =>
+        element.SetValue(NoMonogramProperty, value);
+
+    public static bool GetNoMonogram(Image element) =>
+        (bool)element.GetValue(NoMonogramProperty);
+
+    public static bool GetShowFallback(Image element) =>
+        (bool)element.GetValue(ShowFallbackProperty);
 
     private static void OnRequestChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
     {
@@ -232,8 +261,20 @@ public static class ChannelLogo
 
         Cancel(image);
 
-        var request = e.NewValue as LogoRequest;
-        image.Source = ChannelLogoFallback.Create(request?.Name);
+        var request = GetRequest(image);
+        var noMonogram = GetNoMonogram(image);
+
+        if (noMonogram)
+        {
+            // No synthetic monogram; callers render their own text fallback.
+            image.Source = null;
+            image.SetValue(ShowFallbackPropertyKey, true);
+        }
+        else
+        {
+            image.Source = ChannelLogoFallback.Create(request?.Name);
+            image.SetValue(ShowFallbackPropertyKey, false);
+        }
 
         if (string.IsNullOrWhiteSpace(request?.Url))
         {
@@ -262,14 +303,26 @@ public static class ChannelLogo
         try
         {
             var source = await ChannelLogoCache.GetAsync(url, cts.Token).ConfigureAwait(true);
-            if (cts.IsCancellationRequested || source is null)
+            if (cts.IsCancellationRequested)
             {
+                return;
+            }
+
+            if (source is null)
+            {
+                // Load failure: keep text fallback for callers that disabled the monogram.
+                if (GetNoMonogram(image))
+                {
+                    image.SetValue(ShowFallbackPropertyKey, true);
+                }
+
                 return;
             }
 
             if (Loads.TryGetValue(image, out var current) && ReferenceEquals(current, cts))
             {
                 image.Source = source;
+                image.SetValue(ShowFallbackPropertyKey, false);
             }
         }
         catch (OperationCanceledException)

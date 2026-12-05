@@ -121,7 +121,7 @@ public sealed class AppServices : IAsyncDisposable
         VodDownloadStore = new SqliteVodDownloadStore(database);
         M3uVodImporter = new M3uVodImporter(database);
         TmdbVod = new TmdbVodClient(VodLibraryStore);
-        HomeLibrary = new HomeLibraryService(VodQuery, VodLibraryStore);
+        HomeLibrary = new HomeLibraryService(VodQuery, VodLibraryStore, TmdbVod);
         TrendingStore = new SqliteTrendingStore(database);
         _recordingStore = new SqliteRecordingStore(database);
         SyncSettingsStore = new SqliteSyncSettings(database);
@@ -250,6 +250,7 @@ public sealed class AppServices : IAsyncDisposable
         };
         Trending.Changed += (_, _) => CatalogChanged?.Invoke(this, EventArgs.Empty);
         VodLibrary.MetadataSource = GeneralSettings.Get("metadata_source");
+        HomeLibrary.MetadataSource = GeneralSettings.Get("metadata_source");
         TmdbVod.Language = GeneralSettings.Get("metadata_language");
         VodPlaybackResolver = new VodPlaybackUrlResolver(StalkerVod, StalkerVod.PortalUrl);
 
@@ -1191,6 +1192,7 @@ public sealed class AppServices : IAsyncDisposable
         if (key == "metadata_source")
         {
             VodLibrary.MetadataSource = value;
+            HomeLibrary.MetadataSource = value;
             Trending.Enabled = !string.Equals(value, "off", StringComparison.OrdinalIgnoreCase);
             if (Trending.Enabled)
             {

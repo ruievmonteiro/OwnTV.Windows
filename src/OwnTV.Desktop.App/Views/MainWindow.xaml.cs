@@ -879,12 +879,12 @@ public partial class MainWindow : Window
     {
         var limit = Math.Clamp(_services.GeneralSettings.GetInt("keep_watching"), 1, 8);
         var history = await _services.WatchHistory.ListAsync(limit, ct).ConfigureAwait(true);
-        var recent = new List<RecentChannel>();
+        var recentChannels = new List<RecentChannel>();
         foreach (var item in history)
         {
             if (_channelsByKey.TryGetValue(item.Key, out var node))
             {
-                recent.Add(new RecentChannel(
+                recentChannels.Add(new RecentChannel(
                     node.Channel,
                     node.Name,
                     node.Category,
@@ -893,8 +893,6 @@ public partial class MainWindow : Window
             }
         }
 
-        RecentList.ItemsSource = recent;
-        RecentCount.Text = recent.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
         PlaylistPillText.Text = _providers.Count > 0
             ? _providers[0].Name
             : T.Get("Settings.Tab.Sources");
@@ -916,14 +914,18 @@ public partial class MainWindow : Window
         var vodRows = await _services.HomeLibrary
             .BuildAsync(_services.VodLibrary.ProfileId, 8, _services.VodLibrary.KidsOnly, ct)
             .ConfigureAwait(true);
-        VodContinueList.ItemsSource = vodRows.Continue
-            .Select(tile => new HomeVodCard(tile, showResume: true))
-            .ToArray();
-        VodFavoritesList.ItemsSource = vodRows.Favorites
-            .Select(tile => new HomeVodCard(tile))
-            .ToArray();
-        VodContinueCount.Text = vodRows.Continue.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        VodFavoritesCount.Text = vodRows.Favorites.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        // Keep watching: recently watched channels + videos + series in one mixed row.
+        var keepWatching = new List<object>(recentChannels);
+        keepWatching.AddRange(vodRows.KeepWatching.Select(tile => new HomeVodCard(tile)));
+        var keepWatchingRow = keepWatching.ToArray();
+        RecentList.ItemsSource = keepWatchingRow;
+        RecentCount.Text = keepWatchingRow.Length.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        SetVodRow(FavoriteMoviesTitle, FavoriteMoviesCount, FavoriteMoviesList, vodRows.FavoriteMovies, showResume: false);
+        SetVodRow(FavoriteSeriesTitle, FavoriteSeriesCount, FavoriteSeriesList, vodRows.FavoriteSeries, showResume: false);
+        SetVodRow(ContinueMoviesTitle, ContinueMoviesCount, ContinueMoviesList, vodRows.ContinueMovies, showResume: true);
+        SetVodRow(ContinueSeriesTitle, ContinueSeriesCount, ContinueSeriesList, vodRows.ContinueSeries, showResume: true);
 
         var trending = await _services.Trending
             .HomeAsync(_services.VodLibrary.ProfileId, _services.VodLibrary.KidsOnly, ct)
@@ -937,6 +939,9 @@ public partial class MainWindow : Window
 
         _heroIndex = 0;
         ShowHero();
+
+        // Re-evaluate row visibility: count 0 hides the row and its cards.
+        ApplyHomeSettings();
     }
 
     private HomeHero BuildVodHero(HomeVodTile tile, int index)
@@ -1026,20 +1031,40 @@ public partial class MainWindow : Window
             general.Get("home_trending_style") == "strip" ? "HeroTitleStrip" : "HeroTitleLarge");
         ApplyHeroPreview();
 
-        var rowVisibility = general.GetBool("home_live_row") ? Visibility.Visible : Visibility.Collapsed;
-        RecentTitle.Visibility = rowVisibility;
-        RecentCount.Visibility = rowVisibility;
-        RecentList.Visibility = rowVisibility;
-
-        var vodVisibility = general.GetBool("home_movies_row") || general.GetBool("home_series_row")
+        // Keep watching: mixed channels + videos + series; hidden when empty or disabled.
+        var keepWatchingVisibility = general.GetBool("home_live_row") && RecentList.Items.Count > 0
             ? Visibility.Visible
             : Visibility.Collapsed;
-        VodContinueTitle.Visibility = vodVisibility;
-        VodContinueCount.Visibility = vodVisibility;
-        VodContinueList.Visibility = vodVisibility;
-        VodFavoritesTitle.Visibility = vodVisibility;
-        VodFavoritesCount.Visibility = vodVisibility;
-        VodFavoritesList.Visibility = vodVisibility;
+        RecentTitle.Visibility = keepWatchingVisibility;
+        RecentCount.Visibility = keepWatchingVisibility;
+        RecentList.Visibility = keepWatchingVisibility;
+
+        // Movies and series are separate rows; a row with count 0 is hidden (title + cards).
+        var moviesEnabled = general.GetBool("home_movies_row");
+        var seriesEnabled = general.GetBool("home_series_row");
+        SetRowVisibility(FavoriteMoviesTitle, FavoriteMoviesCount, FavoriteMoviesList, moviesEnabled);
+        SetRowVisibility(FavoriteSeriesTitle, FavoriteSeriesCount, FavoriteSeriesList, seriesEnabled);
+        SetRowVisibility(ContinueMoviesTitle, ContinueMoviesCount, ContinueMoviesList, moviesEnabled);
+        SetRowVisibility(ContinueSeriesTitle, ContinueSeriesCount, ContinueSeriesList, seriesEnabled);
+    }
+
+    private static void SetRowVisibility(TextBlock title, TextBlock count, System.Windows.Controls.ListBox list, bool enabled)
+    {
+        var visibility = enabled && list.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        title.Visibility = visibility;
+        count.Visibility = visibility;
+        list.Visibility = visibility;
+    }
+
+    private void SetVodRow(
+        TextBlock title,
+        TextBlock count,
+        System.Windows.Controls.ListBox list,
+        IReadOnlyList<HomeVodTile> tiles,
+        bool showResume)
+    {
+        list.ItemsSource = tiles.Select(tile => new HomeVodCard(tile, showResume)).ToArray();
+        count.Text = tiles.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private void OnHeroPreviewEnter(object sender, System.Windows.Input.MouseEventArgs e)
@@ -1635,12 +1660,15 @@ public partial class MainWindow : Window
 
     private async void OnRecentActivated(object sender, MouseButtonEventArgs e)
     {
-        if (RecentList.SelectedItem is not RecentChannel item)
+        switch (RecentList.SelectedItem)
         {
-            return;
+            case RecentChannel item:
+                await OpenChannelAsync(item.Channel, item.Category);
+                break;
+            case HomeVodCard vod:
+                await PlayVodTileAsync(vod);
+                break;
         }
-
-        await OpenChannelAsync(item.Channel, item.Category);
     }
 
     private async Task OpenChannelAsync(Channel channel, string? category)

@@ -8,3 +8,7 @@
 
 - **Necessidade:** implementar a funcionalidade do botão `HeroVersions` (`hero-versoes-proposta`): comportamento ao clicar (`Click`) e ligação a uma fonte real de versões.
 - **Motivo:** não há `VersionCount`/`Versions` em `HomeHero`/`HomeVodTile`/`VodTitle`; inventar "5" ou contar seria fabricar dados. Por isso o número não é mostrado e `Click` não está ligado.
+
+## Keep watching - cartao rect16 (movie/series)
+
+No caso de **movie ou series**, o `rect16` mostra **só a imagem do poster**. O poster do TMDB é obtido quando `metadata_source=tmdb` e o cartão ainda não tem arte: `HomeLibraryService` chama `ITmdbVodClient.FindAsync`, popular `HomeVodTile.ImageUrl` com `TitleArtUrl` (poster `poster_path`) e guarda os metadados em cache. Sem poster (ou com `metadata_source=provider/off`), o `rect16` mantém o gradiente `grad-still`.
