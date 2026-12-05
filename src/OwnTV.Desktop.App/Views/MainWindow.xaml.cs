@@ -1761,20 +1761,26 @@ public partial class MainWindow : Window
         return _shellMetrics.Width * 0.125;
     }
 
-    /// <summary>Wheel over the hero scrolls the Home content instead of a row.</summary>
-    private void OnHomePageMouseWheel(object sender, MouseWheelEventArgs e)
+    private void OnPlaylistPillClick(object sender, RoutedEventArgs e) => Navigate(ShellView.More);
+
+    /// <summary>hero-imagem starts at 0.85 and fades to 0 over 400 vertical px of page scroll.</summary>
+    private const double HeroImageBaseOpacity = 0.85;
+    private const double HeroImageFadeScrollPx = 400;
+
+    private void OnHomeScrollChanged(object sender, ScrollChangedEventArgs e)
     {
-        if (e.Delta == 0 || HomeScroll.Visibility != Visibility.Visible)
+        if (sender is not ScrollViewer scroll)
         {
             return;
         }
 
-        var target = HomeScroll.VerticalOffset - e.Delta;
-        HomeScroll.ScrollToVerticalOffset(Math.Clamp(target, 0, HomeScroll.ScrollableHeight));
-        e.Handled = true;
+        // VerticalOffset is shell DIP; the fade distance is 400 *rendered* px.
+        var renderedScale = _shellMetrics.Width > 0 && WindowRoot.ActualWidth > 0
+            ? WindowRoot.ActualWidth / _shellMetrics.Width
+            : 1.35;
+        var scrolled = scroll.VerticalOffset * renderedScale;
+        HeroImage.Opacity = HeroImageBaseOpacity * Math.Clamp(1.0 - scrolled / HeroImageFadeScrollPx, 0.0, 1.0);
     }
-
-    private void OnPlaylistPillClick(object sender, RoutedEventArgs e) => Navigate(ShellView.More);
 
     private void OnRecentKeyDown(object sender, KeyEventArgs e)
     {

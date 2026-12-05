@@ -699,41 +699,54 @@
                      SVG canvas 1920x1080: x/w are /1920, y/h are /1080, scalar DIPs (radii,
                      borders, padding) are /1.35. FontSize is px/1080.
                      Scroll viewport: y=616..1080 (444 px) over content 616..1421. -->
+                <!-- Single scrolling page: `hero-proposta` + `conteudo-scroll-proposta`.
+                     Vertical scrolling kept; the scrollbar visual is hidden. -->
                 <Canvas x:Name="HomePanel" Canvas.Left="0" Canvas.Top="0" Panel.ZIndex="-1"
                         Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
-                        Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
-                        PreviewMouseWheel="OnHomePageMouseWheel">
+                        Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}">
 
-                    <!-- hero-imagem-proposta: grad-still base under the TMDB backdrop. -->
-                    <Rectangle x:Name="HeroStill" Canvas.Left="0" Canvas.Top="0"
-                               Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
-                               Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.570901}"
-                               IsHitTestVisible="False">
-                        <Rectangle.Fill>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Color="#16242A" Offset="0" />
-                                <GradientStop Color="#0E171C" Offset="1" />
-                            </LinearGradientBrush>
-                        </Rectangle.Fill>
-                    </Rectangle>
+                    <ScrollViewer x:Name="HomeScroll" Style="{StaticResource HomeScrollViewer}"
+                                  Canvas.Left="0" Canvas.Top="0"
+                                  Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
+                                  Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
+                                  VerticalScrollBarVisibility="Hidden"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  PanningMode="VerticalOnly" Focusable="False"
+                                  ScrollChanged="OnHomeScrollChanged">
+                        <!-- hero 616.573 + conteudo-scroll 805 = 1421.573 design px page. -->
+                        <Canvas x:Name="HomePageCanvas"
+                                Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
+                                Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1.3157408}">
 
-                    <Image x:Name="HeroBackdrop"
-                           Canvas.Left="0"
-                           Canvas.Top="0"
+                            <!-- hero-imagem-proposta: grad-still base under the TMDB backdrop.
+                                 Opacity 0.85, fades to 0 after 400 vertical px of scroll. -->
+                    <Grid x:Name="HeroImage" Opacity="0.85" Canvas.Left="0" Canvas.Top="0"
                            Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
                            Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.570901}"
-                           Stretch="UniformToFill" IsHitTestVisible="False"
-                           RenderOptions.BitmapScalingMode="HighQuality">
-                        <Image.OpacityMask>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Color="#FFFFFFFF" Offset="0" />
-                                <GradientStop Color="#FFFFFFFF" Offset="0.8702506" />
-                                <GradientStop Color="#00FFFFFF" Offset="1" />
-                            </LinearGradientBrush>
-                        </Image.OpacityMask>
-                    </Image>
+                           IsHitTestVisible="False">
+                         <Rectangle x:Name="HeroStill"
+                                    IsHitTestVisible="False">
+                             <Rectangle.Fill>
+                                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                     <GradientStop Color="#16242A" Offset="0" />
+                                     <GradientStop Color="#0E171C" Offset="1" />
+                                 </LinearGradientBrush>
+                             </Rectangle.Fill>
+                         </Rectangle>
+                         <Image x:Name="HeroBackdrop"
+                                Stretch="UniformToFill" IsHitTestVisible="False"
+                                RenderOptions.BitmapScalingMode="HighQuality">
+                             <Image.OpacityMask>
+                                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                     <GradientStop Color="#FFFFFFFF" Offset="0" />
+                                     <GradientStop Color="#FFFFFFFF" Offset="0.8702506" />
+                                     <GradientStop Color="#00FFFFFF" Offset="1" />
+                                 </LinearGradientBrush>
+                             </Image.OpacityMask>
+                         </Image>
+                     </Grid>
 
-                    <!-- hero-fade-proposta (grad-hero-v): #05080A from 29.5% down. -->
+                     <!-- hero-fade-proposta (grad-hero-v): #05080A from 29.5% down. -->
                     <Rectangle x:Name="HeroFade" Canvas.Left="0" Canvas.Top="0"
                                Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
                                Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.570901}"
@@ -910,18 +923,12 @@
                         <Button Style="{StaticResource DotButton}" Tag="9" Click="OnHeroDot" />
                     </StackPanel>
 
-                    <!-- conteudo-scroll-proposta: clip y616..1080, content 616..1421 (805 px). -->
-                    <ScrollViewer x:Name="HomeScroll" Style="{StaticResource HomeScrollViewer}"
-                                  Canvas.Left="0"
-                                  Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.5703704}"
-                                  Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
-                                  Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.4296296}"
-                                  VerticalScrollBarVisibility="Visible"
-                                  HorizontalScrollBarVisibility="Disabled"
-                                  PanningMode="VerticalOnly" Focusable="False">
-                        <Canvas Background="Transparent"
-                                Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
-                                Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.7453704}">
+                            <!-- conteudo-scroll-proposta: y616, content 616..1421 (805 px), one page. -->
+                            <Canvas x:Name="HomeContent" Background="Transparent"
+                                    Canvas.Left="0"
+                                    Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.5703704}"
+                                    Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
+                                    Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.7453704}">
 
                             <!-- cabecalho-continuar-proposta: baseline 659, cards 681. -->
                             <StackPanel Orientation="Horizontal"
@@ -1225,6 +1232,7 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
+                            </Canvas>
                         </Canvas>
                     </ScrollViewer>
 
