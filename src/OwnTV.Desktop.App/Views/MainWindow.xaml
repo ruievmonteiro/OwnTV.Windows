@@ -102,7 +102,7 @@
         <!-- Hero icon buttons: rx14 -> 10.37, 1 px border -> 0.74, 1.7 unit stroke over a
              34.7 px icon -> 1.8 shell. Content is a 24x24 geometry from OwnTVIcons. -->
         <Style x:Key="HeroIconButton" TargetType="{x:Type Button}">
-            <Setter Property="Background" Value="#3333242B" />
+            <Setter Property="Background" Value="#1AFFFFFF" />
             <Setter Property="BorderBrush" Value="#66FFFFFF" />
             <Setter Property="BorderThickness" Value="0.74" />
             <Setter Property="Foreground" Value="#F1F5F3" />
@@ -117,17 +117,18 @@
                             <Path Data="{TemplateBinding Content}" Stretch="Uniform"
                                   Stroke="{TemplateBinding Foreground}" StrokeThickness="1.8"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                  Fill="Transparent" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                  Fill="Transparent" HorizontalAlignment="Center" VerticalAlignment="Center"  RenderTransformOrigin="0.5,0.5">
+<Path.RenderTransform>
+<ScaleTransform ScaleX="0.6" ScaleY="0.6" />
+</Path.RenderTransform>
+</Path>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ButtonBorder" Property="Background" Value="#4A26A69A" />
                                 <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#AAFFFFFF" />
                             </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource AccentBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
+<Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.45" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -137,7 +138,7 @@
         </Style>
 
         <Style x:Key="HeroFavoriteButton" TargetType="{x:Type Button}">
-            <Setter Property="Background" Value="#3333242B" />
+            <Setter Property="Background" Value="#1AFFFFFF" />
             <Setter Property="BorderBrush" Value="#66FFFFFF" />
             <Setter Property="BorderThickness" Value="0.74" />
             <Setter Property="Foreground" Value="#F1F5F3" />
@@ -153,15 +154,17 @@
                                   Stroke="{TemplateBinding Foreground}" StrokeThickness="1.8"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                   Fill="Transparent"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  RenderTransformOrigin="0.5,0.5">
+                                <Path.RenderTransform>
+                                    <ScaleTransform ScaleX="0.6" ScaleY="0.6" />
+                                </Path.RenderTransform>
+                            </Path>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ButtonBorder" Property="Background" Value="#4A26A69A" />
                                 <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#AAFFFFFF" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource AccentBrush}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.45" />
@@ -183,17 +186,18 @@
                                 CornerRadius="10.37" Padding="9.15">
                             <Path Data="{TemplateBinding Content}" Stretch="Uniform"
                                   Fill="{TemplateBinding Foreground}"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"  RenderTransformOrigin="0.5,0.5">
+<Path.RenderTransform>
+<ScaleTransform ScaleX="0.6" ScaleY="0.6" />
+</Path.RenderTransform>
+</Path>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ButtonBorder" Property="Background" Value="#4A26A69A" />
                                 <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#AAFFFFFF" />
                             </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource AccentBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
+<Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.45" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -273,7 +277,7 @@
         </Style>
 
         <Style x:Key="HeroOverlayButton" TargetType="{x:Type Button}">
-            <Setter Property="Background" Value="#3333242B" />
+            <Setter Property="Background" Value="#1AFFFFFF" />
             <Setter Property="Foreground" Value="White" />
             <Setter Property="BorderBrush" Value="#66FFFFFF" />
             <Setter Property="BorderThickness" Value="0.74" />
@@ -296,10 +300,7 @@
                                 <Setter TargetName="ButtonBorder" Property="Background" Value="#4A26A69A" />
                                 <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#AAFFFFFF" />
                             </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource AccentBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
+<Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.45" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -331,10 +332,7 @@
                                 <Setter TargetName="ButtonBorder" Property="Background" Value="#E0121A1C" />
                                 <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#40FFFFFF" />
                             </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Background" Value="#E01C292E" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
+</ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -915,7 +913,7 @@
                                        FontWeight="Bold" Foreground="White" VerticalAlignment="Center" Margin="4.44,0,0,0" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="HeroTrailer" Style="{StaticResource HeroOverlayButton}" Padding="0" Opacity="0.45"
+                    <Button x:Name="HeroTrailer" Style="{StaticResource HeroOverlayButton}" Padding="0"
                             Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.1648438}"
                             Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.4861111}"
                             Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0833333}"

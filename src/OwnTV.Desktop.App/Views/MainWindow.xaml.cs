@@ -1098,7 +1098,7 @@ public partial class MainWindow : Window
         HeroVersions.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         HeroPlay.IsEnabled = hero.Channel is not null || hero.Vod is not null;
         HeroTrailer.IsEnabled = hero.HasTrailer;
-        HeroTrailer.Opacity = hero.HasTrailer ? 1 : 0.45;
+        HeroTrailer.Opacity = 1;
         HeroInfo.IsEnabled = true;
         HeroFavorite.IsEnabled = hero.Channel is not null || hero.Vod is not null;
         HeroEmptyAction.Visibility = Visibility.Collapsed;
@@ -1146,7 +1146,7 @@ public partial class MainWindow : Window
         HeroPlay.IsEnabled = false;
         HeroPlay.Visibility = Visibility.Collapsed;
         HeroTrailer.IsEnabled = false;
-        HeroTrailer.Opacity = 0.45;
+        HeroTrailer.Opacity = 1;
         HeroTrailer.Visibility = Visibility.Collapsed;
         HeroInfo.IsEnabled = false;
         HeroInfo.Visibility = Visibility.Collapsed;
