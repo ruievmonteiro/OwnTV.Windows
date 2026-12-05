@@ -21,7 +21,8 @@ public sealed record HomeHero(
     string? TrailerUrl = null,
     bool Favorite = false,
     string? BackdropUrl = null,
-    string? LogoUrl = null)
+    string? LogoUrl = null,
+    int TrendingRank = 0)
 {
     public bool HasTrailer => !string.IsNullOrWhiteSpace(TrailerUrl);
 }

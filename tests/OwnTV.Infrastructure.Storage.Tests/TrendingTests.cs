@@ -118,7 +118,7 @@ public sealed class TrendingTests
                 [
                     new TrendingItem(
                         0, VodKind.Movie, "1:m:1", 42, "Movie", 2020,
-                        "poster", "backdrop", "Plot", 8.2, "trailer")
+                        "poster", "backdrop", "Plot", 8.2, "trailer", null, 7)
                 ]),
             ct);
 
@@ -131,5 +131,6 @@ public sealed class TrendingTests
         var item = Assert.Single(loaded.Items);
         Assert.Equal("1:m:1", item.ItemKey);
         Assert.Equal("trailer", item.TrailerKey);
+        Assert.Equal(7, item.TrendingRank);
     }
 }

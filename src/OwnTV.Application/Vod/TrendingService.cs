@@ -326,7 +326,8 @@ public sealed class TrendingService(
                     0,
                     item.Overview,
                     item.BackdropUrl ?? title.BackdropUrl,
-                    item.LogoUrl));
+                    item.LogoUrl,
+                    item.TrendingRank > 0 ? item.TrendingRank : item.Position + 1));
             }
 
             if (tiles.Count >= TrendingMatcher.MinEligibleItems)

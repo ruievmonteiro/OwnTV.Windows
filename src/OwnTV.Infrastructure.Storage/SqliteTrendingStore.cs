@@ -42,7 +42,8 @@ public sealed class SqliteTrendingStore(StorageDatabase database) : ITrendingSto
         {
             command.CommandText = """
                 SELECT position, kind, item_key, tmdb_id, title, year,
-                       poster_url, backdrop_url, overview, rating, trailer_key, logo_url
+                       poster_url, backdrop_url, overview, rating, trailer_key, logo_url,
+                       trending_rank
                 FROM trending_items
                 WHERE source_id = $source
                 ORDER BY position;
@@ -63,7 +64,8 @@ public sealed class SqliteTrendingStore(StorageDatabase database) : ITrendingSto
                     reader.IsDBNull(8) ? null : reader.GetString(8),
                     reader.IsDBNull(9) ? null : reader.GetDouble(9),
                     reader.IsDBNull(10) ? null : reader.GetString(10),
-                    reader.IsDBNull(11) ? null : reader.GetString(11)));
+                    reader.IsDBNull(11) ? null : reader.GetString(11),
+                    reader.GetInt32(12)));
             }
         }
 
@@ -117,10 +119,12 @@ public sealed class SqliteTrendingStore(StorageDatabase database) : ITrendingSto
             command.CommandText = """
                 INSERT INTO trending_items
                     (source_id, position, kind, item_key, tmdb_id, title, year,
-                     poster_url, backdrop_url, overview, rating, trailer_key, logo_url)
+                     poster_url, backdrop_url, overview, rating, trailer_key, logo_url,
+                     trending_rank)
                 VALUES
                     ($source, $position, $kind, $key, $tmdb, $title, $year,
-                     $poster, $backdrop, $overview, $rating, $trailer, $logo);
+                     $poster, $backdrop, $overview, $rating, $trailer, $logo,
+                     $rank);
                 """;
             command.Parameters.AddWithValue("$source", snapshot.SourceId);
             command.Parameters.AddWithValue("$position", item.Position);
@@ -135,6 +139,7 @@ public sealed class SqliteTrendingStore(StorageDatabase database) : ITrendingSto
             command.Parameters.AddWithValue("$rating", (object?)item.Rating ?? DBNull.Value);
             command.Parameters.AddWithValue("$trailer", (object?)item.TrailerKey ?? DBNull.Value);
             command.Parameters.AddWithValue("$logo", (object?)item.LogoUrl ?? DBNull.Value);
+            command.Parameters.AddWithValue("$rank", item.TrendingRank);
             await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 

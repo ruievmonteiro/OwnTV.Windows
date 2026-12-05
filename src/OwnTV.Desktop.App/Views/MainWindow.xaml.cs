@@ -963,7 +963,8 @@ public partial class MainWindow : Window
             url,
             tile.Favorite,
             tile.BackdropUrl ?? tile.ImageUrl,
-            tile.LogoUrl);
+            tile.LogoUrl,
+            tile.TrendingRank);
     }
 
     private void OnGeneralSettingsChanged(object? sender, GeneralSettings settings)
@@ -1079,10 +1080,11 @@ public partial class MainWindow : Window
         var hero = _heroes[Math.Clamp(_heroIndex, 0, _heroes.Count - 1)];
         var enabled = _services.GeneralSettings.GetBool("home_trending");
         Debug.WriteLine($"[HERO] index={_heroIndex} title={hero.Title} backdrop={hero.BackdropUrl ?? "<null>"} logo={hero.LogoUrl ?? "<null>"}");
-        // hero-eyebrow-proposta: `#1 in Trending - Movies` / `#x in Trending - Series`
-        // (1-based hero number; Movies vs Series from VodTitle.Kind; not `Now Trending`).
+        // hero-eyebrow-proposta: `#1 in Trending - Movies` / `#x in Trending - Series`.
+        // The number is the TMDB daily Trending feed rank stored on the snapshot (not the
+        // local hero index); Movies vs Series comes from VodTitle.Kind.
         var kindLabel = hero.Vod?.Kind == VodKind.Series ? "Series" : "Movies";
-        var heroNumber = Math.Clamp(hero.Index + 1, 1, _heroes.Count);
+        var heroNumber = hero.TrendingRank > 0 ? hero.TrendingRank : hero.Index + 1;
         HeroEyebrow.Text = $"#{heroNumber} in Trending - {kindLabel}";
         HeroTitle.Text = hero.Title;
         HeroMetadata.Text = hero.Metadata;

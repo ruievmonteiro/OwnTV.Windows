@@ -449,6 +449,10 @@ internal static class Migrations
         new(
             16,
             "home: TMDB title logo on Trending items",
-            "ALTER TABLE trending_items ADD COLUMN logo_url TEXT;")
+            "ALTER TABLE trending_items ADD COLUMN logo_url TEXT;"),
+        new(
+            17,
+            "home: TMDB Trending feed rank on items",
+            "ALTER TABLE trending_items ADD COLUMN trending_rank INTEGER NOT NULL DEFAULT 0;")
     ];
 }

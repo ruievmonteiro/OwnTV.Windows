@@ -16,7 +16,8 @@ public sealed record HomeVodTile(
     long ResumeSeconds = 0,
     string? Overview = null,
     string? BackdropUrl = null,
-    string? LogoUrl = null)
+    string? LogoUrl = null,
+    int TrendingRank = 0)
 {
     public string Name => Episode?.Name ?? Title.Name;
 

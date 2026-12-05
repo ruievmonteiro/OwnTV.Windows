@@ -84,7 +84,8 @@ public sealed class TrendingMatcher(IVodQuery query)
                 match.Candidate.BackdropUrl,
                 match.Candidate.Overview,
                 match.Candidate.Rating,
-                null))
+                null,
+                TrendingRank: match.Candidate.Rank))
             .ToArray();
     }
 
