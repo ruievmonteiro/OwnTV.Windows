@@ -1079,7 +1079,11 @@ public partial class MainWindow : Window
         var hero = _heroes[Math.Clamp(_heroIndex, 0, _heroes.Count - 1)];
         var enabled = _services.GeneralSettings.GetBool("home_trending");
         Debug.WriteLine($"[HERO] index={_heroIndex} title={hero.Title} backdrop={hero.BackdropUrl ?? "<null>"} logo={hero.LogoUrl ?? "<null>"}");
-        HeroEyebrow.Text = hero.Eyebrow;
+        // hero-eyebrow-proposta: `#1 in Trending - Movies` / `#x in Trending - Series`
+        // (1-based hero number; Movies vs Series from VodTitle.Kind; not `Now Trending`).
+        var kindLabel = hero.Vod?.Kind == VodKind.Series ? "Series" : "Movies";
+        var heroNumber = Math.Clamp(hero.Index + 1, 1, _heroes.Count);
+        HeroEyebrow.Text = $"#{heroNumber} in Trending - {kindLabel}";
         HeroTitle.Text = hero.Title;
         HeroMetadata.Text = hero.Metadata;
         HeroSynopsis.Text = hero.Synopsis;

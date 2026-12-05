@@ -104,7 +104,7 @@
         <Style x:Key="HeroIconButton" TargetType="{x:Type Button}">
             <Setter Property="Background" Value="#1AFFFFFF" />
             <Setter Property="BorderBrush" Value="#66FFFFFF" />
-            <Setter Property="BorderThickness" Value="0.74" />
+            <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Foreground" Value="#F1F5F3" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
@@ -140,7 +140,7 @@
         <Style x:Key="HeroFavoriteButton" TargetType="{x:Type Button}">
             <Setter Property="Background" Value="#1AFFFFFF" />
             <Setter Property="BorderBrush" Value="#66FFFFFF" />
-            <Setter Property="BorderThickness" Value="0.74" />
+            <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Foreground" Value="#F1F5F3" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
@@ -211,7 +211,7 @@
                  centered layers glyph (17 px SVG; no count), no accent on press. -->
             <Setter Property="Background" Value="#1AFFFFFF" />
             <Setter Property="BorderBrush" Value="#66FFFFFF" />
-            <Setter Property="BorderThickness" Value="0.74" />
+            <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Foreground" Value="#F1F5F3" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -280,7 +280,7 @@
             <Setter Property="Background" Value="#1AFFFFFF" />
             <Setter Property="Foreground" Value="White" />
             <Setter Property="BorderBrush" Value="#66FFFFFF" />
-            <Setter Property="BorderThickness" Value="0.74" />
+            <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -786,9 +786,9 @@
 
                             <!-- hero-imagem-proposta: grad-still base under the TMDB backdrop.
                                  Opacity 0.85, fades to 0 after 400 vertical px of scroll. -->
-                    <Grid x:Name="HeroImage" Opacity="0.85" Canvas.Left="0" Canvas.Top="0"
+                    <Grid x:Name="HeroImage" Opacity="0.85" Canvas.Left="0" Canvas.Top="0" UseLayoutRounding="True" SnapsToDevicePixels="True"
                            Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
-                           Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.570901}"
+                           Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.5703704}"
                            IsHitTestVisible="False">
                          <Rectangle x:Name="HeroStill"
                                     IsHitTestVisible="False">
@@ -813,9 +813,9 @@
                      </Grid>
 
                      <!-- hero-fade-proposta (grad-hero-v): #05080A from 29.5% down. -->
-                    <Rectangle x:Name="HeroFade" Canvas.Left="0" Canvas.Top="0"
+                    <Rectangle x:Name="HeroFade" Canvas.Left="0" Canvas.Top="0" UseLayoutRounding="True" SnapsToDevicePixels="True"
                                Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1}"
-                               Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.570901}"
+                               Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.5703704}"
                                IsHitTestVisible="False">
                         <Rectangle.Fill>
                             <!-- grad-hero-v after its gradientTransform: y 0 -> 649.14 over a
