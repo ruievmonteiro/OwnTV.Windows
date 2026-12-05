@@ -65,6 +65,8 @@
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
+            <!-- No accent ring after click/focus; keep only hover background. -->
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
@@ -87,10 +89,6 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                                <Setter TargetName="ButtonBorder" Property="BorderThickness" Value="0.74" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.4" />
@@ -194,6 +192,42 @@
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="HeroVersionsButton" TargetType="{x:Type Button}">
+            <!-- hero-versoes-proposta: chip 71.2x53.92 rx14, ffffff1a bg, border 40% white,
+                 centered layers glyph (17 px SVG; no count), no accent on press. -->
+            <Setter Property="Background" Value="#1AFFFFFF" />
+            <Setter Property="BorderBrush" Value="#66FFFFFF" />
+            <Setter Property="BorderThickness" Value="0.74" />
+            <Setter Property="Foreground" Value="#F1F5F3" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10.37" Padding="0">
+                            <Path Data="{TemplateBinding Content}" Stretch="Uniform"
+                                  Stroke="{TemplateBinding Foreground}" StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  Fill="Transparent" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  Width="12.59" Height="12.59" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="#4A26A69A" />
+                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#AAFFFFFF" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.45" />
@@ -892,24 +926,15 @@
                             Content="{Binding [Home.Trailer], Source={x:Static loc:TranslationSource.Instance}}"
                             ToolTip="{Binding [Home.TrailerHint], Source={x:Static loc:TranslationSource.Instance}}" />
 
-                    <!-- hero-versoes-proposta: chip 71.2 px, layers glyph + count. -->
-                    <Border x:Name="HeroVersions" Visibility="Collapsed"
-                            Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.2552083}"
-                            Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.4861111}"
-                            Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0370833}"
-                            Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0499259}"
-                            Background="#3333242B" BorderBrush="#66FFFFFF" BorderThickness="0.74" CornerRadius="10.37">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8.52,0,0,0">
-                            <Path Data="{x:Static local:OwnTVIcons.Layers}" Stroke="#F1F5F3" StrokeThickness="1.8"
-                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                  Fill="Transparent" Stretch="Uniform" VerticalAlignment="Center"
-                                  Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0088542}"
-                                  Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0157407}" />
-                            <TextBlock x:Name="HeroVersionsCount" Margin="5.56,0,0,0" VerticalAlignment="Center"
-                                       FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.012037}"
-                                       FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" />
-                        </StackPanel>
-                    </Border>
+                    <!-- hero-versoes-proposta: button 71.2 px, centered layers icon, no number.
+                             Functionality NOT implemented (see ToDo.md); not collapsed. -->
+                     <Button x:Name="HeroVersions" Style="{StaticResource HeroVersionsButton}"
+                             Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.2552083}"
+                             Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.4861111}"
+                             Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0370833}"
+                             Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0499259}"
+                             Content="{x:Static local:OwnTVIcons.Layers}"
+                             AutomationProperties.Name="Versions" />
 
                     <Button x:Name="HeroInfo" Style="{StaticResource HeroIconButton}"
                             Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.2993229}"

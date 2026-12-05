@@ -1009,7 +1009,7 @@ public partial class MainWindow : Window
         HeroMetadata.Visibility = heroVisibility;
         HeroPlay.Visibility = heroVisibility;
         HeroTrailer.Visibility = heroVisibility;
-        HeroVersions.Visibility = Visibility.Collapsed;
+        HeroVersions.Visibility = heroVisibility;
         HeroInfo.Visibility = heroVisibility;
         HeroFavorite.Visibility = heroVisibility;
         HeroDots.Visibility = heroVisibility;
@@ -1093,8 +1093,9 @@ public partial class MainWindow : Window
         HeroRatingStar.Visibility = hasRating ? Visibility.Visible : Visibility.Collapsed;
         HeroRating.Visibility = hasRating ? Visibility.Visible : Visibility.Collapsed;
         HeroEyebrowGroup.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
-        // The catalog exposes no per-title version count, so the chip stays hidden.
-        HeroVersions.Visibility = Visibility.Collapsed;
+        // hero-versoes-proposta button is rendered (icon only); its functionality is
+        // not implemented yet (see ToDo.md).
+        HeroVersions.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         HeroPlay.IsEnabled = hero.Channel is not null || hero.Vod is not null;
         HeroTrailer.IsEnabled = hero.HasTrailer;
         HeroTrailer.Opacity = hero.HasTrailer ? 1 : 0.45;
