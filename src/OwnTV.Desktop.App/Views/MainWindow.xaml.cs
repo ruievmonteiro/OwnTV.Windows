@@ -1717,14 +1717,28 @@ public partial class MainWindow : Window
     private string? GetCategory(Channel channel) =>
         _channelsByKey.GetValueOrDefault(WatchKey(channel))?.Category;
 
-    private void OnRecentMouseWheel(object sender, MouseWheelEventArgs e) => ScrollRow(RecentList, e);
+    // RecentList wheel is handled by OnHomeRowMouseWheel.
 
     private void OnHomeRowMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (sender is DependencyObject row)
+        if (e.Delta == 0 || sender is not DependencyObject row)
+        {
+            return;
+        }
+
+        // Vertical page scrolling must work over rows too; only the sidebar is excluded.
+        // Shift+wheel scrolls the row horizontally; a plain wheel scrolls the page.
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
         {
             ScrollRow(row, e);
+            return;
         }
+
+        // Nested row ScrollViewers must not swallow the wheel; forward it to the page.
+        var page = HomeScroll;
+        var target = page.VerticalOffset - e.Delta;
+        page.ScrollToVerticalOffset(Math.Clamp(target, 0, page.ScrollableHeight));
+        e.Handled = true;
     }
 
     private void ScrollRow(DependencyObject row, MouseWheelEventArgs e)
