@@ -48,19 +48,57 @@
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
         </Style>
 
-        <Style x:Key="WindowButton" TargetType="{x:Type Button}" BasedOn="{StaticResource GeometryButton}">
-            <Setter Property="Width" Value="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0251667}" />
-            <Setter Property="Height" Value="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0425}" />
-            <Setter Property="Padding">
+        <Style x:Key="WindowButton" TargetType="{x:Type Button}">
+            <!-- `controlos-janela` from barra-titulo SVG: 48.32x45.9 rx14 at y=4.05, 24px glyphs,
+                 three buttons at x=1743.07/1790.43/1837.9, step 47.36. Scalars /1.35.
+                 Only minimize, maximize/restore and close. Color = ClockText #E8EFEC. -->
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Width" Value="35.79" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="9" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#FFE8EFEC" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
                 <Setter.Value>
-                    <MultiBinding Converter="{StaticResource RatioMarginConverter}" ConverterParameter="left:0.0059219,right:0.0059219,top:0.01,bottom:0.01">
-                        <Binding Path="Width" Source="{StaticResource ShellMetrics}" />
-                        <Binding Path="Height" Source="{StaticResource ShellMetrics}" />
-                    </MultiBinding>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10.37"
+                                Padding="{TemplateBinding Padding}">
+                            <Path Data="{TemplateBinding Content}"
+                                  Stretch="Uniform"
+                                  Stroke="{TemplateBinding Foreground}"
+                                  StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  Fill="Transparent"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="ButtonBorder" Property="BorderThickness" Value="0.74" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
                 </Setter.Value>
             </Setter>
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
         </Style>
 
         <!-- Hero icon buttons: rx14 -> 10.37, 1 px border -> 0.74, 1.7 unit stroke over a
@@ -496,28 +534,8 @@
                             <TextBlock x:Name="ClockText" Text="--:--" FontWeight="Bold"
                                        VerticalAlignment="Center"
                                        FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0148148}"
-                                       Foreground="#FFE8EFEC" />
-                        </Grid>
-
-                        <!-- StatusText was removed from the title bar; its messages now
-                             surface in the transient StatusToast at the bottom (see below). -->
-
-                        <TextBlock x:Name="TimingText"
-                                   Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.681953}"
-                                   Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0138889}"
-                                   Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.104167}"
-                                   Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0222222}"
-                                   TextAlignment="Right" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource MutedTextBrush}" />
-
-                        <!-- Window controls: 48.32x45.9 rx14 at y=4.05, 24px glyphs at y=14.85
-                             (MoreButton kept: it is the only entry point to the app menu). -->
-                        <Button x:Name="MoreButton" Style="{StaticResource WindowButton}"
-                                Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.883104}"
-                                Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.00375}"
-                                Content="{x:Static local:OwnTVIcons.More}"
-                                ToolTip="{Binding [Menu.Title], Source={x:Static loc:TranslationSource.Instance}}">
-                            <Button.ContextMenu>
+                                       Foreground="#FFE8EFEC">
+                                <TextBlock.ContextMenu>
                                 <ContextMenu>
                                     <MenuItem Header="{Binding [Menu.ImportStalker], Source={x:Static loc:TranslationSource.Instance}}"
                                               Click="OnImportStalkerChannels" />
@@ -547,8 +565,24 @@
                                     <MenuItem Header="{Binding [Menu.Exit], Source={x:Static loc:TranslationSource.Instance}}"
                                               Click="OnExit" />
                                 </ContextMenu>
-                            </Button.ContextMenu>
-                        </Button>
+                            </TextBlock.ContextMenu>
+                            </TextBlock>
+                        </Grid>
+
+                        <!-- StatusText was removed from the title bar; its messages now
+                             surface in the transient StatusToast at the bottom (see below). -->
+
+                        <TextBlock x:Name="TimingText"
+                                   Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.681953}"
+                                   Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0138889}"
+                                   Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.104167}"
+                                   Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0222222}"
+                                   TextAlignment="Right" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource MutedTextBrush}" />
+
+                        <!-- Window controls: 48.32x45.9 rx14 at y=4.05, 24px glyphs at y=14.85
+                             (MoreButton kept: it is the only entry point to the app menu). -->
+                        
                         <Button x:Name="MinimizeButton" Style="{StaticResource WindowButton}"
                                 Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.907848}"
                                 Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.00375}"
