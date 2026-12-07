@@ -957,6 +957,7 @@
             <Setter Property="Height" Value="30" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="ItemContainerStyle" Value="{StaticResource AddSourceValueComboItem}" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type ComboBox}">
@@ -965,13 +966,40 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <ContentPresenter Grid.Column="0"
+
+                            <!-- WPF ComboBox requires PART_ToggleButton; this transparent full-grid overlay toggles IsDropDownOpen. -->
+                            <ToggleButton x:Name="PART_ToggleButton"
+                                          Grid.ColumnSpan="2"
+                                          ClickMode="Press"
+                                          Focusable="False"
+                                          Background="Transparent"
+                                          BorderBrush="Transparent"
+                                          BorderThickness="0"
+                                          Padding="0"
+                                          Margin="0"
+                                          IsChecked="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=IsDropDownOpen, Mode=TwoWay}" />
+
+                            <!-- Required WPF parts; closed-state visuals remain the original custom content + caret. -->
+                            <ContentPresenter x:Name="PART_ContentSite"
+                                              Grid.Column="0"
                                               HorizontalAlignment="Left"
                                               VerticalAlignment="Center"
                                               Margin="0,0,4,0"
+                                              IsHitTestVisible="False"
                                               Content="{TemplateBinding SelectionBoxItem}"
                                               ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
                                               ContentTemplate="{StaticResource AddSourceValueItemTemplate}" />
+                            <ScrollViewer x:Name="PART_ContentHost" Visibility="Collapsed" IsHitTestVisible="False" />
+                            <TextBox x:Name="PART_EditableTextBox"
+                                     Visibility="Collapsed"
+                                     IsHitTestVisible="False"
+                                     Focusable="False"
+                                     IsReadOnly="True"
+                                     Background="Transparent"
+                                     BorderBrush="Transparent"
+                                     BorderThickness="0"
+                                     Padding="0"
+                                     Margin="0" />
                             <Path Grid.Column="1"
                                   Data="M4 9 L12 17 L20 9"
                                   Width="12"
@@ -984,12 +1012,17 @@
                                   StrokeLineJoin="Round"
                                   Fill="Transparent"
                                   VerticalAlignment="Center"
-                                  Margin="4,0,0,0" />
+                                  Margin="4,0,0,0"
+                                  IsHitTestVisible="False" />
                             <Popup x:Name="PART_Popup"
                                    Placement="Bottom"
                                    PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
                                    IsOpen="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=IsDropDownOpen, Mode=TwoWay}"
-                                   MinWidth="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=ActualWidth}">
+                                   MinWidth="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=ActualWidth}"
+                                   MaxHeight="300"
+                                   StaysOpen="False"
+                                   PopupAnimation="None"
+                                   AllowsTransparency="True">
                                 <Border Background="{DynamicResource SurfaceBrush}"
                                         BorderBrush="{DynamicResource SubtleBorderBrush}"
                                         BorderThickness="1"

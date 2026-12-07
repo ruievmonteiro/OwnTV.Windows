@@ -453,6 +453,14 @@ internal static class Migrations
         new(
             17,
             "home: TMDB Trending feed rank on items",
-            "ALTER TABLE trending_items ADD COLUMN trending_rank INTEGER NOT NULL DEFAULT 0;")
+            "ALTER TABLE trending_items ADD COLUMN trending_rank INTEGER NOT NULL DEFAULT 0;"),
+        new(
+            18,
+            "sources: per-section enabled scope",
+            """
+            ALTER TABLE sources ADD COLUMN sync_live INTEGER NOT NULL DEFAULT 1;
+            ALTER TABLE sources ADD COLUMN sync_movies INTEGER NOT NULL DEFAULT 1;
+            ALTER TABLE sources ADD COLUMN sync_series INTEGER NOT NULL DEFAULT 1;
+            """),
     ];
 }

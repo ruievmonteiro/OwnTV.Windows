@@ -60,9 +60,16 @@ public sealed class StalkerPortalClient : IDisposable
         }
 
         request.Headers.TryAddWithoutValidation("Cookie", cookie);
-        request.Headers.TryAddWithoutValidation("X-User-Agent", "Model: MAG250; Link: WiFi");
-        request.Headers.TryAddWithoutValidation("Referer", StalkerUris.BuildReferer(_options.PortalUrl!));
-        request.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (QtEmbedded; U; Linux; C)");
+        var userAgent = string.IsNullOrWhiteSpace(_options.UserAgent)
+            ? "Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG250 stbapp ver: 2 rev: 250 Safari/533.3"
+            : _options.UserAgent.Trim();
+        request.Headers.TryAddWithoutValidation("X-User-Agent", "Model: " + MagModel(userAgent) + "; Link: WiFi");
+        request.Headers.TryAddWithoutValidation(
+            "Referer",
+            string.IsNullOrWhiteSpace(_options.Referer)
+                ? StalkerUris.BuildReferer(_options.PortalUrl!)
+                : _options.Referer.Trim());
+        request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
 
         using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
@@ -106,6 +113,42 @@ public sealed class StalkerPortalClient : IDisposable
                 throw new InvalidOperationException("O portal Stalker não devolveu um token.");
             }
 
+            var apiBase = new Uri(StalkerUris.BuildHandshakeUri(_options.PortalUrl!)).GetLeftPart(UriPartial.Path);
+            var serialNumber = _options.SerialNumber?.Trim();
+            var deviceId = _options.DeviceId?.Trim();
+            var deviceId2 = _options.DeviceId2?.Trim();
+            var signature = _options.Signature?.Trim();
+            var hasAnyIdentity =
+                !string.IsNullOrWhiteSpace(serialNumber) ||
+                !string.IsNullOrWhiteSpace(deviceId) ||
+                !string.IsNullOrWhiteSpace(deviceId2) ||
+                !string.IsNullOrWhiteSpace(signature);
+
+            var login = _options.Login?.Trim();
+            if (!string.IsNullOrWhiteSpace(login))
+            {
+                var authUri = StalkerUris.BuildDoAuthUri(
+                    apiBase,
+                    login,
+                    _options.Password ?? string.Empty,
+                    deviceId,
+                    deviceId2);
+                var authBody = await GetBodyAsync(authUri, token, ct).ConfigureAwait(false);
+                if (!IsDoAuthAccepted(authBody))
+                {
+                    throw new InvalidOperationException("Portal login rejected - check the username and password.");
+                }
+            }
+
+            var profileUri = StalkerUris.BuildProfileUri(
+                apiBase,
+                serialNumber,
+                deviceId,
+                deviceId2,
+                signature,
+                hasAnyIdentity);
+            _ = await GetBodyAsync(profileUri, token, ct).ConfigureAwait(false);
+
             _token = token;
             _tokenExpires = DateTimeOffset.UtcNow.Add(TokenLifetime);
             return token;
@@ -128,6 +171,47 @@ public sealed class StalkerPortalClient : IDisposable
         {
             throw new InvalidOperationException("Stalker portal URL is not configured.");
         }
+    }
+
+    private static bool IsDoAuthAccepted(string body)
+    {
+        if (IsAuthFailure(body))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.TryGetProperty("js", out var js) && js.ValueKind == JsonValueKind.False)
+            {
+                return false;
+            }
+        }
+        catch (JsonException)
+        {
+            // Some portals answer plain text for do_auth; anything but an explicit false is accepted.
+        }
+
+        return true;
+    }
+
+    private static string MagModel(string userAgent)
+    {
+        string[] knownModels =
+        [
+            "MAG522", "MAG520", "MAG425", "MAG424", "MAG420", "MAG352", "MAG351", "MAG349",
+            "MAG345", "MAG322", "MAG315", "MAG295", "MAG275", "MAG270", "MAG254", "MAG250", "MAG245", "MAG200",
+        ];
+        foreach (var model in knownModels)
+        {
+            if (userAgent.Contains(model, StringComparison.OrdinalIgnoreCase))
+            {
+                return model;
+            }
+        }
+
+        return "MAG200";
     }
 
     private static bool IsAuthFailure(string body) =>

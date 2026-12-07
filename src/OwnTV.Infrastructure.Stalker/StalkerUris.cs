@@ -32,6 +32,21 @@ public static class StalkerUris
     public static string BuildHandshakeUri(string portalUrl) =>
         BuildLoadUri(portalUrl, "stb", "handshake");
 
+    public static string BuildDoAuthUri(
+        string apiBase,
+        string login,
+        string password,
+        string? deviceId,
+        string? deviceId2) =>
+        string.Concat(
+            apiBase,
+            "?type=stb&action=do_auth",
+            "&login=", Uri.EscapeDataString(login),
+            "&password=", Uri.EscapeDataString(password),
+            "&device_id=", Uri.EscapeDataString(deviceId ?? string.Empty),
+            "&device_id2=", Uri.EscapeDataString(deviceId2 ?? string.Empty),
+            "&JsHttpRequest=1-xml");
+
     public static string BuildChannelsUri(string portalUrl) =>
         BuildLoadUri(portalUrl, "itv", "get_all_channels");
 
@@ -62,6 +77,23 @@ public static class StalkerUris
         BuildLoadUri(portalUrl, "itv", "create_link", ("cmd", cmd));
 
     /// <summary>Account details used by the source test (status, expiry and device ceiling).</summary>
+    public static string BuildProfileUri(
+        string apiBase,
+        string? serialNumber,
+        string? deviceId,
+        string? deviceId2,
+        string? signature,
+        bool hasAnyIdentity) =>
+        string.Concat(
+            apiBase,
+            "?type=stb&action=get_profile&hd=1",
+            "&auth_second_step=", hasAnyIdentity ? "1" : "0",
+            string.IsNullOrWhiteSpace(serialNumber) ? string.Empty : "&sn=" + Uri.EscapeDataString(serialNumber.Trim()),
+            string.IsNullOrWhiteSpace(deviceId) ? string.Empty : "&device_id=" + Uri.EscapeDataString(deviceId.Trim()),
+            string.IsNullOrWhiteSpace(deviceId2) ? string.Empty : "&device_id2=" + Uri.EscapeDataString(deviceId2.Trim()),
+            string.IsNullOrWhiteSpace(signature) ? string.Empty : "&signature=" + Uri.EscapeDataString(signature.Trim()),
+            "&JsHttpRequest=1-xml");
+
     public static string BuildAccountInfoUri(string portalUrl) =>
         BuildLoadUri(portalUrl, "account", "account_info");
 

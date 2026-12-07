@@ -1094,7 +1094,15 @@ public sealed class AppServices : IAsyncDisposable
             settings.Token,
             settings.ChannelMap,
             settings.StreamTemplate,
-            mac ?? settings.Mac);
+            mac ?? settings.Mac,
+            settings.SerialNumber,
+            settings.DeviceId,
+            settings.DeviceId2,
+            settings.Signature,
+            !string.IsNullOrWhiteSpace(source.UserAgent) ? source.UserAgent : settings.UserAgent,
+            !string.IsNullOrWhiteSpace(source.Referer) ? source.Referer : settings.Referer,
+            !string.IsNullOrWhiteSpace(source.Username) ? source.Username : settings.Login,
+            !string.IsNullOrWhiteSpace(source.Password) ? source.Password : settings.Password);
     }
 
     private async Task ApplyEpgLogosAsync(Source source, StalkerEpgOptions options, CancellationToken ct)
@@ -1131,6 +1139,9 @@ public sealed class AppServices : IAsyncDisposable
             Sources,
             settings,
             portal => _stalkerMacs.GetValueOrDefault(PortalKey(portal)));
+
+    private static string? NullIfBlank(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static string PortalKey(string portalUrl) =>
         portalUrl.Trim().TrimEnd('/').ToLowerInvariant();
@@ -1587,7 +1598,10 @@ public sealed class AppServices : IAsyncDisposable
     public async Task<StalkerLibraryImportResult> ImportStalkerLibraryAsync(
         string sourceName,
         IProgress<PlaylistImportProgress>? progress = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        SyncScopeChoice live = SyncScopeChoice.Now,
+        SyncScopeChoice movies = SyncScopeChoice.Now,
+        SyncScopeChoice series = SyncScopeChoice.Now)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceName);
 
@@ -1598,18 +1612,155 @@ public sealed class AppServices : IAsyncDisposable
             throw new InvalidOperationException(T.Get("Error.StalkerImportPortal"));
         }
 
-        var channels = await StalkerImporter
-            .ImportAsync(new StalkerImportRequest(sourceName), ct)
-            .ConfigureAwait(false);
+        var emptyChannels = new PlaylistImportResult(0, 0, 0, 0, TimeSpan.Zero);
+        var emptyVod = new VodImportResult(0, 0, 0);
+        var anySection = live != SyncScopeChoice.Off || movies != SyncScopeChoice.Off || series != SyncScopeChoice.Off;
+        if (!anySection)
+        {
+            return new StalkerLibraryImportResult(emptyChannels, emptyVod);
+        }
 
-        using var vodSource = new StalkerVodSource(options);
-        var vod = await new StalkerVodImporter(Database, vodSource, Sources)
-            .ImportAsync(new VodImportRequest(sourceName, VodKind.Movie, true, progress), ct)
-            .ConfigureAwait(false);
+        var sourceId = await EnsureStalkerSourceAsync(sourceName, options, ct, live, movies, series).ConfigureAwait(false);
+        var priorityLive = live == SyncScopeChoice.Now;
+        var priorityMovies = movies == SyncScopeChoice.Now;
+        var prioritySeries = series == SyncScopeChoice.Now;
+        var remainderLive = live == SyncScopeChoice.Later;
+        var remainderMovies = movies == SyncScopeChoice.Later;
+        var remainderSeries = series == SyncScopeChoice.Later;
+
+        var channels = emptyChannels;
+        var vod = emptyVod;
+
+        if (priorityLive)
+        {
+            using var portal = new StalkerPortalSource(options);
+            channels = await new StalkerCatalogImporter(Database, portal)
+                .ImportAsync(new StalkerImportRequest(sourceName), ct)
+                .ConfigureAwait(false);
+        }
+
+        if (priorityMovies || prioritySeries)
+        {
+            vod = await ImportStalkerVodScopeAsync(
+                    sourceName,
+                    options,
+                    priorityMovies,
+                    prioritySeries,
+                    progress,
+                    ct,
+                    pruneMissing: false)
+                .ConfigureAwait(false);
+        }
 
         CatalogChanged?.Invoke(this, EventArgs.Empty);
         QueueTrendingRefresh();
+
+        if (remainderLive || remainderMovies || remainderSeries)
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await SyncStalkerSourceScopeAsync(
+                            sourceId,
+                            sourceName,
+                            options,
+                            remainderLive,
+                            remainderMovies,
+                            remainderSeries,
+                            progress,
+                            ct)
+                        .ConfigureAwait(false);
+                    CatalogChanged?.Invoke(this, EventArgs.Empty);
+                    QueueTrendingRefresh();
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Log($"Stalker background sync failed for '{sourceName}'", ex);
+                }
+            });
+        }
+
         return new StalkerLibraryImportResult(channels, vod);
+    }
+
+    private async Task<long> EnsureStalkerSourceAsync(
+        string sourceName,
+        StalkerEpgOptions options,
+        CancellationToken ct,
+        SyncScopeChoice live,
+        SyncScopeChoice movies,
+        SyncScopeChoice series)
+    {
+        var portalUrl = options.PortalUrl!.Trim();
+        var writer = new CatalogWriter(Database);
+        var source = await writer.EnsureSourceAsync(
+                new CatalogSourceDescriptor(
+                    sourceName,
+                    StalkerSources.Kind,
+                    portalUrl,
+                    portalUrl,
+                    Username: NullIfBlank(options.Login),
+                    Password: string.IsNullOrWhiteSpace(options.Password) ? null : options.Password,
+                    UserAgent: NullIfBlank(options.UserAgent),
+                    Referer: NullIfBlank(options.Referer),
+                    SyncLive: live != SyncScopeChoice.Off,
+                    SyncMovies: movies != SyncScopeChoice.Off,
+                    SyncSeries: series != SyncScopeChoice.Off),
+                ct)
+            .ConfigureAwait(false);
+        return source.Id;
+    }
+
+    private async Task<VodImportResult> ImportStalkerVodScopeAsync(
+        string sourceName,
+        StalkerEpgOptions options,
+        bool includeMovies,
+        bool includeSeries,
+        IProgress<PlaylistImportProgress>? progress,
+        CancellationToken ct,
+        bool pruneMissing)
+    {
+        using var vodSource = new StalkerVodSource(options);
+        return await new StalkerVodImporter(Database, vodSource, Sources)
+            .ImportAsync(
+                new VodImportRequest(sourceName, VodKind.Movie, true, progress, PruneMissing: pruneMissing),
+                ct,
+                includeMovies,
+                includeSeries)
+            .ConfigureAwait(false);
+    }
+
+    private async Task SyncStalkerSourceScopeAsync(
+        long sourceId,
+        string sourceName,
+        StalkerEpgOptions options,
+        bool syncLive,
+        bool syncMovies,
+        bool syncSeries,
+        IProgress<PlaylistImportProgress>? progress,
+        CancellationToken ct)
+    {
+        if (syncLive)
+        {
+            using var portal = new StalkerPortalSource(options);
+            _ = await new StalkerCatalogImporter(Database, portal)
+                .ImportAsync(new StalkerImportRequest(sourceName, ReplaceExisting: false), ct)
+                .ConfigureAwait(false);
+        }
+
+        if (syncMovies || syncSeries)
+        {
+            _ = await ImportStalkerVodScopeAsync(
+                    sourceName,
+                    options,
+                    syncMovies,
+                    syncSeries,
+                    progress,
+                    ct,
+                    pruneMissing: false)
+                .ConfigureAwait(false);
+        }
     }
 
     private async Task<VodImportResult> ImportStalkerVodForSourceAsync(

@@ -45,7 +45,15 @@ public sealed record EpgSettings(
     string ChannelMap = "",
     string StreamTemplate = "",
     string Mac = "",
-    int RefreshHours = 6);
+    int RefreshHours = 6,
+    string? SerialNumber = null,
+    string? DeviceId = null,
+    string? DeviceId2 = null,
+    string? Signature = null,
+    string? UserAgent = null,
+    string? Referer = null,
+    string? Login = null,
+    string? Password = null);
 
 public interface IEpgSettingsStore
 {

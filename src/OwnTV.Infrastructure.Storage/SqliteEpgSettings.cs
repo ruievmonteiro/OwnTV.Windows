@@ -11,6 +11,14 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
     private const string ChannelMapKey = "epg.channelMap";
     private const string StreamTemplateKey = "epg.streamTemplate";
     private const string MacKey = "epg.mac";
+    private const string SerialNumberKey = "epg.serialNumber";
+    private const string DeviceIdKey = "epg.deviceId";
+    private const string DeviceId2Key = "epg.deviceId2";
+    private const string SignatureKey = "epg.signature";
+    private const string UserAgentKey = "epg.userAgent";
+    private const string RefererKey = "epg.referer";
+    private const string LoginKey = "epg.login";
+    private const string PasswordKey = "epg.password";
     private const string StalkerMacPrefix = "stalker.mac.";
     private const string RefreshHoursKey = "epg.refreshHours";
     private const int DefaultRefreshHours = 6;
@@ -46,7 +54,15 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
             values.GetValueOrDefault(ChannelMapKey, string.Empty),
             values.GetValueOrDefault(StreamTemplateKey, string.Empty),
             values.GetValueOrDefault(MacKey, string.Empty),
-            refreshHours);
+            refreshHours,
+            NullIfBlank(values.GetValueOrDefault(SerialNumberKey)),
+            NullIfBlank(values.GetValueOrDefault(DeviceIdKey)),
+            NullIfBlank(values.GetValueOrDefault(DeviceId2Key)),
+            NullIfBlank(values.GetValueOrDefault(SignatureKey)),
+            NullIfBlank(values.GetValueOrDefault(UserAgentKey)),
+            NullIfBlank(values.GetValueOrDefault(RefererKey)),
+            NullIfBlank(values.GetValueOrDefault(LoginKey)),
+            values.GetValueOrDefault(PasswordKey) is { Length: > 0 } password ? password : null);
     }
 
     public async Task SaveAsync(EpgSettings settings, CancellationToken ct = default)
@@ -99,7 +115,15 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
                      (ChannelMapKey, settings.ChannelMap?.Trim() ?? string.Empty),
                      (StreamTemplateKey, streamTemplate),
                      (MacKey, settings.Mac?.Trim() ?? string.Empty),
-                     (RefreshHoursKey, settings.RefreshHours.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                     (RefreshHoursKey, settings.RefreshHours.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                     (SerialNumberKey, settings.SerialNumber?.Trim() ?? string.Empty),
+                     (DeviceIdKey, settings.DeviceId?.Trim() ?? string.Empty),
+                     (DeviceId2Key, settings.DeviceId2?.Trim() ?? string.Empty),
+                     (SignatureKey, settings.Signature?.Trim() ?? string.Empty),
+                     (UserAgentKey, settings.UserAgent?.Trim() ?? string.Empty),
+                     (RefererKey, settings.Referer?.Trim() ?? string.Empty),
+                     (LoginKey, settings.Login?.Trim() ?? string.Empty),
+                     (PasswordKey, settings.Password ?? string.Empty)
                  })
         {
             key.Value = name;
@@ -109,6 +133,9 @@ public sealed class SqliteEpgSettings(StorageDatabase database) : IEpgSettingsSt
 
         await transaction.CommitAsync(ct).ConfigureAwait(false);
     }
+
+    private static string? NullIfBlank(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     public async Task<IReadOnlyDictionary<string, string>> LoadStalkerMacsAsync(CancellationToken ct = default)
     {

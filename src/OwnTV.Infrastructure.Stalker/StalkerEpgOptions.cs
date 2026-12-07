@@ -12,10 +12,20 @@ public sealed record StalkerEpgOptions(
     string? Token = null,
     string ChannelMap = "",
     string StreamTemplate = "",
-    string Mac = "")
+    string Mac = "",
+    string? SerialNumber = null,
+    string? DeviceId = null,
+    string? DeviceId2 = null,
+    string? Signature = null,
+    string? UserAgent = null,
+    string? Referer = null,
+    string? Login = null,
+    string? Password = null)
 {
     public static StalkerEpgOptions From(EpgSettings settings) =>
-        new(settings.PortalUrl, settings.Token, settings.ChannelMap, settings.StreamTemplate, settings.Mac);
+        new(settings.PortalUrl, settings.Token, settings.ChannelMap, settings.StreamTemplate, settings.Mac,
+            settings.SerialNumber, settings.DeviceId, settings.DeviceId2, settings.Signature,
+            settings.UserAgent, settings.Referer, settings.Login, settings.Password);
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(PortalUrl);
 

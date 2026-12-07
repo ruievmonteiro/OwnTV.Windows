@@ -25,7 +25,9 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
                    COALESCE(l.locked, 0)
             FROM vod_titles t
             LEFT JOIN vod_locked_categories l ON l.category_name = t.category_name
+            JOIN sources src ON src.id = t.source_id
             WHERE t.kind = $kind
+              AND CASE WHEN t.kind = 0 THEN src.sync_movies ELSE src.sync_series END = 1
             """;
         if (exclusion.Length > 0)
         {
@@ -208,7 +210,11 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
     {
         var sql = new StringBuilder(SelectColumns);
         var bindings = new List<(string, object)>();
-        var where = new List<string> { "t.kind = $kind" };
+        var where = new List<string>
+        {
+            "t.kind = $kind",
+            "EXISTS (SELECT 1 FROM sources src WHERE src.id = t.source_id AND CASE WHEN t.kind = 0 THEN src.sync_movies ELSE src.sync_series END = 1)",
+        };
         bindings.Add(("$kind", (int)filter.Kind));
 
         if (!string.IsNullOrEmpty(filter.Category) && !VodCategoryKeys.IsSpecial(filter.Category))

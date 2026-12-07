@@ -10,7 +10,7 @@ public sealed class SqliteSourceRepository(StorageDatabase database) : ISourceRe
         "epg_enabled, epg_refresh_hours, epg_use_logos, epg_last_sync_ms, " +
         "epg_status, epg_channels, epg_programmes, username, password, " +
         "user_agent, referer, prefer_hls, catchup_days, catchup_prefer_hls, " +
-        "server_time_zone, give_up_ms";
+        "server_time_zone, give_up_ms, sync_live, sync_movies, sync_series";
 
     private readonly StorageDatabase _database = database;
 
@@ -255,7 +255,10 @@ public sealed class SqliteSourceRepository(StorageDatabase database) : ISourceRe
             Math.Clamp(reader.GetInt32(18), 0, 30),
             reader.GetInt32(19) != 0,
             reader.IsDBNull(20) ? null : reader.GetString(20),
-            Math.Clamp(reader.GetInt32(21), 0, 600_000));
+            Math.Clamp(reader.GetInt32(21), 0, 600_000),
+            reader.GetInt32(22) != 0,
+            reader.GetInt32(23) != 0,
+            reader.GetInt32(24) != 0);
     }
 
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

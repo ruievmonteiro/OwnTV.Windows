@@ -34,7 +34,8 @@ public sealed class StalkerCatalogImporter(
                 request.SourceName,
                 StalkerSources.Kind,
                 _source.PortalUrl,
-                _source.PortalUrl),
+                _source.PortalUrl,
+                PreserveProviderConfig: true),
             ct).ConfigureAwait(false);
 
         using var session = await writer

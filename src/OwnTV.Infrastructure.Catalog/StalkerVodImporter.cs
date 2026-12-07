@@ -14,14 +14,33 @@ public sealed class StalkerVodImporter(
     private readonly IStalkerVodSource _source = source;
     private readonly ISourceRepository _sources = sources;
 
-    public async Task<VodImportResult> ImportAsync(VodImportRequest request, CancellationToken ct = default)
+    public Task<VodImportResult> ImportAsync(VodImportRequest request, CancellationToken ct = default) =>
+        ImportAsync(request, ct, includeMovies: true, includeSeries: true);
+
+    public async Task<VodImportResult> ImportAsync(
+        VodImportRequest request,
+        CancellationToken ct,
+        bool includeMovies,
+        bool includeSeries)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.SourceName);
+        if (!includeMovies && !includeSeries)
+        {
+            return new VodImportResult(0, 0, 0);
+        }
 
         var batch = await _source.ListAllAsync(ct, request.Progress).ConfigureAwait(false);
         var warnings = batch.Warnings.ToList();
-        if (batch.Titles.Count == 0)
+        var filteredTitles = batch.Titles
+            .Where(title => title.Kind == VodKind.Movie ? includeMovies : includeSeries)
+            .ToArray();
+        var filteredKeys = filteredTitles.Select(title => title.Key.Value).ToHashSet(StringComparer.Ordinal);
+        var filteredEpisodes = batch.Episodes
+            .Where(episode => filteredKeys.Contains(episode.SeriesKey.Value))
+            .ToArray();
+
+        if (filteredTitles.Length == 0)
         {
             // Empty or unreachable catalogue: keep the existing library intact.
             if (warnings.Count == 0)
@@ -32,7 +51,7 @@ public sealed class StalkerVodImporter(
             return new VodImportResult(0, 0, 0, warnings);
         }
 
-        if (!batch.Titles.Any(title => title.Kind == request.Kind))
+        if (!filteredTitles.Any(title => title.Kind == request.Kind))
         {
             warnings.Add($"The portal returned no {request.Kind.ToString().ToLowerInvariant()} titles.");
         }
@@ -43,7 +62,8 @@ public sealed class StalkerVodImporter(
                 request.SourceName,
                 StalkerSources.Kind,
                 _source.PortalUrl,
-                _source.PortalUrl),
+                _source.PortalUrl,
+                PreserveProviderConfig: true),
             ct).ConfigureAwait(false);
 
         await StalkerSources.MergeLegacyAsync(
@@ -53,20 +73,20 @@ public sealed class StalkerVodImporter(
             _source.PortalUrl,
             ct).ConfigureAwait(false);
 
-        var categories = batch.Titles
+        var categories = filteredTitles
             .Select(t => t.CategoryName)
             .Distinct(StringComparer.Ordinal)
             .Count();
 
         if (!request.ReplaceExisting)
         {
-            return new VodImportResult(batch.Titles.Count, batch.Episodes.Count, categories, warnings);
+            return new VodImportResult(filteredTitles.Length, filteredEpisodes.Length, categories, warnings);
         }
 
-        var titles = batch.Titles
+        var titles = filteredTitles
             .Select(t => t with { Key = new VodKey(catalogSource.Id, t.Key.NativeId) })
             .ToArray();
-        var episodes = batch.Episodes
+        var episodes = filteredEpisodes
             .Select(e => e with { SeriesKey = new VodKey(catalogSource.Id, e.SeriesKey.NativeId) })
             .ToArray();
 
@@ -76,7 +96,7 @@ public sealed class StalkerVodImporter(
             titles,
             episodes,
             ct,
-            prune: request.PruneMissing).ConfigureAwait(false);
+            prune: request.PruneMissing && includeMovies && includeSeries).ConfigureAwait(false);
 
         request.Progress?.Report(new PlaylistImportProgress(
             result.Titles,

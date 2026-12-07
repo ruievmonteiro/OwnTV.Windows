@@ -62,7 +62,9 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
                 ELSE native_id
             END AS epg_key
             FROM channels
+            JOIN sources src ON src.id = source_id
             WHERE deleted = 0
+              AND src.sync_live = 1
               AND instr(native_id, '#') > 0
             """);
         if (sourceId is not null)
@@ -101,6 +103,7 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
             LEFT JOIN sources s ON s.id = c.source_id
             LEFT JOIN categories cat ON cat.id = c.category_id
             WHERE c.deleted = 0
+              AND s.sync_live = 1
               AND instr(c.native_id, '#') > 0
             """);
         CategoryVisibility.AppendExclusion(sql, command, excluded, "c");
@@ -158,7 +161,9 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
         var sql = new StringBuilder("""
             SELECT native_id, stream_url
             FROM channels
+            JOIN sources src ON src.id = source_id
             WHERE deleted = 0
+              AND src.sync_live = 1
               AND source_id = $source
               AND instr(native_id, '#') > 0
               AND instr(stream_url, 'stalker:') = 1
@@ -219,7 +224,9 @@ public sealed class SqliteChannelQuery(StorageDatabase database) : IChannelQuery
                    c.catchup, c.catchup_days, c.catchup_source, c.catchup_type,
                    c.catchup_correction_min, c.epg_channel_id, c.direct_source, c.drm_scheme
             FROM channels c
+            JOIN sources src ON src.id = c.source_id
             WHERE c.deleted = 0
+              AND src.sync_live = 1
             """);
         CategoryVisibility.AppendExclusion(sql, command, excluded, "c");
 

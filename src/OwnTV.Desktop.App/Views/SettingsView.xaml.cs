@@ -1841,12 +1841,27 @@ public partial class SettingsView : UserControl
         var deviceIdBox = new TextBox();
         var deviceId2Box = new TextBox();
         var signatureBox = new TextBox();
-        var deviceModelPresetBox = new ComboBox { Height = 30, Width = 110, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
-        deviceModelPresetBox.Style = (Style)FindResource("AddSourceValueCombo");
-        deviceModelPresetBox.Items.Add("Default (MAG200)");
-        deviceModelPresetBox.SelectedItem = "Default (MAG200)";
         var userAgentBox = new TextBox();
         var refererBox = new TextBox();
+        var deviceModelPresetBox = new ComboBox { Height = 30, Width = 110, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
+        deviceModelPresetBox.Style = (Style)FindResource("AddSourceValueCombo");
+        deviceModelPresetBox.Items.Add(new ComboBoxItem { Content = "Default", Tag = string.Empty });
+        deviceModelPresetBox.Items.Add(new ComboBoxItem { Content = "MAG250", Tag = "Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG250 stbapp ver: 2 rev: 250 Safari/533.3" });
+        deviceModelPresetBox.Items.Add(new ComboBoxItem { Content = "MAG254", Tag = "Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG254 stbapp ver: 2 rev: 250 Safari/533.3" });
+        deviceModelPresetBox.Items.Add(new ComboBoxItem { Content = "MAG270", Tag = "Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG270 stbapp ver: 2 rev: 250 Safari/533.3" });
+        deviceModelPresetBox.Items.Add(new ComboBoxItem { Content = "MAG420", Tag = "Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/601.1 (KHTML, like Gecko) MAG420 stbapp ver: 4 rev: 2721 Safari/601.1" });
+        deviceModelPresetBox.SelectedIndex = 0;
+        deviceModelPresetBox.SelectionChanged += (_, _) =>
+        {
+            if (deviceModelPresetBox.SelectedItem is ComboBoxItem { Tag: string preset })
+            {
+                userAgentBox.Text = preset;
+            }
+        };
+        ComboBox? autoRefreshChoice = null;
+        ComboBox? syncLiveChoice = null;
+        ComboBox? syncMoviesChoice = null;
+        ComboBox? syncSeriesChoice = null;
 
         void Select(string value)
         {
@@ -1869,8 +1884,8 @@ public partial class SettingsView : UserControl
             AddSourcePanel.Visibility = Visibility.Visible;
             SheetOverlay.Visibility = Visibility.Collapsed;
             PageTitle.Text = T.Get("Settings.Playlists.Add");
-            PageHint.Text = T.Get("Settings.Playlists.MenuEyebrow");
-            PageHint.Visibility = Visibility.Visible;
+            PageHint.Text = string.Empty;
+            PageHint.Visibility = Visibility.Collapsed;
             SettingsBackButton.Visibility = Visibility.Visible;
             SettingsBackText.Text = T.Get("Settings.Playlists.MenuEyebrow");
             MoreBackButton.Visibility = Visibility.Collapsed;
@@ -1974,9 +1989,14 @@ public partial class SettingsView : UserControl
                 var autoRefreshValue = new ComboBox { Width = 110, Height = 30, VerticalAlignment = VerticalAlignment.Center };
                 autoRefreshValue.Style = (Style)FindResource("AddSourceValueCombo");
                 autoRefreshValue.Items.Add("Off");
+                autoRefreshValue.Items.Add("Startup");
+                autoRefreshValue.Items.Add("Every 6 hours");
+                autoRefreshValue.Items.Add("Every 12 hours");
+                autoRefreshValue.Items.Add("Manual");
                 autoRefreshValue.SelectedItem = "Off";
                 Grid.SetColumn(autoRefreshValue, 2);
                 autoRefresh.Children.Add(autoRefreshValue);
+                autoRefreshChoice = autoRefreshValue;
                 AddSourceChoices.Children.Add(autoRefresh);
 
                 AddSourceChoices.Children.Add(AddSourceSectionHeader("WHAT TO SYNC"));
@@ -1986,9 +2006,12 @@ public partial class SettingsView : UserControl
                     Style = (Style)FindResource("SettingsRowLine"),
                     TextWrapping = TextWrapping.Wrap,
                 });
-                AddSourceChoices.Children.Add(AddSourceSyncRow("Live TV", "Channels and categories", "Now", OwnTVIcons.LiveTv));
-                AddSourceChoices.Children.Add(AddSourceSyncRow("Movies", "VOD movie catalog", "Later", OwnTVIcons.Movies));
-                AddSourceChoices.Children.Add(AddSourceSyncRow("Series", "TV series catalog", "Now", OwnTVIcons.Series));
+                AddSourceChoices.Children.Add(AddSourceSyncRow("Live TV", "Channels and categories", "Now", OwnTVIcons.LiveTv, out var liveChoice));
+                AddSourceChoices.Children.Add(AddSourceSyncRow("Movies", "VOD movie catalog", "Later", OwnTVIcons.Movies, out var moviesChoice));
+                AddSourceChoices.Children.Add(AddSourceSyncRow("Series", "TV series catalog", "Later", OwnTVIcons.Series, out var seriesChoice));
+                syncLiveChoice = liveChoice;
+                syncMoviesChoice = moviesChoice;
+                syncSeriesChoice = seriesChoice;
             }
             else
             {
@@ -2031,25 +2054,69 @@ public partial class SettingsView : UserControl
                     },
                 },
             };
-            start.Click += (_, _) => _ = AddPlaylistAsync(
-                kind,
-                nameBox.Text,
-                kind switch
+            start.Click += (_, _) =>
+            {
+                var liveScope = ReadSyncScope(syncLiveChoice, SyncScopeChoice.Now);
+                var moviesScope = ReadSyncScope(syncMoviesChoice, SyncScopeChoice.Later);
+                var seriesScope = ReadSyncScope(syncSeriesChoice, SyncScopeChoice.Later);
+                if (kind == "stalker" &&
+                    liveScope == SyncScopeChoice.Off &&
+                    moviesScope == SyncScopeChoice.Off &&
+                    seriesScope == SyncScopeChoice.Off)
                 {
-                    "xtream" => serverBox.Text,
-                    "m3u" => m3uBox.Text,
-                    _ => portalBox.Text,
-                },
-                kind == "stalker" ? macBox.Text : string.Empty,
-                usernameBox.Text,
-                passwordBox.Password,
-                preferHls: false);
+                    SetStatus("Select at least one section.");
+                    return;
+                }
+
+                _ = AddPlaylistAsync(
+                    kind,
+                    nameBox.Text,
+                    kind switch
+                    {
+                        "xtream" => serverBox.Text,
+                        "m3u" => m3uBox.Text,
+                        _ => portalBox.Text,
+                    },
+                    kind == "stalker" ? macBox.Text : string.Empty,
+                    usernameBox.Text,
+                    passwordBox.Password,
+                    preferHls: false,
+                    serialNumber: kind == "stalker" ? serialNumberBox.Text : string.Empty,
+                    deviceId: kind == "stalker" ? deviceIdBox.Text : string.Empty,
+                    deviceId2: kind == "stalker" ? deviceId2Box.Text : string.Empty,
+                    signature: kind == "stalker" ? signatureBox.Text : string.Empty,
+                    userAgent: kind == "stalker" ? userAgentBox.Text : string.Empty,
+                    referer: kind == "stalker" ? refererBox.Text : string.Empty,
+                    autoRefresh: kind == "stalker" ? ReadPlaylistRefresh(autoRefreshChoice) : PlaylistRefresh.Off,
+                    live: kind == "stalker" ? liveScope : SyncScopeChoice.Now,
+                    movies: kind == "stalker" ? moviesScope : SyncScopeChoice.Now,
+                    series: kind == "stalker" ? seriesScope : SyncScopeChoice.Now);
+            };
             AddSourceChoices.Children.Add(start);
         }
 
         Render();
         SheetOverlay.Visibility = Visibility.Collapsed;
     }
+
+    private static SyncScopeChoice ReadSyncScope(ComboBox? combo, SyncScopeChoice fallback) =>
+        combo?.SelectedItem?.ToString() switch
+        {
+            "Now" => SyncScopeChoice.Now,
+            "Later" => SyncScopeChoice.Later,
+            "Off" => SyncScopeChoice.Off,
+            _ => fallback,
+        };
+
+    private static PlaylistRefresh ReadPlaylistRefresh(ComboBox? combo) =>
+        combo?.SelectedItem?.ToString() switch
+        {
+            "Startup" => new PlaylistRefresh(PlaylistRefreshMode.Startup),
+            "Every 6 hours" => new PlaylistRefresh(PlaylistRefreshMode.Hours6),
+            "Every 12 hours" => new PlaylistRefresh(PlaylistRefreshMode.Hours12),
+            "Manual" => new PlaylistRefresh(PlaylistRefreshMode.Manual),
+            _ => PlaylistRefresh.Off,
+        };
 
     private TextBlock AddSourceSectionHeader(string text) => new()
     {
@@ -2061,7 +2128,7 @@ public partial class SettingsView : UserControl
         Margin = new Thickness(0, 14, 0, 6),
     };
 
-    private FrameworkElement AddSourceSyncRow(string title, string subtitle, string value, Geometry icon)
+    private FrameworkElement AddSourceSyncRow(string title, string subtitle, string value, Geometry icon, out ComboBox combo)
     {
         var grid = new Grid { Margin = new Thickness(0, 8, 0, 0), MinHeight = 44 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
@@ -2075,7 +2142,7 @@ public partial class SettingsView : UserControl
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
 
-        var combo = new ComboBox
+        combo = new ComboBox
         {
             Width = 110,
             Height = 30,
@@ -2084,6 +2151,7 @@ public partial class SettingsView : UserControl
         };
         combo.Items.Add("Now");
         combo.Items.Add("Later");
+        combo.Items.Add("Off");
         combo.SelectedItem = value;
         Grid.SetColumn(combo, 2);
         grid.Children.Add(combo);
@@ -2149,17 +2217,29 @@ public partial class SettingsView : UserControl
         string mac,
         string username = "",
         string password = "",
-        bool preferHls = false)
+        bool preferHls = false,
+        string serialNumber = "",
+        string deviceId = "",
+        string deviceId2 = "",
+        string signature = "",
+        string userAgent = "",
+        string referer = "",
+        PlaylistRefresh? autoRefresh = null,
+        SyncScopeChoice live = SyncScopeChoice.Now,
+        SyncScopeChoice movies = SyncScopeChoice.Now,
+        SyncScopeChoice series = SyncScopeChoice.Now)
     {
-        var sourceName = string.IsNullOrWhiteSpace(name)
-            ? T.Get(kind switch
-            {
-                "xtream" => "Settings.Playlists.Add.DefaultXtream",
-                "m3u" => "Settings.Playlists.Add.DefaultM3u",
-                _ => "Settings.Playlists.Add.DefaultStalker",
-            })
-            : name.Trim();
         origin = origin.Trim();
+        var sourceName = !string.IsNullOrWhiteSpace(name)
+            ? name.Trim()
+            : kind == "stalker" && !string.IsNullOrWhiteSpace(origin)
+                ? origin
+                : T.Get(kind switch
+                {
+                    "xtream" => "Settings.Playlists.Add.DefaultXtream",
+                    "m3u" => "Settings.Playlists.Add.DefaultM3u",
+                    _ => "Settings.Playlists.Add.DefaultStalker",
+                });
         HideSheet();
         try
         {
@@ -2225,7 +2305,8 @@ public partial class SettingsView : UserControl
                     return;
                 }
 
-                if (!IsValidMac(mac))
+                var canonicalMac = CanonicalizeMac(mac);
+                if (canonicalMac is null)
                 {
                     SetStatus(T.Get("Settings.Playlists.Add.MacInvalid"));
                     return;
@@ -2234,8 +2315,16 @@ public partial class SettingsView : UserControl
                 var settings = (await _services.EpgSettingsStore.LoadAsync()) with
                 {
                     PortalUrl = origin,
-                    Mac = mac.Trim(),
-                    Token = string.IsNullOrWhiteSpace(password) ? null : password.Trim(),
+                    Mac = canonicalMac,
+                    Token = null,
+                    Login = string.IsNullOrWhiteSpace(username) ? null : username.Trim(),
+                    Password = string.IsNullOrWhiteSpace(password) ? null : password,
+                    SerialNumber = string.IsNullOrWhiteSpace(serialNumber) ? null : serialNumber.Trim(),
+                    DeviceId = string.IsNullOrWhiteSpace(deviceId) ? null : deviceId.Trim(),
+                    DeviceId2 = string.IsNullOrWhiteSpace(deviceId2) ? null : deviceId2.Trim(),
+                    Signature = string.IsNullOrWhiteSpace(signature) ? null : signature.Trim(),
+                    UserAgent = string.IsNullOrWhiteSpace(userAgent) ? null : userAgent.Trim(),
+                    Referer = string.IsNullOrWhiteSpace(referer) ? null : referer.Trim(),
                 };
                 await _services.SaveEpgSettingsAsync(settings);
                 _settings = settings;
@@ -2243,7 +2332,14 @@ public partial class SettingsView : UserControl
                 AddPlaylistButton.IsEnabled = false;
                 SetStatus(T.Get("Settings.Playlists.Add.Importing", sourceName));
                 var result = await Task.Run(
-                    () => _services.ImportStalkerLibraryAsync(sourceName, progress, token));
+                    () => _services.ImportStalkerLibraryAsync(sourceName, progress, token, live, movies, series));
+                if (result.Channels.SourceId > 0)
+                {
+                    await _services.PlaylistPreferencesStore.SetRefreshAsync(
+                        result.Channels.SourceId,
+                        autoRefresh ?? PlaylistRefresh.Off);
+                }
+
                 SetStatus(T.Get(
                     "Settings.Playlists.Add.Imported",
                     result.Channels.Channels,
@@ -5606,11 +5702,26 @@ public partial class SettingsView : UserControl
         (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) &&
         !string.IsNullOrWhiteSpace(uri.Host);
 
-    private static bool IsValidMac(string value)
+    private static bool IsValidMac(string value) => CanonicalizeMac(value) is not null;
+
+    private static string? CanonicalizeMac(string value)
     {
-        var parts = value.Split(':');
-        return parts.Length == 6 && parts.All(part =>
-            part.Length == 2 && part.All(Uri.IsHexDigit));
+        var body = value.Trim()
+            .Replace(":", string.Empty, StringComparison.Ordinal)
+            .Replace("-", string.Empty, StringComparison.Ordinal)
+            .Replace(".", string.Empty, StringComparison.Ordinal)
+            .Replace(" ", string.Empty, StringComparison.Ordinal);
+        if (body.Length != 12 || body.Any(character =>
+                !(character >= '0' && character <= '9') &&
+                !(character >= 'a' && character <= 'z') &&
+                !(character >= 'A' && character <= 'Z')))
+        {
+            return null;
+        }
+
+        var pairs = Enumerable.Range(0, 6)
+            .Select(index => body.Substring(index * 2, 2).ToUpperInvariant());
+        return string.Join(":", pairs);
     }
 
     private async void OnStartStalkerImport(object sender, RoutedEventArgs e)

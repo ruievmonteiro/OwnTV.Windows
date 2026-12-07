@@ -163,8 +163,9 @@ public sealed class StalkerPortalSourceTests
 
         await source.ListChannelsAsync(CancellationToken.None);
 
-        Assert.Equal(3, handler.Requests.Count);
+        Assert.Equal(4, handler.Requests.Count);
         Assert.Contains("action=handshake", handler.Requests[0].RequestUri!.ToString());
+        Assert.Contains("action=get_profile", handler.Requests[1].RequestUri!.ToString());
         Assert.Contains("token=fresh", Cookie(handler.Requests[1]));
         Assert.Contains("mac=00:1A:2B:3C:4D:5E", Cookie(handler.Requests[1]));
     }

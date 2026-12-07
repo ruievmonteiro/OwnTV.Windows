@@ -33,7 +33,10 @@ public sealed record Source(
     int CatchupDays = 0,
     bool CatchupPreferHls = false,
     string? ServerTimeZone = null,
-    int GiveUpMs = 0);
+    int GiveUpMs = 0,
+    bool SyncLive = true,
+    bool SyncMovies = true,
+    bool SyncSeries = true);
 
 public sealed record Category(long Id, long SourceId, string Name);
 

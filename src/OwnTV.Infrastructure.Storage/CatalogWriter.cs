@@ -16,7 +16,11 @@ public sealed record CatalogSourceDescriptor(
     int CatchupDays = 0,
     bool CatchupPreferHls = false,
     string? ServerTimeZone = null,
-    int GiveUpMs = 0);
+    int GiveUpMs = 0,
+    bool PreserveProviderConfig = false,
+    bool SyncLive = true,
+    bool SyncMovies = true,
+    bool SyncSeries = true);
 
 public sealed record CatalogChannelDraft(
     string NativeId,
@@ -183,15 +187,38 @@ public sealed class CatalogWriter(StorageDatabase database)
                     ? origin
                     : descriptor.ImportOrigin;
                 await using var update = connection.CreateCommand();
-                update.CommandText = """
-                    UPDATE sources SET name = $name, url = $url, updated_at_ms = $now,
-                                       import_origin = $origin, username = $user, password = $pass,
-                                       user_agent = $ua, referer = $referer, prefer_hls = $hls,
-                                       catchup_days = $days, catchup_prefer_hls = $catchupHls,
-                                       server_time_zone = $zone, give_up_ms = $giveup
-                    WHERE id = $id;
-                    """;
-                AddProviderParameters(update, descriptor, nowMs, id, resolvedOrigin);
+                if (descriptor.PreserveProviderConfig)
+                {
+                    update.CommandText = """
+                        UPDATE sources SET name = $name, url = $url, updated_at_ms = $now,
+                                           import_origin = $origin,
+                                           sync_live = $syncLive, sync_movies = $syncMovies, sync_series = $syncSeries
+                        WHERE id = $id;
+                        """;
+                    update.Parameters.AddWithValue("$name", descriptor.Name);
+                    update.Parameters.AddWithValue("$kind", descriptor.Kind);
+                    update.Parameters.AddWithValue("$url", (object?)descriptor.Url ?? DBNull.Value);
+                    update.Parameters.AddWithValue("$now", nowMs);
+                    update.Parameters.AddWithValue("$origin", (object?)resolvedOrigin ?? DBNull.Value);
+                    update.Parameters.AddWithValue("$syncLive", descriptor.SyncLive ? 1 : 0);
+                    update.Parameters.AddWithValue("$syncMovies", descriptor.SyncMovies ? 1 : 0);
+                    update.Parameters.AddWithValue("$syncSeries", descriptor.SyncSeries ? 1 : 0);
+                    update.Parameters.AddWithValue("$id", id);
+                }
+                else
+                {
+                    update.CommandText = """
+                        UPDATE sources SET name = $name, url = $url, updated_at_ms = $now,
+                                           import_origin = $origin, username = $user, password = $pass,
+                                           user_agent = $ua, referer = $referer, prefer_hls = $hls,
+                                           catchup_days = $days, catchup_prefer_hls = $catchupHls,
+                                           server_time_zone = $zone, give_up_ms = $giveup,
+                                       sync_live = $syncLive, sync_movies = $syncMovies, sync_series = $syncSeries
+                        WHERE id = $id;
+                        """;
+                    AddProviderParameters(update, descriptor, nowMs, id, resolvedOrigin);
+                }
+
                 await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
                 return ProviderSource(id, descriptor, nowMs, resolvedOrigin);
@@ -203,10 +230,11 @@ public sealed class CatalogWriter(StorageDatabase database)
             INSERT INTO sources (
                 name, kind, url, updated_at_ms, import_origin, username, password,
                 user_agent, referer, prefer_hls, catchup_days, catchup_prefer_hls,
-                server_time_zone, give_up_ms)
+                server_time_zone, give_up_ms, sync_live, sync_movies, sync_series)
             VALUES (
                 $name, $kind, $url, $now, $origin, $user, $pass,
-                $ua, $referer, $hls, $days, $catchupHls, $zone, $giveup)
+                $ua, $referer, $hls, $days, $catchupHls, $zone, $giveup,
+                $syncLive, $syncMovies, $syncSeries)
             RETURNING id;
             """;
         AddProviderParameters(insert, descriptor, nowMs, null, descriptor.ImportOrigin);
@@ -237,6 +265,9 @@ public sealed class CatalogWriter(StorageDatabase database)
         command.Parameters.AddWithValue("$catchupHls", descriptor.CatchupPreferHls ? 1 : 0);
         command.Parameters.AddWithValue("$zone", (object?)descriptor.ServerTimeZone ?? DBNull.Value);
         command.Parameters.AddWithValue("$giveup", Math.Clamp(descriptor.GiveUpMs, 0, 600_000));
+        command.Parameters.AddWithValue("$syncLive", descriptor.SyncLive ? 1 : 0);
+        command.Parameters.AddWithValue("$syncMovies", descriptor.SyncMovies ? 1 : 0);
+        command.Parameters.AddWithValue("$syncSeries", descriptor.SyncSeries ? 1 : 0);
         if (id.HasValue)
         {
             command.Parameters.AddWithValue("$id", id.Value);
@@ -263,5 +294,8 @@ public sealed class CatalogWriter(StorageDatabase database)
             CatchupDays: descriptor.CatchupDays,
             CatchupPreferHls: descriptor.CatchupPreferHls,
             ServerTimeZone: descriptor.ServerTimeZone,
-            GiveUpMs: descriptor.GiveUpMs);
+            GiveUpMs: descriptor.GiveUpMs,
+            SyncLive: descriptor.SyncLive,
+            SyncMovies: descriptor.SyncMovies,
+            SyncSeries: descriptor.SyncSeries);
 }
