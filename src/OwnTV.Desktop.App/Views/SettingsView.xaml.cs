@@ -1875,6 +1875,10 @@ public partial class SettingsView : UserControl
             {
                 panel.Children.Remove(element);
             }
+            else if (element.Parent is Decorator decorator && ReferenceEquals(decorator.Child, element))
+            {
+                decorator.Child = null;
+            }
         }
 
         void Render()
@@ -2205,6 +2209,15 @@ public partial class SettingsView : UserControl
             VerticalContentAlignment = VerticalAlignment.Center,
             FontWeight = FontWeights.SemiBold,
             Style = (Style)FindResource("AddSourceKindButtonStyle"),
+            BorderThickness = new Thickness(0),
+            Background = new SolidColorBrush(
+                value == selected
+                    ? System.Windows.Media.Color.FromArgb(0xFF, 0x3E, 0x41, 0x43)
+                    : System.Windows.Media.Color.FromArgb(0xFF, 0x18, 0x1E, 0x21)),
+            Foreground = new SolidColorBrush(
+                value == selected
+                    ? System.Windows.Media.Color.FromArgb(0xFF, 0xF1, 0xF1, 0xF1)
+                    : System.Windows.Media.Color.FromArgb(0xFF, 0xA7, 0xB3, 0xAE)),
         };
         button.Click += (_, _) => onSelect(value);
         return button;
@@ -2921,30 +2934,69 @@ public partial class SettingsView : UserControl
         Grid.SetColumn(label, 1);
         grid.Children.Add(label);
 
+        FrameworkElement fieldContent = input;
+        var fieldMargin = new Thickness(11.891, 15.953049, 0, 0);
         input.VerticalAlignment = VerticalAlignment.Center;
-        input.Margin = new Thickness(11.891, 15.953049, 0, 0);
+        input.Margin = fieldMargin;
         if (input is TextBox textBox)
         {
             textBox.Style = (Style)FindResource("AddSourceInput");
-            textBox.Height = 34.093903;
-            textBox.Width = 800;
-            textBox.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
+            textBox.Height = double.NaN;
+            textBox.Width = double.NaN;
+            textBox.HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch;
+            textBox.VerticalAlignment = VerticalAlignment.Stretch;
+            textBox.Margin = new Thickness(0);
+            textBox.Background = Brushes.Transparent;
+            textBox.BorderBrush = Brushes.Transparent;
+            textBox.BorderThickness = new Thickness(0);
+
+            fieldContent = new Border
+            {
+                Background = (Brush)FindResource("SurfaceBrush"),
+                BorderBrush = (Brush)FindResource("SubtleBorderBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(5),
+                Width = 800,
+                Height = 34.093903,
+                Margin = fieldMargin,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = textBox,
+            };
         }
         else if (input is System.Windows.Controls.PasswordBox passwordBox)
         {
             passwordBox.Style = (Style)FindResource("AddSourcePassword");
-            passwordBox.Height = 34.093903;
-            passwordBox.Width = 800;
-            passwordBox.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
-            passwordBox.VerticalAlignment = VerticalAlignment.Center;
+            passwordBox.Height = double.NaN;
+            passwordBox.Width = double.NaN;
+            passwordBox.HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch;
+            passwordBox.VerticalAlignment = VerticalAlignment.Stretch;
+            passwordBox.Margin = new Thickness(0);
+            passwordBox.Background = Brushes.Transparent;
+            passwordBox.BorderBrush = Brushes.Transparent;
+            passwordBox.BorderThickness = new Thickness(0);
+
+            fieldContent = new Border
+            {
+                Background = (Brush)FindResource("SurfaceBrush"),
+                BorderBrush = (Brush)FindResource("SubtleBorderBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(5),
+                Width = 800,
+                Height = 34.093903,
+                Margin = fieldMargin,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = passwordBox,
+            };
         }
         else if (input is ComboBox comboBox)
         {
             comboBox.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
             comboBox.Margin = new Thickness(11.891, 0, 0, 0);
         }
-        Grid.SetColumn(input, 2);
-        grid.Children.Add(input);
+        Grid.SetColumn(fieldContent, 2);
+        grid.Children.Add(fieldContent);
         return grid;
     }
 
