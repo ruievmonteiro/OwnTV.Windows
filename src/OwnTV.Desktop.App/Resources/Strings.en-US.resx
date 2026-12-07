@@ -190,7 +190,7 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Sources.ResyncFailed" xml:space="preserve"><value>Failed to re-sync source</value></data>
   <data name="Settings.Sources.ResyncCancelling" xml:space="preserve"><value>Cancelling re-sync of '{0}'…</value></data>
   <data name="Settings.Sources.ResyncCancelled" xml:space="preserve"><value>Re-sync of '{0}' cancelled.</value></data>
-  <data name="Settings.Playlists.Add" xml:space="preserve"><value>Add source</value></data>
+  <data name="Settings.Playlists.Add" xml:space="preserve"><value>Add Source</value></data>
   <data name="Settings.Playlists.AddHint" xml:space="preserve"><value>Adds an M3U playlist or a Stalker portal</value></data>
   <data name="Settings.Playlists.Add.Title" xml:space="preserve"><value>Add source</value></data>
   <data name="Settings.Playlists.Add.Description" xml:space="preserve"><value>Pick a type, fill in the details and start the import.</value></data>
@@ -227,11 +227,12 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.AddSource.Existing" xml:space="preserve"><value>Existing</value></data>
   <data name="Settings.AddSource.ExistingHint" xml:space="preserve"><value>Unavailable in this build</value></data>
   <data name="Settings.Playlists.Count" xml:space="preserve"><value>{0} playlists</value></data>
+  <data name="Settings.Playlists.SourceCount" xml:space="preserve"><value>{0} sources</value></data>
   <data name="Settings.Playlists.Counts.Channels" xml:space="preserve"><value>{0} channels</value></data>
   <data name="Settings.Playlists.Counts.Movies" xml:space="preserve"><value>{0} movies</value></data>
   <data name="Settings.Playlists.Counts.Series" xml:space="preserve"><value>{0} series</value></data>
   <data name="Settings.Playlists.Syncing" xml:space="preserve"><value>Syncing…</value></data>
-  <data name="Settings.Playlists.Synced" xml:space="preserve"><value>Synced {0:dd/MM/yyyy HH:mm}</value></data>
+  <data name="Settings.Playlists.Synced" xml:space="preserve"><value>Synced {0}</value></data>
   <data name="Settings.Playlists.Ok" xml:space="preserve"><value>OK</value></data>
   <data name="Settings.Playlists.DefaultStatus" xml:space="preserve"><value>Default</value></data>
   <data name="Settings.Playlists.Type.M3u" xml:space="preserve"><value>M3U</value></data>
@@ -614,7 +615,7 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="More.AppGroup" xml:space="preserve"><value>App</value></data>
   <data name="More.Favorites" xml:space="preserve"><value>Favorites</value></data>
   <data name="More.History" xml:space="preserve"><value>History</value></data>
-  <data name="More.Backup" xml:space="preserve"><value>Backup &amp; restore</value></data>
+  <data name="More.Backup" xml:space="preserve"><value>Backup &amp; Restore</value></data>
   <data name="More.LocalSync" xml:space="preserve"><value>Local sync</value></data>
   <data name="More.ErrorLog" xml:space="preserve"><value>Error log</value></data>
   <data name="More.About" xml:space="preserve"><value>About</value></data>

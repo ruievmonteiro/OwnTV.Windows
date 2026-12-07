@@ -5,48 +5,130 @@
              xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization"
              Background="Transparent">
     <UserControl.Resources>
+        <local:UpperCaseConverter x:Key="UpperCaseConverter" />
         <Style x:Key="MoreSection" TargetType="{x:Type TextBlock}">
-            <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="FontWeight" Value="ExtraBold" />
-            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-            <Setter Property="Margin" Value="4,18,0,8" />
+            <Setter Property="FontSize" Value="8.888889" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#6D7A75" />
+            <Setter Property="Margin" Value="8.888889,13.333333,8.888889,5.925926" />
         </Style>
         <Style x:Key="MoreRow" TargetType="{x:Type Button}">
-            <Setter Property="Height" Value="48" />
-            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="Height" Value="41.481481" />
+            <Setter Property="Margin" Value="11.851852,0,8.888889,0" />
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTipService.IsEnabled" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
-                        <Border x:Name="RowBorder" CornerRadius="12" Background="#0BFFFFFF"
-                                BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
-                                Padding="12,0">
+                        <Border x:Name="RowBorder" CornerRadius="0" Background="Transparent"
+                                BorderBrush="Transparent" BorderThickness="0" Padding="0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="28" />
+                                    <ColumnDefinition Width="17.777778" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="20" />
+                                    <ColumnDefinition Width="13.333333" />
                                 </Grid.ColumnDefinitions>
-                                <Path Grid.Column="0" Width="17" Height="17" Stretch="Uniform"
-                                      Fill="{DynamicResource AccentBrush}"
+                                <Path Grid.Column="0" Width="14.814815" Height="14.814815" Stretch="Uniform"
+                                      HorizontalAlignment="Left" VerticalAlignment="Center"
+                                      Fill="{x:Null}" Stroke="#A7B3AE" StrokeThickness="1.2"
                                       Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
-                                <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="13.5"
-                                           FontWeight="SemiBold" Text="{TemplateBinding Content}" />
-                                <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="8,0"
-                                           FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}"
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="8.148148,0,0,0" FontSize="12.962963"
+                                           Foreground="#DBE4E0"
+                                           Text="{TemplateBinding Content}" />
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="5.925926,0"
+                                           FontSize="7.407407" Foreground="#6D7A75"
                                            Text="{TemplateBinding ToolTip}" />
-                                <Path Grid.Column="3" Width="10" Height="10" Stretch="Uniform"
-                                      Fill="{DynamicResource MutedTextBrush}"
+                                <Path Grid.Column="3" Margin="0,0,10.37037,0" Width="5.925926" Height="5.925926" Stretch="Uniform"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"
+                                      Fill="{x:Null}" Stroke="#A7B3AE" StrokeThickness="1.2"
                                       Data="{x:Static local:OwnTVIcons.ChevronRight}" />
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="RowBorder" Property="Background" Value="#1F52DBC8" />
-                                <Setter TargetName="RowBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
                             </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="MoreBackupRow" TargetType="{x:Type Button}">
+            <Setter Property="Height" Value="41.481481" />
+            <Setter Property="Margin" Value="11.851852,0,8.888889,0" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTipService.IsEnabled" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border CornerRadius="0" Background="Transparent" BorderBrush="Transparent"
+                                BorderThickness="0" Padding="0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="17.777778" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="13.333333" />
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Width="14.814815" Height="14.814815" Stretch="Uniform"
+                                      HorizontalAlignment="Left" VerticalAlignment="Center"
+                                      Fill="{x:Null}" Stroke="#A7B3AE" StrokeThickness="1.2"
+                                      Data="{x:Static local:OwnTVIcons.Backup}" />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="8.148148,0,0,0" FontSize="12.962963"
+                                           Foreground="#DBE4E0"
+                                           Text="{TemplateBinding Content}" />
+                                <Border Grid.Column="2" VerticalAlignment="Center" Margin="4.444444,0"
+                                        Padding="3.703704,0.740741" CornerRadius="2.962963" Background="#2F261A"
+                                        BorderThickness="0">
+                                    <TextBlock FontSize="8.148148" FontWeight="SemiBold" Foreground="#FFB86B"
+                                               Text="{TemplateBinding ToolTip}" />
+                                </Border>
+                                <Path Grid.Column="3" Margin="0,0,10.37037,0" Width="5.925926" Height="5.925926" Stretch="Uniform"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"
+                                      Fill="{x:Null}" Stroke="#A7B3AE" StrokeThickness="1.2"
+                                      Data="{x:Static local:OwnTVIcons.ChevronRight}" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="MoreSwitch" TargetType="{x:Type Button}">
+            <Setter Property="MinWidth" Value="78.518519" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="0,-2.962963,0,0" />
+            <Setter Property="Padding" Value="8.888889,0" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTipService.IsEnabled" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="SwitchBorder" CornerRadius="11.111111" Background="#252C2E"
+                                BorderBrush="Transparent" BorderThickness="0" Padding="8.888889,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="13.333333" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Width="11.111111" Height="11.111111" Stretch="Uniform"
+                                      HorizontalAlignment="Left" VerticalAlignment="Center"
+                                      Fill="{x:Null}" Stroke="#A7B3AE" StrokeThickness="1.2"
+                                      Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="3.703704,0,0,0"
+                                           FontSize="10.37037" Foreground="{TemplateBinding Foreground}"
+                                           Text="{TemplateBinding Content}" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45" />
                             </Trigger>
@@ -56,41 +138,62 @@
             </Setter>
         </Style>
         <Style x:Key="MoreCard" TargetType="{x:Type Border}">
-            <Setter Property="CornerRadius" Value="20" />
-            <Setter Property="Background" Value="#0BFFFFFF" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="14,12" />
+            <Setter Property="CornerRadius" Value="15.555556" />
+            <Setter Property="Background" Value="#121A1C" />
+            <Setter Property="BorderBrush" Value="#2E3538" />
+            <Setter Property="BorderThickness" Value="0.740741" />
+            <Setter Property="Padding" Value="11.111111,8.888889" />
+            <Setter Property="Height" Value="59.259259" />
+            <Setter Property="Margin" Value="0,6.666667,0,0" />
         </Style>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="22,10,22,24">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                  Padding="0">
+        <StackPanel Margin="15.185185,0,8.148148,17.777778">
+            <TextBlock Style="{StaticResource MoreSection}" Margin="2.222222,2.962963,0,8.888889"
+                       HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="30" FontWeight="Bold"
+                       Foreground="#F1F5F3" Padding="0" ClipToBounds="False"
+                       LineStackingStrategy="BlockLineHeight" LineHeight="29.62963"
+                       Text="{Binding [Nav.More], Source={x:Static loc:TranslationSource.Instance}}" />
+
             <Border Style="{StaticResource MoreCard}">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="46" />
+                        <ColumnDefinition Width="38.518519" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Border Width="44" Height="44" CornerRadius="22" Background="#FFB35C">
+                    <Border Width="38.518519" Height="38.518519" CornerRadius="19.259259"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0" Padding="0"
+                            BorderThickness="0" ClipToBounds="True">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#FF9B64" Offset="0" />
+                                <GradientStop Color="#FF7771" Offset="0.5" />
+                                <GradientStop Color="#FF7771" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
                         <TextBlock x:Name="ProfileInitial" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   FontSize="18" FontWeight="ExtraBold" Foreground="#2A0D12" Text="?" />
+                                   TextAlignment="Center" TextTrimming="None" ClipToBounds="False"
+                                   Width="12.222222" Height="12.222222" Margin="0" Padding="0"
+                                   FontSize="12.222222" LineHeight="12.222222" LineStackingStrategy="BlockLineHeight"
+                                   FontWeight="Bold" Foreground="#2A0D12" Text="?" />
                     </Border>
-                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="ProfileName" FontSize="16" FontWeight="ExtraBold"
+                    <StackPanel Grid.Column="1" Margin="5.925926,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="ProfileName" FontSize="14.814815" FontWeight="Bold" Foreground="#F1F5F3"
                                    Text="{Binding [Nav.Profile], Source={x:Static loc:TranslationSource.Instance}}" />
-                        <TextBlock x:Name="ProfileLine" Margin="0,3,0,0" FontSize="11.5"
-                                   Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock x:Name="ProfileLine" Margin="0,0,0,0" FontSize="10.37037"
+                                   LineHeight="9.62963" Foreground="#A7B3AE" />
                     </StackPanel>
-                    <Button Grid.Column="2" VerticalAlignment="Center" MinWidth="92" Height="30"
+                    <Button Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right"
                             Content="{Binding [Leaf.Switch], Source={x:Static loc:TranslationSource.Instance}}"
                             Tag="{x:Static local:OwnTVIcons.Person}"
-                            Style="{StaticResource MoreRow}" FontSize="11.5" Click="OnProfiles" />
+                            Style="{StaticResource MoreSwitch}" Click="OnProfiles" />
                 </Grid>
             </Border>
 
-            <Button Style="{StaticResource MoreRow}" Margin="0,12,0,0"
+            <Button Style="{StaticResource MoreRow}" Margin="11.851852,8.888889,8.888889,0"
                     Content="{Binding [Nav.Settings], Source={x:Static loc:TranslationSource.Instance}}"
                     Tag="{x:Static local:OwnTVIcons.Settings}" Click="OnSettings" />
             <Button x:Name="DownloadsRow" Style="{StaticResource MoreRow}"
@@ -98,28 +201,28 @@
                     Tag="{x:Static local:OwnTVIcons.Downloads}" Click="OnDownloads" />
 
             <TextBlock Style="{StaticResource MoreSection}"
-                       Text="{Binding [More.YourThings], Source={x:Static loc:TranslationSource.Instance}}" />
+                       Text="{Binding [More.YourThings], Source={x:Static loc:TranslationSource.Instance}, Converter={StaticResource UpperCaseConverter}}" />
             <Button x:Name="FavoritesRow" Style="{StaticResource MoreRow}"
                     Content="{Binding [More.Favorites], Source={x:Static loc:TranslationSource.Instance}}"
                     Tag="{x:Static local:OwnTVIcons.FavoriteOutline}" Click="OnFavorites" />
             <Button x:Name="HistoryRow" Style="{StaticResource MoreRow}"
                     Content="{Binding [More.History], Source={x:Static loc:TranslationSource.Instance}}"
-                    Tag="{x:Static local:OwnTVIcons.History}" Click="OnHistory" />
+                    Tag="{x:Static local:OwnTVIcons.HistoryRestore}" Click="OnHistory" />
 
             <TextBlock Style="{StaticResource MoreSection}"
-                       Text="{Binding [More.KeepSafe], Source={x:Static loc:TranslationSource.Instance}}" />
-            <Button x:Name="BackupRow" Style="{StaticResource MoreRow}"
+                       Text="{Binding [More.KeepSafe], Source={x:Static loc:TranslationSource.Instance}, Converter={StaticResource UpperCaseConverter}}" />
+            <Button x:Name="BackupRow" Style="{StaticResource MoreBackupRow}"
                     Content="{Binding [More.Backup], Source={x:Static loc:TranslationSource.Instance}}"
-                    Tag="{x:Static local:OwnTVIcons.Downloads}" Click="OnBackup" />
+                    Click="OnBackup" />
             <Button x:Name="SyncRow" Style="{StaticResource MoreRow}"
                     Content="{Binding [More.LocalSync], Source={x:Static loc:TranslationSource.Instance}}"
-                    Tag="{x:Static local:OwnTVIcons.Refresh}" Click="OnLocalSync" />
+                    Tag="{x:Static local:OwnTVIcons.Smartphone}" Click="OnLocalSync" />
 
             <TextBlock Style="{StaticResource MoreSection}"
-                       Text="{Binding [More.AppGroup], Source={x:Static loc:TranslationSource.Instance}}" />
+                       Text="{Binding [More.AppGroup], Source={x:Static loc:TranslationSource.Instance}, Converter={StaticResource UpperCaseConverter}}" />
             <Button x:Name="LogRow" Style="{StaticResource MoreRow}"
                     Content="{Binding [More.ErrorLog], Source={x:Static loc:TranslationSource.Instance}}"
-                    Tag="{x:Static local:OwnTVIcons.Edit}" Click="OnLog" />
+                    Tag="{x:Static local:OwnTVIcons.Warning}" Click="OnLog" />
             <Button x:Name="AboutRow" Style="{StaticResource MoreRow}"
                     Content="{Binding [More.About], Source={x:Static loc:TranslationSource.Instance}}"
                     Tag="{x:Static local:OwnTVIcons.Info}" Click="OnAbout" />

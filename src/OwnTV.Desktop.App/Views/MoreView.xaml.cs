@@ -78,9 +78,9 @@ public partial class MoreView : UserControl
             DownloadsRow.ToolTip = T.Get("Leaf.Count", _services.VodDownload.Downloads.Count);
 
             var backupStamp = _services.GeneralSettings.Get("backup.last_at_ms");
-            BackupRow.ToolTip = long.TryParse(backupStamp, out var value) && value > 0
+            BackupRow.ToolTip = "⚠ " + (long.TryParse(backupStamp, out var value) && value > 0
                 ? DateTimeOffset.FromUnixTimeMilliseconds(value).ToLocalTime().ToString("g")
-                : T.Get("Leaf.Never");
+                : T.Get("Leaf.Never"));
 
             var paired = await _services.ListPairedAsync().ConfigureAwait(true);
             SyncRow.ToolTip = T.Get(

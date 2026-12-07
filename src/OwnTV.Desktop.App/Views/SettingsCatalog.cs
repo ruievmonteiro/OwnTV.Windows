@@ -141,11 +141,15 @@ public static class SettingsCatalog
 
         groups.Add(Group("sources", L("Fontes e guia", "Sources & guide"), L("Playlists, EPG e catch-up", "Playlists, EPG and catch-up"), OwnTVIcons.Playlist,
             S(L("Fontes", "Sources"),
-                R("playlists", L("Listas de reprodução", "Playlists"), L("Importa e gere fontes", "Import and manage sources"), SettingValueKind.Opens, "0", OwnTVIcons.Layers, "leaf:playlists"),
-                R("epg_sources", L("Fontes de EPG", "EPG sources"), L("Portais e guias", "Portals and guides"), SettingValueKind.Opens, "0", OwnTVIcons.Guide, "leaf:epg-sources")),
+                R("playlists", L("Listas de reprodução", "Playlists"), L("Adicionar, re-sincronizar ou remover M3U / Xtream / Stalker", "Add, re-sync or remove M3U / Xtream / Stalker"), SettingValueKind.Opens, "0 playlists", OwnTVIcons.Layers, "leaf:playlists"),
+                R("epg_sources", L("Fontes de EPG", "EPG Sources"), L("Adicionar feeds XMLTV para o guia TV", "Add XMLTV guide feeds for the TV Guide"), SettingValueKind.Opens, "0 feeds", OwnTVIcons.Guide, "leaf:epg-sources")),
             S(L("Guia e catch-up", "Guide & catch-up"),
-                R("reminders", L("Lembretes e gravações", "Reminders & recordings"), L("Agendar a partir do guia", "Schedule from the guide"), SettingValueKind.Opens, "", OwnTVIcons.Bell, "leaf:schedule"),
-                R("catchup", L("Catch-up por lista", "Catch-up per playlist"), L("Fuso horário e reprodutor por fonte", "Timezone and player per source"), SettingValueKind.Opens, "0", OwnTVIcons.Layers, "leaf:catchup-sources"))));
+                R("epg_time_offset", L("Desfasamento EPG", "EPG time offset"), L("Deslocar o guia quando a fonte tem horários errados", "Shift the whole guide when a feed's times are off"), SettingValueKind.Opens, L("Desativado", "Off"), OwnTVIcons.Guide),
+                R("reminders", L("Lembretes do programa", "Program reminders"), L("O que acontece quando um lembrete vence", "What happens when a reminder is due"), SettingValueKind.Opens, L("Perguntar para mudar", "Ask to switch"), OwnTVIcons.Bell, "leaf:schedule"),
+                R("reminder_time", L("Tempo de lembrete", "Reminder time"), L("Quanto antes o lembrete avisa", "How early a reminder comes"), SettingValueKind.Opens, L("5 min antes", "5 min before"), OwnTVIcons.Clock),
+                R("guide_days_to_keep", L("Dias do guia a manter", "Guide days to keep"), L("Quantos dias à frente o guia mantém", "How many days ahead the guide keeps"), SettingValueKind.Opens, L("7 dias", "7 days"), OwnTVIcons.Calendar),
+                R("catchup", L("Catch-up", "Catch-up"), L("Fuso horário usado nos arquivos catch-up", "The time zone catch-up archives run on"), SettingValueKind.Opens, L("Automático", "Automatic"), OwnTVIcons.VolumeHigh, "leaf:catchup-sources"),
+                R("catchup_timezone_per_playlist", L("Fuso horário catch-up por lista", "Catch-up time zone per playlist"), L("Substituir o fuso horário por lista", "Override the time zone for one playlist"), SettingValueKind.Opens, L("Desativado", "Off"), OwnTVIcons.Layers, "leaf:catchup-sources"))));
 
         groups.Add(Group("appearance", L("Aparência", "Appearance"), L("Tema, cores e transições", "Theme, colours and transitions"), OwnTVIcons.Palette,
             S(null,

@@ -31,6 +31,10 @@ namespace OwnTV.Desktop.App.Views;
 public partial class SettingsView : UserControl
 {
     private readonly AppServices _services;
+
+    /// <summary>Raised when the `< More` breadcrumb is used to return to the More menu.</summary>
+    public event EventHandler? BackToMoreRequested;
+
     private EpgSettings _settings = new(null, null);
     private OverlayPreferences _overlay = OverlayPreferences.Default;
     private UiPreferences _ui = UiPreferences.Default;
@@ -293,9 +297,12 @@ public partial class SettingsView : UserControl
         }
 
         var sources = await _services.Sources.ListAsync(CancellationToken.None);
-        SetValue("playlists", sources.Count.ToString());
-        SetValue("epg_sources", sources
-            .Count(source => string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase)).ToString());
+        SetValue("playlists", T.Get("Settings.Playlists.Count", sources.Count));
+        var epgSources = sources.Count(source =>
+            string.Equals(source.Kind, "stalker", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(source.Kind, "xtream", StringComparison.OrdinalIgnoreCase));
+        var epgFeeds = await _services.ListEpgFeedsAsync(CancellationToken.None);
+        SetValue("epg_sources", T.Get("Settings.EpgSources.Count", epgSources + epgFeeds.Count));
         SetValue("recordings", (await _services.RecordingScheduleStore.ListAsync()).Count.ToString());
         _ui = _services.UiPreferences;
         _general = _services.GeneralSettings;
@@ -409,6 +416,7 @@ public partial class SettingsView : UserControl
         GroupPanel.Visibility = Visibility.Collapsed;
         LeafPanel.Visibility = Visibility.Collapsed;
         PlaylistsPanel.Visibility = Visibility.Collapsed;
+        AddSourcePanel.Visibility = Visibility.Collapsed;
         EpgSourcesPanel.Visibility = Visibility.Collapsed;
         StalkerPanel.Visibility = Visibility.Collapsed;
         SourceFiltersPanel.Visibility = Visibility.Collapsed;
@@ -421,8 +429,14 @@ public partial class SettingsView : UserControl
         AppPanel.Visibility = Visibility.Collapsed;
         ProfilePanel.Visibility = Visibility.Collapsed;
         BackButton.Visibility = Visibility.Collapsed;
+        MoreBackButton.Visibility = Visibility.Visible;
+        SettingsBackButton.Visibility = Visibility.Collapsed;
+        StreamingTopButton.Visibility = Visibility.Collapsed;
+        MoreBackText.Text = T.Get("Nav.More");
+        SettingsBackText.Text = T.Get("Nav.Settings");
         PageTitle.Text = T.Get("Settings.Title");
         PageHint.Text = T.Get("Settings.RootHint");
+        PageHint.Visibility = Visibility.Visible;
         Breadcrumb.Text = string.Empty;
         SearchBox.Text = string.Empty;
         RefreshGroupCards();
@@ -442,10 +456,11 @@ public partial class SettingsView : UserControl
 
     private Border CreateGroupCard(SettingsGroupInfo group)
     {
+        // SVG `grupo-*` cards; preserve dynamic group icon/content.
         var card = new Border
         {
             Style = (Style)FindResource("SettingsCard"),
-            Margin = new Thickness(5),
+            Margin = new Thickness(4),
             Tag = group.Route,
             Cursor = System.Windows.Input.Cursors.Hand,
         };
@@ -456,19 +471,25 @@ public partial class SettingsView : UserControl
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var top = new Grid();
+        var top = new Grid { Height = 16 };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        // Group icons must match SVG `<use width=16 height=16>`; no transform can scale them up.
         var icon = new Path
         {
             Data = group.Icon,
-            Width = 20,
-            Height = 20,
+            Width = 12,
+            Height = 12,
             Stretch = Stretch.Uniform,
-            Stroke = (Brush)FindResource("MutedTextBrush"),
+            Stroke = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xA7, 0xB3, 0xAE)),
             StrokeThickness = 1.8,
             Fill = Brushes.Transparent,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+            VerticalAlignment = System.Windows.VerticalAlignment.Center,
+            Margin = new Thickness(0),
+            ClipToBounds = true,
         };
         top.Children.Add(icon);
         var count = new TextBlock
@@ -476,6 +497,8 @@ public partial class SettingsView : UserControl
             Text = GroupCount(group).ToString(),
             Style = (Style)FindResource("SettingsCardCount"),
             Margin = new Thickness(0),
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+            VerticalAlignment = System.Windows.VerticalAlignment.Top,
         };
         Grid.SetColumn(count, 2);
         top.Children.Add(count);
@@ -485,7 +508,7 @@ public partial class SettingsView : UserControl
         {
             Text = group.Title,
             Style = (Style)FindResource("SettingsCardTitle"),
-            Margin = new Thickness(0, 10, 0, 0),
+            Margin = new Thickness(0, 5, 0, 0),
         };
         Grid.SetRow(title, 1);
         grid.Children.Add(title);
@@ -494,7 +517,7 @@ public partial class SettingsView : UserControl
         {
             Text = group.Summary,
             Style = (Style)FindResource("SettingsCardSummary"),
-            Margin = new Thickness(0, 3, 0, 0),
+            Margin = new Thickness(0, 0, 0, 0),
         };
         Grid.SetRow(summary, 2);
         grid.Children.Add(summary);
@@ -526,6 +549,7 @@ public partial class SettingsView : UserControl
             RootPanel.Visibility = Visibility.Collapsed;
             LeafPanel.Visibility = Visibility.Collapsed;
             PlaylistsPanel.Visibility = Visibility.Collapsed;
+            AddSourcePanel.Visibility = Visibility.Collapsed;
             EpgSourcesPanel.Visibility = Visibility.Collapsed;
             StalkerPanel.Visibility = Visibility.Collapsed;
             SourceFiltersPanel.Visibility = Visibility.Collapsed;
@@ -538,11 +562,15 @@ public partial class SettingsView : UserControl
             AppPanel.Visibility = Visibility.Collapsed;
             ProfilePanel.Visibility = Visibility.Collapsed;
             GroupPanel.Visibility = Visibility.Visible;
-            BackButton.Visibility = Visibility.Visible;
+            BackButton.Visibility = Visibility.Collapsed;
+            MoreBackButton.Visibility = Visibility.Collapsed;
+            SettingsBackButton.Visibility = Visibility.Visible;
+            StreamingTopButton.Visibility = Visibility.Visible;
             PageTitle.Text = group.Title;
             PageHint.Text = group.Summary;
-            Breadcrumb.Text = T.Get("Nav.Settings") + " · " +
-                T.Get("Settings.SettingCount", GroupCount(group));
+            PageHint.Visibility = Visibility.Collapsed;
+            SettingsBackText.Text = T.Get("Nav.Settings") + " · " + T.Get("Settings.SettingCount", GroupCount(group));
+            Breadcrumb.Text = string.Empty;
             RenderGroup(group);
         }
         else if (route.StartsWith("leaf:", StringComparison.Ordinal))
@@ -555,10 +583,27 @@ public partial class SettingsView : UserControl
             _route = route;
             RootPanel.Visibility = Visibility.Collapsed;
             GroupPanel.Visibility = Visibility.Collapsed;
-            BackButton.Visibility = Visibility.Visible;
+            if (leaf.Slug == "playlists")
+            {
+                BackButton.Visibility = Visibility.Collapsed;
+                MoreBackButton.Visibility = Visibility.Collapsed;
+                SettingsBackButton.Visibility = Visibility.Visible;
+                StreamingTopButton.Visibility = Visibility.Collapsed;
+                SettingsBackText.Text = T.Get("Nav.Settings") + " · " + leaf.GroupTitle;
+                PageHint.Visibility = Visibility.Collapsed;
+                Breadcrumb.Text = string.Empty;
+            }
+            else
+            {
+                BackButton.Visibility = Visibility.Visible;
+                MoreBackButton.Visibility = Visibility.Visible;
+                SettingsBackButton.Visibility = Visibility.Collapsed;
+                MoreBackText.Text = T.Get("Nav.More");
+                PageHint.Text = leaf.GroupTitle;
+                PageHint.Visibility = Visibility.Visible;
+                Breadcrumb.Text = T.Get("Nav.Settings") + " · " + leaf.GroupTitle;
+            }
             PageTitle.Text = leaf.Title;
-            PageHint.Text = leaf.GroupTitle;
-            Breadcrumb.Text = T.Get("Nav.Settings") + " · " + leaf.GroupTitle;
 
             var dynamic = leaf.Slug is "playlists" or "epg-sources" or "stalker" or "source-filters"
                 or "clock" or "updates" or "app-info" or "customize" or "metadata"
@@ -567,6 +612,7 @@ public partial class SettingsView : UserControl
                 || AppSlugs.Contains(leaf.Slug) || ProfileSlugs.Contains(leaf.Slug);
             LeafPanel.Visibility = dynamic ? Visibility.Collapsed : Visibility.Visible;
             PlaylistsPanel.Visibility = leaf.Slug == "playlists" ? Visibility.Visible : Visibility.Collapsed;
+            AddSourcePanel.Visibility = Visibility.Collapsed;
             EpgSourcesPanel.Visibility = leaf.Slug == "epg-sources" ? Visibility.Visible : Visibility.Collapsed;
             StalkerPanel.Visibility = leaf.Slug == "stalker" ? Visibility.Visible : Visibility.Collapsed;
             SourceFiltersPanel.Visibility = leaf.Slug == "source-filters" ? Visibility.Visible : Visibility.Collapsed;
@@ -653,7 +699,9 @@ public partial class SettingsView : UserControl
                 FeatureVisibility.Group(group.Slug, _services.GeneralSettings))
             {
                 RenderGroup(group);
-                Breadcrumb.Text = T.Get("Nav.Settings") + " · " + T.Get("Settings.SettingCount", GroupCount(group));
+                SettingsBackText.Text = T.Get("Nav.Settings") + " · " + T.Get("Settings.SettingCount", GroupCount(group));
+                Breadcrumb.Text = string.Empty;
+                StreamingTopButton.Visibility = Visibility.Visible;
             }
         }
         else if (_route?.StartsWith("leaf:", StringComparison.Ordinal) == true)
@@ -748,7 +796,7 @@ public partial class SettingsView : UserControl
         {
             panel.Children.Add(new TextBlock
             {
-                Text = section.Title + "  ·  " + section.Rows.Count,
+                Text = section.Title.ToUpperInvariant() + "  " + section.Rows.Count,
                 Style = (Style)FindResource("SettingsSectionHead"),
             });
         }
@@ -782,6 +830,11 @@ public partial class SettingsView : UserControl
         }
         border.MouseRightButtonUp += (_, _) => TogglePin(row);
         border.ToolTip = T.Get("Settings.PinHint");
+        System.Windows.Controls.ToolTipService.SetIsEnabled(border, false);
+        if (_route == "group:sources" && row.Key == "epg_time_offset")
+        {
+            border.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(11, 255, 255, 255));
+        }
 
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 0) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
@@ -936,7 +989,10 @@ public partial class SettingsView : UserControl
                 {
                     panel.Children.Add(new Path
                     {
-                        Data = row.Kind == SettingValueKind.Choice ? OwnTVIcons.ChevronDown : OwnTVIcons.ChevronRight,
+                        Data = row.Kind == SettingValueKind.Choice ||
+                               (_route == "group:sources" && row.Key is not "playlists" and not "epg_sources")
+                            ? OwnTVIcons.ChevronDown
+                            : OwnTVIcons.ChevronRight,
                         Width = 10,
                         Height = 10,
                         Margin = new Thickness(6, 0, 0, 0),
@@ -1168,7 +1224,56 @@ public partial class SettingsView : UserControl
     /// <summary>Opens the local profile manager from the shell avatar.</summary>
     public void OpenProfiles() => OpenRoute("leaf:profiles");
 
-    private void OnBack(object sender, RoutedEventArgs e) => ShowRoot();
+    private void OnBack(object sender, RoutedEventArgs e)
+    {
+        if (AddSourcePanel.Visibility == Visibility.Visible)
+        {
+            OnAddSourceBack(sender, e);
+            return;
+        }
+
+        ShowRoot();
+    }
+
+    private void OnAddSourceBack(object sender, RoutedEventArgs e)
+    {
+        AddSourcePanel.Visibility = Visibility.Collapsed;
+        SheetOverlay.Visibility = Visibility.Collapsed;
+        OpenRoute("leaf:playlists");
+        SettingsBackText.Text = T.Get("Nav.Settings") + " · " + T.Get("Settings.Playlists.MenuEyebrow");
+        PageTitle.Text = T.Get("Settings.Playlists.MenuEyebrow");
+    }
+
+    private void OnBackToMore(object sender, RoutedEventArgs e) => BackToMoreRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Keep the top-right avatar identical to the left-rail profile avatar.</summary>
+    public void SetProfileInitial(string? initial)
+    {
+        ProfileTopButton.ApplyTemplate();
+        var template = ProfileTopButton.Template;
+        if (template?.FindName("ProfileTopInitial", ProfileTopButton) is not TextBlock text ||
+            template.FindName("ProfileTopFallback", ProfileTopButton) is not Path fallback)
+        {
+            return;
+        }
+
+        if (string.IsNullOrEmpty(initial))
+        {
+            text.Text = string.Empty;
+            text.Visibility = Visibility.Collapsed;
+            fallback.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            text.Text = initial;
+            text.Visibility = Visibility.Visible;
+            fallback.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void OnTopSearch(object sender, RoutedEventArgs e) => SearchBox.Focus();
+
+    private void OnTopProfile(object sender, RoutedEventArgs e) => OpenProfiles();
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e) => ApplySearch();
 
@@ -1176,6 +1281,7 @@ public partial class SettingsView : UserControl
     {
         var words = SearchBox.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var searching = words.Length > 0;
+        SearchPlaceholder.Visibility = searching ? Visibility.Collapsed : Visibility.Visible;
         GroupCards.Visibility = searching ? Visibility.Collapsed : Visibility.Visible;
         SearchResultsPanel.Visibility = searching ? Visibility.Visible : Visibility.Collapsed;
         SearchCount.Text = searching ? string.Empty : string.Empty;
@@ -1442,7 +1548,12 @@ public partial class SettingsView : UserControl
         return true;
     }
 
-    private void SetStatus(string text) => FooterStatus.Text = text;
+    private void SetStatus(string text)
+    {
+        FooterStatus.Text = text;
+        PlaylistStatusText.Text = text;
+        PlaylistSyncPanel.Visibility = string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private IProgress<PlaylistImportProgress> StartImport(out CancellationToken token)
     {
@@ -1486,7 +1597,15 @@ public partial class SettingsView : UserControl
         _playlistPreferences = await _services.PlaylistPreferencesStore.LoadAsync(CancellationToken.None);
         if (_route == "leaf:playlists")
         {
-            Breadcrumb.Text = T.Get("Nav.Settings") + " · " + T.Get("Settings.Playlists.Count", sources.Count);
+            var groupTitle = SettingsCatalog.FindLeaf("playlists")?.GroupTitle ??
+                             SettingsCatalog.FindGroup("sources")?.Title;
+            SettingsBackButton.Visibility = Visibility.Visible;
+            SettingsBackText.Text = T.Get("Nav.Settings") + " · " +
+                (string.IsNullOrWhiteSpace(groupTitle) ? string.Empty : groupTitle) + " · " +
+                T.Get("Settings.Playlists.SourceCount", sources.Count);
+            Breadcrumb.Text = string.Empty;
+            PageHint.Visibility = Visibility.Collapsed;
+            PlaylistSyncPanel.Visibility = _syncingSources.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         PlaylistRows.Children.Clear();
         if (sources.Count == 0)
@@ -1529,29 +1648,32 @@ public partial class SettingsView : UserControl
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var mark = new Border
+            var protocol = new Border
             {
-                Style = (Style)FindResource("SettingsChip"),
-                Background = (Brush)FindResource("AccentSoftBrush"),
-                BorderBrush = (Brush)FindResource("AccentBrush"),
-                Width = 30,
-                Height = 30,
+                Width = 44,
+                Height = 18,
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(4, 1, 4, 1),
+                Background = PlaylistProtocolBrush(source.Url),
+                BorderThickness = new Thickness(0),
                 VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
             };
-            mark.Child = new TextBlock
+            protocol.Child = new TextBlock
             {
-                Text = (i + 1).ToString(CultureInfo.InvariantCulture),
+                Text = PlaylistProtocolLabel(source.Url),
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                FontSize = 12,
+                FontSize = 10,
                 FontWeight = FontWeights.Bold,
-                Foreground = (Brush)FindResource("AccentBrush"),
+                Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1A, 0x1A, 0x1A)),
+                TextTrimming = TextTrimming.None,
             };
-            grid.Children.Add(mark);
+            grid.Children.Add(protocol);
 
             var text = new StackPanel
             {
-                Margin = new Thickness(12, 0, 12, 0),
+                Margin = new Thickness(10, 0, 12, 0),
                 VerticalAlignment = VerticalAlignment.Center,
             };
             text.Children.Add(new TextBlock { Text = source.Name, Style = (Style)FindResource("SettingsRowTitle") });
@@ -1564,7 +1686,7 @@ public partial class SettingsView : UserControl
             });
             text.Children.Add(new TextBlock
             {
-                Text = T.Get("Settings.Playlists.Synced", source.UpdatedAtUtc.ToLocalTime()),
+                Text = T.Get("Settings.Playlists.Synced", FormatSynced(source.UpdatedAtUtc.ToLocalTime().LocalDateTime)),
                 Style = (Style)FindResource("SettingsRowLine"),
                 TextTrimming = TextTrimming.None,
             });
@@ -1579,18 +1701,12 @@ public partial class SettingsView : UserControl
             status.Children.Add(new TextBlock
             {
                 Text = PlaylistStatusLabel(row),
-                Style = (Style)FindResource("SettingsRowValue"),
-            });
-            status.Children.Add(new Path
-            {
-                Data = OwnTVIcons.ChevronRight,
-                Width = 10,
-                Height = 10,
-                Margin = new Thickness(6, 0, 0, 0),
-                Stretch = Stretch.Uniform,
-                Stroke = (Brush)FindResource("MutedTextBrush"),
-                StrokeThickness = 2,
-                Fill = Brushes.Transparent,
+                FontSize = 12.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = row.IsSyncing || row.IsDeleting
+                    ? (Brush)FindResource("AccentBrush")
+                    : (Brush)FindResource("TextBrush"),
+                VerticalAlignment = VerticalAlignment.Center,
             });
             Grid.SetColumn(status, 2);
             grid.Children.Add(status);
@@ -1603,7 +1719,7 @@ public partial class SettingsView : UserControl
     private static string PlaylistTypeLabel(string kind) => kind.ToLowerInvariant() switch
     {
         "m3u" => T.Get("Settings.Playlists.Type.M3u"),
-        "stalker" => T.Get("Settings.Playlists.Type.Stalker"),
+        "stalker" => T.Get("Settings.Playlists.Type.Stalker") + " (MAC)",
         "xtream" => T.Get("Settings.Playlists.Type.Xtream"),
         _ => kind,
     };
@@ -1618,17 +1734,17 @@ public partial class SettingsView : UserControl
         var parts = new List<string>();
         if (counts.Channels > 0)
         {
-            parts.Add(T.Get("Settings.Playlists.Counts.Channels", counts.Channels));
+            parts.Add(T.Get("Settings.Playlists.Counts.Channels", FormatCount(counts.Channels)));
         }
 
         if (counts.Movies > 0)
         {
-            parts.Add(T.Get("Settings.Playlists.Counts.Movies", counts.Movies));
+            parts.Add(T.Get("Settings.Playlists.Counts.Movies", FormatCount(counts.Movies)));
         }
 
         if (counts.Series > 0)
         {
-            parts.Add(T.Get("Settings.Playlists.Counts.Series", counts.Series));
+            parts.Add(T.Get("Settings.Playlists.Counts.Series", FormatCount(counts.Series)));
         }
 
         return parts.Count == 0 ? string.Empty : "  ·  " + string.Join("  ·  ", parts);
@@ -1651,6 +1767,55 @@ public partial class SettingsView : UserControl
             : T.Get("Settings.Playlists.Ok");
     }
 
+    private static string FormatCount(long value)
+    {
+        if (value >= 1_000_000)
+        {
+            return string.Format(CultureInfo.InvariantCulture, "{0:0.#}M", value / 1_000_000m);
+        }
+
+        if (value >= 1_000)
+        {
+            return string.Format(CultureInfo.InvariantCulture, "{0:0.#}K", value / 1_000m);
+        }
+
+        return value.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private static string FormatSynced(DateTime localTime)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        var time = localTime.ToString("h:mm tt", CultureInfo.InvariantCulture);
+        var date = localTime.Date;
+        var today = DateTime.Today;
+        if (date == today)
+        {
+            return "today " + time;
+        }
+
+        if (date == today.AddDays(-1))
+        {
+            return "yesterday " + time;
+        }
+
+        return localTime.ToString("MMM d, h:mm tt", culture);
+    }
+
+    private static string PlaylistProtocolLabel(string? url)
+    {
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+               string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            ? "HTTPS"
+            : "HTTP";
+    }
+
+    private static Brush PlaylistProtocolBrush(string? url)
+    {
+        return PlaylistProtocolLabel(url) == "HTTPS"
+            ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x81, 0xC7, 0x84))
+            : new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF, 0xD5, 0x4F));
+    }
+
     private static string PlaylistRefreshLabel(PlaylistRefresh refresh) => refresh.Mode switch
     {
         PlaylistRefreshMode.Startup => T.Get("Settings.Playlists.Refresh.Startup"),
@@ -1660,36 +1825,28 @@ public partial class SettingsView : UserControl
         _ => T.Get("Settings.Playlists.Refresh.Off"),
     };
 
-    private void OnAddPlaylist(object sender, RoutedEventArgs e)
-    {
-        SheetEyebrow.Text = T.Get("Settings.Playlists.MenuEyebrow");
-        SheetTitle.Text = T.Get("Settings.AddSource.Title");
-        SheetText.Text = T.Get("Settings.AddSource.Description");
-        SheetChoices.Children.Clear();
-
-        AddPlaylistSheetItem(T.Get("Settings.AddSource.Remote"), "remote", null,
-            T.Get("Settings.AddSource.RemoteHint"), OwnTVIcons.Person);
-        AddPlaylistSheetItem(T.Get("Settings.AddSource.TypeHere"), "type", OnAddSourceTypeHere,
-            T.Get("Settings.AddSource.TypeHint"), OwnTVIcons.Edit);
-        AddPlaylistSheetItem(T.Get("Settings.AddSource.Import"), "import", null,
-            T.Get("Settings.AddSource.ImportHint"), OwnTVIcons.Folder);
-        AddPlaylistSheetItem(T.Get("Settings.AddSource.Existing"), "existing", null,
-            T.Get("Settings.AddSource.ExistingHint"), OwnTVIcons.Layers);
-
-        ShowSheet();
-    }
+    private void OnAddPlaylist(object sender, RoutedEventArgs e) => OnAddSourceTypeHere(sender, e);
 
     private void OnAddSourceTypeHere(object sender, RoutedEventArgs e)
     {
-        var kind = "xtream";
+        var kind = "stalker";
         var nameBox = new TextBox();
         var serverBox = new TextBox();
         var usernameBox = new TextBox();
         var passwordBox = new PasswordBox();
-        var hlsBox = new CheckBox { Content = T.Get("Settings.Playlists.Add.PreferHls") };
         var m3uBox = new TextBox();
         var portalBox = new TextBox();
         var macBox = new TextBox();
+        var serialNumberBox = new TextBox();
+        var deviceIdBox = new TextBox();
+        var deviceId2Box = new TextBox();
+        var signatureBox = new TextBox();
+        var deviceModelPresetBox = new ComboBox { Height = 30, Width = 110, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
+        deviceModelPresetBox.Style = (Style)FindResource("AddSourceValueCombo");
+        deviceModelPresetBox.Items.Add("Default (MAG200)");
+        deviceModelPresetBox.SelectedItem = "Default (MAG200)";
+        var userAgentBox = new TextBox();
+        var refererBox = new TextBox();
 
         void Select(string value)
         {
@@ -1697,12 +1854,45 @@ public partial class SettingsView : UserControl
             Render();
         }
 
+        void DetachFromParent(FrameworkElement element)
+        {
+            if (element.Parent is Panel panel)
+            {
+                panel.Children.Remove(element);
+            }
+        }
+
         void Render()
         {
-            SheetEyebrow.Text = T.Get("Settings.Playlists.MenuEyebrow");
-            SheetTitle.Text = T.Get("Settings.Playlists.Add.Title");
-            SheetText.Text = T.Get("Settings.Playlists.Add.Description");
-            SheetChoices.Children.Clear();
+            // Add Source is a normal menu-settings page like Sources & guide; SheetOverlay stays disabled.
+            PlaylistsPanel.Visibility = Visibility.Collapsed;
+            AddSourcePanel.Visibility = Visibility.Visible;
+            SheetOverlay.Visibility = Visibility.Collapsed;
+            PageTitle.Text = T.Get("Settings.Playlists.Add");
+            PageHint.Text = T.Get("Settings.Playlists.MenuEyebrow");
+            PageHint.Visibility = Visibility.Visible;
+            SettingsBackButton.Visibility = Visibility.Visible;
+            SettingsBackText.Text = T.Get("Settings.Playlists.MenuEyebrow");
+            MoreBackButton.Visibility = Visibility.Collapsed;
+            BackButton.Visibility = Visibility.Collapsed;
+            Breadcrumb.Text = string.Empty;
+
+            // AddSourceField nests the shared input controls; clearing only the top-level children is not enough.
+            AddSourceChoices.Children.Clear();
+            DetachFromParent(nameBox);
+            DetachFromParent(serverBox);
+            DetachFromParent(usernameBox);
+            DetachFromParent(passwordBox);
+            DetachFromParent(m3uBox);
+            DetachFromParent(portalBox);
+            DetachFromParent(macBox);
+            DetachFromParent(serialNumberBox);
+            DetachFromParent(deviceIdBox);
+            DetachFromParent(deviceId2Box);
+            DetachFromParent(signatureBox);
+            DetachFromParent(deviceModelPresetBox);
+            DetachFromParent(userAgentBox);
+            DetachFromParent(refererBox);
 
             var kinds = new StackPanel { Orientation = Orientation.Horizontal };
             kinds.Children.Add(AddSourceKindButton(
@@ -1711,25 +1901,19 @@ public partial class SettingsView : UserControl
                 "Settings.Playlists.Type.M3u", "m3u", kind, Select));
             kinds.Children.Add(AddSourceKindButton(
                 "Settings.Playlists.Type.Stalker", "stalker", kind, Select));
-            SheetChoices.Children.Add(kinds);
+            AddSourceChoices.Children.Add(kinds);
 
-            SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Name"));
-            SheetChoices.Children.Add(nameBox);
+            AddSourceChoices.Children.Add(AddSourceField("Settings.Playlists.Add.Name", OwnTVIcons.Edit, nameBox));
 
             if (kind == "xtream")
             {
-                SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Server"));
-                SheetChoices.Children.Add(serverBox);
-                SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Username"));
-                SheetChoices.Children.Add(usernameBox);
-                SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Password"));
-                SheetChoices.Children.Add(passwordBox);
-                SheetChoices.Children.Add(hlsBox);
+                AddSourceChoices.Children.Add(AddSourceField("Settings.Playlists.Add.Server", OwnTVIcons.Folder, serverBox));
+                AddSourceChoices.Children.Add(AddSourceField("Settings.Playlists.Add.Username", OwnTVIcons.Person, usernameBox));
+                AddSourceChoices.Children.Add(AddSourceField("Settings.Playlists.Add.Password", OwnTVIcons.Lock, passwordBox));
             }
             else if (kind == "m3u")
             {
-                SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Url"));
-                SheetChoices.Children.Add(m3uBox);
+                AddSourceChoices.Children.Add(AddSourceField("Settings.Playlists.Add.Url", OwnTVIcons.Folder, m3uBox));
                 var pick = new Button
                 {
                     Content = T.Get("Settings.Playlists.Add.PickFile"),
@@ -1753,22 +1937,99 @@ public partial class SettingsView : UserControl
                         }
                     }
                 };
-                SheetChoices.Children.Add(pick);
+                AddSourceChoices.Children.Add(pick);
+            }
+            else if (kind == "stalker")
+            {
+                AddSourceChoices.Children.Add(AddSourceField("Settings.Playlists.Add.Portal", OwnTVIcons.Folder, portalBox));
+                AddSourceChoices.Children.Add(AddSourceField("MAC address", OwnTVIcons.Edit, macBox));
+                AddSourceChoices.Children.Add(AddSourceField("Settings.Playlists.Add.Username", OwnTVIcons.Person, usernameBox));
+                AddSourceChoices.Children.Add(AddSourceField("Settings.Playlists.Add.Password", OwnTVIcons.Lock, passwordBox));
+
+                AddSourceChoices.Children.Add(AddSourceSectionHeader("ADVANCED DEVICE IDENTIFICATION"));
+                AddSourceChoices.Children.Add(AddSourceField("Serial Number (optional)", OwnTVIcons.Edit, serialNumberBox));
+                AddSourceChoices.Children.Add(AddSourceField("Device ID (optional)", OwnTVIcons.Edit, deviceIdBox));
+                AddSourceChoices.Children.Add(AddSourceField("Device ID2 (optional)", OwnTVIcons.Edit, deviceId2Box));
+                AddSourceChoices.Children.Add(AddSourceField("Signature (optional)", OwnTVIcons.Edit, signatureBox));
+                AddSourceChoices.Children.Add(AddSourceField("Device model preset (User-Agent)", OwnTVIcons.Smartphone, deviceModelPresetBox));
+
+                AddSourceChoices.Children.Add(AddSourceSectionHeader("OPTIONAL"));
+                AddSourceChoices.Children.Add(AddSourceField("User-Agent (optional)", OwnTVIcons.Edit, userAgentBox));
+                AddSourceChoices.Children.Add(AddSourceField("Referer (optional)", OwnTVIcons.Edit, refererBox));
+
+                var autoRefresh = new Grid { Margin = new Thickness(0, 12, 0, 0), MinHeight = 44 };
+                autoRefresh.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
+                autoRefresh.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                autoRefresh.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                autoRefresh.Children.Add(AddSourceIconPlate(OwnTVIcons.Refresh));
+                var autoRefreshLabel = new TextBlock
+                {
+                    Text = "Auto refresh",
+                    Style = (Style)FindResource("SettingsRowTitle"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(11.891, 0, 0, 0),
+                };
+                Grid.SetColumn(autoRefreshLabel, 1);
+                autoRefresh.Children.Add(autoRefreshLabel);
+                var autoRefreshValue = new ComboBox { Width = 110, Height = 30, VerticalAlignment = VerticalAlignment.Center };
+                autoRefreshValue.Style = (Style)FindResource("AddSourceValueCombo");
+                autoRefreshValue.Items.Add("Off");
+                autoRefreshValue.SelectedItem = "Off";
+                Grid.SetColumn(autoRefreshValue, 2);
+                autoRefresh.Children.Add(autoRefreshValue);
+                AddSourceChoices.Children.Add(autoRefresh);
+
+                AddSourceChoices.Children.Add(AddSourceSectionHeader("WHAT TO SYNC"));
+                AddSourceChoices.Children.Add(new TextBlock
+                {
+                    Text = "Now imports first. Later syncs in background. Off is never fetched or shown.",
+                    Style = (Style)FindResource("SettingsRowLine"),
+                    TextWrapping = TextWrapping.Wrap,
+                });
+                AddSourceChoices.Children.Add(AddSourceSyncRow("Live TV", "Channels and categories", "Now", OwnTVIcons.LiveTv));
+                AddSourceChoices.Children.Add(AddSourceSyncRow("Movies", "VOD movie catalog", "Later", OwnTVIcons.Movies));
+                AddSourceChoices.Children.Add(AddSourceSyncRow("Series", "TV series catalog", "Now", OwnTVIcons.Series));
             }
             else
             {
-                SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Portal"));
-                SheetChoices.Children.Add(portalBox);
-                SheetChoices.Children.Add(EditFieldLabel("Settings.Playlists.Add.Mac"));
-                SheetChoices.Children.Add(macBox);
+                AddSourceChoices.Children.Add(AddSourceField("Settings.Playlists.Add.Portal", OwnTVIcons.Folder, portalBox));
+                AddSourceChoices.Children.Add(AddSourceField("Settings.Playlists.Add.Mac", OwnTVIcons.Edit, macBox));
             }
 
             var start = new Button
             {
-                Content = T.Get("Settings.Playlists.Add.Start"),
-                HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
                 Style = (Style)FindResource("BrandButton"),
+                Background = (Brush)FindResource("AddSourceStartImportBrush"),
+                Foreground = (Brush)FindResource("OnAccentBrush"),
+                BorderThickness = new Thickness(0),
                 Margin = new Thickness(0, 12, 0, 0),
+                Height = 36,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = System.Windows.HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                Padding = new Thickness(14, 6, 14, 6),
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Children =
+                    {
+                        new Path
+                        {
+                            Data = OwnTVIcons.ArrowDown,
+                            Width = 14,
+                            Height = 14,
+                            Stretch = Stretch.Uniform,
+                            Stroke = (Brush)FindResource("OnAccentBrush"),
+                            StrokeThickness = 1.8,
+                            Fill = Brushes.Transparent,
+                            Margin = new Thickness(0, 0, 8, 0),
+                            VerticalAlignment = VerticalAlignment.Center,
+                        },
+                        new TextBlock { Text = "Start Import", VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("OnAccentBrush"), FontWeight = FontWeights.SemiBold },
+                    },
+                },
             };
             start.Click += (_, _) => _ = AddPlaylistAsync(
                 kind,
@@ -1782,12 +2043,79 @@ public partial class SettingsView : UserControl
                 kind == "stalker" ? macBox.Text : string.Empty,
                 usernameBox.Text,
                 passwordBox.Password,
-                hlsBox.IsChecked == true);
-            SheetChoices.Children.Add(start);
+                preferHls: false);
+            AddSourceChoices.Children.Add(start);
         }
 
         Render();
-        ShowSheet();
+        SheetOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private TextBlock AddSourceSectionHeader(string text) => new()
+    {
+        Text = text,
+        FontSize = 11.5,
+        FontWeight = FontWeights.Bold,
+        Foreground = (Brush)FindResource("MutedTextBrush"),
+        TextWrapping = TextWrapping.Wrap,
+        Margin = new Thickness(0, 14, 0, 6),
+    };
+
+    private FrameworkElement AddSourceSyncRow(string title, string subtitle, string value, Geometry icon)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 8, 0, 0), MinHeight = 44 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.Children.Add(AddSourceIconPlate(icon));
+
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(11.891, 0, 0, 0) };
+        text.Children.Add(new TextBlock { Text = title, Style = (Style)FindResource("SettingsRowTitle") });
+        text.Children.Add(new TextBlock { Text = subtitle, Style = (Style)FindResource("SettingsRowLine") });
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(text);
+
+        var combo = new ComboBox
+        {
+            Width = 110,
+            Height = 30,
+            VerticalAlignment = VerticalAlignment.Center,
+            Style = (Style)FindResource("AddSourceValueCombo"),
+        };
+        combo.Items.Add("Now");
+        combo.Items.Add("Later");
+        combo.SelectedItem = value;
+        Grid.SetColumn(combo, 2);
+        grid.Children.Add(combo);
+        return grid;
+    }
+
+    private Border AddSourceIconPlate(Geometry icon)
+    {
+        var plate = new Border
+        {
+            Width = 40,
+            Height = 40,
+            CornerRadius = new CornerRadius(14),
+            Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x15, 0x17, 0x1B)),
+            BorderThickness = new Thickness(0),
+            Margin = new Thickness(-6, 0, 0, 0),
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        plate.Child = new Path
+        {
+            Data = icon,
+            Width = 20.528,
+            Height = 20.528,
+            Stretch = Stretch.Uniform,
+            Stroke = (Brush)FindResource("MutedTextBrush"),
+            StrokeThickness = 1.8,
+            Fill = Brushes.Transparent,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        return plate;
     }
 
     private Button AddSourceKindButton(
@@ -1798,13 +2126,17 @@ public partial class SettingsView : UserControl
     {
         var button = new Button
         {
-            Content = T.Get(labelKey),
+            Content = value == "m3u" ? "M3U/M3U8" :
+                value == "stalker" ? T.Get(labelKey) + " (MAC)" : T.Get(labelKey),
             Tag = value,
             Width = 168,
             Height = 30,
             Margin = new Thickness(0, 0, 8, 0),
-            FontWeight = value == selected ? FontWeights.SemiBold : FontWeights.Normal,
-            Style = (Style)FindResource(value == selected ? "BrandButton" : "SheetCloseButton"),
+            Padding = new Thickness(0),
+            HorizontalContentAlignment = System.Windows.HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            FontWeight = FontWeights.SemiBold,
+            Style = (Style)FindResource("AddSourceKindButtonStyle"),
         };
         button.Click += (_, _) => onSelect(value);
         return button;
@@ -1903,6 +2235,7 @@ public partial class SettingsView : UserControl
                 {
                     PortalUrl = origin,
                     Mac = mac.Trim(),
+                    Token = string.IsNullOrWhiteSpace(password) ? null : password.Trim(),
                 };
                 await _services.SaveEpgSettingsAsync(settings);
                 _settings = settings;
@@ -2471,6 +2804,76 @@ public partial class SettingsView : UserControl
         ShowSheet();
     }
 
+    private Grid AddSourceField(string key, Geometry icon, FrameworkElement input)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 8, 0, 2), MinHeight = 48 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.Children.Add(AddSourceIconPlate(icon));
+        var label = new TextBlock
+        {
+            Text = T.Get(key),
+            FontSize = 18.4423,
+            FontWeight = FontWeights.Normal,
+            Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF1, 0xF5, 0xF3)),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(11.891, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            LayoutTransform = new ScaleTransform(0.94583721, 1.0572644),
+        };
+        Grid.SetColumn(label, 1);
+        grid.Children.Add(label);
+
+        input.VerticalAlignment = VerticalAlignment.Center;
+        input.Margin = new Thickness(11.891, 15.953049, 0, 0);
+        if (input is TextBox textBox)
+        {
+            textBox.Style = (Style)FindResource("AddSourceInput");
+            textBox.Height = 34.093903;
+            textBox.Width = 800;
+            textBox.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
+        }
+        else if (input is System.Windows.Controls.PasswordBox passwordBox)
+        {
+            passwordBox.Style = (Style)FindResource("AddSourcePassword");
+            passwordBox.Height = 34.093903;
+            passwordBox.Width = 800;
+            passwordBox.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
+            passwordBox.VerticalAlignment = VerticalAlignment.Center;
+        }
+        else if (input is ComboBox comboBox)
+        {
+            comboBox.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
+            comboBox.Margin = new Thickness(11.891, 0, 0, 0);
+        }
+        Grid.SetColumn(input, 2);
+        grid.Children.Add(input);
+        return grid;
+    }
+
+    private Grid AddSourceFieldLabel(string key, Geometry? icon = null)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 8, 0, 2), MinHeight = 48 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.Children.Add(AddSourceIconPlate(icon ?? OwnTVIcons.Edit));
+        var label = new TextBlock
+        {
+            Text = T.Get(key),
+            FontSize = 18.4423,
+            FontWeight = FontWeights.Normal,
+            Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF1, 0xF5, 0xF3)),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(11.891, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            LayoutTransform = new ScaleTransform(0.94583721, 1.0572644),
+        };
+        Grid.SetColumn(label, 1);
+        grid.Children.Add(label);
+        return grid;
+    }
+
     private TextBlock EditFieldLabel(string key) => new()
     {
         Text = T.Get(key),
@@ -2478,6 +2881,36 @@ public partial class SettingsView : UserControl
         TextWrapping = TextWrapping.Wrap,
         Margin = new Thickness(0, 8, 0, 2),
     };
+
+    private Grid EditFieldLabel(string key, Geometry icon)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 8, 0, 2) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.Children.Add(new Path
+        {
+            Data = icon,
+            Width = 16,
+            Height = 16,
+            Stretch = Stretch.Uniform,
+            Stroke = (Brush)FindResource("MutedTextBrush"),
+            StrokeThickness = 1.8,
+            Fill = Brushes.Transparent,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+        });
+        var label = new TextBlock
+        {
+            Text = T.Get(key),
+            Style = (Style)FindResource("SettingsNote"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(label, 1);
+        grid.Children.Add(label);
+        return grid;
+    }
 
     private async Task SavePlaylistEditAsync(SourceRow row, string name, string url, string? mac)
     {

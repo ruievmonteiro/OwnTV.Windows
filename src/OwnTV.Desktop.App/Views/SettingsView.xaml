@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization"
              xmlns:local="clr-namespace:OwnTV.Desktop.App.Views">
-    <Grid>
+    <Grid Background="{x:Null}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -11,7 +11,7 @@
         </Grid.RowDefinitions>
 
         <!-- Header: back, title, hint and the Stage breadcrumb. -->
-        <Grid Grid.Row="0" Margin="24,18,24,10">
+        <Grid Grid.Row="0" Margin="19,-4,16,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -21,12 +21,66 @@
                     Content="{x:Static local:OwnTVIcons.ChevronLeft}"
                     Style="{StaticResource GeometryButton}" Click="OnBack" Visibility="Collapsed" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                <TextBlock x:Name="PageTitle" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                <Button x:Name="MoreBackButton" HorizontalAlignment="Left" Padding="0" Margin="0,0,0,4"
+                        Background="Transparent" BorderThickness="0" Cursor="Hand" Click="OnBackToMore"
+                        Foreground="{DynamicResource MutedTextBrush}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Path Data="{x:Static local:OwnTVIcons.ChevronLeft}" Width="11" Height="11"
+                              Stretch="Uniform" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8"
+                              Fill="Transparent" Margin="0,0,5,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="MoreBackText" Text="{Binding [Nav.More], Source={x:Static loc:TranslationSource.Instance}}"
+                                   FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <TextBlock x:Name="PageTitle" FontSize="30" FontWeight="ExtraBold" Foreground="#F1F1F1" />
+                <Button x:Name="SettingsBackButton" HorizontalAlignment="Left" Padding="0" Margin="0,4,0,0"
+                        Background="Transparent" BorderThickness="0" Cursor="Hand" Click="OnBack"
+                        Foreground="{DynamicResource MutedTextBrush}" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Path Data="{x:Static local:OwnTVIcons.ChevronLeft}" Width="11" Height="11"
+                              Stretch="Uniform" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8"
+                              Fill="Transparent" Margin="0,0,5,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="SettingsBackText" Text="{Binding [Nav.Settings], Source={x:Static loc:TranslationSource.Instance}}"
+                                   FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
                 <TextBlock x:Name="PageHint" Margin="0,3,0,0" FontSize="12"
                            Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" />
             </StackPanel>
-            <TextBlock x:Name="Breadcrumb" Grid.Column="2" VerticalAlignment="Center"
-                       Style="{StaticResource SettingsBreadcrumb}" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="Breadcrumb" VerticalAlignment="Center" Margin="0,0,12,0"
+                           Style="{StaticResource SettingsBreadcrumb}" />
+                <Path x:Name="StreamingTopButton" Data="{x:Static local:OwnTVIcons.LiveTv}" Width="18" Height="18"
+                      Stretch="Uniform" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8"
+                      Fill="Transparent" VerticalAlignment="Center" Margin="0,0,8,0" Visibility="Collapsed" />
+                <Button x:Name="SearchTopButton" Width="33" Height="32" Margin="0,0,8,0" Style="{StaticResource GeometryButton}"
+                        Background="#FF181818" BorderBrush="#FF2A2A2A" BorderThickness="1"
+                        Content="{x:Static local:OwnTVIcons.Search}" Click="OnTopSearch" />
+                <Button x:Name="ProfileTopButton" Width="28" Height="28" Click="OnTopProfile" Margin="0,0,9,0"
+                        Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand">
+                    <Button.Template>
+                        <ControlTemplate TargetType="{x:Type Button}">
+                            <Grid>
+                                <Ellipse>
+                                    <Ellipse.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#FFB35C" Offset="0" />
+                                            <GradientStop Color="#FF5F7A" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                                <TextBlock x:Name="ProfileTopInitial" Foreground="#2A0D12" FontWeight="ExtraBold"
+                                           FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Text="" />
+                                <Path x:Name="ProfileTopFallback" Data="{x:Static local:OwnTVIcons.Person}"
+                                      Stroke="#2A0D12" StrokeThickness="1.6" Fill="Transparent" Stretch="Uniform"
+                                      Width="14" Height="21" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      IsHitTestVisible="False" Visibility="Collapsed" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </StackPanel>
         </Grid>
 
         <!-- Root: search over every setting, then the twelve group cards in two columns. -->
@@ -35,19 +89,28 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <Border Style="{StaticResource SettingsSearchBorder}" Margin="20,0,20,8">
+            <Border Style="{StaticResource SettingsSearchBorder}" Margin="19,-3,15,2">
                 <Grid>
-                    <Path Data="{x:Static local:OwnTVIcons.Search}" Width="16" Height="16" Stretch="Uniform"
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Path Grid.Column="0" Data="{x:Static local:OwnTVIcons.Search}" Width="16" Height="16"
+                          Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
                           Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8" Fill="Transparent" />
-                    <TextBox x:Name="SearchBox" Style="{StaticResource SettingsSearchBox}"
-                             TextChanged="OnSearchChanged" />
-                    <TextBlock x:Name="SearchCount" HorizontalAlignment="Right" VerticalAlignment="Center"
+                    <TextBox Grid.Column="1" x:Name="SearchBox" Style="{StaticResource SettingsSearchBox}"
+                             Margin="8,0,0,0" TextChanged="OnSearchChanged" />
+                    <TextBlock Grid.Column="1" x:Name="SearchPlaceholder" IsHitTestVisible="False"
+                               VerticalAlignment="Center" Margin="8,0,0,0" FontSize="10.878963"
+                               Foreground="#6E6E73" Text="Search all settings" />
+                    <TextBlock Grid.Column="2" x:Name="SearchCount" HorizontalAlignment="Right" VerticalAlignment="Center"
                                Foreground="{DynamicResource MutedTextBrush}" FontSize="11.5" />
                 </Grid>
             </Border>
-            <ScrollViewer x:Name="RootScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="12,4,12,20">
+            <ScrollViewer x:Name="RootScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,0,12">
                 <StackPanel>
-                    <WrapPanel x:Name="GroupCards" ItemWidth="250" />
+                    <UniformGrid x:Name="GroupCards" Columns="2" Margin="14,14,11,0" />
                     <StackPanel x:Name="SearchResultsPanel" Visibility="Collapsed" />
                 </StackPanel>
             </ScrollViewer>
@@ -74,23 +137,46 @@
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <StackPanel Orientation="Horizontal" Margin="24,4,24,10">
+            <StackPanel Orientation="Horizontal" Margin="12,4,12,10">
                 <Button x:Name="AddPlaylistButton" Width="150" Height="32"
                         Style="{StaticResource BrandButton}"
-                        Content="{Binding [Settings.Playlists.Add], Source={x:Static loc:TranslationSource.Instance}}"
+                        Background="#FF181818" BorderBrush="#FF2A2A2A" BorderThickness="1"
+                        Foreground="#F1F1F1" Padding="12,6"
                         ToolTip="{Binding [Settings.Playlists.AddHint], Source={x:Static loc:TranslationSource.Instance}}"
-                        Click="OnAddPlaylist" />
+                        Click="OnAddPlaylist">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <Path Data="{x:Static local:OwnTVIcons.Add}" Width="12" Height="12" Stretch="Uniform"
+                              Stroke="#F1F1F1" StrokeThickness="1.8" Fill="Transparent"
+                              Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding [Settings.Playlists.Add], Source={x:Static loc:TranslationSource.Instance}}"
+                                   FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="12,0,12,12">
-                <StackPanel Margin="12,0">
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,0,12">
+                <StackPanel>
                     <StackPanel x:Name="PlaylistRows" />
-                    <Button Width="190" Height="30" Margin="0,12,0,0" HorizontalAlignment="Left"
-                            Content="{Binding [Settings.Playlists.CategoryFilter], Source={x:Static loc:TranslationSource.Instance}}"
-                            Click="OnOpenSourceFilters" />
                 </StackPanel>
             </ScrollViewer>
-            <TextBlock x:Name="PlaylistStatusText" Grid.Row="2" Margin="24,0,24,8" TextWrapping="Wrap"
-                       Foreground="{DynamicResource MutedTextBrush}" FontSize="11.5" />
+            <Border x:Name="PlaylistSyncPanel" Grid.Row="2" Visibility="Collapsed"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                    Margin="12,8,12,8" Padding="12,8" CornerRadius="12"
+                    Background="#CC13181A" BorderBrush="#2A2A2A" BorderThickness="1">
+                <StackPanel>
+                    <TextBlock x:Name="PlaylistSyncTitle"
+                               Text="{Binding [Settings.Playlists.Syncing], Source={x:Static loc:TranslationSource.Instance}}"
+                               FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                    <TextBlock x:Name="PlaylistStatusText" Margin="0,4,0,0" TextWrapping="Wrap"
+                               Foreground="{DynamicResource MutedTextBrush}" FontSize="11.5" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Playlists › Add Source: full menu-settings page, same scrolling/style family as Sources & guide. No SheetOverlay. -->
+        <Grid x:Name="AddSourcePanel" Grid.Row="1" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Hidden" Padding="12,4,12,20">
+                <StackPanel x:Name="AddSourceChoices" Margin="12,4" />
+            </ScrollViewer>
         </Grid>
 
         <!-- Sources & guide › EPG sources: add button, one row per feed, then its actions sheet. -->
@@ -320,7 +406,7 @@
 
         <!-- Footer: status for the active settings action. -->
         <Border Grid.Row="2" Padding="24,12" BorderBrush="{DynamicResource SubtleBorderBrush}"
-                BorderThickness="0,1,0,0">
+                BorderThickness="0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -338,8 +424,9 @@
         <!-- Choice sheet, adapted from the mobile bottom sheet to a centred WPF overlay. -->
         <Grid x:Name="SheetOverlay" Grid.Row="0" Grid.RowSpan="3" Visibility="Collapsed">
             <Rectangle Fill="{DynamicResource SheetScrimBrush}" MouseDown="OnDismissSheet" />
-            <Border x:Name="SheetBorder" Style="{StaticResource SettingsSheetBorder}" Width="480" Height="520"
-                    HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Border x:Name="SheetBorder" Style="{StaticResource SettingsSheetBorder}" Width="NaN" Height="NaN"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="24,12,24,12"
+                    BorderThickness="0" CornerRadius="0">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -361,15 +448,9 @@
                     </ScrollViewer>
                     <Border Grid.Row="3" Height="1" Margin="0,6,0,0"
                             Background="{DynamicResource SheetDividerBrush}" />
-                    <Button Grid.Row="4" Margin="0,12,0,0" HorizontalAlignment="Right" Width="150" Height="36"
-                            Style="{StaticResource SheetCloseButton}" Click="OnDismissSheet">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
-                            <Path Data="{x:Static local:OwnTVIcons.Close}" Style="{StaticResource SheetActionIcon}"
-                                  Width="14" Height="14" Margin="0,0,8,0"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
-                            <TextBlock Text="{Binding [Common.Close], Source={x:Static loc:TranslationSource.Instance}}" />
-                        </StackPanel>
-                    </Button>
+                    <Button Grid.Row="4" Margin="0,12,0,0" HorizontalAlignment="Stretch" Height="36"
+                            Style="{StaticResource SheetCloseButton}" Click="OnDismissSheet"
+                            Content="{Binding [Settings.Playlists.MenuEyebrow], Source={x:Static loc:TranslationSource.Instance}}" />
                 </Grid>
             </Border>
         </Grid>

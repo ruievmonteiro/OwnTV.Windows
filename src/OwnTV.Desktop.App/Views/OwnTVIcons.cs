@@ -87,6 +87,11 @@ public static class OwnTVIcons
     public static Geometry Check { get; } = G("M4 12 L9 17 L20 6");
     public static Geometry Layers { get; } = G("M12 3 L22 9 L12 15 L2 9 Z M2 14 L12 20 L22 14");
     public static Geometry History { get; } = G("M12 22 A10 10 0 1 0 12 2 A10 10 0 1 0 12 22 M12 7 V12 L16 14");
+    public static Geometry HistoryRestore { get; } = G("M12 8 V12 L15 14 M3 12 A9 9 0 1 0 5.5 5.5 M3 3 V7 H7");
+
+    public static Geometry Backup { get; } = G("M12 3 V15 M7 10 L12 15 L17 10 M4 18 H20 M4 20 H20");
+    public static Geometry Smartphone { get; } = G("M7 2 H17 A2 2 0 0 1 19 4 V20 A2 2 0 0 1 17 22 H7 A2 2 0 0 1 5 20 V4 A2 2 0 0 1 7 2 Z M10 5 H14 M11 18 H13");
+    public static Geometry Warning { get; } = G("M12 3 L22 21 H2 Z M12 9 V14 M12 18 V19");
 
     // Action-sheet glyphs: 24x24, stroke-compatible, matching the SVG specification.
     public static Geometry RefreshRemove { get; } = G("M5 11 A7 7 0 1 1 8.5 17.2 M5 5 V11 H11 M9 18 H19");

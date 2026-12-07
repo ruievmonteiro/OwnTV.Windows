@@ -307,6 +307,7 @@ public partial class MainWindow : Window
     {
         SetAvatarInitial(ProfileButton, initial);
         SetAvatarInitial(HomeAvatar, initial);
+        _settingsView?.SetProfileInitial(initial);
     }
 
     /// <summary>Both the rail avatar and the Home header avatar share the same template parts.</summary>
@@ -593,11 +594,17 @@ public partial class MainWindow : Window
         if (_settingsView is null)
         {
             _settingsView = new SettingsView(_services);
+            _settingsView.BackToMoreRequested += OnSettingsBackToMoreRequested;
             SettingsPanel.Children.Add(_settingsView);
+            ProfileButton.ApplyTemplate();
+            _settingsView.SetProfileInitial(
+                (ProfileButton.Template?.FindName("ProfileInitial", ProfileButton) as TextBlock)?.Text);
         }
 
         return _settingsView;
     }
+
+    private void OnSettingsBackToMoreRequested(object? sender, EventArgs e) => Navigate(ShellView.More);
 
     private async Task<bool> OpenSettingsAsync(string? route = null)
     {

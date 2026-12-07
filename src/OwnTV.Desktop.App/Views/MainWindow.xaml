@@ -19,6 +19,8 @@
         <local:FractionCornerRadiusConverter x:Key="FractionCornerRadiusConverter" />
         <local:RatioMarginConverter x:Key="RatioMarginConverter" />
         <local:ScrollThumbConverter x:Key="ScrollThumbConverter" />
+        <local:EllipsisWidthConverter x:Key="EllipsisCaption120Converter" />
+        <local:EllipsisWidthConverter x:Key="EllipsisTitle120Converter" FontSizeFactor="0.0138889" FontWeight="Bold" />
         <BooleanToVisibilityConverter x:Key="RatingToVisibility" />
 
         <!-- All positions/sizes come from the closed 1920x1080 Home specification. -->
@@ -35,6 +37,8 @@
                 </Setter.Value>
             </Setter>
             <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
         </Style>
 
@@ -316,7 +320,7 @@
             <Setter Property="BorderBrush" Value="#1AFFFFFF" />
             <Setter Property="BorderThickness" Value="0.74" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -448,6 +452,7 @@
             </Setter>
         </Style>
 
+
         <Style x:Key="HomeRowItem" TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource {x:Type ListBoxItem}}">
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0" />
@@ -460,6 +465,17 @@
                     <Setter Property="BorderBrush" Value="{DynamicResource SelectionBrush}" />
                 </Trigger>
             </Style.Triggers>
+        </Style>
+
+<Style x:Key="FavoriteHomeRowItem" TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource HomeRowItem}">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,8.888889,0" />
+            <Setter Property="Width" Value="93.333333" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="ClipToBounds" Value="False" />
+            <Setter Property="Height" Value="228" />
         </Style>
 
         <Style x:Key="DotButton" TargetType="{x:Type Button}">
@@ -615,7 +631,7 @@
 
                         <!-- Window controls: 48.32x45.9 rx14 at y=4.05, 24px glyphs at y=14.85
                              (MoreButton kept: it is the only entry point to the app menu). -->
-                        
+
                         <Button x:Name="MinimizeButton" Style="{StaticResource WindowButton}"
                                 Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.907848}"
                                 Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.00375}"
@@ -1193,7 +1209,7 @@
                                      Background="Transparent" BorderThickness="0"
                                      ScrollViewer.HorizontalScrollBarVisibility="Hidden"
                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                     ItemContainerStyle="{StaticResource HomeRowItem}"
+                                     ItemContainerStyle="{StaticResource FavoriteHomeRowItem}"
                                      PreviewMouseWheel="OnHomeRowMouseWheel"
                                      MouseDoubleClick="OnVodTileActivated" KeyDown="OnVodTileKeyDown">
                                 <ListBox.ItemsPanel>
@@ -1203,18 +1219,12 @@
                                 </ListBox.ItemsPanel>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel>
-                                            <StackPanel.Margin>
-                                                <MultiBinding Converter="{StaticResource RatioMarginConverter}" ConverterParameter="right:0.00625">
-                                                    <Binding Path="Width" Source="{StaticResource ShellMetrics}" />
-                                                    <Binding Path="Height" Source="{StaticResource ShellMetrics}" />
-                                                </MultiBinding>
-                                            </StackPanel.Margin>
+                                        <StackPanel Margin="0" Width="93.333333" HorizontalAlignment="Left" ClipToBounds="True">
                                             <Border Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.065625}"
                                                     Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.174074}"
                                                     CornerRadius="10.67" Background="{DynamicResource SurfaceBrush}"
                                                     BorderBrush="#1AFFFFFF" BorderThickness="0.74"
-                                                    ClipToBounds="True" ToolTip="{Binding Caption}">
+                                                    Padding="0" Margin="0" HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="True">
                                                 <Grid ClipToBounds="True" SizeChanged="OnKeepWatchingCardSizeChanged">
                                                     <Rectangle x:Name="rect16" RadiusX="10.67" RadiusY="10.67">
                                                         <Rectangle.Fill>
@@ -1240,13 +1250,17 @@
                                                     </Border>
                                                 </Grid>
                                             </Border>
-                                            <TextBlock Margin="0,4.44,0,0" Text="{Binding Name}"
+                                            <TextBlock Margin="0,4.44,0,0" Text="{Binding Name, Converter={StaticResource EllipsisTitle120Converter}, ConverterParameter=120}"
                                                        FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0138889}"
                                                        FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                                       Width="120" MaxWidth="120" TextWrapping="NoWrap" ClipToBounds="True"
+                                                       HorizontalAlignment="Left" TextAlignment="Left" Padding="0"
                                                        TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Margin="0,1.11,0,0" Text="{Binding Caption}"
+                                            <TextBlock Margin="0,1.11,0,0" Text="{Binding Caption, Converter={StaticResource EllipsisCaption120Converter}, ConverterParameter=120}"
                                                        FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0122222}"
                                                        Foreground="{DynamicResource DimTextBrush}"
+                                                       Width="120" MaxWidth="120" TextWrapping="NoWrap" ClipToBounds="True"
+                                                       HorizontalAlignment="Left" TextAlignment="Left" Padding="0"
                                                        TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </DataTemplate>
@@ -1273,7 +1287,7 @@
                                      Background="Transparent" BorderThickness="0"
                                      ScrollViewer.HorizontalScrollBarVisibility="Hidden"
                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                     ItemContainerStyle="{StaticResource HomeRowItem}"
+                                     ItemContainerStyle="{StaticResource FavoriteHomeRowItem}"
                                      PreviewMouseWheel="OnHomeRowMouseWheel"
                                      MouseDoubleClick="OnVodTileActivated" KeyDown="OnVodTileKeyDown">
                                 <ListBox.ItemsPanel>
@@ -1283,18 +1297,12 @@
                                 </ListBox.ItemsPanel>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel>
-                                            <StackPanel.Margin>
-                                                <MultiBinding Converter="{StaticResource RatioMarginConverter}" ConverterParameter="right:0.00625">
-                                                    <Binding Path="Width" Source="{StaticResource ShellMetrics}" />
-                                                    <Binding Path="Height" Source="{StaticResource ShellMetrics}" />
-                                                </MultiBinding>
-                                            </StackPanel.Margin>
+                                        <StackPanel Margin="0" Width="93.333333" HorizontalAlignment="Left" ClipToBounds="True">
                                             <Border Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.065625}"
                                                     Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.174074}"
                                                     CornerRadius="10.67" Background="{DynamicResource SurfaceBrush}"
                                                     BorderBrush="#1AFFFFFF" BorderThickness="0.74"
-                                                    ClipToBounds="True" ToolTip="{Binding Caption}">
+                                                    Padding="0" Margin="0" HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="True">
                                                 <Grid ClipToBounds="True" SizeChanged="OnKeepWatchingCardSizeChanged">
                                                     <Rectangle x:Name="rect16" RadiusX="10.67" RadiusY="10.67">
                                                         <Rectangle.Fill>
@@ -1320,13 +1328,17 @@
                                                     </Border>
                                                 </Grid>
                                             </Border>
-                                            <TextBlock Margin="0,4.44,0,0" Text="{Binding Name}"
+                                            <TextBlock Margin="0,4.44,0,0" Text="{Binding Name, Converter={StaticResource EllipsisTitle120Converter}, ConverterParameter=120}"
                                                        FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0138889}"
                                                        FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                                       Width="120" MaxWidth="120" TextWrapping="NoWrap" ClipToBounds="True"
+                                                       HorizontalAlignment="Left" TextAlignment="Left" Padding="0"
                                                        TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Margin="0,1.11,0,0" Text="{Binding Caption}"
+                                            <TextBlock Margin="0,1.11,0,0" Text="{Binding Caption, Converter={StaticResource EllipsisCaption120Converter}, ConverterParameter=120}"
                                                        FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0122222}"
                                                        Foreground="{DynamicResource DimTextBrush}"
+                                                       Width="120" MaxWidth="120" TextWrapping="NoWrap" ClipToBounds="True"
+                                                       HorizontalAlignment="Left" TextAlignment="Left" Padding="0"
                                                        TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </DataTemplate>
@@ -1349,11 +1361,11 @@
                                      Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0625}"
                                      Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.919199}"
                                      Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.9375}"
-                                     Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.175}"
+                                     Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.23}"
                                      Background="Transparent" BorderThickness="0"
                                      ScrollViewer.HorizontalScrollBarVisibility="Hidden"
-                                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                     ItemContainerStyle="{StaticResource HomeRowItem}"
+                                     ScrollViewer.VerticalScrollBarVisibility="Disabled" ClipToBounds="False"
+                                     ItemContainerStyle="{StaticResource FavoriteHomeRowItem}"
                                      PreviewMouseWheel="OnHomeRowMouseWheel"
                                      MouseDoubleClick="OnVodTileActivated" KeyDown="OnVodTileKeyDown">
                                 <ListBox.ItemsPanel>
@@ -1363,19 +1375,13 @@
                                 </ListBox.ItemsPanel>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel>
-                                            <StackPanel.Margin>
-                                                <MultiBinding Converter="{StaticResource RatioMarginConverter}" ConverterParameter="right:0.00625">
-                                                    <Binding Path="Width" Source="{StaticResource ShellMetrics}" />
-                                                    <Binding Path="Height" Source="{StaticResource ShellMetrics}" />
-                                                </MultiBinding>
-                                            </StackPanel.Margin>
-                                            <Border Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.11875}"
-                                                    Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.11875}"
+                                        <StackPanel Margin="0" Width="93.333333" HorizontalAlignment="Left" ClipToBounds="False">
+                                            <Border Width="93.333333"
+                                                    Height="139.259259"
                                                     CornerRadius="10.67" Background="{DynamicResource SurfaceBrush}"
                                                     BorderBrush="#1AFFFFFF" BorderThickness="0.74"
-                                                    ClipToBounds="True" ToolTip="{Binding Caption}">
-                                                <Grid>
+                                                    Padding="0" Margin="0" HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="True">
+                                                <Grid ClipToBounds="True" SizeChanged="OnKeepWatchingCardSizeChanged">
                                                     <Rectangle>
                                                         <Rectangle.Fill>
                                                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -1395,23 +1401,27 @@
                                                             </RadialGradientBrush>
                                                         </Rectangle.Fill>
                                                     </Rectangle>
-                                                    <Ellipse Fill="#1AFFFFFF"
-                                                             Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0229167}"
-                                                             Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0407407}"
-                                                             HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                    <Path Data="{x:Static local:OwnTVIcons.Play}" Fill="#F1F5F3" Stretch="Uniform"
-                                                          Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0104167}"
-                                                          Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0185185}"
-                                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Grid>
+                                                <Border HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                                                Margin="4.44,4.44,0,0" Padding="4,2,4,2"
+                                                                                Background="#CC060A0D" BorderThickness="0" CornerRadius="4"
+                                                                                Panel.ZIndex="1"
+                                                                                Visibility="{Binding HasRating, Converter={StaticResource RatingToVisibility}}">
+                                                                            <TextBlock Text="{Binding RatingText}"
+                                                                                       FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0122222}"
+                                                                                       FontWeight="Bold" Foreground="#F1F5F3" />
+                                                                        </Border></Grid>
                                             </Border>
-                                            <TextBlock Margin="0,4.44,0,0" Text="{Binding Name}"
+                                            <TextBlock Margin="0,4.44,0,0" Text="{Binding Name, Converter={StaticResource EllipsisTitle120Converter}, ConverterParameter=120}"
                                                        FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0138889}"
                                                        FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                                       Width="120" MaxWidth="120" TextWrapping="NoWrap" ClipToBounds="True"
+                                                       HorizontalAlignment="Left" TextAlignment="Left" Padding="0"
                                                        TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Margin="0,1.11,0,0" Text="{Binding Caption}"
+                                            <TextBlock Margin="0,1.11,0,0" Text="{Binding Caption, Converter={StaticResource EllipsisCaption120Converter}, ConverterParameter=120}"
                                                        FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0122222}"
                                                        Foreground="{DynamicResource DimTextBrush}"
+                                                       Width="120" MaxWidth="120" TextWrapping="NoWrap" ClipToBounds="True"
+                                                       HorizontalAlignment="Left" TextAlignment="Left" Padding="0"
                                                        TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </DataTemplate>
@@ -1434,11 +1444,11 @@
                                      Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0625}"
                                      Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=1.140002}"
                                      Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.9375}"
-                                     Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.175}"
+                                     Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.23}"
                                      Background="Transparent" BorderThickness="0"
                                      ScrollViewer.HorizontalScrollBarVisibility="Hidden"
-                                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                     ItemContainerStyle="{StaticResource HomeRowItem}"
+                                     ScrollViewer.VerticalScrollBarVisibility="Disabled" ClipToBounds="False"
+                                     ItemContainerStyle="{StaticResource FavoriteHomeRowItem}"
                                      PreviewMouseWheel="OnHomeRowMouseWheel"
                                      MouseDoubleClick="OnVodTileActivated" KeyDown="OnVodTileKeyDown">
                                 <ListBox.ItemsPanel>
@@ -1448,19 +1458,13 @@
                                 </ListBox.ItemsPanel>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel>
-                                            <StackPanel.Margin>
-                                                <MultiBinding Converter="{StaticResource RatioMarginConverter}" ConverterParameter="right:0.00625">
-                                                    <Binding Path="Width" Source="{StaticResource ShellMetrics}" />
-                                                    <Binding Path="Height" Source="{StaticResource ShellMetrics}" />
-                                                </MultiBinding>
-                                            </StackPanel.Margin>
-                                            <Border Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.11875}"
-                                                    Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.11875}"
+                                        <StackPanel Margin="0" Width="93.333333" HorizontalAlignment="Left" ClipToBounds="False">
+                                            <Border Width="93.333333"
+                                                    Height="139.259259"
                                                     CornerRadius="10.67" Background="{DynamicResource SurfaceBrush}"
                                                     BorderBrush="#1AFFFFFF" BorderThickness="0.74"
-                                                    ClipToBounds="True" ToolTip="{Binding Caption}">
-                                                <Grid>
+                                                    Padding="0" Margin="0" HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="True">
+                                                <Grid ClipToBounds="True" SizeChanged="OnKeepWatchingCardSizeChanged">
                                                     <Rectangle>
                                                         <Rectangle.Fill>
                                                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -1480,23 +1484,27 @@
                                                             </RadialGradientBrush>
                                                         </Rectangle.Fill>
                                                     </Rectangle>
-                                                    <Ellipse Fill="#1AFFFFFF"
-                                                             Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0229167}"
-                                                             Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0407407}"
-                                                             HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                    <Path Data="{x:Static local:OwnTVIcons.Play}" Fill="#F1F5F3" Stretch="Uniform"
-                                                          Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0104167}"
-                                                          Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0185185}"
-                                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Grid>
+                                                <Border HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                                                Margin="4.44,4.44,0,0" Padding="4,2,4,2"
+                                                                                Background="#CC060A0D" BorderThickness="0" CornerRadius="4"
+                                                                                Panel.ZIndex="1"
+                                                                                Visibility="{Binding HasRating, Converter={StaticResource RatingToVisibility}}">
+                                                                            <TextBlock Text="{Binding RatingText}"
+                                                                                       FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0122222}"
+                                                                                       FontWeight="Bold" Foreground="#F1F5F3" />
+                                                                        </Border></Grid>
                                             </Border>
-                                            <TextBlock Margin="0,4.44,0,0" Text="{Binding Name}"
+                                            <TextBlock Margin="0,4.44,0,0" Text="{Binding Name, Converter={StaticResource EllipsisTitle120Converter}, ConverterParameter=120}"
                                                        FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0138889}"
                                                        FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                                                       Width="120" MaxWidth="120" TextWrapping="NoWrap" ClipToBounds="True"
+                                                       HorizontalAlignment="Left" TextAlignment="Left" Padding="0"
                                                        TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Margin="0,1.11,0,0" Text="{Binding Caption}"
+                                            <TextBlock Margin="0,1.11,0,0" Text="{Binding Caption, Converter={StaticResource EllipsisCaption120Converter}, ConverterParameter=120}"
                                                        FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0122222}"
                                                        Foreground="{DynamicResource DimTextBrush}"
+                                                       Width="120" MaxWidth="120" TextWrapping="NoWrap" ClipToBounds="True"
+                                                       HorizontalAlignment="Left" TextAlignment="Left" Padding="0"
                                                        TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </DataTemplate>
