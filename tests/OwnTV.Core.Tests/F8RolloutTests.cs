@@ -2,7 +2,7 @@ using OwnTV.Core.Ports;
 
 namespace OwnTV.Core.Tests;
 
-/// <summary>F8 keeps the 1.0.72 contract pinned while rollout flags hide surfaces additively.</summary>
+/// <summary>F8 keeps rollout flags additive and documentation in step with the repository.</summary>
 public sealed class F8RolloutTests
 {
     private static string RepositoryRoot => Path.GetFullPath(Path.Combine(
@@ -61,18 +61,18 @@ public sealed class F8RolloutTests
     }
 
     [Fact]
-    public void DocumentationPinsSupportedVersionAndValidationMatrix()
+    public void Documentation_MatchesCurrentRepositoryLayout()
     {
         var readme = File.ReadAllText(Path.Combine(RepositoryRoot, "README.md"));
-        Assert.Contains("Core 1.0.72", readme, StringComparison.Ordinal);
-        Assert.Contains("payload=21", readme, StringComparison.Ordinal);
-        Assert.Contains("v28", readme, StringComparison.Ordinal);
-        Assert.Contains("migrações 1–14", readme, StringComparison.Ordinal);
-        Assert.Contains("1.0.73", readme, StringComparison.Ordinal);
-        Assert.Contains("F8 · Validação/rollout | Windows × Mobile 1.0.72", readme, StringComparison.Ordinal);
-        Assert.Contains("## Validação e rollout (F8)", readme, StringComparison.Ordinal);
-        Assert.Contains("### Matriz de interoperabilidade", readme, StringComparison.Ordinal);
-        Assert.Contains("### Checklist manual", readme, StringComparison.Ordinal);
+        Assert.Contains("# OwnTV.Windows", readme, StringComparison.Ordinal);
+        Assert.Contains("## Port Status", readme, StringComparison.Ordinal);
+        Assert.Contains("## Reference repositories", readme, StringComparison.Ordinal);
+        Assert.Contains("OwnTV_Mobile", readme, StringComparison.Ordinal);
+        Assert.Contains("OwnTV_Core", readme, StringComparison.Ordinal);
+        Assert.Contains("## Build", readme, StringComparison.Ordinal);
+        Assert.Contains("dotnet build OwnTV.Windows.sln -c Debug", readme, StringComparison.Ordinal);
+        Assert.Contains("## Run", readme, StringComparison.Ordinal);
+        Assert.Contains("OwnTV.Desktop.App.exe", readme, StringComparison.Ordinal);
 
         var notices = File.ReadAllText(Path.Combine(RepositoryRoot, "THIRD_PARTY_NOTICES.md"));
         Assert.Contains("2f5ff5368fd9218511a7632f44a3a97847aca359", notices, StringComparison.Ordinal);

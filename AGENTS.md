@@ -16,4 +16,3 @@ Once 1.0 is released, every change to persisted user data requires a real migrat
 - Code and comments in English; chat explanations in Portuguese.
 - Keep changes consistent with the surrounding structure, naming and style.
 - Validate with `dotnet build OwnTV.Windows.sln` and the test suite at the end of a logical change set.
-- The `OwnTV.Core.Tests.F8RolloutTests.DocumentationPinsSupportedVersionAndValidationMatrix` test is currently red because the README was restructured; it is a known pre-existing failure.
