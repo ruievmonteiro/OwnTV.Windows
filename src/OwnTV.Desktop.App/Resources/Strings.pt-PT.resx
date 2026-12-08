@@ -244,8 +244,10 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Settings.Playlists.ResyncRemove" xml:space="preserve"><value>Re-sincronizar e remover ausentes</value></data>
   <data name="Settings.Playlists.ResyncRemoveTitle" xml:space="preserve"><value>Re-sincronização completa</value></data>
   <data name="Settings.Playlists.ResyncRemoveConfirm" xml:space="preserve"><value>Vais voltar a importar &apos;{0}&apos; e remover os canais e títulos que o fornecedor já não lista. Os favoritos, o histórico e a posição de reprodução dos restantes são mantidos. Continuar?</value></data>
+  <data name="Settings.Playlists.Edit.UserAgent" xml:space="preserve"><value>User-Agent:</value></data>
+  <data name="Settings.Playlists.Edit.Referer" xml:space="preserve"><value>Referer:</value></data>
   <data name="Settings.Playlists.Edit.Title" xml:space="preserve"><value>Editar &quot;{0}&quot;</value></data>
-  <data name="Settings.Playlists.Edit.Description" xml:space="preserve"><value>Palavras em branco mantêm o valor atual. Guardar volta a importar a lista se o endereço ou a conta mudarem.</value></data>
+  <data name="Settings.Playlists.Edit.Description" xml:space="preserve"><value>Nome/endereço em branco mantém. User-Agent/Referer em branco limpa; palavra-passe em branco mantém. Guardar reimporta quando o endereço ou a conta mudam.</value></data>
   <data name="Settings.Playlists.Edit.Name" xml:space="preserve"><value>Nome:</value></data>
   <data name="Settings.Playlists.Edit.Url" xml:space="preserve"><value>Endereço da lista:</value></data>
   <data name="Settings.Playlists.Edit.Portal" xml:space="preserve"><value>Endereço do portal:</value></data>

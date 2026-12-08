@@ -3007,14 +3007,18 @@ public partial class SettingsView : UserControl
         }
     }
 
-    private void OnOpenEditPlaylistSheet(object sender, RoutedEventArgs e)
+    private async void OnOpenEditPlaylistSheet(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: SourceRow row })
         {
             return;
         }
 
-        var isStalker = string.Equals(row.Kind, "stalker", StringComparison.OrdinalIgnoreCase);
+        var kind = row.Kind.ToLowerInvariant();
+        var isStalker = kind == "stalker";
+        var isXtream = kind == "xtream";
+        var source = await _services.Sources.GetAsync(row.Id, CancellationToken.None).ConfigureAwait(true);
+
         SheetEyebrow.Text = T.Get("Settings.Playlists.MenuEyebrow");
         SheetTitle.Text = T.Get("Settings.Playlists.Edit.Title", row.Name);
         SheetText.Text = T.Get("Settings.Playlists.Edit.Description");
@@ -3040,6 +3044,67 @@ public partial class SettingsView : UserControl
             panel.Children.Add(macBox);
         }
 
+        panel.Children.Add(EditFieldLabel("Settings.Playlists.Edit.UserAgent"));
+        var userAgentBox = new TextBox { Text = source?.UserAgent ?? string.Empty };
+        panel.Children.Add(userAgentBox);
+        panel.Children.Add(EditFieldLabel("Settings.Playlists.Edit.Referer"));
+        var refererBox = new TextBox { Text = source?.Referer ?? string.Empty };
+        panel.Children.Add(refererBox);
+
+        TextBox? usernameBox = null;
+        PasswordBox? passwordBox = null;
+        if (isXtream)
+        {
+            panel.Children.Add(EditFieldLabel("Settings.Playlists.Add.Username"));
+            usernameBox = new TextBox { Text = source?.Username ?? string.Empty };
+            panel.Children.Add(usernameBox);
+            panel.Children.Add(EditFieldLabel("Settings.Playlists.Add.Password"));
+            passwordBox = new PasswordBox { Password = source?.Password ?? string.Empty };
+            panel.Children.Add(passwordBox);
+        }
+
+        CheckBox? preferHlsCheck = null;
+        if (isXtream)
+        {
+            preferHlsCheck = new CheckBox
+            {
+                Content = T.Get("Settings.Playlists.Add.PreferHls"),
+                IsChecked = source?.PreferHls == true,
+                Margin = new Thickness(0, 8, 0, 0),
+            };
+            panel.Children.Add(preferHlsCheck);
+        }
+
+        var catchupCheck = new CheckBox
+        {
+            Content = T.Get("Settings.Live.CatchupSources.PreferHls"),
+            IsChecked = source?.CatchupPreferHls == true,
+            Margin = new Thickness(0, 8, 0, 0),
+        };
+        panel.Children.Add(catchupCheck);
+
+        var syncLiveCheck = new CheckBox
+        {
+            Content = T.Get("Settings.Stalker.SyncLive"),
+            IsChecked = source?.SyncLive ?? true,
+            Margin = new Thickness(0, 8, 0, 0),
+        };
+        var syncMoviesCheck = new CheckBox
+        {
+            Content = T.Get("Settings.Stalker.SyncMovies"),
+            IsChecked = source?.SyncMovies ?? true,
+            Margin = new Thickness(0, 4, 0, 0),
+        };
+        var syncSeriesCheck = new CheckBox
+        {
+            Content = T.Get("Settings.Stalker.SyncSeries"),
+            IsChecked = source?.SyncSeries ?? true,
+            Margin = new Thickness(0, 4, 0, 0),
+        };
+        panel.Children.Add(syncLiveCheck);
+        panel.Children.Add(syncMoviesCheck);
+        panel.Children.Add(syncSeriesCheck);
+
         var save = new Button
         {
             Content = T.Get("Common.Save"),
@@ -3048,8 +3113,23 @@ public partial class SettingsView : UserControl
             Margin = new Thickness(0, 10, 0, 0),
         };
         var mac = macBox;
+        var username = usernameBox;
+        var password = passwordBox;
+        var preferHls = preferHlsCheck;
         save.Click += (_, _) => _ = SavePlaylistEditAsync(
-            row, nameBox.Text, urlBox.Text, mac?.Text);
+            row,
+            nameBox.Text,
+            urlBox.Text,
+            mac?.Text,
+            userAgentBox.Text,
+            refererBox.Text,
+            username?.Text ?? source?.Username ?? string.Empty,
+            password?.Password ?? source?.Password ?? string.Empty,
+            preferHls?.IsChecked == true,
+            catchupCheck.IsChecked == true,
+            syncLiveCheck.IsChecked == true,
+            syncMoviesCheck.IsChecked == true,
+            syncSeriesCheck.IsChecked == true);
         panel.Children.Add(save);
         SheetChoices.Children.Add(panel);
 
@@ -3203,7 +3283,20 @@ public partial class SettingsView : UserControl
         return grid;
     }
 
-    private async Task SavePlaylistEditAsync(SourceRow row, string name, string url, string? mac)
+    private async Task SavePlaylistEditAsync(
+        SourceRow row,
+        string name,
+        string url,
+        string? mac,
+        string userAgent,
+        string referer,
+        string username,
+        string password,
+        bool preferHls,
+        bool catchupPreferHls,
+        bool syncLive,
+        bool syncMovies,
+        bool syncSeries)
     {
         HideSheet();
         var newName = string.IsNullOrWhiteSpace(name) ? row.Name : name.Trim();
@@ -3213,8 +3306,22 @@ public partial class SettingsView : UserControl
         var origin = typedUrl ?? row.ImportOrigin;
         try
         {
-            var needsResync = await _services.UpdatePlaylistSourceAsync(
-                row.Id, newName, newUrl, origin, mac, CancellationToken.None);
+            var needsResync = await _services.UpdateSourceDetailsAsync(
+                row.Id,
+                newName,
+                newUrl,
+                origin,
+                mac,
+                userAgent,
+                referer,
+                username,
+                password,
+                preferHls,
+                catchupPreferHls,
+                syncLive,
+                syncMovies,
+                syncSeries,
+                CancellationToken.None);
             if (needsResync)
             {
                 await RunResyncAsync(row with { Name = newName, Url = newUrl, ImportOrigin = origin });
@@ -3513,6 +3620,7 @@ public partial class SettingsView : UserControl
             Orientation = Orientation.Horizontal,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        actions.Children.Add(SmallActionButton(T.Get("Settings.Playlists.Edit"), feed.Id, OnEditEpgFeed));
         actions.Children.Add(SmallActionButton(T.Get("Settings.EpgSources.SyncNow"), feed.Id, OnSyncEpgFeed));
         if (index > 0)
         {
@@ -3591,6 +3699,81 @@ public partial class SettingsView : UserControl
             catch (Exception ex)
             {
                 AppLogger.Log("Failed to add EPG feed", ex);
+                SetStatus(ex.Message);
+            }
+        };
+        SheetChoices.Children.Add(save);
+        ShowSheet();
+    }
+
+    /// <summary>Edit an existing EPG source; a changed URL drops its cached programmes.</summary>
+    private async void OnEditEpgFeed(object sender, RoutedEventArgs e)
+    {
+        var id = FeedId(sender);
+        if (id == 0)
+        {
+            return;
+        }
+
+        var feeds = await _services.ListEpgFeedsAsync(CancellationToken.None);
+        var feed = feeds.FirstOrDefault(item => item.Id == id);
+        if (feed is null)
+        {
+            return;
+        }
+
+        SheetEyebrow.Text = T.Get("Settings.EpgSources.MenuEyebrow");
+        SheetTitle.Text = T.Get("Settings.Playlists.Edit.Title", feed.Name);
+        SheetText.Text = T.Get("Settings.EpgSources.AddFeedHint");
+        SheetChoices.Children.Clear();
+
+        var nameBox = new TextBox { Text = feed.Name, Margin = new Thickness(0, 0, 0, 6) };
+        var urlBox = new TextBox { Text = feed.Url, Margin = new Thickness(0, 0, 0, 6) };
+        var uaBox = new TextBox { Text = feed.UserAgent ?? string.Empty, Margin = new Thickness(0, 0, 0, 6) };
+        SheetChoices.Children.Add(EditFieldLabel("Settings.EpgSources.FeedName"));
+        SheetChoices.Children.Add(nameBox);
+        SheetChoices.Children.Add(EditFieldLabel("Settings.EpgSources.FeedUrl"));
+        SheetChoices.Children.Add(urlBox);
+        SheetChoices.Children.Add(EditFieldLabel("Settings.EpgSources.FeedUserAgent"));
+        SheetChoices.Children.Add(uaBox);
+
+        var save = new Button
+        {
+            Content = T.Get("Common.Save"),
+            Style = (Style)FindResource("BrandButton"),
+        };
+        save.Click += async (_, _) =>
+        {
+            var name = nameBox.Text.Trim();
+            var url = urlBox.Text.Trim();
+            if (name.Length == 0 || url.Length == 0)
+            {
+                SetStatus(T.Get("Settings.EpgSources.FeedRequired"));
+                return;
+            }
+
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+            {
+                SetStatus(T.Get("Settings.Playlists.Add.EpgUrlInvalid"));
+                return;
+            }
+
+            try
+            {
+                await _services.UpdateEpgFeedAsync(
+                    feed with
+                    {
+                        Name = name,
+                        Url = url,
+                        UserAgent = string.IsNullOrWhiteSpace(uaBox.Text) ? null : uaBox.Text.Trim(),
+                    });
+                HideSheet();
+                await LoadEpgSourcesAsync();
+                SetStatus(T.Get("Settings.EpgSources.FeedSaved"));
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Log("Failed to save EPG feed", ex);
                 SetStatus(ex.Message);
             }
         };

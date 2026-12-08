@@ -201,8 +201,7 @@ public sealed class CatalogWriter(StorageDatabase database)
                 {
                     update.CommandText = """
                         UPDATE sources SET name = $name, url = $url, updated_at_ms = $now,
-                                           import_origin = $origin,
-                                           sync_live = $syncLive, sync_movies = $syncMovies, sync_series = $syncSeries
+                                           import_origin = $origin
                         WHERE id = $id;
                         """;
                     update.Parameters.AddWithValue("$name", descriptor.Name);
@@ -210,9 +209,6 @@ public sealed class CatalogWriter(StorageDatabase database)
                     update.Parameters.AddWithValue("$url", (object?)descriptor.Url ?? DBNull.Value);
                     update.Parameters.AddWithValue("$now", nowMs);
                     update.Parameters.AddWithValue("$origin", (object?)resolvedOrigin ?? DBNull.Value);
-                    update.Parameters.AddWithValue("$syncLive", descriptor.SyncLive ? 1 : 0);
-                    update.Parameters.AddWithValue("$syncMovies", descriptor.SyncMovies ? 1 : 0);
-                    update.Parameters.AddWithValue("$syncSeries", descriptor.SyncSeries ? 1 : 0);
                     update.Parameters.AddWithValue("$id", id);
                 }
                 else
@@ -222,8 +218,7 @@ public sealed class CatalogWriter(StorageDatabase database)
                                            import_origin = $origin, username = $user, password = $pass,
                                            user_agent = $ua, referer = $referer, prefer_hls = $hls,
                                            catchup_days = $days, catchup_prefer_hls = $catchupHls,
-                                           server_time_zone = $zone, give_up_ms = $giveup,
-                                       sync_live = $syncLive, sync_movies = $syncMovies, sync_series = $syncSeries
+                                           server_time_zone = $zone, give_up_ms = $giveup
                         WHERE id = $id;
                         """;
                     AddProviderParameters(update, descriptor, nowMs, id, resolvedOrigin);

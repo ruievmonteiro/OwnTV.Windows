@@ -133,6 +133,13 @@ public sealed class SqliteEpgFeedStore(StorageDatabase database) : IEpgFeedStore
             },
             ct).ConfigureAwait(false);
 
+    /// <summary>Drops a feed's cached programmes without removing the feed itself.</summary>
+    public async Task RemoveProgrammesAsync(long id, CancellationToken ct = default) =>
+        await ExecuteAsync(
+            "DELETE FROM epg_programmes WHERE epg_source_id = $id;",
+            command => command.Parameters.AddWithValue("$id", id),
+            ct).ConfigureAwait(false);
+
     /// <summary>Removes the feeds a playlist registered, together with their programmes.</summary>
     public async Task RemoveBySourceAsync(long sourceId, CancellationToken ct = default) =>
         await RemoveLinkedAsync(

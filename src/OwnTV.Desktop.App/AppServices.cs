@@ -795,8 +795,19 @@ public sealed class AppServices : IAsyncDisposable
         EpgChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public Task UpdateEpgFeedAsync(EpgFeed feed, CancellationToken ct = default) =>
-        EpgFeeds.UpdateAsync(feed, ct);
+    public async Task UpdateEpgFeedAsync(EpgFeed feed, CancellationToken ct = default)
+    {
+        var existing = await EpgFeeds.GetAsync(feed.Id, ct).ConfigureAwait(false);
+        var urlChanged = existing is not null &&
+                         !string.Equals(existing.Url.Trim(), feed.Url.Trim(), StringComparison.OrdinalIgnoreCase);
+        await EpgFeeds.UpdateAsync(feed, ct).ConfigureAwait(false);
+        if (urlChanged)
+        {
+            await EpgFeeds.RemoveProgrammesAsync(feed.Id, ct).ConfigureAwait(false);
+        }
+
+        EpgChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     public async Task RemoveEpgFeedAsync(long id, CancellationToken ct = default)
     {
@@ -1351,9 +1362,77 @@ public sealed class AppServices : IAsyncDisposable
             : _stalkerMacs.GetValueOrDefault(PortalKey(portalUrl));
 
     /// <summary>
-    /// Saves an edited playlist. Returns whether the provider details changed enough to need a
-    /// fresh fetch, following the mobile core's SourceEditor.needsResync rule.
+    /// Full per-source edit, matching `OwnTV_Core.SourceEditor`: name/origin, per-source provider
+    /// options (UA, Referer, Xtream credentials + prefer-HLS, catch-up HLS) and Live/Movies/Series
+    /// scope. Blank name/address keeps current; blank UA/Referer clears; blank Xtream password keeps
+    /// current. Returns whether a re-sync is needed.
     /// </summary>
+    public async Task<bool> UpdateSourceDetailsAsync(
+        long sourceId,
+        string name,
+        string? url,
+        string? importOrigin,
+        string? mac,
+        string userAgent,
+        string referer,
+        string username,
+        string password,
+        bool preferHls,
+        bool catchupPreferHls,
+        bool syncLive,
+        bool syncMovies,
+        bool syncSeries,
+        CancellationToken ct = default)
+    {
+        var existing = await Sources.GetAsync(sourceId, ct).ConfigureAwait(false)
+            ?? throw new InvalidOperationException(T.Get("Error.SourceMissing"));
+
+        var kind = existing.Kind.ToLowerInvariant();
+        var isXtream = kind == "xtream";
+        var newUserAgent = BlankToNull(userAgent);
+        var newReferer = BlankToNull(referer);
+        var newUsername = isXtream ? BlankToNull(username) ?? existing.Username : existing.Username;
+        var newPassword = isXtream
+            ? (password.Length > 0 ? password : existing.Password)
+            : existing.Password;
+        var newPreferHls = isXtream ? preferHls : existing.PreferHls;
+
+        // `UpdatePlaylistSourceAsync` saves name/origin(+MAC for Stalker) and reports resync needs.
+        var needsResync = await UpdatePlaylistSourceAsync(
+                sourceId, name, url, importOrigin, mac, ct)
+            .ConfigureAwait(false);
+
+        var accountChanged = isXtream &&
+            (!string.Equals(existing.Username, newUsername, StringComparison.Ordinal) ||
+             !string.Equals(existing.Password, newPassword, StringComparison.Ordinal));
+        var scopeTurnedOn =
+            (!existing.SyncLive && syncLive) ||
+            (!existing.SyncMovies && syncMovies) ||
+            (!existing.SyncSeries && syncSeries);
+        needsResync = needsResync || accountChanged || scopeTurnedOn;
+
+        await Sources.SaveProviderConfigAsync(
+                sourceId,
+                newUsername,
+                newPassword,
+                newUserAgent,
+                newReferer,
+                newPreferHls,
+                existing.CatchupDays,
+                catchupPreferHls,
+                existing.ServerTimeZone,
+                existing.GiveUpMs,
+                ct)
+            .ConfigureAwait(false);
+        await Sources.SaveScopeAsync(sourceId, syncLive, syncMovies, syncSeries, ct).ConfigureAwait(false);
+        CatalogChanged?.Invoke(this, EventArgs.Empty);
+        return needsResync;
+    }
+
+    private static string? BlankToNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>Saves an edited playlist. Returns whether the provider details changed enough to need a
+    /// fresh fetch, following the mobile core's SourceEditor.needsResync rule.</summary>
     public async Task<bool> UpdatePlaylistSourceAsync(
         long sourceId,
         string name,

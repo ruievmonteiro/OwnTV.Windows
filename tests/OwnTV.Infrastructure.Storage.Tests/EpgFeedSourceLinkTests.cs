@@ -82,6 +82,25 @@ public sealed class EpgFeedSourceLinkTests
         Assert.Null(restored.SourceId);
     }
 
+    [Fact]
+    public async Task RemoveProgrammes_DropsOnlyTheGivenFeedsCache()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        var store = new SqliteEpgFeedStore(temp.Database);
+        var first = await store.AddAsync("First", "https://epg.example/a.xml", null, null, Ct);
+        var second = await store.AddAsync("Second", "https://epg.example/b.xml", null, null, Ct);
+        var epg = new SqliteEpgStore(temp.Database);
+        await epg.ApplyAsync(first.Id, Batch(DateTimeOffset.UtcNow, "news-a"), Ct);
+        await epg.ApplyAsync(second.Id, Batch(DateTimeOffset.UtcNow, "news-b"), Ct);
+
+        await store.RemoveProgrammesAsync(first.Id, Ct);
+
+        var feeds = await store.ListAsync(Ct);
+        Assert.Equal(2, feeds.Count);   // feeds themselves stay
+        Assert.Equal(0L, await ProgrammesAsync(temp, first.Id));
+        Assert.Equal(1L, await ProgrammesAsync(temp, second.Id));
+    }
+
     private static EpgBatch Batch(DateTimeOffset start, string channelKey = "news") =>
         new([new Programme(channelKey, start, start.AddHours(1), "Journal", null, null)], start);
 

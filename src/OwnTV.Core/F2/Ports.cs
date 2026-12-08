@@ -49,6 +49,7 @@ public interface IEpgFeedStore
     Task UpdateAsync(EpgFeed feed, CancellationToken ct = default);
     Task RemoveAsync(long id, CancellationToken ct = default);
     Task LinkAsync(long id, long? sourceId, CancellationToken ct = default);
+    Task RemoveProgrammesAsync(long id, CancellationToken ct = default);
     Task RemoveBySourceAsync(long sourceId, CancellationToken ct = default);
     Task RemoveAllLinkedAsync(CancellationToken ct = default);
     Task MarkAsync(long id, long atMs, string? error, CancellationToken ct = default);

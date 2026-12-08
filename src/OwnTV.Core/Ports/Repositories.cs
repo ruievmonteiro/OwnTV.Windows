@@ -47,6 +47,14 @@ public interface ISourceRepository
         int giveUpMs,
         CancellationToken ct = default);
 
+    /// <summary>Persists per-source Live / Movies / Series sync scope.</summary>
+    Task SaveScopeAsync(
+        long id,
+        bool syncLive,
+        bool syncMovies,
+        bool syncSeries,
+        CancellationToken ct = default);
+
     Task SetEpgStatusAsync(long id, EpgSyncStatus status, CancellationToken ct = default);
 
     Task RecordEpgSyncAsync(

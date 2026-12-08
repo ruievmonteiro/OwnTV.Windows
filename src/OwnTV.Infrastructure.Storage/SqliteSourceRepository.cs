@@ -136,6 +136,29 @@ public sealed class SqliteSourceRepository(StorageDatabase database) : ISourceRe
             ct).ConfigureAwait(false);
     }
 
+    public async Task SaveScopeAsync(
+        long id,
+        bool syncLive,
+        bool syncMovies,
+        bool syncSeries,
+        CancellationToken ct = default)
+    {
+        await ExecuteAsync(
+            """
+            UPDATE sources
+               SET sync_live = $live, sync_movies = $movies, sync_series = $series
+             WHERE id = $id;
+            """,
+            command =>
+            {
+                command.Parameters.AddWithValue("$id", id);
+                command.Parameters.AddWithValue("$live", syncLive ? 1 : 0);
+                command.Parameters.AddWithValue("$movies", syncMovies ? 1 : 0);
+                command.Parameters.AddWithValue("$series", syncSeries ? 1 : 0);
+            },
+            ct).ConfigureAwait(false);
+    }
+
     public async Task SetEpgStatusAsync(long id, EpgSyncStatus status, CancellationToken ct = default)
     {
         await ExecuteAsync(
