@@ -16,7 +16,7 @@ public sealed class SqliteEpgFeedStore(StorageDatabase database) : IEpgFeedStore
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText =
-            "SELECT id, name, url, user_agent, last_sync_ms, last_error FROM epg_feeds ORDER BY sort_order, id;";
+            "SELECT id, name, url, user_agent, last_sync_ms, last_error, source_id FROM epg_feeds ORDER BY sort_order, id;";
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         var result = new List<EpgFeed>();
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -27,7 +27,8 @@ public sealed class SqliteEpgFeedStore(StorageDatabase database) : IEpgFeedStore
                 reader.GetString(2),
                 reader.IsDBNull(3) ? null : reader.GetString(3),
                 reader.IsDBNull(4) ? null : reader.GetInt64(4),
-                reader.IsDBNull(5) ? null : reader.GetString(5)));
+                reader.IsDBNull(5) ? null : reader.GetString(5),
+                reader.IsDBNull(6) ? null : reader.GetInt64(6)));
         }
         return result;
     }
@@ -37,7 +38,7 @@ public sealed class SqliteEpgFeedStore(StorageDatabase database) : IEpgFeedStore
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText =
-            "SELECT id, name, url, user_agent, last_sync_ms, last_error FROM epg_feeds WHERE id = $id;";
+            "SELECT id, name, url, user_agent, last_sync_ms, last_error, source_id FROM epg_feeds WHERE id = $id;";
         command.Parameters.AddWithValue("$id", id);
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         return await reader.ReadAsync(ct).ConfigureAwait(false)
@@ -47,11 +48,17 @@ public sealed class SqliteEpgFeedStore(StorageDatabase database) : IEpgFeedStore
                 reader.GetString(2),
                 reader.IsDBNull(3) ? null : reader.GetString(3),
                 reader.IsDBNull(4) ? null : reader.GetInt64(4),
-                reader.IsDBNull(5) ? null : reader.GetString(5))
+                reader.IsDBNull(5) ? null : reader.GetString(5),
+                reader.IsDBNull(6) ? null : reader.GetInt64(6))
             : null;
     }
 
-    public async Task<EpgFeed> AddAsync(string name, string url, string? userAgent, CancellationToken ct = default)
+    public async Task<EpgFeed> AddAsync(
+        string name,
+        string url,
+        string? userAgent,
+        long? sourceId = null,
+        CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(url);
@@ -62,17 +69,18 @@ public sealed class SqliteEpgFeedStore(StorageDatabase database) : IEpgFeedStore
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
-            INSERT INTO epg_feeds (id, name, url, user_agent, sort_order)
-            VALUES ($id, $name, $url, $ua, $order);
+            INSERT INTO epg_feeds (id, name, url, user_agent, source_id, sort_order)
+            VALUES ($id, $name, $url, $ua, $src, $order);
             """;
         command.Parameters.AddWithValue("$id", next);
         command.Parameters.AddWithValue("$name", name.Trim());
         command.Parameters.AddWithValue("$url", url.Trim());
         command.Parameters.AddWithValue("$ua", string.IsNullOrWhiteSpace(userAgent) ? DBNull.Value : (object)userAgent.Trim());
+        command.Parameters.AddWithValue("$src", (object?)sourceId ?? DBNull.Value);
         command.Parameters.AddWithValue("$order", order);
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         await transaction.CommitAsync(ct).ConfigureAwait(false);
-        return new EpgFeed(next, name.Trim(), url.Trim(), userAgent?.Trim());
+        return new EpgFeed(next, name.Trim(), url.Trim(), userAgent?.Trim(), SourceId: sourceId);
     }
 
     public async Task UpdateAsync(EpgFeed feed, CancellationToken ct = default)
@@ -81,7 +89,7 @@ public sealed class SqliteEpgFeedStore(StorageDatabase database) : IEpgFeedStore
         await ExecuteAsync(
             """
             UPDATE epg_feeds
-               SET name = $name, url = $url, user_agent = $ua,
+               SET name = $name, url = $url, user_agent = $ua, source_id = $src,
                    last_sync_ms = $at, last_error = $err
              WHERE id = $id;
             """,
@@ -91,6 +99,7 @@ public sealed class SqliteEpgFeedStore(StorageDatabase database) : IEpgFeedStore
                 command.Parameters.AddWithValue("$name", feed.Name);
                 command.Parameters.AddWithValue("$url", feed.Url);
                 command.Parameters.AddWithValue("$ua", (object?)feed.UserAgent ?? DBNull.Value);
+                command.Parameters.AddWithValue("$src", (object?)feed.SourceId ?? DBNull.Value);
                 command.Parameters.AddWithValue("$at", (object?)feed.LastSyncAtMs ?? DBNull.Value);
                 command.Parameters.AddWithValue("$err", (object?)feed.LastError ?? DBNull.Value);
             },
@@ -111,6 +120,50 @@ public sealed class SqliteEpgFeedStore(StorageDatabase database) : IEpgFeedStore
         deleteProgrammes.CommandText = "DELETE FROM epg_programmes WHERE epg_source_id = $id;";
         deleteProgrammes.Parameters.AddWithValue("$id", id);
         await deleteProgrammes.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task LinkAsync(long id, long? sourceId, CancellationToken ct = default) =>
+        await ExecuteAsync(
+            "UPDATE epg_feeds SET source_id = $src WHERE id = $id;",
+            command =>
+            {
+                command.Parameters.AddWithValue("$id", id);
+                command.Parameters.AddWithValue("$src", (object?)sourceId ?? DBNull.Value);
+            },
+            ct).ConfigureAwait(false);
+
+    /// <summary>Removes the feeds a playlist registered, together with their programmes.</summary>
+    public async Task RemoveBySourceAsync(long sourceId, CancellationToken ct = default) =>
+        await RemoveLinkedAsync(
+            "source_id = $src",
+            command => command.Parameters.AddWithValue("$src", sourceId),
+            ct).ConfigureAwait(false);
+
+    /// <summary>Removes every playlist-registered feed; manually added feeds stay.</summary>
+    public async Task RemoveAllLinkedAsync(CancellationToken ct = default) =>
+        await RemoveLinkedAsync("source_id IS NOT NULL", null, ct).ConfigureAwait(false);
+
+    private async Task RemoveLinkedAsync(
+        string where,
+        Action<SqliteCommand>? configure,
+        CancellationToken ct)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        await using var deleteProgrammes = connection.CreateCommand();
+        deleteProgrammes.Transaction = transaction;
+        deleteProgrammes.CommandText =
+            $"DELETE FROM epg_programmes WHERE epg_source_id IN (SELECT id FROM epg_feeds WHERE {where});";
+        configure?.Invoke(deleteProgrammes);
+        await deleteProgrammes.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+        await using var deleteFeeds = connection.CreateCommand();
+        deleteFeeds.Transaction = transaction;
+        deleteFeeds.CommandText = $"DELETE FROM epg_feeds WHERE {where};";
+        configure?.Invoke(deleteFeeds);
+        await deleteFeeds.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         await transaction.CommitAsync(ct).ConfigureAwait(false);
     }
 
@@ -215,13 +268,14 @@ public sealed class SqliteEpgFeedStore(StorageDatabase database) : IEpgFeedStore
         await using var insert = connection.CreateCommand();
         insert.Transaction = transaction;
         insert.CommandText = """
-            INSERT INTO epg_feeds (id, name, url, user_agent, last_sync_ms, last_error, sort_order)
-            VALUES ($id, $name, $url, $ua, $at, $err, $order);
+            INSERT INTO epg_feeds (id, name, url, user_agent, source_id, last_sync_ms, last_error, sort_order)
+            VALUES ($id, $name, $url, $ua, $src, $at, $err, $order);
             """;
         var id = insert.Parameters.Add("$id", SqliteType.Integer);
         var name = insert.Parameters.Add("$name", SqliteType.Text);
         var url = insert.Parameters.Add("$url", SqliteType.Text);
         var ua = insert.Parameters.Add("$ua", SqliteType.Text);
+        var src = insert.Parameters.Add("$src", SqliteType.Integer);
         var at = insert.Parameters.Add("$at", SqliteType.Integer);
         var err = insert.Parameters.Add("$err", SqliteType.Text);
         var order = insert.Parameters.Add("$order", SqliteType.Integer);
@@ -232,6 +286,7 @@ public sealed class SqliteEpgFeedStore(StorageDatabase database) : IEpgFeedStore
             name.Value = feed.Name;
             url.Value = feed.Url;
             ua.Value = (object?)feed.UserAgent ?? DBNull.Value;
+            src.Value = (object?)feed.SourceId ?? DBNull.Value;
             at.Value = (object?)feed.LastSyncAtMs ?? DBNull.Value;
             err.Value = (object?)feed.LastError ?? DBNull.Value;
             order.Value = i;
@@ -247,7 +302,7 @@ public sealed class SqliteEpgFeedStore(StorageDatabase database) : IEpgFeedStore
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText =
-            "SELECT id, name, url, user_agent, last_sync_ms, last_error FROM epg_feeds ORDER BY sort_order, id;";
+            "SELECT id, name, url, user_agent, last_sync_ms, last_error, source_id FROM epg_feeds ORDER BY sort_order, id;";
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         var result = new List<EpgFeed>();
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -258,7 +313,8 @@ public sealed class SqliteEpgFeedStore(StorageDatabase database) : IEpgFeedStore
                 reader.GetString(2),
                 reader.IsDBNull(3) ? null : reader.GetString(3),
                 reader.IsDBNull(4) ? null : reader.GetInt64(4),
-                reader.IsDBNull(5) ? null : reader.GetString(5)));
+                reader.IsDBNull(5) ? null : reader.GetString(5),
+                reader.IsDBNull(6) ? null : reader.GetInt64(6)));
         }
         return result;
     }

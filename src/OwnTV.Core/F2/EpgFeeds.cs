@@ -15,7 +15,8 @@ public sealed record EpgFeed(
     string Url,
     string? UserAgent = null,
     long? LastSyncAtMs = null,
-    string? LastError = null);
+    string? LastError = null,
+    long? SourceId = null);
 
 public static class EpgFeedJson
 {

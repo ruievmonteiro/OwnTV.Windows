@@ -764,22 +764,34 @@ public sealed class AppServices : IAsyncDisposable
         EpgFeeds.ListAsync(ct);
 
     public Task<EpgFeed> AddEpgFeedAsync(string name, string url, string? userAgent, CancellationToken ct = default) =>
-        EpgFeeds.AddAsync(name, url, userAgent, ct);
+        EpgFeeds.AddAsync(name, url, userAgent, ct: ct);
 
-    /// <summary>Registers an XMLTV feed for a newly imported source unless the URL is already known.</summary>
+    /// <summary>
+    /// Registers an XMLTV feed for a playlist unless the URL is already known. An unlinked feed with
+    /// the same URL is adopted, so the feed follows the playlist's lifecycle.
+    /// </summary>
     public async Task EnsureEpgFeedAsync(
         string name,
         string url,
         string? userAgent,
+        long? sourceId = null,
         CancellationToken ct = default)
     {
         var feeds = await EpgFeeds.ListAsync(ct).ConfigureAwait(false);
-        if (feeds.Any(feed => string.Equals(feed.Url, url, StringComparison.OrdinalIgnoreCase)))
+        var existing = feeds.FirstOrDefault(
+            feed => string.Equals(feed.Url, url, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
         {
+            if (sourceId is not null && existing.SourceId is null)
+            {
+                await EpgFeeds.LinkAsync(existing.Id, sourceId, ct).ConfigureAwait(false);
+                EpgChanged?.Invoke(this, EventArgs.Empty);
+            }
+
             return;
         }
 
-        await EpgFeeds.AddAsync(name, url, userAgent, ct).ConfigureAwait(false);
+        await EpgFeeds.AddAsync(name, url, userAgent, sourceId, ct).ConfigureAwait(false);
         EpgChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -1435,29 +1447,66 @@ public sealed class AppServices : IAsyncDisposable
 
         CatalogChanged?.Invoke(this, EventArgs.Empty);
         QueueTrendingRefresh();
-        await RegisterEpgFeedsAsync(sourceName, epgUrl, result.Channels.EpgUrls, userAgent)
+        await RegisterEpgFeedsAsync(
+                result.Channels.SourceId, sourceName, epgUrl, result.Channels.EpgUrls, userAgent)
             .ConfigureAwait(false);
         return result;
     }
 
     /// <summary>
-    /// Registers the playlist's EPG feeds, keeping a manually entered URL ahead of the header.
+    /// Keeps the feeds a playlist registered in step with what the playlist declares: a manually
+    /// entered URL wins over the header, an unlinked feed with the same URL is adopted, and feeds
+    /// the playlist no longer declares are removed with their programmes.
     /// </summary>
     private async Task RegisterEpgFeedsAsync(
+        long sourceId,
         string sourceName,
         string? manualUrl,
         IReadOnlyList<string>? detectedUrls,
         string? userAgent)
     {
-        if (!string.IsNullOrWhiteSpace(manualUrl))
+        if (sourceId <= 0)
         {
-            await EnsureEpgFeedAsync(sourceName, manualUrl.Trim(), userAgent).ConfigureAwait(false);
             return;
         }
 
-        foreach (var url in detectedUrls ?? [])
+        string[] desired = !string.IsNullOrWhiteSpace(manualUrl)
+            ? [manualUrl.Trim()]
+            : (detectedUrls ?? []).ToArray();
+        if (desired.Length == 0)
         {
-            await EnsureEpgFeedAsync(sourceName, url, userAgent).ConfigureAwait(false);
+            return;
+        }
+
+        var feeds = await EpgFeeds.ListAsync().ConfigureAwait(false);
+        var wanted = new HashSet<string>(desired, StringComparer.OrdinalIgnoreCase);
+        var changed = false;
+
+        foreach (var stale in feeds.Where(feed => feed.SourceId == sourceId && !wanted.Contains(feed.Url)))
+        {
+            await EpgFeeds.RemoveAsync(stale.Id).ConfigureAwait(false);
+            changed = true;
+        }
+
+        foreach (var url in desired)
+        {
+            var existing = feeds.FirstOrDefault(
+                feed => string.Equals(feed.Url, url, StringComparison.OrdinalIgnoreCase));
+            if (existing is null)
+            {
+                await EpgFeeds.AddAsync(sourceName, url, userAgent, sourceId).ConfigureAwait(false);
+                changed = true;
+            }
+            else if (existing.SourceId is null)
+            {
+                await EpgFeeds.LinkAsync(existing.Id, sourceId).ConfigureAwait(false);
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            EpgChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -1578,7 +1627,7 @@ public sealed class AppServices : IAsyncDisposable
                 ct: ct).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
             QueueTrendingRefresh();
-            await RegisterEpgFeedsAsync(source.Name, null, result.Channels.EpgUrls, source.UserAgent)
+            await RegisterEpgFeedsAsync(source.Id, source.Name, null, result.Channels.EpgUrls, source.UserAgent)
                 .ConfigureAwait(false);
             return new SourceResyncResult(result.Channels, result.Vod);
         }
@@ -1604,7 +1653,7 @@ public sealed class AppServices : IAsyncDisposable
                 ct: ct).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
             QueueTrendingRefresh();
-            await RegisterEpgFeedsAsync(source.Name, null, result.Channels.EpgUrls, source.UserAgent)
+            await RegisterEpgFeedsAsync(source.Id, source.Name, null, result.Channels.EpgUrls, source.UserAgent)
                 .ConfigureAwait(false);
             return new SourceResyncResult(result.Channels, result.Vod);
         }
@@ -1612,14 +1661,20 @@ public sealed class AppServices : IAsyncDisposable
         throw new InvalidOperationException(T.Get("Error.OriginUnavailable"));
     }
 
-    /// <summary>Clears every local channel, category and source while keeping settings and EPG data.</summary>
-    public async Task<int> ClearChannelsAsync(CancellationToken ct = default) =>
-        await new CatalogWriter(Database).ClearAsync(ct).ConfigureAwait(false);
+    /// <summary>Clears every local channel, category and source while keeping settings and manual EPG feeds.</summary>
+    public async Task<int> ClearChannelsAsync(CancellationToken ct = default)
+    {
+        var removed = await new CatalogWriter(Database).ClearAsync(ct).ConfigureAwait(false);
+        await EpgFeeds.RemoveAllLinkedAsync(ct).ConfigureAwait(false);
+        EpgChanged?.Invoke(this, EventArgs.Empty);
+        return removed;
+    }
 
-    /// <summary>Deletes one playlist and all catalog data imported from it.</summary>
+    /// <summary>Deletes one playlist, all catalog data imported from it and the guides it registered.</summary>
     public async Task DeleteSourceAsync(long sourceId, CancellationToken ct = default)
     {
         await new CatalogWriter(Database).DeleteSourceAsync(sourceId, ct).ConfigureAwait(false);
+        await EpgFeeds.RemoveBySourceAsync(sourceId, ct).ConfigureAwait(false);
         await PlaylistPreferencesStore.RemoveSourceAsync(sourceId, ct).ConfigureAwait(false);
         await SourceConnectionTestStore.RemoveSourceAsync(sourceId, ct).ConfigureAwait(false);
         CatalogChanged?.Invoke(this, EventArgs.Empty);

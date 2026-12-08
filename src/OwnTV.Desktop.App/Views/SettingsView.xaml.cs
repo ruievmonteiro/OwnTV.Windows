@@ -2413,7 +2413,11 @@ public partial class SettingsView : UserControl
                         xtream.Vod.Episodes));
                     if (trimmedEpg.Length > 0)
                     {
-                        await _services.EnsureEpgFeedAsync(sourceName, trimmedEpg, trimmedUserAgent);
+                        await _services.EnsureEpgFeedAsync(
+                            sourceName,
+                            trimmedEpg,
+                            trimmedUserAgent,
+                            sourceId);
                     }
                 }
                 else

@@ -45,9 +45,12 @@ public interface IEpgFeedStore
 {
     Task<IReadOnlyList<EpgFeed>> ListAsync(CancellationToken ct = default);
     Task<EpgFeed?> GetAsync(long id, CancellationToken ct = default);
-    Task<EpgFeed> AddAsync(string name, string url, string? userAgent, CancellationToken ct = default);
+    Task<EpgFeed> AddAsync(string name, string url, string? userAgent, long? sourceId = null, CancellationToken ct = default);
     Task UpdateAsync(EpgFeed feed, CancellationToken ct = default);
     Task RemoveAsync(long id, CancellationToken ct = default);
+    Task LinkAsync(long id, long? sourceId, CancellationToken ct = default);
+    Task RemoveBySourceAsync(long sourceId, CancellationToken ct = default);
+    Task RemoveAllLinkedAsync(CancellationToken ct = default);
     Task MarkAsync(long id, long atMs, string? error, CancellationToken ct = default);
     Task MarkErrorAsync(long id, string? error, CancellationToken ct = default);
     Task<bool> MoveAsync(long id, bool up, CancellationToken ct = default);

@@ -462,5 +462,12 @@ internal static class Migrations
             ALTER TABLE sources ADD COLUMN sync_movies INTEGER NOT NULL DEFAULT 1;
             ALTER TABLE sources ADD COLUMN sync_series INTEGER NOT NULL DEFAULT 1;
             """),
+        new(
+            19,
+            "epg: link standalone feeds to the playlist that registered them",
+            """
+            ALTER TABLE epg_feeds ADD COLUMN source_id INTEGER;
+            CREATE INDEX IF NOT EXISTS ix_epg_feeds_source ON epg_feeds(source_id);
+            """),
     ];
 }
