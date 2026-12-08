@@ -1389,6 +1389,7 @@ public sealed class AppServices : IAsyncDisposable
         string? userAgent = null,
         string? referer = null,
         bool catchupPreferHls = false,
+        string? epgUrl = null,
         IProgress<PlaylistImportProgress>? progress = null,
         CancellationToken ct = default)
     {
@@ -1434,7 +1435,30 @@ public sealed class AppServices : IAsyncDisposable
 
         CatalogChanged?.Invoke(this, EventArgs.Empty);
         QueueTrendingRefresh();
+        await RegisterEpgFeedsAsync(sourceName, epgUrl, result.Channels.EpgUrls, userAgent)
+            .ConfigureAwait(false);
         return result;
+    }
+
+    /// <summary>
+    /// Registers the playlist's EPG feeds, keeping a manually entered URL ahead of the header.
+    /// </summary>
+    private async Task RegisterEpgFeedsAsync(
+        string sourceName,
+        string? manualUrl,
+        IReadOnlyList<string>? detectedUrls,
+        string? userAgent)
+    {
+        if (!string.IsNullOrWhiteSpace(manualUrl))
+        {
+            await EnsureEpgFeedAsync(sourceName, manualUrl.Trim(), userAgent).ConfigureAwait(false);
+            return;
+        }
+
+        foreach (var url in detectedUrls ?? [])
+        {
+            await EnsureEpgFeedAsync(sourceName, url, userAgent).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Resolves plain paths and <c>file://</c> URIs to an existing local playlist file.</summary>
@@ -1554,6 +1578,8 @@ public sealed class AppServices : IAsyncDisposable
                 ct: ct).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
             QueueTrendingRefresh();
+            await RegisterEpgFeedsAsync(source.Name, null, result.Channels.EpgUrls, source.UserAgent)
+                .ConfigureAwait(false);
             return new SourceResyncResult(result.Channels, result.Vod);
         }
 
@@ -1578,6 +1604,8 @@ public sealed class AppServices : IAsyncDisposable
                 ct: ct).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
             QueueTrendingRefresh();
+            await RegisterEpgFeedsAsync(source.Name, null, result.Channels.EpgUrls, source.UserAgent)
+                .ConfigureAwait(false);
             return new SourceResyncResult(result.Channels, result.Vod);
         }
 

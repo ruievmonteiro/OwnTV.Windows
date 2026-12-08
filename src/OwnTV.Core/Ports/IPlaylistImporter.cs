@@ -30,7 +30,8 @@ public sealed record PlaylistImportResult(
     int Channels,
     int Categories,
     int Skipped,
-    TimeSpan Duration);
+    TimeSpan Duration,
+    IReadOnlyList<string>? EpgUrls = null);
 
 /// <summary>Live channels and VOD written from one M3U playlist.</summary>
 public sealed record M3uLibraryImportResult(PlaylistImportResult Channels, VodImportResult Vod);

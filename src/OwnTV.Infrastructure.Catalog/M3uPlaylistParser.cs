@@ -44,6 +44,9 @@ public sealed record M3uEntry(
         string.Equals(value, expected, StringComparison.OrdinalIgnoreCase);
 }
 
+/// <summary>Playlist-level metadata read from the <c>#EXTM3U</c> line.</summary>
+public sealed record M3uHeader(string? UrlTvg);
+
 /// <summary>
 /// Streaming M3U/M3U8 parser. It never loads the playlist into memory: one entry is
 /// produced per EXTINF + URL pair, so a 50k-channel file costs constant memory.
@@ -119,7 +122,8 @@ public static partial class M3uPlaylistParser
 
     public static async IAsyncEnumerable<M3uEntry> ParseAsync(
         Stream stream,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default)
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default,
+        Action<M3uHeader>? onHeader = null)
     {
         ArgumentNullException.ThrowIfNull(stream);
 
@@ -153,7 +157,15 @@ public static partial class M3uPlaylistParser
 
             if (text[0] == '#')
             {
-                if (text.StartsWith("#EXTINF:", StringComparison.OrdinalIgnoreCase))
+                if (text.StartsWith("#EXTM3U", StringComparison.OrdinalIgnoreCase))
+                {
+                    var header = ParseHeader(text);
+                    if (header.UrlTvg is not null)
+                    {
+                        onHeader?.Invoke(header);
+                    }
+                }
+                else if (text.StartsWith("#EXTINF:", StringComparison.OrdinalIgnoreCase))
                 {
                     pending = ParseExtInf(text, lineNumber);
                     group = pending.GroupTitle;
@@ -201,6 +213,23 @@ public static partial class M3uPlaylistParser
             pending = null;
             yield return entry;
         }
+    }
+
+    private static M3uHeader ParseHeader(string line)
+    {
+        string? urlTvg = null;
+        foreach (Match match in AttributePattern().Matches(line))
+        {
+            var name = match.Groups[1].Value;
+            if (urlTvg is null &&
+                (name.Equals("url-tvg", StringComparison.OrdinalIgnoreCase) ||
+                 name.Equals("x-tvg-url", StringComparison.OrdinalIgnoreCase)))
+            {
+                urlTvg = match.Groups[2].Value.Trim();
+            }
+        }
+
+        return new M3uHeader(string.IsNullOrWhiteSpace(urlTvg) ? null : urlTvg);
     }
 
     private static PendingEntry ParseExtInf(string line, int lineNumber)

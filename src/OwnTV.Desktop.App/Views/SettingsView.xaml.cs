@@ -2411,18 +2411,24 @@ public partial class SettingsView : UserControl
                         xtream.Channels.Categories,
                         xtream.Vod.Titles,
                         xtream.Vod.Episodes));
+                    if (trimmedEpg.Length > 0)
+                    {
+                        await _services.EnsureEpgFeedAsync(sourceName, trimmedEpg, trimmedUserAgent);
+                    }
                 }
                 else
                 {
+                    // The importer registers the manual EPG URL (or the playlist header's url-tvg).
                     var result = await Task.Run(
                         () => _services.ImportPlaylistAsync(
                             sourceName,
                             origin,
                             userAgent: trimmedUserAgent,
                             referer: trimmedReferer,
-                            catchupPreferHls,
-                            progress,
-                            token));
+                            catchupPreferHls: catchupPreferHls,
+                            epgUrl: trimmedEpg.Length > 0 ? trimmedEpg : null,
+                            progress: progress,
+                            ct: token));
                     sourceId = result.Channels.SourceId;
                     SetStatus(T.Get(
                         "Settings.Playlists.Add.Imported",
@@ -2441,11 +2447,6 @@ public partial class SettingsView : UserControl
                     {
                         await _services.PlaylistPreferencesStore.SetDefaultSourceAsync(sourceId);
                     }
-                }
-
-                if (trimmedEpg.Length > 0)
-                {
-                    await _services.EnsureEpgFeedAsync(sourceName, trimmedEpg, trimmedUserAgent);
                 }
             }
             else

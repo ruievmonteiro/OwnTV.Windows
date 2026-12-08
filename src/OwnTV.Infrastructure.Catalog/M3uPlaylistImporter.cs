@@ -34,70 +34,88 @@ public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImp
 
         var stopwatch = Stopwatch.StartNew();
         var writer = new CatalogWriter(_database);
-        var source = await writer
-            .EnsureSourceAsync(
-                new CatalogSourceDescriptor(
-                    request.SourceName,
-                    request.Kind,
-                    request.SourceUrl,
-                    request.FilePath ?? request.SourceUrl,
-                    UserAgent: request.UserAgent,
-                    Referer: request.Referer,
-                    CatchupPreferHls: request.CatchupPreferHls,
-                    PreserveProviderConfig: true),
-                ct)
-            .ConfigureAwait(false);
-
         var stream = request.Content ?? File.OpenRead(request.FilePath!);
         var ownsStream = request.Content is null;
 
         try
         {
-            using var session = await writer
-                .BeginImportAsync(source.Id, request.ReplaceExistingChannels, ct, request.NameCleanup)
+            var ensured = await writer
+                .EnsureSourceWithStatusAsync(
+                    new CatalogSourceDescriptor(
+                        request.SourceName,
+                        request.Kind,
+                        request.SourceUrl,
+                        request.FilePath ?? request.SourceUrl,
+                        UserAgent: request.UserAgent,
+                        Referer: request.Referer,
+                        CatchupPreferHls: request.CatchupPreferHls,
+                        PreserveProviderConfig: true),
+                    ct)
                 .ConfigureAwait(false);
+            var source = ensured.Source;
+            M3uHeader? header = null;
 
-            var parsed = 0;
-            var skipped = 0;
-            var linesRead = 0;
-
-            await foreach (var entry in M3uPlaylistParser.ParseAsync(stream, ct).ConfigureAwait(false))
+            try
             {
-                linesRead = entry.LineNumber;
-                var nativeId = BuildNativeId(entry);
+                using var session = await writer
+                    .BeginImportAsync(source.Id, request.ReplaceExistingChannels, ct, request.NameCleanup)
+                    .ConfigureAwait(false);
 
-                if (!session.Add(new CatalogChannelDraft(
-                        nativeId,
-                        entry.Name,
-                        entry.GroupTitle ?? string.Empty,
-                        entry.Url,
-                        entry.LogoUrl,
-                        entry.IsRadio,
-                        Catchup: entry.Catchup,
-                        CatchupDays: entry.CatchupDays,
-                        CatchupSource: entry.CatchupSource,
-                        CatchupType: entry.CatchupType,
-                        CatchupCorrectionMin: entry.CatchupCorrectionMin,
-                        EpgChannelId: entry.EpgChannelId,
-                        DirectSource: entry.DirectSource,
-                        DrmScheme: entry.DrmScheme)))
+                var parsed = 0;
+                var skipped = 0;
+                var linesRead = 0;
+
+                await foreach (var entry in M3uPlaylistParser
+                    .ParseAsync(stream, ct, value => header = value)
+                    .ConfigureAwait(false))
                 {
-                    skipped++;
-                    continue;
+                    linesRead = entry.LineNumber;
+                    var nativeId = BuildNativeId(entry);
+
+                    if (!session.Add(new CatalogChannelDraft(
+                            nativeId,
+                            entry.Name,
+                            entry.GroupTitle ?? string.Empty,
+                            entry.Url,
+                            entry.LogoUrl,
+                            entry.IsRadio,
+                            Catchup: entry.Catchup,
+                            CatchupDays: entry.CatchupDays,
+                            CatchupSource: entry.CatchupSource,
+                            CatchupType: entry.CatchupType,
+                            CatchupCorrectionMin: entry.CatchupCorrectionMin,
+                            EpgChannelId: entry.EpgChannelId,
+                            DirectSource: entry.DirectSource,
+                            DrmScheme: entry.DrmScheme)))
+                    {
+                        skipped++;
+                        continue;
+                    }
+
+                    parsed++;
+                    if (parsed % ProgressInterval == 0)
+                    {
+                        progress?.Report(new PlaylistImportProgress(linesRead, parsed, parsed, entry.Name));
+                    }
                 }
 
-                parsed++;
-                if (parsed % ProgressInterval == 0)
-                {
-                    progress?.Report(new PlaylistImportProgress(linesRead, parsed, parsed, entry.Name));
-                }
+                session.Commit();
+                stopwatch.Stop();
+                progress?.Report(new PlaylistImportProgress(linesRead, parsed, parsed, null));
+
+                return new PlaylistImportResult(
+                    source.Id,
+                    session.ChannelsWritten,
+                    session.CategoriesWritten,
+                    skipped,
+                    stopwatch.Elapsed,
+                    ParseEpgUrls(header?.UrlTvg));
             }
-
-            session.Commit();
-            stopwatch.Stop();
-            progress?.Report(new PlaylistImportProgress(linesRead, parsed, parsed, null));
-
-            return new PlaylistImportResult(source.Id, session.ChannelsWritten, session.CategoriesWritten, skipped, stopwatch.Elapsed);
+            catch
+            {
+                await CleanupFailedSourceAsync(writer, ensured).ConfigureAwait(false);
+                throw;
+            }
         }
         finally
         {
@@ -127,100 +145,113 @@ public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImp
 
         var stopwatch = Stopwatch.StartNew();
         var writer = new CatalogWriter(_database);
-        var source = await writer
-            .EnsureSourceAsync(
-                new CatalogSourceDescriptor(
-                    request.SourceName,
-                    request.Kind,
-                    request.SourceUrl,
-                    request.FilePath ?? request.SourceUrl,
-                    UserAgent: request.UserAgent,
-                    Referer: request.Referer,
-                    CatchupPreferHls: request.CatchupPreferHls,
-                    PreserveProviderConfig: true),
-                ct)
-            .ConfigureAwait(false);
-
         var stream = request.Content ?? File.OpenRead(request.FilePath!);
         var ownsStream = request.Content is null;
 
         try
         {
-            using var session = await writer
-                .BeginImportAsync(source.Id, request.ReplaceExistingChannels, ct, request.NameCleanup)
+            var ensured = await writer
+                .EnsureSourceWithStatusAsync(
+                    new CatalogSourceDescriptor(
+                        request.SourceName,
+                        request.Kind,
+                        request.SourceUrl,
+                        request.FilePath ?? request.SourceUrl,
+                        UserAgent: request.UserAgent,
+                        Referer: request.Referer,
+                        CatchupPreferHls: request.CatchupPreferHls,
+                        PreserveProviderConfig: true),
+                    ct)
                 .ConfigureAwait(false);
+            var source = ensured.Source;
+            M3uHeader? header = null;
 
-            var parsed = 0;
-            var skipped = 0;
-            var linesRead = 0;
-            var vodEntries = new List<M3uEntry>();
-
-            await foreach (var entry in M3uPlaylistParser.ParseAsync(stream, ct).ConfigureAwait(false))
+            try
             {
-                linesRead = entry.LineNumber;
-                if (M3uVodCollector.IsVodEntry(entry))
+                using var session = await writer
+                    .BeginImportAsync(source.Id, request.ReplaceExistingChannels, ct, request.NameCleanup)
+                    .ConfigureAwait(false);
+
+                var parsed = 0;
+                var skipped = 0;
+                var linesRead = 0;
+                var vodEntries = new List<M3uEntry>();
+
+                await foreach (var entry in M3uPlaylistParser
+                    .ParseAsync(stream, ct, value => header = value)
+                    .ConfigureAwait(false))
                 {
-                    vodEntries.Add(entry);
-                    continue;
+                    linesRead = entry.LineNumber;
+                    if (M3uVodCollector.IsVodEntry(entry))
+                    {
+                        vodEntries.Add(entry);
+                        continue;
+                    }
+
+                    var nativeId = BuildNativeId(entry);
+                    if (!session.Add(new CatalogChannelDraft(
+                            nativeId,
+                            entry.Name,
+                            entry.GroupTitle ?? string.Empty,
+                            entry.Url,
+                            entry.LogoUrl,
+                            entry.IsRadio,
+                            Catchup: entry.Catchup,
+                            CatchupDays: entry.CatchupDays,
+                            CatchupSource: entry.CatchupSource,
+                            CatchupType: entry.CatchupType,
+                            CatchupCorrectionMin: entry.CatchupCorrectionMin,
+                            EpgChannelId: entry.EpgChannelId,
+                            DirectSource: entry.DirectSource,
+                            DrmScheme: entry.DrmScheme)))
+                    {
+                        skipped++;
+                        continue;
+                    }
+
+                    parsed++;
+                    if (parsed % ProgressInterval == 0)
+                    {
+                        progress?.Report(new PlaylistImportProgress(linesRead, parsed, parsed, entry.Name));
+                    }
                 }
 
-                var nativeId = BuildNativeId(entry);
-                if (!session.Add(new CatalogChannelDraft(
-                        nativeId,
-                        entry.Name,
-                        entry.GroupTitle ?? string.Empty,
-                        entry.Url,
-                        entry.LogoUrl,
-                        entry.IsRadio,
-                        Catchup: entry.Catchup,
-                        CatchupDays: entry.CatchupDays,
-                        CatchupSource: entry.CatchupSource,
-                        CatchupType: entry.CatchupType,
-                        CatchupCorrectionMin: entry.CatchupCorrectionMin,
-                        EpgChannelId: entry.EpgChannelId,
-                        DirectSource: entry.DirectSource,
-                        DrmScheme: entry.DrmScheme)))
-                {
-                    skipped++;
-                    continue;
-                }
+                session.Commit();
+                stopwatch.Stop();
+                progress?.Report(new PlaylistImportProgress(linesRead, parsed, parsed, null));
 
-                parsed++;
-                if (parsed % ProgressInterval == 0)
-                {
-                    progress?.Report(new PlaylistImportProgress(linesRead, parsed, parsed, entry.Name));
-                }
-            }
-
-            session.Commit();
-            stopwatch.Stop();
-            progress?.Report(new PlaylistImportProgress(linesRead, parsed, parsed, null));
-
-            var channels = new PlaylistImportResult(
-                source.Id,
-                session.ChannelsWritten,
-                session.CategoriesWritten,
-                skipped,
-                stopwatch.Elapsed);
-
-            if (vodEntries.Count == 0)
-            {
-                return new M3uLibraryImportResult(channels, new VodImportResult(0, 0, 0));
-            }
-
-            // One playlist is one source: channels, films and series share its id, as upstream does.
-            var collection = M3uVodCollector.Collect(vodEntries, source.Id, request.SourceName);
-            var vod = await new SqliteVodWriter(_database)
-                .UpsertSourceAsync(
+                var channels = new PlaylistImportResult(
                     source.Id,
-                    request.SourceName,
-                    collection.Titles,
-                    collection.Episodes,
-                    ct,
-                    prune: request.PruneMissingVod)
-                .ConfigureAwait(false);
+                    session.ChannelsWritten,
+                    session.CategoriesWritten,
+                    skipped,
+                    stopwatch.Elapsed,
+                    ParseEpgUrls(header?.UrlTvg));
 
-            return new M3uLibraryImportResult(channels, vod);
+                if (vodEntries.Count == 0)
+                {
+                    return new M3uLibraryImportResult(channels, new VodImportResult(0, 0, 0));
+                }
+
+                // One playlist is one source: channels, films and series share its id, as upstream does.
+                var collection = M3uVodCollector.Collect(vodEntries, source.Id, request.SourceName);
+                var vod = await new SqliteVodWriter(_database)
+                    .UpsertSourceAsync(
+                        source.Id,
+                        request.SourceName,
+                        collection.Titles,
+                        collection.Episodes,
+                        ct,
+                        prune: request.PruneMissingVod)
+                    .ConfigureAwait(false);
+
+                return new M3uLibraryImportResult(channels, vod);
+            }
+            catch
+            {
+                await CleanupFailedSourceAsync(writer, ensured).ConfigureAwait(false);
+                throw;
+            }
         }
         finally
         {
@@ -228,6 +259,42 @@ public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImp
             {
                 await stream.DisposeAsync().ConfigureAwait(false);
             }
+        }
+    }
+
+    /// <summary>Splits the playlist header URL list and keeps absolute http(s) feeds.</summary>
+    private static IReadOnlyList<string> ParseEpgUrls(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return [];
+        }
+
+        return raw
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(url => Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+                          uri.Scheme is "http" or "https")
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>Deletes a source created by a failed import. Existing sources are never removed.</summary>
+    private static async Task CleanupFailedSourceAsync(
+        CatalogWriter writer,
+        CatalogSourceWriteResult ensured)
+    {
+        if (!ensured.Created)
+        {
+            return;
+        }
+
+        try
+        {
+            await writer.DeleteSourceAsync(ensured.Source.Id, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Cleanup is best effort; the original import failure must surface.
         }
     }
 

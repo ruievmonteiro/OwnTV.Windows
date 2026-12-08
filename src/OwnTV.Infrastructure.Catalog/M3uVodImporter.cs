@@ -30,39 +30,60 @@ public sealed class M3uVodImporter(StorageDatabase database) : IVodImporter
                 ownsStream = true;
             }
 
-            var catalogSource = await new CatalogWriter(_database)
-                .EnsureSourceAsync(
+            var writer = new CatalogWriter(_database);
+            var ensured = await writer
+                .EnsureSourceWithStatusAsync(
                     new CatalogSourceDescriptor(
                         request.SourceName, M3uPlaylistImporter.Kind, request.FilePath, request.FilePath,
                         PreserveProviderConfig: true),
                     ct)
                 .ConfigureAwait(false);
+            var catalogSource = ensured.Source;
 
-            var entries = new List<M3uEntry>();
-            var line = 0;
-            await foreach (var entry in M3uPlaylistParser.ParseAsync(stream, ct).ConfigureAwait(false))
+            try
             {
-                line++;
-                if (M3uVodCollector.IsVodEntry(entry))
+                var entries = new List<M3uEntry>();
+                var line = 0;
+                await foreach (var entry in M3uPlaylistParser.ParseAsync(stream, ct).ConfigureAwait(false))
                 {
-                    entries.Add(entry);
+                    line++;
+                    if (M3uVodCollector.IsVodEntry(entry))
+                    {
+                        entries.Add(entry);
+                    }
+
+                    request.Progress?.Report(new PlaylistImportProgress(line, line, entries.Count, entry.Name));
                 }
 
-                request.Progress?.Report(new PlaylistImportProgress(line, line, entries.Count, entry.Name));
+                var collection = M3uVodCollector.Collect(entries, catalogSource.Id, request.SourceName);
+                var vodWriter = new SqliteVodWriter(_database);
+                return request.ReplaceExisting
+                    ? await vodWriter.UpsertSourceAsync(
+                        catalogSource.Id,
+                        request.SourceName,
+                        collection.Titles,
+                        collection.Episodes,
+                        ct,
+                        prune: request.PruneMissing).ConfigureAwait(false)
+                    : new VodImportResult(collection.Titles.Count, collection.Episodes.Count,
+                        collection.Titles.Select(t => t.CategoryName).Distinct(StringComparer.Ordinal).Count());
             }
+            catch
+            {
+                if (ensured.Created)
+                {
+                    try
+                    {
+                        await writer.DeleteSourceAsync(catalogSource.Id, CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        // Cleanup is best effort; the original import failure must surface.
+                    }
+                }
 
-            var collection = M3uVodCollector.Collect(entries, catalogSource.Id, request.SourceName);
-            var writer = new SqliteVodWriter(_database);
-            return request.ReplaceExisting
-                ? await writer.UpsertSourceAsync(
-                    catalogSource.Id,
-                    request.SourceName,
-                    collection.Titles,
-                    collection.Episodes,
-                    ct,
-                    prune: request.PruneMissing).ConfigureAwait(false)
-                : new VodImportResult(collection.Titles.Count, collection.Episodes.Count,
-                    collection.Titles.Select(t => t.CategoryName).Distinct(StringComparer.Ordinal).Count());
+                throw;
+            }
         }
         finally
         {

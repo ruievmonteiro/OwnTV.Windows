@@ -95,6 +95,41 @@ public sealed class M3uPlaylistParserTests
         Assert.Empty(entries);
     }
 
+    [Fact]
+    public async Task ReportsUrlTvgFromHeader()
+    {
+        var header = await ParseHeaderAsync(
+            "#EXTM3U url-tvg=\"https://epg.example/a.xml, https://epg.example/b.xml\"");
+
+        Assert.Equal("https://epg.example/a.xml, https://epg.example/b.xml", header);
+    }
+
+    [Fact]
+    public async Task ReportsXTvgUrlAsHeaderFallback()
+    {
+        var header = await ParseHeaderAsync("#EXTM3U x-tvg-url=\"https://epg.example/c.xml\"");
+
+        Assert.Equal("https://epg.example/c.xml", header);
+    }
+
+    [Fact]
+    public async Task HeaderWithoutGuideUrlIsNotReported()
+    {
+        Assert.Null(await ParseHeaderAsync("#EXTM3U"));
+        Assert.Null(await ParseHeaderAsync("#EXTM3U url-tvg=\"\""));
+    }
+
+    private static async Task<string?> ParseHeaderAsync(string text)
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
+        M3uHeader? header = null;
+        await foreach (var _ in M3uPlaylistParser.ParseAsync(stream, Ct, value => header = value))
+        {
+        }
+
+        return header?.UrlTvg;
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task<List<M3uEntry>> ParseAsync(string text, CancellationToken ct)

@@ -22,6 +22,8 @@ public sealed record CatalogSourceDescriptor(
     bool SyncMovies = true,
     bool SyncSeries = true);
 
+public sealed record CatalogSourceWriteResult(OwnTV.Core.Domain.Source Source, bool Created);
+
 public sealed record CatalogChannelDraft(
     string NativeId,
     string Name,
@@ -48,6 +50,14 @@ public sealed class CatalogWriter(StorageDatabase database)
     private readonly StorageDatabase _database = database;
 
     public async Task<OwnTV.Core.Domain.Source> EnsureSourceAsync(
+        CatalogSourceDescriptor descriptor,
+        CancellationToken ct = default)
+    {
+        return (await EnsureSourceWithStatusAsync(descriptor, ct).ConfigureAwait(false)).Source;
+    }
+
+    /// <summary>Same as <see cref="EnsureSourceAsync"/> and reports whether the row was inserted.</summary>
+    public async Task<CatalogSourceWriteResult> EnsureSourceWithStatusAsync(
         CatalogSourceDescriptor descriptor,
         CancellationToken ct = default)
     {
@@ -154,7 +164,7 @@ public sealed class CatalogWriter(StorageDatabase database)
         await transaction.CommitAsync(ct).ConfigureAwait(false);
     }
 
-    private static async Task<OwnTV.Core.Domain.Source> EnsureSourceAsync(
+    private static async Task<CatalogSourceWriteResult> EnsureSourceAsync(
         SqliteConnection connection,
         CatalogSourceDescriptor descriptor,
         CancellationToken ct)
@@ -221,10 +231,16 @@ public sealed class CatalogWriter(StorageDatabase database)
 
                 await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
-                return ProviderSource(id, descriptor, nowMs, resolvedOrigin);
+                return new CatalogSourceWriteResult(
+                    ProviderSource(id, descriptor, nowMs, resolvedOrigin),
+                    Created: false);
             }
         }
 
+        var insertDescriptor = descriptor with
+        {
+            Name = await UniqueNameAsync(connection, descriptor.Name, ct).ConfigureAwait(false),
+        };
         await using var insert = connection.CreateCommand();
         insert.CommandText = """
             INSERT INTO sources (
@@ -237,11 +253,44 @@ public sealed class CatalogWriter(StorageDatabase database)
                 $syncLive, $syncMovies, $syncSeries)
             RETURNING id;
             """;
-        AddProviderParameters(insert, descriptor, nowMs, null, descriptor.ImportOrigin);
+        AddProviderParameters(insert, insertDescriptor, nowMs, null, descriptor.ImportOrigin);
 
         var created = await insert.ExecuteScalarAsync(ct).ConfigureAwait(false);
         var newId = Convert.ToInt64(created, System.Globalization.CultureInfo.InvariantCulture);
-        return ProviderSource(newId, descriptor, nowMs, descriptor.ImportOrigin);
+        return new CatalogSourceWriteResult(
+            ProviderSource(newId, insertDescriptor, nowMs, descriptor.ImportOrigin),
+            Created: true);
+    }
+
+    /// <summary>Appends " 2", " 3", … when another source already carries the same name.</summary>
+    private static async Task<string> UniqueNameAsync(
+        SqliteConnection connection,
+        string name,
+        CancellationToken ct)
+    {
+        var trimmed = name.Trim();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT name FROM sources;";
+
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            taken.Add(reader.GetString(0).Trim());
+        }
+
+        if (!taken.Contains(trimmed))
+        {
+            return trimmed;
+        }
+
+        var number = 2;
+        while (taken.Contains($"{trimmed} {number}"))
+        {
+            number++;
+        }
+
+        return $"{trimmed} {number}";
     }
 
     private static void AddProviderParameters(
