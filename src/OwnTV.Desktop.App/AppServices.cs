@@ -1455,8 +1455,8 @@ public sealed class AppServices : IAsyncDisposable
 
     /// <summary>
     /// Keeps the feeds a playlist registered in step with what the playlist declares: a manually
-    /// entered URL wins over the header, an unlinked feed with the same URL is adopted, and feeds
-    /// the playlist no longer declares are removed with their programmes.
+    /// entered URL wins over the header, an unlinked feed with the same URL is adopted, and a
+    /// playlist that already has a guide attached (manual or previously discovered) is left alone.
     /// </summary>
     private async Task RegisterEpgFeedsAsync(
         long sourceId,
@@ -1470,6 +1470,12 @@ public sealed class AppServices : IAsyncDisposable
             return;
         }
 
+        var feeds = await EpgFeeds.ListAsync().ConfigureAwait(false);
+        if (feeds.Any(feed => feed.SourceId == sourceId))
+        {
+            return;
+        }
+
         string[] desired = !string.IsNullOrWhiteSpace(manualUrl)
             ? [manualUrl.Trim()]
             : (detectedUrls ?? []).ToArray();
@@ -1478,16 +1484,7 @@ public sealed class AppServices : IAsyncDisposable
             return;
         }
 
-        var feeds = await EpgFeeds.ListAsync().ConfigureAwait(false);
-        var wanted = new HashSet<string>(desired, StringComparer.OrdinalIgnoreCase);
         var changed = false;
-
-        foreach (var stale in feeds.Where(feed => feed.SourceId == sourceId && !wanted.Contains(feed.Url)))
-        {
-            await EpgFeeds.RemoveAsync(stale.Id).ConfigureAwait(false);
-            changed = true;
-        }
-
         foreach (var url in desired)
         {
             var existing = feeds.FirstOrDefault(
