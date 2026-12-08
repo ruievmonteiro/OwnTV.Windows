@@ -17,7 +17,10 @@ public sealed record XtreamImportRequest(
     string? ServerTimeZone = null,
     int GiveUpMs = 0,
     bool ReplaceExisting = true,
-    ChannelNameCleanupSettings? NameCleanup = null);
+    ChannelNameCleanupSettings? NameCleanup = null,
+    SyncScopeChoice Live = SyncScopeChoice.Now,
+    SyncScopeChoice Movies = SyncScopeChoice.Now,
+    SyncScopeChoice Series = SyncScopeChoice.Now);
 
 public sealed record XtreamLibraryImportResult(
     PlaylistImportResult Channels,

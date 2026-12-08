@@ -20,6 +20,8 @@ public interface IVodQuery
 
     Task<IReadOnlyList<VodEpisode>> ListEpisodesAsync(VodKey seriesKey, CancellationToken ct = default);
 
+    Task<long> GetEpisodesSyncedAtAsync(VodKey seriesKey, CancellationToken ct = default);
+
     Task<VodEpisode?> GetEpisodeAsync(string nativeId, CancellationToken ct = default);
 }
 
@@ -35,6 +37,10 @@ public interface IVodWriter
 
     /// <summary>Adds or refreshes episodes of an already imported series.</summary>
     Task UpsertEpisodesAsync(long sourceId, IReadOnlyList<VodEpisode> episodes, CancellationToken ct = default);
+
+    Task DeleteEpisodesAsync(VodKey seriesKey, IReadOnlyList<string> nativeIds, CancellationToken ct = default);
+
+    Task MarkEpisodesSyncedAsync(VodKey seriesKey, long atMs, CancellationToken ct = default);
 
     Task DeleteSourceAsync(long sourceId, CancellationToken ct = default);
 }

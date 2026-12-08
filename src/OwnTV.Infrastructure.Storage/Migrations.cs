@@ -469,5 +469,9 @@ internal static class Migrations
             ALTER TABLE epg_feeds ADD COLUMN source_id INTEGER;
             CREATE INDEX IF NOT EXISTS ix_epg_feeds_source ON epg_feeds(source_id);
             """),
+        new(
+            20,
+            "vod: lazy episode cache freshness",
+            "ALTER TABLE vod_titles ADD COLUMN episodes_synced_at INTEGER NOT NULL DEFAULT 0;"),
     ];
 }

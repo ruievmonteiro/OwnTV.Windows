@@ -62,6 +62,9 @@ public sealed class VodLibraryLazyEpisodesTests
 
         public Task<VodTitle?> GetAsync(VodKey key, CancellationToken ct = default) => throw new NotSupportedException();
 
+        public Task<long> GetEpisodesSyncedAtAsync(VodKey seriesKey, CancellationToken ct = default) =>
+            Task.FromResult(0L);
+
         public Task<VodEpisode?> GetEpisodeAsync(string nativeId, CancellationToken ct = default) =>
             throw new NotSupportedException();
     }
@@ -77,6 +80,12 @@ public sealed class VodLibraryLazyEpisodesTests
             Episodes = episodes;
             return Task.CompletedTask;
         }
+
+        public Task DeleteEpisodesAsync(VodKey seriesKey, IReadOnlyList<string> nativeIds, CancellationToken ct = default) =>
+            Task.CompletedTask;
+
+        public Task MarkEpisodesSyncedAsync(VodKey seriesKey, long atMs, CancellationToken ct = default) =>
+            Task.CompletedTask;
 
         public Task<VodImportResult> ReplaceSourceAsync(
             long sourceId, string providerName, IReadOnlyList<VodTitle> titles,

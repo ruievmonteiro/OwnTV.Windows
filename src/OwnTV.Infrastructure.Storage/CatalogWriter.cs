@@ -56,6 +56,28 @@ public sealed class CatalogWriter(StorageDatabase database)
         return (await EnsureSourceWithStatusAsync(descriptor, ct).ConfigureAwait(false)).Source;
     }
 
+    /// <summary>Finds the existing Xtream row using the same identity rules as <see cref="EnsureSourceAsync"/>.</summary>
+    public async Task<long?> FindXtreamSourceIdAsync(
+        string url,
+        string? username,
+        CancellationToken ct = default)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var find = connection.CreateCommand();
+        find.CommandText = """
+            SELECT id FROM sources
+            WHERE kind = 'xtream'
+              AND url = $url
+              AND (($user IS NULL AND username IS NULL) OR username = $user)
+            ORDER BY id
+            LIMIT 1;
+            """;
+        find.Parameters.AddWithValue("$url", url);
+        find.Parameters.AddWithValue("$user", (object?)username ?? DBNull.Value);
+        var id = await find.ExecuteScalarAsync(ct).ConfigureAwait(false);
+        return id is null or DBNull ? null : Convert.ToInt64(id, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     /// <summary>Same as <see cref="EnsureSourceAsync"/> and reports whether the row was inserted.</summary>
     public async Task<CatalogSourceWriteResult> EnsureSourceWithStatusAsync(
         CatalogSourceDescriptor descriptor,

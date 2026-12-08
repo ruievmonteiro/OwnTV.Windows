@@ -5,7 +5,12 @@ using System.Text.Json.Serialization;
 namespace OwnTV.Core.F2;
 
 /// <summary>Connection details for an Xtream Codes panel. Credentials stay out of logs and URLs shown to users.</summary>
-public sealed record XtreamAccount(string ServerUrl, string Username, string Password, bool PreferHls = false);
+public sealed record XtreamAccount(
+    string ServerUrl,
+    string Username,
+    string Password,
+    bool PreferHls = false,
+    string? UserAgent = null);
 
 public sealed record XtreamCategory(string Id, string Name);
 
@@ -208,7 +213,7 @@ internal static class XtreamJson
 {
     public static string? String(JsonElement o, string name)
     {
-        if (!o.TryGetProperty(name, out var v)) return null;
+        if (o.ValueKind != JsonValueKind.Object || !o.TryGetProperty(name, out var v)) return null;
         return v.ValueKind switch
         {
             JsonValueKind.String => v.GetString(),
@@ -247,7 +252,7 @@ internal static class XtreamJson
 
     public static bool? OptionalBool(JsonElement o, string name)
     {
-        if (!o.TryGetProperty(name, out _)) return null;
+        if (o.ValueKind != JsonValueKind.Object || !o.TryGetProperty(name, out _)) return null;
         return Bool(o, name);
     }
 }
@@ -331,38 +336,159 @@ public static class XtreamCatalogParser
     public static IReadOnlyList<XtreamEpisode> Episodes(JsonElement root)
     {
         var list = new List<XtreamEpisode>();
-        if (!root.TryGetProperty("episodes", out var episodes) || episodes.ValueKind != JsonValueKind.Object) return list;
-        foreach (var seasonProperty in episodes.EnumerateObject())
+        if (!root.TryGetProperty("episodes", out var episodes)) return list;
+
+        if (episodes.ValueKind == JsonValueKind.Object)
         {
-            if (seasonProperty.Value.ValueKind != JsonValueKind.Array) continue;
-            var season = XtreamJson.Int(seasonProperty.Value, "season", int.TryParse(seasonProperty.Name, out var s) ? s : 0);
-            var position = 0;
-            foreach (var item in seasonProperty.Value.EnumerateArray())
+            foreach (var seasonProperty in episodes.EnumerateObject())
             {
-                if (item.ValueKind != JsonValueKind.Object) continue;
-                position++;
-                var episode = XtreamJson.Int(item, "episode_num");
-                if (episode <= 0) episode = position;
-                var image = Blank(XtreamJson.String(item, "movie_image")) ??
-                            Blank(XtreamJson.String(item, "cover_big")) ??
-                            Blank(XtreamJson.String(item, "stream_icon"));
-                list.Add(new XtreamEpisode(
-                    XtreamJson.String(item, "id") ?? string.Empty,
-                    season,
-                    episode,
-                    XtreamJson.String(item, "title") ?? string.Empty,
-                    Blank(XtreamJson.String(item, "container_extension")),
-                    DateMs(XtreamJson.String(item, "releasedate") ?? XtreamJson.String(item, "air_date")),
-                    image));
+                var season = int.TryParse(seasonProperty.Name, out var s) ? s : 0;
+                if (seasonProperty.Value.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in seasonProperty.Value.EnumerateArray())
+                    {
+                        AddEpisode(item, season, list);
+                    }
+                }
+                else if (seasonProperty.Value.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var keyedEpisode in seasonProperty.Value.EnumerateObject())
+                    {
+                        if (int.TryParse(keyedEpisode.Name, out _) && keyedEpisode.Value.ValueKind == JsonValueKind.Object)
+                        {
+                            AddEpisode(keyedEpisode.Value, season, list);
+                        }
+                    }
+                }
             }
         }
-        return list;
+        else if (episodes.ValueKind == JsonValueKind.Array)
+        {
+            var seasonIndex = 0;
+            foreach (var item in episodes.EnumerateArray())
+            {
+                if (item.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var inner in item.EnumerateArray())
+                    {
+                        AddEpisode(inner, seasonIndex, list);
+                    }
+                }
+                else if (item.ValueKind == JsonValueKind.Object)
+                {
+                    var numericProperty = item.EnumerateObject().FirstOrDefault(property => int.TryParse(property.Name, out _));
+                    if (numericProperty.Value.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (var keyed in item.EnumerateObject())
+                        {
+                            if (int.TryParse(keyed.Name, out _) && keyed.Value.ValueKind == JsonValueKind.Object)
+                            {
+                                AddEpisode(keyed.Value, seasonIndex, list);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        AddEpisode(item, 0, list);
+                    }
+                }
+
+                seasonIndex++;
+            }
+        }
+
+        var positions = new Dictionary<int, int>();
+        var numbered = new List<XtreamEpisode>(list.Count);
+        foreach (var episode in list)
+        {
+            var position = positions.GetValueOrDefault(episode.SeasonNumber) + 1;
+            positions[episode.SeasonNumber] = position;
+            numbered.Add(episode.EpisodeNumber > 0 ? episode : episode with { EpisodeNumber = position });
+        }
+
+        return numbered;
+    }
+
+    private static void AddEpisode(JsonElement item, int seasonFallback, List<XtreamEpisode> list)
+    {
+        if (item.ValueKind != JsonValueKind.Object) return;
+        if (XtreamJson.String(item, "id") is not { } id) return;
+
+        var season = XtreamJson.Int(item, "season", seasonFallback);
+        if (season <= 0) season = seasonFallback;
+        var title = XtreamJson.String(item, "title") ?? string.Empty;
+        var extension = Blank(XtreamJson.String(item, "container_extension"));
+        var image = EpisodeImage(item);
+        var airDate = EpisodeDateMs(item);
+        var added = XtreamJson.Long(item, "added");
+        if (added > 0) added *= 1000;
+
+        if (item.TryGetProperty("info", out var info) && info.ValueKind == JsonValueKind.Object)
+        {
+            image ??= EpisodeImage(info);
+            airDate ??= EpisodeDateMs(info);
+            if (airDate is null && XtreamJson.Long(info, "added") > 0)
+            {
+                airDate = XtreamJson.Long(info, "added") * 1000;
+            }
+        }
+
+        airDate ??= added > 0 ? added : null;
+        list.Add(new XtreamEpisode(
+            id,
+            season,
+            XtreamJson.Int(item, "episode_num"),
+            title.Trim(),
+            extension,
+            airDate,
+            image));
+    }
+
+    private static string? EpisodeImage(JsonElement item)
+    {
+        foreach (var key in new[] { "movie_image", "cover_big", "stream_icon" })
+        {
+            var value = XtreamJson.String(item, key);
+            if (value is null) continue;
+
+            var trimmed = value.Trim();
+            if (trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                return trimmed;
+            }
+        }
+
+        return null;
+    }
+
+    private static long? EpisodeDateMs(JsonElement item)
+    {
+        string? raw = null;
+        foreach (var key in new[] { "release_date", "releaseDate", "releasedate", "air_date", "airdate" })
+        {
+            if (XtreamJson.String(item, key) is { } value && !string.IsNullOrWhiteSpace(value))
+            {
+                raw = value;
+                break;
+            }
+        }
+
+        if (raw is null) return null;
+        raw = raw.Trim();
+        if (raw is "0000-00-00" or "0000-00-00 00:00:00") return null;
+        if (long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds))
+        {
+            return seconds > 0 ? seconds * 1000 : null;
+        }
+
+        return DateMs(raw);
     }
 
     public static XtreamAccountDetails Account(JsonElement root)
     {
-        var user = root.TryGetProperty("user_info", out var u) && u.ValueKind == JsonValueKind.Object ? u : default;
-        var server = root.TryGetProperty("server_info", out var s) && s.ValueKind == JsonValueKind.Object ? s : default;
+        var user = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("user_info", out var u) && u.ValueKind == JsonValueKind.Object ? u : default;
+        var server = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("server_info", out var s) && s.ValueKind == JsonValueKind.Object ? s : default;
         var formats = new List<string>();
         foreach (var field in new[] { "allowed_output_formats", "user_output_formats" })
         {
@@ -381,7 +507,9 @@ public static class XtreamCatalogParser
                 }
             }
         }
-        var authOk = user.ValueKind != JsonValueKind.Object || XtreamJson.Bool(user, "auth");
+        var authOk = user.ValueKind != JsonValueKind.Object ||
+                     !user.TryGetProperty("auth", out _) ||
+                     XtreamJson.Bool(user, "auth");
         return new XtreamAccountDetails(
             NullIfZero(XtreamJson.Long(user, "exp_date") * 1000),
             formats.Any(f => f.Contains("m3u8", StringComparison.OrdinalIgnoreCase)),

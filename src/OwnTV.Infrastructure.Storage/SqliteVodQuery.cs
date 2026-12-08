@@ -165,6 +165,23 @@ public sealed class SqliteVodQuery(StorageDatabase database) : IVodQuery
         return episodes;
     }
 
+    public async Task<long> GetEpisodesSyncedAtAsync(VodKey seriesKey, CancellationToken ct = default)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT episodes_synced_at
+            FROM vod_titles
+            WHERE source_id = $source AND native_id = $native AND kind = $kind
+            LIMIT 1;
+            """;
+        command.Parameters.AddWithValue("$source", seriesKey.SourceId);
+        command.Parameters.AddWithValue("$native", seriesKey.NativeId);
+        command.Parameters.AddWithValue("$kind", (int)VodKind.Series);
+        var value = await command.ExecuteScalarAsync(ct).ConfigureAwait(false);
+        return value is null or DBNull ? 0 : Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     public async Task<VodEpisode?> GetEpisodeAsync(string nativeId, CancellationToken ct = default)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);

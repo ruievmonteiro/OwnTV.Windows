@@ -1,4 +1,5 @@
 using OwnTV.Core.Domain;
+using OwnTV.Core.F2;
 using OwnTV.Core.Ports;
 
 namespace OwnTV.Application.Vod;
@@ -23,7 +24,9 @@ public sealed class VodLibraryService(
     ITmdbVodClient? tmdb = null,
     IStalkerVodSource? stalker = null,
     IVodWriter? writer = null,
-    PinGate? pinGate = null)
+    PinGate? pinGate = null,
+    ISourceRepository? sources = null,
+    IXtreamClient? xtream = null)
 {
     private readonly IVodQuery _query = query;
     private readonly IVodLibraryStore _store = store;
@@ -31,6 +34,8 @@ public sealed class VodLibraryService(
     private readonly PinGate _pinGate = pinGate ?? new PinGate();
     private IStalkerVodSource? _stalker = stalker;
     private readonly IVodWriter? _writer = writer;
+    private readonly ISourceRepository? _sources = sources;
+    private readonly IXtreamClient? _xtream = xtream;
     private readonly HashSet<string> _unlocked = new(StringComparer.Ordinal);
     private long _profileId = 1;
     private bool _loaded;
@@ -224,6 +229,11 @@ public sealed class VodLibraryService(
         VodKey seriesKey,
         CancellationToken ct = default)
     {
+        if (seriesKey.NativeId.StartsWith("series:", StringComparison.Ordinal))
+        {
+            return await ListXtreamEpisodesAsync(seriesKey, ct).ConfigureAwait(false);
+        }
+
         var cached = await _query.ListEpisodesAsync(seriesKey, ct).ConfigureAwait(false);
         if (cached.Count > 0 ||
             _stalker is null ||
@@ -244,6 +254,139 @@ public sealed class VodLibraryService(
         var episodes = EpisodeOrder.Sort(fetched.Select(e => e with { SeriesKey = seriesKey }));
         await _writer.UpsertEpisodesAsync(seriesKey.SourceId, episodes, ct).ConfigureAwait(false);
         return episodes;
+    }
+
+    private async Task<IReadOnlyList<VodEpisode>> ListXtreamEpisodesAsync(VodKey seriesKey, CancellationToken ct)
+    {
+        var cached = await _query.ListEpisodesAsync(seriesKey, ct).ConfigureAwait(false);
+        var hasCache = cached.Count > 0;
+        if (_xtream is null || _writer is null || _sources is null)
+        {
+            return EpisodeOrder.Sort(cached);
+        }
+
+        var source = await _sources.GetAsync(seriesKey.SourceId, ct).ConfigureAwait(false);
+        if (source is null ||
+            !string.Equals(source.Kind, "xtream", StringComparison.OrdinalIgnoreCase) ||
+            !source.SyncSeries ||
+            string.IsNullOrWhiteSpace(source.Url) ||
+            string.IsNullOrWhiteSpace(source.Username) ||
+            string.IsNullOrWhiteSpace(source.Password))
+        {
+            return EpisodeOrder.Sort(cached);
+        }
+
+        var remoteId = seriesKey.NativeId["series:".Length..];
+        if (string.IsNullOrWhiteSpace(remoteId))
+        {
+            return EpisodeOrder.Sort(cached);
+        }
+
+        var syncedAt = await _query.GetEpisodesSyncedAtAsync(seriesKey, ct).ConfigureAwait(false);
+        var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (!VodEpisodeMerge.ShouldRefreshEpisodes(cached.Count, syncedAt, nowMs))
+        {
+            return EpisodeOrder.Sort(cached);
+        }
+
+        var account = new XtreamAccount(
+            source.Url,
+            source.Username,
+            source.Password,
+            source.PreferHls,
+            source.UserAgent);
+        List<XtreamEpisode> fetchedXtream;
+        try
+        {
+            fetchedXtream = (await _xtream.EpisodesAsync(account, remoteId, ct).ConfigureAwait(false)).ToList();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            if (hasCache) return EpisodeOrder.Sort(cached);
+            throw;
+        }
+
+        var incoming = ConvertXtreamEpisodes(
+            seriesKey,
+            account,
+            fetchedXtream,
+            await GetSeriesArtAsync(seriesKey, ct).ConfigureAwait(false));
+        if (incoming.Count == 0)
+        {
+            return EpisodeOrder.Sort(cached);
+        }
+
+        var plan = VodEpisodeMerge.Plan(cached, incoming);
+        var upserts = plan.Inserts.Concat(plan.Updates).ToArray();
+        if (upserts.Length > 0)
+        {
+            await _writer.UpsertEpisodesAsync(seriesKey.SourceId, upserts, ct).ConfigureAwait(false);
+        }
+
+        if (plan.DeleteIds.Count > 0)
+        {
+            await _writer.DeleteEpisodesAsync(seriesKey, plan.DeleteIds, ct).ConfigureAwait(false);
+        }
+
+        await _writer.MarkEpisodesSyncedAsync(seriesKey, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), ct).ConfigureAwait(false);
+        var refreshed = await _query.ListEpisodesAsync(seriesKey, ct).ConfigureAwait(false);
+        return EpisodeOrder.Sort(refreshed);
+    }
+
+    private static List<VodEpisode> ConvertXtreamEpisodes(
+        VodKey seriesKey,
+        XtreamAccount account,
+        IReadOnlyList<XtreamEpisode> episodes,
+        HashSet<string> showArt)
+    {
+        var uses = episodes
+            .Select(episode => episode.ImageUrl)
+            .Where(url => !string.IsNullOrWhiteSpace(url))
+            .GroupBy(url => url!, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+
+        var converted = new List<VodEpisode>();
+        foreach (var episode in episodes)
+        {
+            if (string.IsNullOrWhiteSpace(episode.Id)) continue;
+
+            var stillUrl = episode.ImageUrl;
+            if (stillUrl is not null &&
+                (uses.GetValueOrDefault(stillUrl) > 1 || showArt.Contains(stillUrl)))
+            {
+                stillUrl = null;
+            }
+
+            converted.Add(new VodEpisode(
+                "e:" + episode.Id.Trim(),
+                seriesKey,
+                Math.Max(1, episode.SeasonNumber),
+                Math.Max(1, episode.EpisodeNumber),
+                episode.Title.Trim(),
+                XtreamUrl.Episode(account, episode.Id.Trim(), episode.ContainerExtension),
+                stillUrl,
+                null,
+                null,
+                episode.AirDateMs is { } at
+                    ? DateTimeOffset.FromUnixTimeMilliseconds(at).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+                    : null));
+        }
+
+        return converted;
+    }
+
+    private async Task<HashSet<string>> GetSeriesArtAsync(VodKey seriesKey, CancellationToken ct)
+    {
+        var title = await _query.GetAsync(seriesKey, ct).ConfigureAwait(false);
+        return new HashSet<string>(StringComparer.Ordinal)
+        {
+            title?.PosterUrl ?? string.Empty,
+            title?.BackdropUrl ?? string.Empty,
+        }.Where(value => value.Length > 0).ToHashSet(StringComparer.Ordinal);
     }
 
     public async Task<bool> IsFavoriteAsync(VodKey key, CancellationToken ct = default)

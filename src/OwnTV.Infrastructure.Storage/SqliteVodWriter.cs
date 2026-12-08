@@ -80,6 +80,144 @@ public sealed class SqliteVodWriter(StorageDatabase database) : IVodWriter
         await transaction.CommitAsync(ct).ConfigureAwait(false);
     }
 
+    /// <summary>Updates one VOD kind without touching the other kind, episodes, or unsynced source sections.</summary>
+    public async Task<VodImportResult> UpsertTitleSectionAsync(
+        long sourceId,
+        string providerName,
+        VodKind kind,
+        IReadOnlyList<VodTitle> titles,
+        CancellationToken ct = default,
+        bool prune = true)
+    {
+        ArgumentNullException.ThrowIfNull(titles);
+
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        await WriteTitlesAsync(connection, transaction, sourceId, providerName, titles, nowMs, upsert: true, ct).ConfigureAwait(false);
+        if (prune)
+        {
+            await PruneTitleSectionAsync(connection, transaction, sourceId, kind, titles.Select(title => title.Key.NativeId).ToArray(), ct).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        var categories = titles.Select(title => title.CategoryName).Distinct(StringComparer.Ordinal).Count();
+        return new VodImportResult(titles.Count, 0, categories);
+    }
+
+    public async Task InvalidateEpisodeCachesAsync(long sourceId, CancellationToken ct = default)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE vod_titles
+               SET episodes_synced_at = 0
+             WHERE source_id = $source
+               AND kind = $kind;
+            """;
+        command.Parameters.AddWithValue("$source", sourceId);
+        command.Parameters.AddWithValue("$kind", (int)VodKind.Series);
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task MarkEpisodesSyncedAsync(VodKey seriesKey, long atMs, CancellationToken ct = default)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE vod_titles
+               SET episodes_synced_at = $at
+             WHERE source_id = $source
+               AND native_id = $native
+               AND kind = $kind;
+            """;
+        command.Parameters.AddWithValue("$source", seriesKey.SourceId);
+        command.Parameters.AddWithValue("$native", seriesKey.NativeId);
+        command.Parameters.AddWithValue("$kind", (int)VodKind.Series);
+        command.Parameters.AddWithValue("$at", atMs);
+        await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task DeleteEpisodesAsync(
+        VodKey seriesKey,
+        IReadOnlyList<string> nativeIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(nativeIds);
+        if (nativeIds.Count == 0) return;
+
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+        foreach (var nativeId in nativeIds.Distinct(StringComparer.Ordinal))
+        {
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                DELETE FROM vod_episodes
+                WHERE source_id = $source AND series_native_id = $series AND native_id = $native;
+                """;
+            command.Parameters.AddWithValue("$source", seriesKey.SourceId);
+            command.Parameters.AddWithValue("$series", seriesKey.NativeId);
+            command.Parameters.AddWithValue("$native", nativeId);
+            await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+    }
+
+    private static async Task PruneTitleSectionAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        long sourceId,
+        VodKind kind,
+        IReadOnlyList<string> incomingNativeIds,
+        CancellationToken ct)
+    {
+        var existing = new List<string>();
+        await using (var read = connection.CreateCommand())
+        {
+            read.Transaction = transaction;
+            read.CommandText = "SELECT native_id FROM vod_titles WHERE source_id = $source AND kind = $kind;";
+            read.Parameters.AddWithValue("$source", sourceId);
+            read.Parameters.AddWithValue("$kind", (int)kind);
+            await using var reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                existing.Add(reader.GetString(0));
+            }
+        }
+
+        var incoming = incomingNativeIds.ToHashSet(StringComparer.Ordinal);
+        var stale = existing.Where(nativeId => !incoming.Contains(nativeId)).ToArray();
+        if (existing.Count > 100 && stale.Length > existing.Count * 0.5)
+        {
+            // Match OwnTV_Core's catalog-shrink guard; a suspicious partial panel response must not remove most content.
+            return;
+        }
+
+        foreach (var nativeId in stale)
+        {
+            if (kind == VodKind.Series)
+            {
+                await using var episodes = connection.CreateCommand();
+                episodes.Transaction = transaction;
+                episodes.CommandText = "DELETE FROM vod_episodes WHERE source_id = $source AND series_native_id = $native;";
+                episodes.Parameters.AddWithValue("$source", sourceId);
+                episodes.Parameters.AddWithValue("$native", nativeId);
+                await episodes.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await using var title = connection.CreateCommand();
+            title.Transaction = transaction;
+            title.CommandText = "DELETE FROM vod_titles WHERE source_id = $source AND kind = $kind AND native_id = $native;";
+            title.Parameters.AddWithValue("$source", sourceId);
+            title.Parameters.AddWithValue("$kind", (int)kind);
+            title.Parameters.AddWithValue("$native", nativeId);
+            await title.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+    }
+
     private static async Task WriteTitlesAsync(
         SqliteConnection connection,
         SqliteTransaction transaction,

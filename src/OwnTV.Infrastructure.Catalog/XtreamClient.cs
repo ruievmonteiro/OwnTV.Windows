@@ -12,7 +12,7 @@ public sealed class XtreamClient(HttpClient http) : IXtreamClient
 {
     public async Task<XtreamAccountDetails> AccountStatusAsync(XtreamAccount account, CancellationToken ct = default)
     {
-        using var document = await ReadJsonAsync(XtreamUrl.Account(account), ct).ConfigureAwait(false);
+        using var document = await ReadJsonAsync(XtreamUrl.Account(account), ct, account.UserAgent).ConfigureAwait(false);
         return XtreamCatalogParser.Account(document.RootElement);
     }
 
@@ -44,7 +44,7 @@ public sealed class XtreamClient(HttpClient http) : IXtreamClient
             "series" => "get_series_categories",
             _ => "get_live_categories",
         };
-        await foreach (var item in ArrayAsync(XtreamUrl.Api(account, action), ct).ConfigureAwait(false))
+        await foreach (var item in ArrayAsync(XtreamUrl.Api(account, action), ct, account.UserAgent).ConfigureAwait(false))
         {
             yield return XtreamCatalogParser.Category(item);
         }
@@ -56,7 +56,7 @@ public sealed class XtreamClient(HttpClient http) : IXtreamClient
         [EnumeratorCancellation] CancellationToken ct = default)
     {
         var extra = Category(categoryId);
-        await foreach (var item in ArrayAsync(XtreamUrl.Api(account, "get_live_streams", extra), ct).ConfigureAwait(false))
+        await foreach (var item in ArrayAsync(XtreamUrl.Api(account, "get_live_streams", extra), ct, account.UserAgent).ConfigureAwait(false))
         {
             yield return XtreamCatalogParser.Live(item);
         }
@@ -68,7 +68,7 @@ public sealed class XtreamClient(HttpClient http) : IXtreamClient
         [EnumeratorCancellation] CancellationToken ct = default)
     {
         var extra = Category(categoryId);
-        await foreach (var item in ArrayAsync(XtreamUrl.Api(account, "get_vod_streams", extra), ct).ConfigureAwait(false))
+        await foreach (var item in ArrayAsync(XtreamUrl.Api(account, "get_vod_streams", extra), ct, account.UserAgent).ConfigureAwait(false))
         {
             yield return XtreamCatalogParser.Vod(item);
         }
@@ -80,7 +80,7 @@ public sealed class XtreamClient(HttpClient http) : IXtreamClient
         [EnumeratorCancellation] CancellationToken ct = default)
     {
         var extra = Category(categoryId);
-        await foreach (var item in ArrayAsync(XtreamUrl.Api(account, "get_series", extra), ct).ConfigureAwait(false))
+        await foreach (var item in ArrayAsync(XtreamUrl.Api(account, "get_series", extra), ct, account.UserAgent).ConfigureAwait(false))
         {
             yield return XtreamCatalogParser.Series(item);
         }
@@ -92,7 +92,7 @@ public sealed class XtreamClient(HttpClient http) : IXtreamClient
         CancellationToken ct = default)
     {
         var extra = $"&series_id={Uri.EscapeDataString(seriesId)}";
-        using var document = await ReadJsonAsync(XtreamUrl.Api(account, "get_series_info", extra), ct).ConfigureAwait(false);
+        using var document = await ReadJsonAsync(XtreamUrl.Api(account, "get_series_info", extra), ct, account.UserAgent).ConfigureAwait(false);
         return XtreamCatalogParser.Episodes(document.RootElement);
     }
 
@@ -102,7 +102,7 @@ public sealed class XtreamClient(HttpClient http) : IXtreamClient
         CancellationToken ct = default)
     {
         var extra = $"&stream_id={Uri.EscapeDataString(streamId)}";
-        using var document = await ReadJsonAsync(XtreamUrl.Api(account, "get_simple_data_table", extra), ct).ConfigureAwait(false);
+        using var document = await ReadJsonAsync(XtreamUrl.Api(account, "get_simple_data_table", extra), ct, account.UserAgent).ConfigureAwait(false);
         return XtreamCatalogParser.Schedule(document.RootElement, archivedOnly: true);
     }
 
@@ -113,7 +113,7 @@ public sealed class XtreamClient(HttpClient http) : IXtreamClient
         CancellationToken ct = default)
     {
         var extra = $"&stream_id={Uri.EscapeDataString(streamId)}&limit={Math.Clamp(limit, 1, 100)}";
-        using var document = await ReadJsonAsync(XtreamUrl.Api(account, "get_short_epg", extra), ct).ConfigureAwait(false);
+        using var document = await ReadJsonAsync(XtreamUrl.Api(account, "get_short_epg", extra), ct, account.UserAgent).ConfigureAwait(false);
         return XtreamCatalogParser.Schedule(document.RootElement, archivedOnly: false);
     }
 
@@ -139,6 +139,10 @@ public sealed class XtreamClient(HttpClient http) : IXtreamClient
         var url = XtreamUrl.Live(account, streamId, hls: true);
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 4095);
+        if (!string.IsNullOrWhiteSpace(account.UserAgent))
+        {
+            request.Headers.TryAddWithoutValidation("User-Agent", account.UserAgent.Trim());
+        }
         try
         {
             using var response = await http.SendAsync(
@@ -179,24 +183,30 @@ public sealed class XtreamClient(HttpClient http) : IXtreamClient
 
     private async IAsyncEnumerable<JsonElement> ArrayAsync(
         string url,
-        [EnumeratorCancellation] CancellationToken ct)
+        [EnumeratorCancellation] CancellationToken ct,
+        string? userAgent = null)
     {
-        await using var stream = await ReadStreamAsync(url, ct).ConfigureAwait(false);
+        await using var stream = await ReadStreamAsync(url, ct, userAgent).ConfigureAwait(false);
         await foreach (var item in XtreamCatalogParser.ArrayAsync(stream, ct).ConfigureAwait(false))
         {
             yield return item.Clone();
         }
     }
 
-    private async Task<JsonDocument> ReadJsonAsync(string url, CancellationToken ct)
+    private async Task<JsonDocument> ReadJsonAsync(string url, CancellationToken ct, string? userAgent = null)
     {
-        await using var stream = await ReadStreamAsync(url, ct).ConfigureAwait(false);
+        await using var stream = await ReadStreamAsync(url, ct, userAgent).ConfigureAwait(false);
         return await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
     }
 
-    private async Task<Stream> ReadStreamAsync(string url, CancellationToken ct)
+    private async Task<Stream> ReadStreamAsync(string url, CancellationToken ct, string? userAgent = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        if (!string.IsNullOrWhiteSpace(userAgent))
+        {
+            request.Headers.TryAddWithoutValidation("User-Agent", userAgent.Trim());
+        }
+
         var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {

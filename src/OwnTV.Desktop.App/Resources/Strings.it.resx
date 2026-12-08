@@ -1146,4 +1146,5 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Sports.ReminderLead" xml:space="preserve"><value>Reminder lead (min)</value></data>
   <data name="Sports.CheckAlerts" xml:space="preserve"><value>Check alerts</value></data>
   <data name="Sports.AlertsChecked" xml:space="preserve"><value>Alerts checked</value></data>
+  <data name="Settings.Playlists.Add.SelectAtLeastOneSection" xml:space="preserve"><value>Select at least one section.</value></data>
 </root>

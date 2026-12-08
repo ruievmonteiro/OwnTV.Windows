@@ -66,6 +66,9 @@ public sealed class VodLibraryPagingTests
         public Task<IReadOnlyList<VodEpisode>> ListEpisodesAsync(VodKey seriesKey, CancellationToken ct = default) =>
             inner.ListEpisodesAsync(seriesKey, ct);
 
+        public Task<long> GetEpisodesSyncedAtAsync(VodKey seriesKey, CancellationToken ct = default) =>
+            inner.GetEpisodesSyncedAtAsync(seriesKey, ct);
+
         public Task<VodEpisode?> GetEpisodeAsync(string nativeId, CancellationToken ct = default) =>
             inner.GetEpisodeAsync(nativeId, ct);
     }

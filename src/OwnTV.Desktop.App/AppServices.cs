@@ -234,7 +234,7 @@ public sealed class AppServices : IAsyncDisposable
 
         StalkerVod = new StalkerVodSource(StalkerEpgOptions.From(epgSettings));
         StalkerVodImporter = new StalkerVodImporter(Database, StalkerVod, Sources);
-        VodLibrary = new VodLibraryService(VodQuery, VodLibraryStore, TmdbVod, StalkerVod, VodWriter, Pins)
+        VodLibrary = new VodLibraryService(VodQuery, VodLibraryStore, TmdbVod, StalkerVod, VodWriter, Pins, Sources, Xtream)
         {
             ProfileId = CurrentProfile?.Id ?? 1,
             KidsOnly = CurrentProfile?.IsKids == true,
@@ -755,6 +755,107 @@ public sealed class AppServices : IAsyncDisposable
         CatalogChanged?.Invoke(this, EventArgs.Empty);
         QueueTrendingRefresh();
         return result;
+    }
+
+    public async Task<XtreamLibraryImportResult> ImportXtreamSourceAsync(
+        XtreamImportRequest request,
+        IProgress<PlaylistImportProgress>? progress = null,
+        CancellationToken ct = default,
+        PlaylistRefresh? autoRefresh = null,
+        bool makeDefault = false)
+    {
+        var result = await XtreamImporter
+            .ImportAsync(
+                request,
+                progress,
+                ct,
+                (sourceId, created) => ApplyXtreamSourcePreferencesAsync(
+                    sourceId,
+                    created,
+                    autoRefresh ?? PlaylistRefresh.Off,
+                    makeDefault,
+                    ct))
+            .ConfigureAwait(false);
+        CatalogChanged?.Invoke(this, EventArgs.Empty);
+        QueueTrendingRefresh();
+
+        var remainderLive = request.Live == SyncScopeChoice.Later;
+        var remainderMovies = request.Movies == SyncScopeChoice.Later;
+        var remainderSeries = request.Series == SyncScopeChoice.Later;
+        if (remainderLive || remainderMovies || remainderSeries)
+        {
+            var sourceId = result.Channels.SourceId;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await XtreamImporter
+                        .SyncRemainderAsync(
+                            sourceId,
+                            request,
+                            remainderLive,
+                            remainderMovies,
+                            remainderSeries,
+                            CancellationToken.None)
+                        .ConfigureAwait(false);
+                    CatalogChanged?.Invoke(this, EventArgs.Empty);
+                    QueueTrendingRefresh();
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Log($"Xtream background sync failed for '{request.SourceName}'", ex);
+                }
+            });
+        }
+
+        return result;
+    }
+
+    private async Task ApplyXtreamSourcePreferencesAsync(
+        long sourceId,
+        bool created,
+        PlaylistRefresh autoRefresh,
+        bool makeDefault,
+        CancellationToken ct)
+    {
+        var preferences = await PlaylistPreferencesStore.LoadAsync(ct).ConfigureAwait(false);
+        var originalRefresh = preferences.RefreshFor(sourceId);
+        var originalDefault = preferences.DefaultSourceId;
+        var originalRefreshExplicitlyStored = preferences.RefreshBySource?.ContainsKey(sourceId) == true;
+
+        try
+        {
+            await PlaylistPreferencesStore.SetRefreshAsync(sourceId, autoRefresh, ct).ConfigureAwait(false);
+            if (makeDefault)
+            {
+                await PlaylistPreferencesStore.SetDefaultSourceAsync(sourceId, ct).ConfigureAwait(false);
+            }
+        }
+        catch
+        {
+            if (created)
+            {
+                await PlaylistPreferencesStore.RemoveSourceAsync(sourceId, CancellationToken.None).ConfigureAwait(false);
+            }
+            else
+            {
+                if (originalRefreshExplicitlyStored)
+                {
+                    await PlaylistPreferencesStore.SetRefreshAsync(sourceId, originalRefresh, CancellationToken.None).ConfigureAwait(false);
+                }
+                else
+                {
+                    await PlaylistPreferencesStore.SetRefreshAsync(sourceId, PlaylistRefresh.Off, CancellationToken.None).ConfigureAwait(false);
+                }
+
+                if (makeDefault)
+                {
+                    await PlaylistPreferencesStore.SetDefaultSourceAsync(originalDefault, CancellationToken.None).ConfigureAwait(false);
+                }
+            }
+
+            throw;
+        }
     }
 
     public Task<HlsProbeResult> ProbeXtreamHlsAsync(XtreamAccount account, string? streamId = null, CancellationToken ct = default) =>

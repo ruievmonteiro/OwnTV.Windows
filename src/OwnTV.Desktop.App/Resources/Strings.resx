@@ -210,6 +210,7 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Settings.Playlists.Add.XtreamUnavailable" xml:space="preserve"><value>A importação Xtream ainda não está disponível nesta versão.</value></data>
   <data name="Settings.Playlists.Add.PreferHls" xml:space="preserve"><value>Preferir HLS (.m3u8)</value></data>
   <data name="Settings.Playlists.Add.XtreamRequired" xml:space="preserve"><value>Indica o servidor, o utilizador e a palavra-passe do painel Xtream.</value></data>
+  <data name="Settings.Playlists.Add.SelectAtLeastOneSection" xml:space="preserve"><value>Seleciona pelo menos uma secção.</value></data>
   <data name="Settings.Playlists.Add.OriginRequired" xml:space="preserve"><value>Indica o endereço da lista ou escolhe um ficheiro M3U.</value></data>
   <data name="Settings.Playlists.Add.EpgUrlInvalid" xml:space="preserve"><value>Indica um URL de EPG válido (http ou https).</value></data>
   <data name="Settings.Playlists.Add.PortalRequired" xml:space="preserve"><value>Indica um endereço de portal válido.</value></data>

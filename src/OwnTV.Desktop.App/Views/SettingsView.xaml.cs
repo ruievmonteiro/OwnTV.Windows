@@ -1856,6 +1856,12 @@ public partial class SettingsView : UserControl
             IsChecked = false,
             Margin = new Thickness(0, 8, 0, 0),
         };
+        var preferHlsCheck = new CheckBox
+        {
+            Content = T.Get("Settings.Playlists.Add.PreferHls"),
+            IsChecked = false,
+            Margin = new Thickness(0, 8, 0, 0),
+        };
         TextBox? manualDaysBox = null;
         var deviceModelPresetBox = new ComboBox { Height = 30, Width = 110, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
         deviceModelPresetBox.Style = (Style)FindResource("AddSourceValueCombo");
@@ -2009,6 +2015,26 @@ public partial class SettingsView : UserControl
                 AddSourceChoices.Children.Add(AddSourceField("Settings.Playlists.Add.Server", OwnTVIcons.Folder, serverBox));
                 AddSourceChoices.Children.Add(AddSourceField("Settings.Playlists.Add.Username", OwnTVIcons.Person, usernameBox));
                 AddSourceChoices.Children.Add(AddSourceField("Settings.Playlists.Add.Password", OwnTVIcons.Lock, passwordBox));
+                AddSourceChoices.Children.Add(preferHlsCheck);
+
+                AddSourceChoices.Children.Add(AddSourceSectionHeader("OPTIONAL"));
+                AddSourceChoices.Children.Add(AddSourceField("User-Agent (optional)", OwnTVIcons.Edit, userAgentBox));
+                AddSourceChoices.Children.Add(AddSourceField("Referer (optional)", OwnTVIcons.Edit, refererBox));
+                AddAutoRefreshRow();
+                AddSourceChoices.Children.Add(catchupPreferHlsCheck);
+                AddSourceChoices.Children.Add(AddSourceSectionHeader("WHAT TO SYNC"));
+                AddSourceChoices.Children.Add(new TextBlock
+                {
+                    Text = "Now imports first. Later syncs in background. Off is never fetched or shown.",
+                    Style = (Style)FindResource("SettingsRowLine"),
+                    TextWrapping = TextWrapping.Wrap,
+                });
+                AddSourceChoices.Children.Add(AddSourceSyncRow("Live TV", "Channels and categories", "Now", OwnTVIcons.LiveTv, out var liveChoice));
+                AddSourceChoices.Children.Add(AddSourceSyncRow("Movies", "VOD movie catalog", "Now", OwnTVIcons.Movies, out var moviesChoice));
+                AddSourceChoices.Children.Add(AddSourceSyncRow("Series", "TV series catalog", "Now", OwnTVIcons.Series, out var seriesChoice));
+                syncLiveChoice = liveChoice;
+                syncMoviesChoice = moviesChoice;
+                syncSeriesChoice = seriesChoice;
             }
             else if (kind == "m3u")
             {
@@ -2126,12 +2152,12 @@ public partial class SettingsView : UserControl
                 var liveScope = ReadSyncScope(syncLiveChoice, SyncScopeChoice.Now);
                 var moviesScope = ReadSyncScope(syncMoviesChoice, SyncScopeChoice.Later);
                 var seriesScope = ReadSyncScope(syncSeriesChoice, SyncScopeChoice.Later);
-                if (kind == "stalker" &&
+                if ((kind is "stalker" or "xtream") &&
                     liveScope == SyncScopeChoice.Off &&
                     moviesScope == SyncScopeChoice.Off &&
                     seriesScope == SyncScopeChoice.Off)
                 {
-                    SetStatus("Select at least one section.");
+                    SetStatus(T.Get("Settings.Playlists.Add.SelectAtLeastOneSection"));
                     return;
                 }
 
@@ -2147,20 +2173,20 @@ public partial class SettingsView : UserControl
                     kind == "stalker" ? macBox.Text : string.Empty,
                     usernameBox.Text,
                     passwordBox.Password,
-                    preferHls: false,
+                    preferHls: kind == "xtream" && preferHlsCheck.IsChecked == true,
                     serialNumber: kind == "stalker" ? serialNumberBox.Text : string.Empty,
                     deviceId: kind == "stalker" ? deviceIdBox.Text : string.Empty,
                     deviceId2: kind == "stalker" ? deviceId2Box.Text : string.Empty,
                     signature: kind == "stalker" ? signatureBox.Text : string.Empty,
-                    userAgent: kind is "stalker" or "m3u" ? userAgentBox.Text : string.Empty,
-                    referer: kind is "stalker" or "m3u" ? refererBox.Text : string.Empty,
-                    catchupPreferHls: kind == "m3u" && catchupPreferHlsCheck.IsChecked == true,
+                    userAgent: kind is "stalker" or "m3u" or "xtream" ? userAgentBox.Text : string.Empty,
+                    referer: kind is "stalker" or "m3u" or "xtream" ? refererBox.Text : string.Empty,
+                    catchupPreferHls: (kind is "m3u" or "xtream") && catchupPreferHlsCheck.IsChecked == true,
                     epgUrl: kind == "m3u" ? epgUrlBox.Text : string.Empty,
                     makeDefault: kind == "m3u" && makeDefaultCheck.IsChecked == true,
-                    autoRefresh: kind is "stalker" or "m3u" ? ReadAutoRefresh() : PlaylistRefresh.Off,
-                    live: kind == "stalker" ? liveScope : SyncScopeChoice.Now,
-                    movies: kind == "stalker" ? moviesScope : SyncScopeChoice.Now,
-                    series: kind == "stalker" ? seriesScope : SyncScopeChoice.Now);
+                    autoRefresh: kind is "stalker" or "m3u" or "xtream" ? ReadAutoRefresh() : PlaylistRefresh.Off,
+                    live: kind is "stalker" or "xtream" ? liveScope : SyncScopeChoice.Now,
+                    movies: kind is "stalker" or "xtream" ? moviesScope : SyncScopeChoice.Now,
+                    series: kind is "stalker" or "xtream" ? seriesScope : SyncScopeChoice.Now);
             };
             AddSourceChoices.Children.Add(start);
         }
@@ -2328,10 +2354,10 @@ public partial class SettingsView : UserControl
             if (kind == "xtream")
             {
                 var link = XtreamM3uLink.Parse(origin);
-                var server = link?.Server ?? origin;
+                var server = (link?.Server ?? origin).Trim();
                 var user = link?.Username ?? username.Trim();
-                var pass = link?.Password ?? password.Trim();
-                if (string.IsNullOrWhiteSpace(server) ||
+                var pass = link?.Password ?? password;
+                if (!IsValidPortalUrl(server) ||
                     string.IsNullOrWhiteSpace(user) ||
                     string.IsNullOrWhiteSpace(pass))
                 {
@@ -2343,15 +2369,23 @@ public partial class SettingsView : UserControl
                 AddPlaylistButton.IsEnabled = false;
                 SetStatus(T.Get("Settings.Playlists.Add.Importing", sourceName));
                 var result = await Task.Run(
-                    () => _services.ImportXtreamAsync(
+                    () => _services.ImportXtreamSourceAsync(
                         new XtreamImportRequest(
                             sourceName,
                             server,
                             user,
                             pass,
-                            link?.PreferHls == true || preferHls),
+                            link?.PreferHls == true || preferHls,
+                            CatchupPreferHls: catchupPreferHls,
+                            UserAgent: string.IsNullOrWhiteSpace(userAgent) ? null : userAgent.Trim(),
+                            Referer: string.IsNullOrWhiteSpace(referer) ? null : referer.Trim(),
+                            Live: live,
+                            Movies: movies,
+                            Series: series),
                         progress,
-                        token));
+                        token,
+                        autoRefresh ?? PlaylistRefresh.Off,
+                        makeDefault));
                 SetStatus(T.Get(
                     "Settings.Playlists.Add.Imported",
                     result.Channels.Channels,
