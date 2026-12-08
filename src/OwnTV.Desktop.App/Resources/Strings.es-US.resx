@@ -227,6 +227,7 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.AddSource.Existing" xml:space="preserve"><value>Existentes</value></data>
   <data name="Settings.AddSource.ExistingHint" xml:space="preserve"><value>Unavailable in this build</value></data>
   <data name="Settings.Playlists.Count" xml:space="preserve"><value>{0} playlists</value></data>
+  <data name="Settings.Playlists.SourceCount" xml:space="preserve"><value>{0} sources</value></data>
   <data name="Settings.Playlists.Counts.Channels" xml:space="preserve"><value>{0} channels</value></data>
   <data name="Settings.Playlists.Counts.Movies" xml:space="preserve"><value>{0} movies</value></data>
   <data name="Settings.Playlists.Counts.Series" xml:space="preserve"><value>{0} series</value></data>
