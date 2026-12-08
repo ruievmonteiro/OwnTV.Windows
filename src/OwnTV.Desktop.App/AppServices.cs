@@ -1369,6 +1369,9 @@ public sealed class AppServices : IAsyncDisposable
     public async Task<M3uLibraryImportResult> ImportPlaylistAsync(
         string sourceName,
         string origin,
+        string? userAgent = null,
+        string? referer = null,
+        bool catchupPreferHls = false,
         IProgress<PlaylistImportProgress>? progress = null,
         CancellationToken ct = default)
     {
@@ -1379,18 +1382,30 @@ public sealed class AppServices : IAsyncDisposable
         if (File.Exists(origin))
         {
             result = await PlaylistImporter.ImportAllAsync(
-                new PlaylistImportRequest(sourceName, FilePath: origin),
+                new PlaylistImportRequest(
+                    sourceName,
+                    FilePath: origin,
+                    UserAgent: userAgent,
+                    Referer: referer,
+                    CatchupPreferHls: catchupPreferHls),
                 progress,
                 ct).ConfigureAwait(false);
         }
         else if (Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
                  uri.Scheme is "http" or "https")
         {
-            using var response = await _playlistClient.GetAsync(uri, ct).ConfigureAwait(false);
+            using var response = await GetPlaylistResponseAsync(uri, userAgent, ct).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             await using var content = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             result = await PlaylistImporter.ImportAllAsync(
-                new PlaylistImportRequest(sourceName, uri.AbsoluteUri, "m3u", Content: content),
+                new PlaylistImportRequest(
+                    sourceName,
+                    uri.AbsoluteUri,
+                    "m3u",
+                    Content: content,
+                    UserAgent: userAgent,
+                    Referer: referer,
+                    CatchupPreferHls: catchupPreferHls),
                 progress,
                 ct).ConfigureAwait(false);
         }
@@ -1402,6 +1417,23 @@ public sealed class AppServices : IAsyncDisposable
         CatalogChanged?.Invoke(this, EventArgs.Empty);
         QueueTrendingRefresh();
         return result;
+    }
+
+    /// <summary>Downloads a playlist with the source's User-Agent, when one is configured.</summary>
+    private async Task<HttpResponseMessage> GetPlaylistResponseAsync(
+        Uri uri,
+        string? userAgent,
+        CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        if (!string.IsNullOrWhiteSpace(userAgent))
+        {
+            request.Headers.TryAddWithoutValidation("User-Agent", userAgent.Trim());
+        }
+
+        return await _playlistClient
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
+            .ConfigureAwait(false);
     }
 
     /// <summary>Re-imports one provider (M3U file/URL or Stalker portal) in place.</summary>
@@ -1487,7 +1519,10 @@ public sealed class AppServices : IAsyncDisposable
                     FilePath: origin,
                     ReplaceExistingChannels: removeMissing,
                     NameCleanup: cleanup,
-                    PruneMissingVod: removeMissing),
+                    PruneMissingVod: removeMissing,
+                    UserAgent: source.UserAgent,
+                    Referer: source.Referer,
+                    CatchupPreferHls: source.CatchupPreferHls),
                 ct: ct).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
             QueueTrendingRefresh();
@@ -1497,7 +1532,7 @@ public sealed class AppServices : IAsyncDisposable
         if (Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
             uri.Scheme is "http" or "https")
         {
-            using var response = await _playlistClient.GetAsync(uri, ct).ConfigureAwait(false);
+            using var response = await GetPlaylistResponseAsync(uri, source.UserAgent, ct).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             await using var content = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             var result = await PlaylistImporter.ImportAllAsync(
@@ -1508,7 +1543,10 @@ public sealed class AppServices : IAsyncDisposable
                     Content: content,
                     ReplaceExistingChannels: removeMissing,
                     NameCleanup: cleanup,
-                    PruneMissingVod: removeMissing),
+                    PruneMissingVod: removeMissing,
+                    UserAgent: source.UserAgent,
+                    Referer: source.Referer,
+                    CatchupPreferHls: source.CatchupPreferHls),
                 ct: ct).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
             QueueTrendingRefresh();

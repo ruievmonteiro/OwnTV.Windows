@@ -14,7 +14,10 @@ public sealed record PlaylistImportRequest(
     string? FilePath = null,
     bool ReplaceExistingChannels = true,
     ChannelNameCleanupSettings? NameCleanup = null,
-    bool PruneMissingVod = true);
+    bool PruneMissingVod = true,
+    string? UserAgent = null,
+    string? Referer = null,
+    bool CatchupPreferHls = false);
 
 public sealed record PlaylistImportProgress(
     int LinesRead,

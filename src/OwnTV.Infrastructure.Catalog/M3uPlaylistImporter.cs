@@ -40,7 +40,11 @@ public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImp
                     request.SourceName,
                     request.Kind,
                     request.SourceUrl,
-                    request.FilePath ?? request.SourceUrl),
+                    request.FilePath ?? request.SourceUrl,
+                    UserAgent: request.UserAgent,
+                    Referer: request.Referer,
+                    CatchupPreferHls: request.CatchupPreferHls,
+                    PreserveProviderConfig: true),
                 ct)
             .ConfigureAwait(false);
 
@@ -129,7 +133,11 @@ public sealed class M3uPlaylistImporter(StorageDatabase database) : IPlaylistImp
                     request.SourceName,
                     request.Kind,
                     request.SourceUrl,
-                    request.FilePath ?? request.SourceUrl),
+                    request.FilePath ?? request.SourceUrl,
+                    UserAgent: request.UserAgent,
+                    Referer: request.Referer,
+                    CatchupPreferHls: request.CatchupPreferHls,
+                    PreserveProviderConfig: true),
                 ct)
             .ConfigureAwait(false);
 

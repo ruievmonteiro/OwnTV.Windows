@@ -1843,6 +1843,13 @@ public partial class SettingsView : UserControl
         var signatureBox = new TextBox();
         var userAgentBox = new TextBox();
         var refererBox = new TextBox();
+        var catchupPreferHlsCheck = new CheckBox
+        {
+            Content = T.Get("Settings.Live.CatchupSources.PreferHls"),
+            IsChecked = false,
+            Margin = new Thickness(0, 8, 0, 0),
+        };
+        TextBox? manualDaysBox = null;
         var deviceModelPresetBox = new ComboBox { Height = 30, Width = 110, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = System.Windows.HorizontalAlignment.Right };
         deviceModelPresetBox.Style = (Style)FindResource("AddSourceValueCombo");
         deviceModelPresetBox.Items.Add(new ComboBoxItem { Content = "Default", Tag = string.Empty });
@@ -1879,6 +1886,71 @@ public partial class SettingsView : UserControl
             {
                 decorator.Child = null;
             }
+        }
+
+        void AddAutoRefreshRow()
+        {
+            var row = new Grid { Margin = new Thickness(0, 12, 0, 0), MinHeight = 44 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(AddSourceIconPlate(OwnTVIcons.Refresh));
+            var label = new TextBlock
+            {
+                Text = "Auto refresh",
+                Style = (Style)FindResource("SettingsRowTitle"),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(11.891, 0, 0, 0),
+            };
+            Grid.SetColumn(label, 1);
+            row.Children.Add(label);
+            var value = new ComboBox { Width = 110, Height = 30, VerticalAlignment = VerticalAlignment.Center };
+            value.Style = (Style)FindResource("AddSourceValueCombo");
+            value.Items.Add("Off");
+            value.Items.Add("Startup");
+            value.Items.Add("Every 6 hours");
+            value.Items.Add("Every 12 hours");
+            value.Items.Add("Manual");
+            value.SelectedItem = "Off";
+            Grid.SetColumn(value, 2);
+            row.Children.Add(value);
+            autoRefreshChoice = value;
+
+            var manualDays = new StackPanel { Visibility = Visibility.Collapsed };
+            manualDays.Children.Add(new TextBlock
+            {
+                Text = T.Get("Settings.Playlists.Refresh.DaysHint"),
+                Style = (Style)FindResource("SettingsRowLine"),
+            });
+            manualDaysBox = new TextBox
+            {
+                Text = PlaylistRefresh.DefaultManualDays.ToString(CultureInfo.InvariantCulture),
+                Width = 80,
+                Margin = new Thickness(0, 2, 0, 0),
+            };
+            manualDays.Children.Add(manualDaysBox);
+            value.SelectionChanged += (_, _) =>
+            {
+                manualDays.Visibility = value.SelectedItem?.ToString() == "Manual"
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+            };
+
+            AddSourceChoices.Children.Add(row);
+            AddSourceChoices.Children.Add(manualDays);
+        }
+
+        PlaylistRefresh ReadAutoRefresh()
+        {
+            var refresh = ReadPlaylistRefresh(autoRefreshChoice);
+            if (refresh.Mode == PlaylistRefreshMode.Manual &&
+                int.TryParse(manualDaysBox?.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var days) &&
+                days >= PlaylistRefresh.MinManualDays && days <= PlaylistRefresh.MaxManualDays)
+            {
+                refresh = refresh with { ManualDays = days };
+            }
+
+            return refresh;
         }
 
         void Render()
@@ -1957,6 +2029,12 @@ public partial class SettingsView : UserControl
                     }
                 };
                 AddSourceChoices.Children.Add(pick);
+
+                AddSourceChoices.Children.Add(AddSourceSectionHeader("OPTIONAL"));
+                AddSourceChoices.Children.Add(AddSourceField("User-Agent (optional)", OwnTVIcons.Edit, userAgentBox));
+                AddSourceChoices.Children.Add(AddSourceField("Referer (optional)", OwnTVIcons.Edit, refererBox));
+                AddAutoRefreshRow();
+                AddSourceChoices.Children.Add(catchupPreferHlsCheck);
             }
             else if (kind == "stalker")
             {
@@ -1976,32 +2054,7 @@ public partial class SettingsView : UserControl
                 AddSourceChoices.Children.Add(AddSourceField("User-Agent (optional)", OwnTVIcons.Edit, userAgentBox));
                 AddSourceChoices.Children.Add(AddSourceField("Referer (optional)", OwnTVIcons.Edit, refererBox));
 
-                var autoRefresh = new Grid { Margin = new Thickness(0, 12, 0, 0), MinHeight = 44 };
-                autoRefresh.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
-                autoRefresh.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                autoRefresh.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                autoRefresh.Children.Add(AddSourceIconPlate(OwnTVIcons.Refresh));
-                var autoRefreshLabel = new TextBlock
-                {
-                    Text = "Auto refresh",
-                    Style = (Style)FindResource("SettingsRowTitle"),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(11.891, 0, 0, 0),
-                };
-                Grid.SetColumn(autoRefreshLabel, 1);
-                autoRefresh.Children.Add(autoRefreshLabel);
-                var autoRefreshValue = new ComboBox { Width = 110, Height = 30, VerticalAlignment = VerticalAlignment.Center };
-                autoRefreshValue.Style = (Style)FindResource("AddSourceValueCombo");
-                autoRefreshValue.Items.Add("Off");
-                autoRefreshValue.Items.Add("Startup");
-                autoRefreshValue.Items.Add("Every 6 hours");
-                autoRefreshValue.Items.Add("Every 12 hours");
-                autoRefreshValue.Items.Add("Manual");
-                autoRefreshValue.SelectedItem = "Off";
-                Grid.SetColumn(autoRefreshValue, 2);
-                autoRefresh.Children.Add(autoRefreshValue);
-                autoRefreshChoice = autoRefreshValue;
-                AddSourceChoices.Children.Add(autoRefresh);
+                AddAutoRefreshRow();
 
                 AddSourceChoices.Children.Add(AddSourceSectionHeader("WHAT TO SYNC"));
                 AddSourceChoices.Children.Add(new TextBlock
@@ -2089,9 +2142,10 @@ public partial class SettingsView : UserControl
                     deviceId: kind == "stalker" ? deviceIdBox.Text : string.Empty,
                     deviceId2: kind == "stalker" ? deviceId2Box.Text : string.Empty,
                     signature: kind == "stalker" ? signatureBox.Text : string.Empty,
-                    userAgent: kind == "stalker" ? userAgentBox.Text : string.Empty,
-                    referer: kind == "stalker" ? refererBox.Text : string.Empty,
-                    autoRefresh: kind == "stalker" ? ReadPlaylistRefresh(autoRefreshChoice) : PlaylistRefresh.Off,
+                    userAgent: kind is "stalker" or "m3u" ? userAgentBox.Text : string.Empty,
+                    referer: kind is "stalker" or "m3u" ? refererBox.Text : string.Empty,
+                    catchupPreferHls: kind == "m3u" && catchupPreferHlsCheck.IsChecked == true,
+                    autoRefresh: kind is "stalker" or "m3u" ? ReadAutoRefresh() : PlaylistRefresh.Off,
                     live: kind == "stalker" ? liveScope : SyncScopeChoice.Now,
                     movies: kind == "stalker" ? moviesScope : SyncScopeChoice.Now,
                     series: kind == "stalker" ? seriesScope : SyncScopeChoice.Now);
@@ -2237,6 +2291,7 @@ public partial class SettingsView : UserControl
         string signature = "",
         string userAgent = "",
         string referer = "",
+        bool catchupPreferHls = false,
         PlaylistRefresh? autoRefresh = null,
         SyncScopeChoice live = SyncScopeChoice.Now,
         SyncScopeChoice movies = SyncScopeChoice.Now,
@@ -2302,7 +2357,21 @@ public partial class SettingsView : UserControl
                 AddPlaylistButton.IsEnabled = false;
                 SetStatus(T.Get("Settings.Playlists.Add.Importing", sourceName));
                 var result = await Task.Run(
-                    () => _services.ImportPlaylistAsync(sourceName, origin, progress, token));
+                    () => _services.ImportPlaylistAsync(
+                        sourceName,
+                        origin,
+                        userAgent: string.IsNullOrWhiteSpace(userAgent) ? null : userAgent.Trim(),
+                        referer: string.IsNullOrWhiteSpace(referer) ? null : referer.Trim(),
+                        catchupPreferHls,
+                        progress,
+                        token));
+                if (result.Channels.SourceId > 0)
+                {
+                    await _services.PlaylistPreferencesStore.SetRefreshAsync(
+                        result.Channels.SourceId,
+                        autoRefresh ?? PlaylistRefresh.Off);
+                }
+
                 SetStatus(T.Get(
                     "Settings.Playlists.Add.Imported",
                     result.Channels.Channels,

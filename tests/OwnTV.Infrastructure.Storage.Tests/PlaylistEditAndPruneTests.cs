@@ -84,6 +84,70 @@ public sealed class PlaylistEditAndPruneTests
         Assert.Equal("https://host/new.m3u", edited.ImportOrigin);
     }
 
+    [Fact]
+    public async Task Import_PersistsM3uProviderOptions()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var result = await new M3uPlaylistImporter(temp.Database).ImportAllAsync(
+            Playlist("""
+                #EXTM3U
+                #EXTINF:-1,Canal
+                https://stream.example/canal.m3u8
+                """) with
+            {
+                UserAgent = "OwnTV-Test/1.0",
+                Referer = "https://ref.example/",
+                CatchupPreferHls = true,
+            },
+            ct: ct);
+
+        var source = await new SqliteSourceRepository(temp.Database).GetAsync(result.Channels.SourceId, ct);
+        Assert.NotNull(source);
+        Assert.Equal("OwnTV-Test/1.0", source.UserAgent);
+        Assert.Equal("https://ref.example/", source.Referer);
+        Assert.True(source.CatchupPreferHls);
+    }
+
+    [Fact]
+    public async Task Resync_PreservesM3uProviderOptions()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var importer = new M3uPlaylistImporter(temp.Database);
+        var first = await importer.ImportAllAsync(
+            Playlist("""
+                #EXTM3U
+                #EXTINF:-1,Canal
+                https://stream.example/canal.m3u8
+                """) with
+            {
+                UserAgent = "First/1.0",
+                Referer = "https://first.example/",
+                CatchupPreferHls = true,
+            },
+            ct: ct);
+
+        await importer.ImportAllAsync(
+            Playlist("""
+                #EXTM3U
+                #EXTINF:-1,Canal
+                https://stream.example/canal.m3u8
+                """) with
+            {
+                UserAgent = "Second/2.0",
+                Referer = "https://second.example/",
+                CatchupPreferHls = false,
+            },
+            ct: ct);
+
+        var source = await new SqliteSourceRepository(temp.Database).GetAsync(first.Channels.SourceId, ct);
+        Assert.NotNull(source);
+        Assert.Equal("First/1.0", source.UserAgent);
+        Assert.Equal("https://first.example/", source.Referer);
+        Assert.True(source.CatchupPreferHls);
+    }
+
     private static PlaylistImportRequest Playlist(string content, bool replaceChannels = true) =>
         new("Provider", Kind: "m3u", Content: new MemoryStream(Encoding.UTF8.GetBytes(content)),
             ReplaceExistingChannels: replaceChannels);

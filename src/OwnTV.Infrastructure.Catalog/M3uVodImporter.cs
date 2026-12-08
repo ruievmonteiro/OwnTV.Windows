@@ -33,7 +33,8 @@ public sealed class M3uVodImporter(StorageDatabase database) : IVodImporter
             var catalogSource = await new CatalogWriter(_database)
                 .EnsureSourceAsync(
                     new CatalogSourceDescriptor(
-                        request.SourceName, M3uPlaylistImporter.Kind, request.FilePath, request.FilePath),
+                        request.SourceName, M3uPlaylistImporter.Kind, request.FilePath, request.FilePath,
+                        PreserveProviderConfig: true),
                     ct)
                 .ConfigureAwait(false);
 
