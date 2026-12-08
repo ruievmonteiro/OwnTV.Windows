@@ -211,6 +211,7 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Settings.Playlists.Add.PreferHls" xml:space="preserve"><value>Prefer HLS (.m3u8)</value></data>
   <data name="Settings.Playlists.Add.XtreamRequired" xml:space="preserve"><value>Enter the server URL, username and password of the Xtream panel.</value></data>
   <data name="Settings.Playlists.Add.OriginRequired" xml:space="preserve"><value>Enter the playlist URL or choose an M3U file.</value></data>
+  <data name="Settings.Playlists.Add.EpgUrlInvalid" xml:space="preserve"><value>Enter a valid EPG URL (http or https).</value></data>
   <data name="Settings.Playlists.Add.PortalRequired" xml:space="preserve"><value>Enter a valid portal URL.</value></data>
   <data name="Settings.Playlists.Add.MacInvalid" xml:space="preserve"><value>The MAC must have six hexadecimal pairs separated by ':'.</value></data>
   <data name="Settings.Playlists.Add.Importing" xml:space="preserve"><value>Importing '{0}'…</value></data>

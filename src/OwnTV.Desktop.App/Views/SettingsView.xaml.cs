@@ -1843,9 +1843,16 @@ public partial class SettingsView : UserControl
         var signatureBox = new TextBox();
         var userAgentBox = new TextBox();
         var refererBox = new TextBox();
+        var epgUrlBox = new TextBox();
         var catchupPreferHlsCheck = new CheckBox
         {
             Content = T.Get("Settings.Live.CatchupSources.PreferHls"),
+            IsChecked = false,
+            Margin = new Thickness(0, 8, 0, 0),
+        };
+        var makeDefaultCheck = new CheckBox
+        {
+            Content = T.Get("Settings.Playlists.Default"),
             IsChecked = false,
             Margin = new Thickness(0, 8, 0, 0),
         };
@@ -1984,6 +1991,7 @@ public partial class SettingsView : UserControl
             DetachFromParent(deviceModelPresetBox);
             DetachFromParent(userAgentBox);
             DetachFromParent(refererBox);
+            DetachFromParent(epgUrlBox);
 
             var kinds = new StackPanel { Orientation = Orientation.Horizontal };
             kinds.Children.Add(AddSourceKindButton(
@@ -2033,8 +2041,10 @@ public partial class SettingsView : UserControl
                 AddSourceChoices.Children.Add(AddSourceSectionHeader("OPTIONAL"));
                 AddSourceChoices.Children.Add(AddSourceField("User-Agent (optional)", OwnTVIcons.Edit, userAgentBox));
                 AddSourceChoices.Children.Add(AddSourceField("Referer (optional)", OwnTVIcons.Edit, refererBox));
+                AddSourceChoices.Children.Add(AddSourceField("EPG URL (optional)", OwnTVIcons.Guide, epgUrlBox));
                 AddAutoRefreshRow();
                 AddSourceChoices.Children.Add(catchupPreferHlsCheck);
+                AddSourceChoices.Children.Add(makeDefaultCheck);
             }
             else if (kind == "stalker")
             {
@@ -2145,6 +2155,8 @@ public partial class SettingsView : UserControl
                     userAgent: kind is "stalker" or "m3u" ? userAgentBox.Text : string.Empty,
                     referer: kind is "stalker" or "m3u" ? refererBox.Text : string.Empty,
                     catchupPreferHls: kind == "m3u" && catchupPreferHlsCheck.IsChecked == true,
+                    epgUrl: kind == "m3u" ? epgUrlBox.Text : string.Empty,
+                    makeDefault: kind == "m3u" && makeDefaultCheck.IsChecked == true,
                     autoRefresh: kind is "stalker" or "m3u" ? ReadAutoRefresh() : PlaylistRefresh.Off,
                     live: kind == "stalker" ? liveScope : SyncScopeChoice.Now,
                     movies: kind == "stalker" ? moviesScope : SyncScopeChoice.Now,
@@ -2292,6 +2304,8 @@ public partial class SettingsView : UserControl
         string userAgent = "",
         string referer = "",
         bool catchupPreferHls = false,
+        string epgUrl = "",
+        bool makeDefault = false,
         PlaylistRefresh? autoRefresh = null,
         SyncScopeChoice live = SyncScopeChoice.Now,
         SyncScopeChoice movies = SyncScopeChoice.Now,
@@ -2353,31 +2367,86 @@ public partial class SettingsView : UserControl
                     return;
                 }
 
+                var trimmedUserAgent = string.IsNullOrWhiteSpace(userAgent) ? null : userAgent.Trim();
+                var trimmedReferer = string.IsNullOrWhiteSpace(referer) ? null : referer.Trim();
+                var trimmedEpg = epgUrl.Trim();
+                if (trimmedEpg.Length > 0 &&
+                    (!Uri.TryCreate(trimmedEpg, UriKind.Absolute, out var epgUri) ||
+                     epgUri.Scheme is not ("http" or "https")))
+                {
+                    SetStatus(T.Get("Settings.Playlists.Add.EpgUrlInvalid"));
+                    return;
+                }
+
                 var progress = StartImport(out var token);
                 AddPlaylistButton.IsEnabled = false;
                 SetStatus(T.Get("Settings.Playlists.Add.Importing", sourceName));
-                var result = await Task.Run(
-                    () => _services.ImportPlaylistAsync(
-                        sourceName,
-                        origin,
-                        userAgent: string.IsNullOrWhiteSpace(userAgent) ? null : userAgent.Trim(),
-                        referer: string.IsNullOrWhiteSpace(referer) ? null : referer.Trim(),
-                        catchupPreferHls,
-                        progress,
-                        token));
-                if (result.Channels.SourceId > 0)
+
+                // A provider's get.php "M3U" export is an Xtream account; import it as one when the
+                // panel confirms it, so movies and series are not filed under Live TV.
+                var link = XtreamM3uLink.Parse(origin);
+                long sourceId;
+                if (link is not null &&
+                    await _services.Xtream.IsXtreamAccountAsync(
+                        new XtreamAccount(link.Server, link.Username, link.Password, link.PreferHls),
+                        token))
                 {
-                    await _services.PlaylistPreferencesStore.SetRefreshAsync(
-                        result.Channels.SourceId,
-                        autoRefresh ?? PlaylistRefresh.Off);
+                    var xtream = await Task.Run(
+                        () => _services.ImportXtreamAsync(
+                            new XtreamImportRequest(
+                                sourceName,
+                                link.Server,
+                                link.Username,
+                                link.Password,
+                                link.PreferHls,
+                                UserAgent: trimmedUserAgent,
+                                Referer: trimmedReferer,
+                                CatchupPreferHls: catchupPreferHls),
+                            progress,
+                            token));
+                    sourceId = xtream.Channels.SourceId;
+                    SetStatus(T.Get(
+                        "Settings.Playlists.Add.Imported",
+                        xtream.Channels.Channels,
+                        xtream.Channels.Categories,
+                        xtream.Vod.Titles,
+                        xtream.Vod.Episodes));
+                }
+                else
+                {
+                    var result = await Task.Run(
+                        () => _services.ImportPlaylistAsync(
+                            sourceName,
+                            origin,
+                            userAgent: trimmedUserAgent,
+                            referer: trimmedReferer,
+                            catchupPreferHls,
+                            progress,
+                            token));
+                    sourceId = result.Channels.SourceId;
+                    SetStatus(T.Get(
+                        "Settings.Playlists.Add.Imported",
+                        result.Channels.Channels,
+                        result.Channels.Categories,
+                        result.Vod.Titles,
+                        result.Vod.Episodes));
                 }
 
-                SetStatus(T.Get(
-                    "Settings.Playlists.Add.Imported",
-                    result.Channels.Channels,
-                    result.Channels.Categories,
-                    result.Vod.Titles,
-                    result.Vod.Episodes));
+                if (sourceId > 0)
+                {
+                    await _services.PlaylistPreferencesStore.SetRefreshAsync(
+                        sourceId,
+                        autoRefresh ?? PlaylistRefresh.Off);
+                    if (makeDefault)
+                    {
+                        await _services.PlaylistPreferencesStore.SetDefaultSourceAsync(sourceId);
+                    }
+                }
+
+                if (trimmedEpg.Length > 0)
+                {
+                    await _services.EnsureEpgFeedAsync(sourceName, trimmedEpg, trimmedUserAgent);
+                }
             }
             else
             {

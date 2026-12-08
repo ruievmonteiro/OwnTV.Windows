@@ -766,6 +766,23 @@ public sealed class AppServices : IAsyncDisposable
     public Task<EpgFeed> AddEpgFeedAsync(string name, string url, string? userAgent, CancellationToken ct = default) =>
         EpgFeeds.AddAsync(name, url, userAgent, ct);
 
+    /// <summary>Registers an XMLTV feed for a newly imported source unless the URL is already known.</summary>
+    public async Task EnsureEpgFeedAsync(
+        string name,
+        string url,
+        string? userAgent,
+        CancellationToken ct = default)
+    {
+        var feeds = await EpgFeeds.ListAsync(ct).ConfigureAwait(false);
+        if (feeds.Any(feed => string.Equals(feed.Url, url, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        await EpgFeeds.AddAsync(name, url, userAgent, ct).ConfigureAwait(false);
+        EpgChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public Task UpdateEpgFeedAsync(EpgFeed feed, CancellationToken ct = default) =>
         EpgFeeds.UpdateAsync(feed, ct);
 
@@ -1379,12 +1396,13 @@ public sealed class AppServices : IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(origin);
 
         M3uLibraryImportResult result;
-        if (File.Exists(origin))
+        var localPath = LocalPlaylistPath(origin);
+        if (localPath is not null)
         {
             result = await PlaylistImporter.ImportAllAsync(
                 new PlaylistImportRequest(
                     sourceName,
-                    FilePath: origin,
+                    FilePath: localPath,
                     UserAgent: userAgent,
                     Referer: referer,
                     CatchupPreferHls: catchupPreferHls),
@@ -1417,6 +1435,15 @@ public sealed class AppServices : IAsyncDisposable
         CatalogChanged?.Invoke(this, EventArgs.Empty);
         QueueTrendingRefresh();
         return result;
+    }
+
+    /// <summary>Resolves plain paths and <c>file://</c> URIs to an existing local playlist file.</summary>
+    private static string? LocalPlaylistPath(string origin)
+    {
+        var path = Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsFile
+            ? uri.LocalPath
+            : origin;
+        return File.Exists(path) ? path : null;
     }
 
     /// <summary>Downloads a playlist with the source's User-Agent, when one is configured.</summary>
@@ -1509,14 +1536,15 @@ public sealed class AppServices : IAsyncDisposable
             throw new InvalidOperationException(T.Get("Error.NoOrigin"));
         }
 
-        if (File.Exists(origin))
+        var resyncPath = LocalPlaylistPath(origin);
+        if (resyncPath is not null)
         {
             var result = await PlaylistImporter.ImportAllAsync(
                 new PlaylistImportRequest(
                     source.Name,
                     source.Url,
                     source.Kind,
-                    FilePath: origin,
+                    FilePath: resyncPath,
                     ReplaceExistingChannels: removeMissing,
                     NameCleanup: cleanup,
                     PruneMissingVod: removeMissing,
