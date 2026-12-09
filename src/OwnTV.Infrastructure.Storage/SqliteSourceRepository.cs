@@ -124,7 +124,7 @@ public sealed class SqliteSourceRepository(StorageDatabase database) : ISourceRe
             {
                 command.Parameters.AddWithValue("$id", id);
                 command.Parameters.AddWithValue("$user", (object?)NullIfBlank(username) ?? DBNull.Value);
-                command.Parameters.AddWithValue("$pass", (object?)NullIfBlank(password) ?? DBNull.Value);
+                command.Parameters.AddWithValue("$pass", password is null or "" ? DBNull.Value : (object)password);
                 command.Parameters.AddWithValue("$ua", (object?)NullIfBlank(userAgent) ?? DBNull.Value);
                 command.Parameters.AddWithValue("$referer", (object?)NullIfBlank(referer) ?? DBNull.Value);
                 command.Parameters.AddWithValue("$hls", preferHls ? 1 : 0);

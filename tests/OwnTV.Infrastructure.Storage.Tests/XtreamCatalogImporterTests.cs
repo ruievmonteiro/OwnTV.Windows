@@ -185,6 +185,33 @@ public sealed class XtreamCatalogImporterTests
     }
 
     [Fact]
+    public async Task SourceProviderUpdate_PreservesPasswordLeadingAndTrailingSpaces()
+    {
+        using var temp = await TempDatabase.CreateAsync();
+        var source = await new CatalogWriter(temp.Database).EnsureSourceAsync(
+            new CatalogSourceDescriptor("Xtream", "xtream", "http://panel.example", "http://panel.example", "user", "old"),
+            TestContext.Current.CancellationToken);
+        var repository = new SqliteSourceRepository(temp.Database);
+        const string password = "  provider password  ";
+
+        await repository.SaveProviderConfigAsync(
+            source.Id,
+            "user",
+            password,
+            null,
+            null,
+            preferHls: false,
+            catchupDays: source.CatchupDays,
+            catchupPreferHls: source.CatchupPreferHls,
+            serverTimeZone: source.ServerTimeZone,
+            giveUpMs: source.GiveUpMs,
+            ct: TestContext.Current.CancellationToken);
+
+        var reloaded = await repository.GetAsync(source.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(password, reloaded!.Password);
+    }
+
+    [Fact]
     public async Task ReAdd_UpdatesPasswordWithoutCreatingDuplicate()
     {
         using var temp = await TempDatabase.CreateAsync();
