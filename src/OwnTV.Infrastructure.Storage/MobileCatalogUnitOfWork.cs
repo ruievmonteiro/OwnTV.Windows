@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Data.Sqlite;
 using OwnTV.Core.Domain;
 using OwnTV.Infrastructure.Storage.Mobile;
@@ -13,6 +14,13 @@ namespace OwnTV.Infrastructure.Storage;
 /// </summary>
 public static class MobileCatalogUnitOfWork
 {
+    /// <summary>
+    /// Process-local per-database + per-source serialization. SQLite remains the cross-process
+    /// serialization point; this removes in-process source matching/insertion + read-modify-write
+    /// races and guarantees same-source concurrent imports see each other's committed state.
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> PromotionGates = new(StringComparer.OrdinalIgnoreCase);
+
     public static async Task<MobileCatalogPromotionResult> PromoteSourceAsync(
         MobileDatabase database,
         CatalogSourceDescriptor source,
@@ -32,6 +40,59 @@ public static class MobileCatalogUnitOfWork
     {
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(source);
+
+        var gate = PromotionGates.GetOrAdd(PromotionGateKey(database, source), _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await PromoteSourceCoreAsync(
+                database,
+                source,
+                liveChannels,
+                vodTitles,
+                vodEpisodes,
+                ct,
+                replaceVod,
+                pruneVod,
+                replaceLive,
+                preserveProviderConfig,
+                profileIds,
+                merge,
+                sourceMerge,
+                metadata,
+                channelNameCleanup).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private static string PromotionGateKey(MobileDatabase database, CatalogSourceDescriptor source)
+    {
+        var type = CatalogConversions.SourceType(source.Kind, out _);
+        var match = source.Url is null ? "name:" + source.Name : "url:" + source.Url;
+        var username = source.Username ?? string.Empty;
+        return string.Join('\n', database.Path, type, match, username);
+    }
+
+    private static async Task<MobileCatalogPromotionResult> PromoteSourceCoreAsync(
+        MobileDatabase database,
+        CatalogSourceDescriptor source,
+        IReadOnlyList<CatalogChannelDraft>? liveChannels,
+        IReadOnlyList<VodTitle>? vodTitles,
+        IReadOnlyList<VodEpisode>? vodEpisodes,
+        CancellationToken ct,
+        bool replaceVod,
+        bool pruneVod,
+        bool replaceLive,
+        bool preserveProviderConfig,
+        IReadOnlyList<long>? profileIds,
+        Func<SqliteConnection, long, CancellationToken, Task>? merge,
+        Func<SqliteConnection, long, CancellationToken, Task>? sourceMerge,
+        Func<SqliteConnection, long, CancellationToken, Task>? metadata,
+        ChannelNameCleanupSettings? channelNameCleanup)
+    {
         var live = liveChannels ?? [];
         var titles = vodTitles ?? [];
         var episodes = vodEpisodes ?? [];
