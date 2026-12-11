@@ -156,9 +156,26 @@ pushed `wave2-catalog`. No `main` merge.
   unrelated `VodDownloadServiceTests.SessionLimitBacksOffThenRetries` can fail on some full-parallel
   runs, passes isolated + re-run); build `0/0`; pushed `2b917d9`.
 
+### Checkpoint — atomic per-source `MobileCatalogUnitOfWork` (commit `39ac8ea`)
+
+- `PromoteSourceAsync`; source + `profile_source` + Live + VOD + seasons + episodes + categories +
+  Windows extensions + FTS + replacement/prune + `sourceMerge` + `merge` + `metadata`; `replaceVod`;
+  `replaceLive`; `pruneVod`; `preserveProviderConfig`; `channelNameCleanup`.
+- Source id rebinding for staged `VodTitle` + `VodEpisode`; remote ids + per-series scope; provider;
+  shared source; live + VOD; id + relationship checks.
+- Single `MobileTransactions.RunAsync`, one `SqliteConnection`; nested savepoint-safe; **no nested
+  independently committed transaction**; no network/parsing; staged in-memory input; no `TEMP`
+  visibility confusion; `MobileFlow` only after outer commit.
+- Full atomic original restoration + injected metadata/promotion failure + no partial + no orphan FTS;
+  retry; per-kind; source + Live + VOD + episode + merge; other data/source safe. Full solution
+  **592/592**; pushed `wave2-catalog`.
+- Scope clarified: `MobileVodWriter.ReplaceSourceAsync` is **VOD-only**; complete source replacement
+  is `MobileCatalogUnitOfWork.PromoteSourceAsync`. `MobileCatalogUnitOfWork` is **not** called
+  `CatalogWriter` because actual provider importer/`LegacySourceMerge`/staging wrappers remain.
+
 ### Remaining for Wave 2 completion
 
-**Implemented standalone (not consumer-migrated):** `MobileCatalogSource`, `MobileCatalogImportSession`
+**Implemented standalone (not consumer-migrated):** `MobileCatalogUnitOfWork`, `MobileCatalogSource`, `MobileCatalogImportSession`
 (source/category/channel), `MobileVodWriter` (movies/series/seasons/episodes, insert/update + prune +
 replace + staging-internal transaction), `MobileSeriesRepository`, `MobileEpisodeMerge`,
 `MobileEpisodeStills`, FTS + id + atomicity + `MobileVodWriter` tests. 
