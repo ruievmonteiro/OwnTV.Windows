@@ -3,8 +3,8 @@
 > Status: Wave 0 complete; **Wave 1 (Profiles) complete**; **Wave 2 (Catalog) complete** (approved
 > 2026-12-11, integrated into `main` at `39db018`); **Wave 3 (User data) complete** (approved
 > 2026-12-11, integrated into `main` at `08f5002`); **Wave 4 (EPG) complete** (approved
-> 2026-12-11, integrated into `main` at `8d7b774`); **Wave 5 (Recordings) in progress** on
-> `wave5-recordings` (persistence ported + wired; pending approval). Wave boundaries revised
+> 2026-12-11, integrated into `main` at `8d7b774`); **Wave 5 (Recordings) complete** (approved
+> 2026-12-11, integrated into `main` at `e595be2`); **Wave 6 (Settings/Sync) next**. Wave boundaries revised
 > 2026-12-11 at user request; see "Plan change policy". Last updated: 2026-12-11.
 
 The port is split into waves so that each consumer migration is small enough to validate and revert.
@@ -186,7 +186,7 @@ state have no Mobile counterpart) and is documented as such.
 matching reads `epg_channels`, `GuidePriority`/`EpgDedupe` still work, and reminders/recordings see
 the same programme identities.
 
-## Wave 5 — Recordings and reminders
+## Wave 5 — Recordings and reminders — **complete (approved 2026-12-11, integrated into `main` at `e595be2`)**
 
 **Consumers:** `SqliteRecordingScheduleStore`, `SqliteRecordingStore`.
 
