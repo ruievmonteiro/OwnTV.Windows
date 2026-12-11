@@ -338,6 +338,196 @@ public sealed class MobileRecordingTests
         }, ct);
     }
 
+    [Fact]
+    public async Task MigrationV5ToV6_OnPopulatedDatabase_PreservesWaves0To4Data()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "owntv-tests");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, $"{Guid.NewGuid():N}-wave5mig.db");
+        try
+        {
+            long profileId;
+            {
+                var database = new MobileDatabase(path);
+                await database.MigrateAsync();
+                var sourceId = await SeedAsync(database);
+                await new MobileVodWriter(database).UpsertSourceAsync(
+                    sourceId, "P",
+                    [new VodTitle(new VodKey(sourceId, "movie:1"), VodKind.Movie, "Alpha Movie", "Action", "http://x/a.mp4")],
+                    [],
+                    CancellationToken.None,
+                    prune: false);
+                profileId = await SeedProfileAsync(database);
+                var store = new MobileVodLibraryStore(database);
+                await store.SetFavoriteAsync(profileId, VodKind.Movie,
+                    new VodKey(sourceId, "movie:1").Value, favorite: true);
+                var epg = new MobileEpgStore(database);
+                await epg.ApplyAsync(sourceId, new EpgBatch(
+                [
+                    new Programme("news", Base, Base.AddHours(1), "Evening News", null, "http://catchup/n", sourceId),
+                ], Base), CancellationToken.None);
+
+                // Roll the file back to a v5 shape: drop v6 tables, stamp version 5.
+                await using var connection = await database.OpenAsync();
+                foreach (var sql in new[]
+                {
+                    "DROP TABLE IF EXISTS windows_recording_extensions;",
+                    "DROP TABLE IF EXISTS windows_reminder_extensions;",
+                    "DROP TABLE IF EXISTS windows_reminder_fired;",
+                    "PRAGMA user_version = 5;",
+                })
+                {
+                    await using var command = connection.Command(sql);
+                    await command.ExecuteNonQueryAsync();
+                }
+            }
+
+            SqliteConnection.ClearAllPools();
+            var reopened = new MobileDatabase(path);
+            await reopened.MigrateAsync();
+
+            await using var verify = await reopened.OpenAsync();
+            Assert.Equal(6L, await ScalarAsync(verify, "PRAGMA user_version"));
+            Assert.Equal(1L, await ScalarAsync(verify, "SELECT COUNT(*) FROM sources"));
+            Assert.Equal(1L, await ScalarAsync(verify, "SELECT COUNT(*) FROM channels"));
+            Assert.Equal(1L, await ScalarAsync(verify, "SELECT COUNT(*) FROM movies"));
+            Assert.Equal(1L, await ScalarAsync(verify, "SELECT COUNT(*) FROM epg_programmes"));
+            Assert.Equal(1L, await ScalarAsync(verify, "SELECT COUNT(*) FROM favorites"));
+            Assert.Equal(1L, await ScalarAsync(verify,
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='windows_reminder_fired'"));
+
+            // v6 stores work immediately on the migrated file.
+            var schedules = new MobileRecordingScheduleStore(reopened);
+            var schedule = await schedules.AddAsync(new RecordingSchedule(
+                0, (await ScalarAsync(verify, "SELECT id FROM sources")) + ":news#h1", "News One", "Evening News",
+                Base.ToUnixTimeMilliseconds(), Base.AddHours(1).ToUnixTimeMilliseconds(), Capture: true));
+            Assert.True(schedule.Id < 0);
+            _ = profileId;
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+            {
+                try { File.Delete(path + suffix); } catch (IOException) { }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task NegativeCaptureId_DoesNotCollideWithReminderId_RemoveIsolated()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        var sourceId = await SeedAsync(temp.Database);
+        _ = await SeedProfileAsync(temp.Database);
+        var schedules = new MobileRecordingScheduleStore(temp.Database);
+        var ct = CancellationToken.None;
+        var channelKey = sourceId + ":news#h1";
+
+        var reminder = await schedules.AddAsync(new RecordingSchedule(
+            0, channelKey, "News One", "Reminder", Base.ToUnixTimeMilliseconds(),
+            Base.AddHours(1).ToUnixTimeMilliseconds()), ct);
+        var capture = await schedules.AddAsync(new RecordingSchedule(
+            0, channelKey, "News One", "Capture", Base.ToUnixTimeMilliseconds(),
+            Base.AddHours(1).ToUnixTimeMilliseconds(), Capture: true), ct);
+
+        // Fresh tables: reminder row 1 and recording row 1 coexist via the sign encoding.
+        Assert.Equal(1, reminder.Id);
+        Assert.Equal(-1, capture.Id);
+        Assert.Equal(2, (await schedules.ListAsync(ct)).Count);
+
+        await schedules.RemoveAsync(capture.Id, ct);
+        Assert.Equal([reminder.Id], (await schedules.ListAsync(ct)).Select(s => s.Id).ToArray());
+
+        await schedules.RemoveAsync(reminder.Id, ct);
+        Assert.Empty(await schedules.ListAsync(ct));
+    }
+
+    [Fact]
+    public async Task RestartBeforeScheduledStart_RemainsScheduled_ThenStartsOnSameRow()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "owntv-tests");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, $"{Guid.NewGuid():N}-wave5pre.db");
+        try
+        {
+            long scheduleId;
+            long sourceId;
+            {
+                var database = new MobileDatabase(path);
+                await database.MigrateAsync();
+                sourceId = await SeedAsync(database);
+                _ = await SeedProfileAsync(database);
+                var schedules = new MobileRecordingScheduleStore(database);
+                var schedule = await schedules.AddAsync(new RecordingSchedule(
+                    0, sourceId + ":news#h1", "News One", "Future News",
+                    Base.AddHours(5).ToUnixTimeMilliseconds(), Base.AddHours(6).ToUnixTimeMilliseconds(),
+                    Capture: true), CancellationToken.None);
+                scheduleId = schedule.Id;
+            }
+
+            SqliteConnection.ClearAllPools();
+            var reopened = new MobileDatabase(path);
+            await reopened.MigrateAsync();
+            var reopenedSchedules = new MobileRecordingScheduleStore(reopened);
+            var recordings = new MobileRecordingStore(reopened);
+            var listed = Assert.Single(await reopenedSchedules.ListAsync());
+            Assert.Equal(scheduleId, listed.Id);
+            Assert.Null(await recordings.GetByScheduleAsync(scheduleId)); // still scheduled, not started
+            Assert.Empty(await recordings.ListAsync());
+
+            var started = await recordings.AddAsync(new LocalRecording(
+                0, scheduleId, sourceId + ":news#h1", "News One", "Future News", "/tmp/future.ts",
+                LocalRecordingState.Recording, Base.AddHours(5).ToUnixTimeMilliseconds(),
+                Base.AddHours(6).ToUnixTimeMilliseconds(), UpdatedAtUtcMs: Base.ToUnixTimeMilliseconds()));
+            Assert.Equal(-scheduleId, started.Id); // same unified row, identity preserved
+            Assert.Equal(LocalRecordingState.Recording,
+                (await recordings.GetByScheduleAsync(scheduleId))!.State);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+            {
+                try { File.Delete(path + suffix); } catch (IOException) { }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task CancellationReport_PreservesStoppedEarlyErrorAndFailedState()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        var sourceId = await SeedAsync(temp.Database);
+        _ = await SeedProfileAsync(temp.Database);
+        var schedules = new MobileRecordingScheduleStore(temp.Database);
+        var recordings = new MobileRecordingStore(temp.Database);
+        var ct = CancellationToken.None;
+        var channelKey = sourceId + ":news#h1";
+
+        var schedule = await schedules.AddAsync(new RecordingSchedule(
+            0, channelKey, "News One", "Evening News", Base.ToUnixTimeMilliseconds(),
+            Base.AddHours(1).ToUnixTimeMilliseconds(), Capture: true), ct);
+        var started = await recordings.AddAsync(new LocalRecording(
+            0, schedule.Id, channelKey, "News One", "Evening News", "/tmp/cancelled.ts",
+            LocalRecordingState.Recording, Base.ToUnixTimeMilliseconds(),
+            Base.AddHours(1).ToUnixTimeMilliseconds(), UpdatedAtUtcMs: Base.ToUnixTimeMilliseconds()), ct);
+
+        // Engine cancellation path reports Failed + RecordingErrors.StoppedEarly through UpdateAsync.
+        await recordings.UpdateAsync(started with
+        {
+            State = LocalRecordingState.Failed,
+            Error = "Recording.Error.StoppedEarly",
+            Bytes = 42,
+        }, ct);
+
+        var fetched = await recordings.GetByScheduleAsync(schedule.Id, ct);
+        Assert.Equal(LocalRecordingState.Failed, fetched!.State);
+        Assert.Equal("Recording.Error.StoppedEarly", fetched.Error);
+        Assert.Equal(42, fetched.Bytes);
+        Assert.Equal(started.Id, fetched.Id);
+    }
+
     private static async Task<long> SeedAsync(MobileDatabase database)
     {
         var descriptor = new CatalogSourceDescriptor(

@@ -141,11 +141,12 @@ public sealed class MobileEpgVerificationTests
         Assert.Equal(start.AddMinutes(10),
             await new MobileEpgStore(temp.Database).LastUpdatedAsync(ct));
 
-        // Parallel distinct programmes both land regardless of promotion order; prune stays safe.
+        // Parallel distinct programmes with the same fetched-at both land regardless of order
+        // (the guard only rejects strictly older batches); prune stays safe.
         var batchA = new EpgBatch([new Programme("chan-a", start, stop, "A Show", null, null, 22)],
             FetchedAtUtc: start.AddMinutes(20));
         var batchB = new EpgBatch([new Programme("chan-b", start, stop, "B Show", null, null, 22)],
-            FetchedAtUtc: start.AddMinutes(30));
+            FetchedAtUtc: start.AddMinutes(20));
         var results = await Task.WhenAll(
             Task.Run(() => store.ApplyAsync(22, batchA, CancellationToken.None)),
             Task.Run(() => store.ApplyAsync(22, batchB, CancellationToken.None)));
