@@ -23,11 +23,17 @@ namespace OwnTV.Infrastructure.Catalog;
 public sealed class MobileStalkerCatalogImporter(
     IStalkerPortalSource source,
     MobileDatabase database)
+    : IStalkerCatalogImporter
 {
     public const string Kind = StalkerSources.Kind;
 
     private readonly IStalkerPortalSource _source = source ?? throw new ArgumentNullException(nameof(source));
     private readonly MobileDatabase _database = database ?? throw new ArgumentNullException(nameof(database));
+
+    Task<PlaylistImportResult> IStalkerCatalogImporter.ImportAsync(
+        StalkerImportRequest request,
+        CancellationToken ct) =>
+        ImportAsync(request, progress: null, ct, profileIds: null);
 
     public async Task<PlaylistImportResult> ImportAsync(
         StalkerImportRequest request,

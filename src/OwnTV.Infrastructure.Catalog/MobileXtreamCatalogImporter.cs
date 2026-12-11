@@ -263,6 +263,15 @@ public sealed class MobileXtreamCatalogImporter(IXtreamClient client, MobileData
         var invalidateEpisodes = prioritySeries || replace; // series sync invalidates cache; full replacement also revalidates survivors.
         Func<Microsoft.Data.Sqlite.SqliteConnection, long, CancellationToken, Task>? composedMerge = async (connection, sourceId, token) =>
         {
+            // Legacy parity: scope flags are persisted on every import (SqliteSourceRepository.SaveScopeAsync),
+            // not only at insert time, so query visibility follows the latest request.
+            await using (var scope = connection.Command("UPDATE sources SET syncLive = $live, syncMovies = $movies, syncSeries = $series WHERE id = $source")
+                .Bind("$live", enabledLive ? 1 : 0).Bind("$movies", enabledMovies ? 1 : 0)
+                .Bind("$series", enabledSeries ? 1 : 0).Bind("$source", sourceId))
+            {
+                await scope.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            }
+
             if (invalidateEpisodes && !fetchSeriesEpisodes)
             {
                 await using var invalidate = connection.Command("UPDATE series SET episodesSyncedAt = 0 WHERE sourceId = $source").Bind("$source", sourceId);
@@ -320,6 +329,51 @@ public sealed class MobileXtreamCatalogImporter(IXtreamClient client, MobileData
             channels,
             vod,
             details ?? new XtreamAccountDetails(null, false, 0, -1, null, true, false, request.ServerTimeZone));
+    }
+
+    /// <summary>
+    /// Runs only the sections deferred as Later on an already persisted source (legacy
+    /// <c>SyncRemainderAsync</c> parity): the stored provider config is reused and only the
+    /// requested sections are fetched, then promoted atomically like a normal import. Series
+    /// episodes stay lazy.
+    /// </summary>
+    public async Task SyncRemainderAsync(
+        long sourceId,
+        XtreamImportRequest request,
+        bool live,
+        bool movies,
+        bool series,
+        CancellationToken ct = default)
+    {
+        if (!live && !movies && !series) return;
+
+        var source = await new MobileSourceRepository(_database).GetAsync(sourceId, ct).ConfigureAwait(false);
+        if (source is null || !string.Equals(source.Kind, "xtream", StringComparison.OrdinalIgnoreCase)) return;
+        if (string.IsNullOrWhiteSpace(source.Url) ||
+            string.IsNullOrWhiteSpace(source.Username) ||
+            string.IsNullOrWhiteSpace(source.Password))
+        {
+            throw new InvalidOperationException("The Xtream account was rejected by the server.");
+        }
+
+        var backgroundRequest = request with
+        {
+            SourceName = source.Name,
+            ServerUrl = source.Url,
+            Username = source.Username,
+            Password = source.Password,
+            PreferHls = source.PreferHls,
+            CatchupDays = source.CatchupDays,
+            CatchupPreferHls = source.CatchupPreferHls,
+            UserAgent = source.UserAgent,
+            Referer = source.Referer,
+            ServerTimeZone = source.ServerTimeZone,
+            GiveUpMs = source.GiveUpMs,
+            Live = live ? SyncScopeChoice.Now : SyncScopeChoice.Off,
+            Movies = movies ? SyncScopeChoice.Now : SyncScopeChoice.Off,
+            Series = series ? SyncScopeChoice.Now : SyncScopeChoice.Off,
+        };
+        await ImportAsync(backgroundRequest, progress: null, ct).ConfigureAwait(false);
     }
 
     /// <summary>Series-only episodes on demand + `applyEpisodes`, still atomic per source/series + FTS + invalidation.</summary>

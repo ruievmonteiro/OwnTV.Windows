@@ -66,6 +66,33 @@ public sealed class MobileCatalogWriter(MobileDatabase database)
             channelNameCleanup,
             pruneEpisodes);
 
+    /// <summary>
+    /// Deletes every channel, category and source (Catalog only; settings/manual EPG feeds are not
+    /// touched here), returning how many channels were removed — legacy <c>CatalogWriter.ClearAsync</c> parity.
+    /// </summary>
+    public async Task<int> ClearAsync(CancellationToken ct = default)
+    {
+        await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
+        return await MobileTransactions.RunAsync(connection, async (conn, token) =>
+        {
+            var removed = Convert.ToInt32(
+                await conn.Command("SELECT COUNT(*) FROM channels").ExecuteScalarAsync(token).ConfigureAwait(false),
+                System.Globalization.CultureInfo.InvariantCulture);
+            foreach (var sql in new[]
+            {
+                "DELETE FROM channels;",
+                "DELETE FROM categories;",
+                "DELETE FROM sources;",
+            })
+            {
+                await using var command = conn.Command(sql);
+                await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            }
+
+            return removed;
+        }, ct).ConfigureAwait(false);
+    }
+
     /// <summary>Deletes Catalog data + EPG owned by one source; profile/user data is not silently rewritten.</summary>
     public async Task DeleteSourceAsync(long sourceId, CancellationToken ct = default)
     {

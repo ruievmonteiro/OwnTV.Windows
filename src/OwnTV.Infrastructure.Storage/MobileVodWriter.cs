@@ -12,7 +12,7 @@ namespace OwnTV.Infrastructure.Storage;
 /// <c>windows_movie_extensions</c>, <c>windows_series_extensions</c>, <c>windows_episode_extensions</c>.
 /// All operations are atomic and composable in an outer <see cref="MobileTransactions" />.
 /// </summary>
-public sealed class MobileVodWriter(MobileDatabase database)
+public sealed class MobileVodWriter(MobileDatabase database) : OwnTV.Core.Ports.IVodWriter
 {
     private readonly MobileDatabase _database = database ?? throw new ArgumentNullException(nameof(database));
 

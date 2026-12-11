@@ -18,6 +18,7 @@ namespace OwnTV.Infrastructure.Catalog;
 /// already-imported rows; no provider metadata is invented. Application entry points are unchanged.
 /// </summary>
 public sealed class MobileM3uPlaylistImporter(MobileDatabase database)
+    : IPlaylistImporter, IVodImporter
 {
     public const string Kind = "m3u";
     private const int ProgressInterval = 250;
@@ -28,7 +29,10 @@ public sealed class MobileM3uPlaylistImporter(MobileDatabase database)
         PlaylistImportRequest request,
         IProgress<PlaylistImportProgress>? progress = null,
         CancellationToken ct = default,
-        IReadOnlyList<long>? profileIds = null)
+        IReadOnlyList<long>? profileIds = null,
+        Func<SqliteConnection, long, CancellationToken, Task>? merge = null,
+        Func<SqliteConnection, long, CancellationToken, Task>? sourceMerge = null,
+        Func<SqliteConnection, long, CancellationToken, Task>? metadata = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.SourceName);
@@ -42,7 +46,7 @@ public sealed class MobileM3uPlaylistImporter(MobileDatabase database)
         {
             var source = SourceDescriptor(request);
             var prepared = await PrepareAsync(stream, source, includeVod: false, request, ct).ConfigureAwait(false);
-            var result = await _databasePromoteAsync(source, prepared, request, includeVod: false, replaceVod: false, pruneVod: false, ct, profileIds).ConfigureAwait(false);
+            var result = await _databasePromoteAsync(source, prepared, request, includeVod: false, replaceVod: false, pruneVod: false, ct, profileIds, merge, sourceMerge, metadata).ConfigureAwait(false);
             _ = result;
             stopwatch.Stop();
 
@@ -67,7 +71,10 @@ public sealed class MobileM3uPlaylistImporter(MobileDatabase database)
         PlaylistImportRequest request,
         IProgress<PlaylistImportProgress>? progress = null,
         CancellationToken ct = default,
-        IReadOnlyList<long>? profileIds = null)
+        IReadOnlyList<long>? profileIds = null,
+        Func<SqliteConnection, long, CancellationToken, Task>? merge = null,
+        Func<SqliteConnection, long, CancellationToken, Task>? sourceMerge = null,
+        Func<SqliteConnection, long, CancellationToken, Task>? metadata = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.SourceName);
@@ -89,7 +96,10 @@ public sealed class MobileM3uPlaylistImporter(MobileDatabase database)
                 replaceVod: false,
                 pruneVod: request.PruneMissingVod,
                 ct,
-                profileIds).ConfigureAwait(false);
+                profileIds,
+                merge,
+                sourceMerge,
+                metadata).ConfigureAwait(false);
 
             stopwatch.Stop();
             var progressResult = new PlaylistImportProgress(prepared.LinesRead, prepared.Channels.Count, prepared.Channels.Count, null);
@@ -113,6 +123,93 @@ public sealed class MobileM3uPlaylistImporter(MobileDatabase database)
         }
     }
 
+    /// <summary>
+    /// VOD-only path (legacy <c>M3uVodImporter</c> parity via <see cref="IVodImporter" />): Live
+    /// entries in the playlist are ignored — the same classifier runs, but only movies/series/
+    /// episodes are promoted. Without <c>ReplaceExisting</c> the source is ensured (and legacy
+    /// splits merged) without writing titles, returning the counts the playlist advertised.
+    /// </summary>
+    public async Task<VodImportResult> ImportVodAsync(
+        VodImportRequest request,
+        CancellationToken ct = default,
+        IReadOnlyList<long>? profileIds = null,
+        Func<SqliteConnection, long, CancellationToken, Task>? merge = null,
+        Func<SqliteConnection, long, CancellationToken, Task>? sourceMerge = null,
+        Func<SqliteConnection, long, CancellationToken, Task>? metadata = null)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.SourceName);
+        if (request.Content is null && string.IsNullOrWhiteSpace(request.FilePath))
+        { throw new ArgumentException("An M3U stream or file path is required.", nameof(request)); }
+
+        var source = new CatalogSourceDescriptor(
+            request.SourceName, Kind, request.FilePath, request.FilePath, PreserveProviderConfig: true);
+        var synthetic = new PlaylistImportRequest(
+            request.SourceName,
+            SourceUrl: request.FilePath,
+            Kind: Kind,
+            Content: request.Content,
+            FilePath: request.FilePath,
+            ReplaceExistingChannels: false,
+            PruneMissingVod: request.PruneMissing);
+
+        var stream = request.Content ?? File.OpenRead(request.FilePath!);
+        var ownsStream = request.Content is null;
+        try
+        {
+            var prepared = await PrepareAsync(stream, source, includeVod: true, synthetic, ct).ConfigureAwait(false);
+            var categories = prepared.Titles.Select(title => title.CategoryName).Distinct(StringComparer.Ordinal).Count();
+            if (!request.ReplaceExisting)
+            {
+                await _databasePromoteAsync(
+                    source,
+                    new PreparedM3u([], [], [], 0, 0, []),
+                    synthetic,
+                    includeVod: false,
+                    replaceVod: false,
+                    pruneVod: false,
+                    ct,
+                    profileIds,
+                    merge,
+                    sourceMerge,
+                    metadata,
+                    includeLive: false).ConfigureAwait(false);
+                return new VodImportResult(prepared.Titles.Count, prepared.Episodes.Count, categories);
+            }
+
+            await _databasePromoteAsync(
+                source,
+                prepared,
+                synthetic,
+                includeVod: true,
+                replaceVod: false,
+                pruneVod: request.PruneMissing,
+                ct,
+                profileIds,
+                merge,
+                sourceMerge,
+                metadata,
+                includeLive: false).ConfigureAwait(false);
+            var result = new VodImportResult(prepared.Titles.Count, prepared.Episodes.Count, categories);
+            request.Progress?.Report(new PlaylistImportProgress(
+                result.Titles, result.Titles, result.Titles + result.Episodes, request.SourceName));
+            return result;
+        }
+        finally
+        {
+            if (ownsStream) { await stream.DisposeAsync().ConfigureAwait(false); }
+        }
+    }
+
+    Task<PlaylistImportResult> IPlaylistImporter.ImportAsync(
+        PlaylistImportRequest request,
+        IProgress<PlaylistImportProgress>? progress,
+        CancellationToken ct) =>
+        ImportAsync(request, progress, ct, profileIds: null);
+
+    Task<VodImportResult> IVodImporter.ImportAsync(VodImportRequest request, CancellationToken ct) =>
+        ImportVodAsync(request, ct, profileIds: null);
+
     private Task<MobileCatalogPromotionResult> _databasePromoteAsync(
         CatalogSourceDescriptor source,
         PreparedM3u prepared,
@@ -121,17 +218,21 @@ public sealed class MobileM3uPlaylistImporter(MobileDatabase database)
         bool replaceVod,
         bool pruneVod,
         CancellationToken ct,
-        IReadOnlyList<long>? profileIds = null) =>
+        IReadOnlyList<long>? profileIds = null,
+        Func<SqliteConnection, long, CancellationToken, Task>? merge = null,
+        Func<SqliteConnection, long, CancellationToken, Task>? sourceMerge = null,
+        Func<SqliteConnection, long, CancellationToken, Task>? metadata = null,
+        bool includeLive = true) =>
         MobileCatalogUnitOfWork.PromoteSourceAsync(
             _database,
             source,
-            prepared.Channels,
+            includeLive ? prepared.Channels : [],
             includeVod ? prepared.Titles : [],
             includeVod ? prepared.Episodes : [],
             ct,
             replaceVod: replaceVod,
             pruneVod: pruneVod,
-            replaceLive: request.ReplaceExistingChannels && prepared.Channels.Count > 0,
+            replaceLive: includeLive && request.ReplaceExistingChannels && prepared.Channels.Count > 0,
             preserveProviderConfig: source.PreserveProviderConfig,
             profileIds: profileIds,
             // Legacy split sources (`vod-m3u`) for this playlist merge into the canonical source
@@ -145,7 +246,11 @@ public sealed class MobileM3uPlaylistImporter(MobileDatabase database)
                     await MobileLegacySourceMerge.MergeSourcesOnConnectionAsync(connection, sourceId, legacyIds, token)
                         .ConfigureAwait(false);
                 }
+
+                if (merge is not null) { await merge(connection, sourceId, token).ConfigureAwait(false); }
             },
+            sourceMerge: sourceMerge,
+            metadata: metadata,
             channelNameCleanup: request.NameCleanup);
 
     /// <summary>Promotes a matched <c>vod-m3u</c> row to canonical and returns other legacy ids for this playlist.</summary>
