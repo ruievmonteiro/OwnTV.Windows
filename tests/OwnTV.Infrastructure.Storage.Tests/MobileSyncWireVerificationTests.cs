@@ -238,6 +238,57 @@ public sealed class MobileSyncWireVerificationTests
     }
 
     [Fact]
+    public async Task Wire_CoreBadSignatureDoesNotBurnNonce_GoodSameNonceSucceeds_ThenReplayRejected()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        using var peer = await MobilePeer.CreateAsync(temp.Database, "phone", "Telemóvel");
+        var ct = CancellationToken.None;
+        await peer.State.UpsertPairedAsync(
+            new PairedDevice("pc", "PC OwnTV", "core-secret", "127.0.0.1", 8089, DateTimeOffset.UtcNow), ct);
+        await peer.State.UpsertAgreementAsync(
+            new AutoSyncAgreement("pc", new HashSet<string> { "FAVORITES" }, 1, "PC OwnTV", 60_000, 0, 0, 0), ct);
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        var signer = new HmacRequestSigner();
+        var uri = HttpPairingClient.BuildUri(peer.Endpoint, SyncProtocol.CoreAutoHelloPath);
+        var time = signer.NowUnixMs;
+        const string nonce = "core-nonce-order-test";
+
+        HttpRequestMessage Build(string signature)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.TryAddWithoutValidation(SyncProtocol.CoreDeviceHeader, "pc");
+            request.Headers.TryAddWithoutValidation(SyncProtocol.CoreTimeHeader, time.ToString(CultureInfo.InvariantCulture));
+            request.Headers.TryAddWithoutValidation(SyncProtocol.CoreNonceHeader, nonce);
+            request.Headers.TryAddWithoutValidation(SyncProtocol.CoreSignatureHeader, signature);
+            return request;
+        }
+
+        // 1) Bad signature on the Core handler: rejected BEFORE nonce consumption.
+        var badSignature = signer.SignCore("wrong-secret", "GET", SyncProtocol.CoreAutoHelloPath, time, nonce, []);
+        using (var bad = Build(badSignature))
+        using (var badResponse = await http.SendAsync(bad, ct))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, badResponse.StatusCode);
+        }
+
+        // 2) Good signature with the SAME nonce: accepted.
+        var goodSignature = signer.SignCore("core-secret", "GET", SyncProtocol.CoreAutoHelloPath, time, nonce, []);
+        using (var good = Build(goodSignature))
+        using (var goodResponse = await http.SendAsync(good, ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, goodResponse.StatusCode);
+        }
+
+        // 3) Replay: nonce consumed by the good request.
+        using (var replay = Build(goodSignature))
+        using (var replayResponse = await http.SendAsync(replay, ct))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, replayResponse.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task NonceConcurrency_ExactlyOneOfParallelAttemptsWins()
     {
         using var temp = await TempMobileDatabase.CreateAsync();
