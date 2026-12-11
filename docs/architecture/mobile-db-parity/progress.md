@@ -391,6 +391,13 @@ pushed `wave2-catalog`. No `main` merge.
   proxy/dns saves refresh the general cache). Audit: zero legacy settings/sync store constructions
   outside `Infrastructure.Storage`. Tests: `MobileSettingsSyncTests` (9). Full suite **683/683**;
   build 0/0. Not merged pending approval.
+- **Final verification (pre-merge):** trigger-injected mid-transaction failures prove real rollback
+  for grouped PlaylistPreferences/SourceConnectionTest writes; handler-level tests against the
+  Mobile stores prove both wire contracts (legacy pairing + signed export/import; bad signature
+  does not burn the nonce, replay rejected; Core query-string canonicalization ignored, ±5 min
+  window enforced); `PairingStateTests` cover PIN burning/expiry/stop; nonce concurrency has
+  exactly one winner; partial-failure reconvergence proven between two Mobile payload stores.
+  Existing `Sync.Local.Tests` LWW/policy/prune coverage reused unchanged. Suite **694/694**.
 
 ### Wave 4 final-verification checkpoint (branch `wave4-epg`; pending approval)
 
