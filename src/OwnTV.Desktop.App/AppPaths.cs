@@ -16,7 +16,6 @@ public static class AppPaths
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "OwnTV"));
 
-    public static string DatabasePath => Path.Combine(DataRoot, "owntv.db");
     public static string AssetsRoot => Path.Combine(DataRoot, "assets");
     public static string LogosRoot => Path.Combine(DataRoot, "logos");
     public static string ArtworkRoot => Path.Combine(DataRoot, "artwork");

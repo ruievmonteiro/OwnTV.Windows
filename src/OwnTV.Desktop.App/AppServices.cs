@@ -80,22 +80,19 @@ public sealed class AppServices : IAsyncDisposable
     private static TranslationSource T => TranslationSource.Instance;
 
     /// <summary>Creates a fully initialized instance without blocking the caller thread.</summary>
-    public static async Task<AppServices> CreateAsync(StorageDatabase database, CancellationToken ct = default)
+    public static async Task<AppServices> CreateAsync(CancellationToken ct = default)
     {
-        // Wave 1 (profiles): a separate Mobile-parity database; the legacy file remains untouched.
-        var dataRoot = Path.GetDirectoryName(database.Path) ?? Directory.GetCurrentDirectory();
-        var mobileDatabase = new MobileDatabase(Path.Combine(dataRoot, "owntv-core.db"));
+        var mobileDatabase = new MobileDatabase(Path.Combine(AppPaths.DataRoot, "owntv-core.db"));
         await mobileDatabase.MigrateAsync(ct).ConfigureAwait(false);
 
-        var services = new AppServices(database, mobileDatabase);
+        var services = new AppServices(mobileDatabase);
         await services.InitializeAsync(ct).ConfigureAwait(false);
         return services;
     }
 
     /// <summary>Synchronous, side-effect-free object graph; all I/O happens in <see cref="InitializeAsync"/>.</summary>
-    private AppServices(StorageDatabase database, MobileDatabase mobileDatabase)
+    private AppServices(MobileDatabase mobileDatabase)
     {
-        Database = database;
         MobileDatabase = mobileDatabase;
         LanguageSettingsStore = new MobileLanguageSettingsStore(mobileDatabase);
         UiSettingsStore = new MobileUiSettings(mobileDatabase);
@@ -108,8 +105,7 @@ public sealed class AppServices : IAsyncDisposable
         Pins = new PinGate();
         Profiles = new ProfileManager(new SqliteProfileRepository(mobileDatabase), Pins);
         Profiles.Changed += OnProfilesChanged;
-        // Wave 2 Catalog reads/writes run on MobileDatabase end-to-end (owntv-core.db);
-        // the legacy StorageDatabase file remains only for not-yet-migrated waves (EPG/user-data/settings).
+        // All persistence runs on MobileDatabase end-to-end (owntv-core.db).
         Categories = new MobileCategoryQuery(mobileDatabase);
         Channels = new KidsChannelQuery(
             new MobileChannelQuery(mobileDatabase), Categories, () => CurrentProfile?.IsKids == true);
@@ -268,7 +264,7 @@ public sealed class AppServices : IAsyncDisposable
         VodPlaybackResolver = new VodPlaybackUrlResolver(StalkerVod, StalkerVod.PortalUrl);
 
         DownloadsDirectory = Path.Combine(
-            Path.GetDirectoryName(Database.Path) ?? AppContext.BaseDirectory,
+            AppPaths.DataRoot,
             "downloads");
         VodDownload = new VodDownloadService(VodDownloadStore, DownloadsDirectory)
         {
@@ -289,7 +285,7 @@ public sealed class AppServices : IAsyncDisposable
         await VodDownload.InitializeAsync(ct).ConfigureAwait(false);
 
         RecordingsDirectory = Path.Combine(
-            Path.GetDirectoryName(Database.Path) ?? AppContext.BaseDirectory,
+            AppPaths.DataRoot,
             "recordings");
         var recordingEngine = new RecordingEngine(
             _recordingStore,
@@ -390,7 +386,6 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>Raised when any catalog-backed setting changes.</summary>
     public event EventHandler<GeneralSettings>? GeneralSettingsChanged;
 
-    public StorageDatabase Database { get; }
     public MobileDatabase MobileDatabase { get; }
     public PinGate Pins { get; }
     public IChannelQuery Channels { get; }

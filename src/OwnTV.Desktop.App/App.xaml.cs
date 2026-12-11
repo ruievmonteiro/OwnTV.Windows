@@ -26,12 +26,12 @@ public partial class App : WpfApplication
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
         Directory.CreateDirectory(AppPaths.DataRoot);
-        var database = new StorageDatabase(AppPaths.DatabasePath);
 
+        AppServices services;
         try
         {
             // One-time, indexed DDL; awaited (not blocked) so a broken schema never opens the window.
-            await database.MigrateAsync().ConfigureAwait(true);
+            services = await AppServices.CreateAsync().ConfigureAwait(true);
         }
         catch (Exception ex)
         {
@@ -44,8 +44,6 @@ public partial class App : WpfApplication
             Shutdown(1);
             return;
         }
-
-        var services = await AppServices.CreateAsync(database).ConfigureAwait(true);
         _services = services;
         services.GeneralSettingsChanged += OnGeneralSettingsChanged;
 
