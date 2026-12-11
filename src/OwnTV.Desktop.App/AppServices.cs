@@ -101,7 +101,7 @@ public sealed class AppServices : IAsyncDisposable
         GeneralSettingsStore = new SqliteGeneralSettings(database);
         NetworkSettings = new SqliteNetworkSettingsStore(GeneralSettingsStore);
         PlaylistPreferencesStore = new SqlitePlaylistPreferences(database);
-        WatchHistory = new SqliteWatchHistory(database);
+        WatchHistory = new MobileWatchHistoryStore(mobileDatabase);
         RecordingScheduleStore = new SqliteRecordingScheduleStore(database);
         Pins = new PinGate();
         Profiles = new ProfileManager(new SqliteProfileRepository(mobileDatabase), Pins);
@@ -126,7 +126,9 @@ public sealed class AppServices : IAsyncDisposable
         SourceConnectionTestStore = new SqliteSourceConnectionTestStore(database);
         VodQuery = new MobileVodQuery(mobileDatabase);
         VodWriter = new MobileVodWriter(mobileDatabase);
-        VodLibraryStore = new SqliteVodLibraryStore(database);
+        // Wave-2/3 coordination: favorites/history/hidden/locked/progress writes land in the same
+        // MobileDatabase the Catalog queries read (Room favorites/watch_history + windows_vod_*).
+        VodLibraryStore = new MobileVodLibraryStore(mobileDatabase);
         VodDownloadStore = new SqliteVodDownloadStore(database);
         M3uVodImporter = PlaylistImporter;
         TmdbVod = new TmdbVodClient(VodLibraryStore);
@@ -301,7 +303,7 @@ public sealed class AppServices : IAsyncDisposable
         };
 
         DeviceIdentity = await SqliteDeviceIdentity.CreateAsync(Database, ct: ct).ConfigureAwait(false);
-        ChannelFavorites = new SqliteChannelFavoriteStore(Database, DeviceIdentity);
+        ChannelFavorites = new MobileChannelFavoriteStore(MobileDatabase);
 
         // Core hosts its companion routes on 8089. This is what a Mobile peer records at pairing,
         // so listening on the Windows-only 8710 made both "Sync now" buttons unreachable.

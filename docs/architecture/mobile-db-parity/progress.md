@@ -218,11 +218,10 @@ pushed `wave2-catalog`. No `main` merge.
   exclusion by category name, Favorites/History via Room `favorites`/`watch_history` joins by row
   id, episode reads with original air-date strings).
 - **Semantics decision:** the Windows port contracts (ordering enums, keyset cursor, folded LIKE
-  search, visibility) are preserved on Room + Windows-extension storage. Room FTS5 tables are
-  maintained by the writers and remain the search path of the Mobile DAOs; the ports keep their
-  stable semantics. Deferred to Wave 3 (user-data, documented): per-profile hidden filtering
-  (applied by `VodLibraryService` through its store) and PIN locked categories (no Mobile column;
-  `VodCategoryInfo.Locked` is false for now).
+  search, visibility) are preserved on Room + Windows-extension storage. The Room FTS4 tables
+  (trigger-synchronized, see final-verification checkpoint below) remain the search path of the
+  Mobile DAOs; the ports keep their stable semantics. Hidden/locked user-data state was resolved
+  by the coordinated Wave-3 anticipation in that checkpoint.
 - **Consumer wiring:** `AppServices` now constructs only Mobile Catalog components (queries,
   `MobileVodWriter` as `IVodWriter`, M3U/Xtream/Stalker Mobile importers, repairs, clear/delete,
   source-filter store) and links new sources to the current profile. Audit: zero legacy Catalog
@@ -248,6 +247,44 @@ pushed `wave2-catalog`. No `main` merge.
   (629 in the parallel run + known-intermittent `SessionLimitBacksOffThenRetries` passing isolated);
   build 0 warnings/0 errors.
 
+### Checkpoint — final verification: FTS4, user-data coordination, dependency audit (branch `wave2-catalog`)
+
+- **FTS4/FTS5 clarification (correction):** Room v57 defines four external-content **FTS4** tables
+  (`channels_fts`, `movies_fts`, `series_fts`, `episodes_fts`, `USING FTS4`, unicode61 where Room
+  specifies it) kept consistent by Room's own `room_fts_content_sync_*` triggers — there is no
+  FTS5 anywhere in the schema, and no FTS4→FTS5 substitution was made. Writers never touch the FTS
+  tables directly; triggers maintain them inside the same transaction, so rollback cannot desync
+  them. `MobileFtsSyncTests` proves schema shape (4 tables, 4 triggers each) + insert/update/
+  delete/rollback consistency for all four indexes. Earlier "FTS5" wording in this file was wrong
+  and is corrected above.
+- **User-data dependency found and resolved by coordinated anticipation (no legacy fallback):**
+  `MobileVodQuery` reads favorites/history from Room tables, so the write side had to move too.
+  `MobileVodLibraryStore` is wired in `AppServices`: favorites/history use Room
+  `favorites`/`watch_history` by catalog row id (the exact rows the query joins); hidden, locked
+  categories, string-keyed progress, metadata and settings use new Windows-only tables
+  (`windows_vod_*`, migration **v3**, `SchemaVersion` 3) preserving legacy string-key semantics.
+  `MobileWatchHistoryStore` (denormalized live recents, `windows_watch_history`) and
+  `MobileChannelFavoriteStore` (Room `favorites` LIVE) migrated likewise. `MobileVodQuery` now
+  applies hidden + locked filtering itself. `MobileVodLibraryStoreTests` proves write→read
+  consistency for favorites, history, hidden, locked (incl. session unlock), progress, metadata
+  and settings. Remaining Wave 3: Room-native progress/metadata/downloads tables and legacy-data
+  relink; downloads store stays legacy but is self-consistent (rows keyed by item-key string,
+  written and read through the same store).
+- **Dependency audit (final):** no DI container or service locator exists (manual composition in
+  `AppServices`); zero legacy Catalog instantiations anywhere in `src` outside the legacy
+  implementation projects themselves (`Infrastructure.Storage`/`Infrastructure.Catalog` legacy
+  classes, now unreachable from the app); `StorageDatabase` is referenced outside those projects
+  only by `App.xaml.cs` (construction) and `AppServices` (property/ctor), where every surviving
+  legacy store belongs to a future wave (settings Wave 6, EPG Wave 4, recordings Wave 5, sync
+  Wave 6, downloads/trending self-consistent stores). No execution path in the app can reach a
+  legacy Catalog component; physical deletion remains Wave 7.
+- **Series import vs Mobile (confirmed):** Xtream/Stalker catalog syncs are titles-only with lazy
+  on-demand episodes (`episodesSyncedAt` invalidation instead of pruning), exactly like the Mobile
+  core; M3U writes episodes inline from the playlist (`writeEpisodes` equivalent with seasons
+  materialized). Legacy Windows eager/prune behaviors that diverge from Mobile were not carried over.
+- Tests: `MobileFtsSyncTests` (2), `MobileVodLibraryStoreTests` (3). Full solution green (see
+  run below); build 0 warnings/0 errors.
+
 ### Remaining for Wave 2 completion
 
 **Implemented standalone + wired in `AppServices` (Wave 2 Catalog flows):** `MobileCatalogUnitOfWork`, `MobileCatalogSource`, `MobileCatalogImportSession`
@@ -267,8 +304,9 @@ the desktop composition root.
 **Not implemented/validated yet:** deletion of the now-unreachable legacy Catalog classes
 (`CatalogWriter`, `CatalogImportSession`, `SqliteVodWriter`, `SqliteVodQuery`, `SqliteChannelQuery`,
 `SqliteCategoryQuery`, `SqliteCatalogStats`, `SqliteSourceRepository`, legacy importers,
-`XtreamCatalogRollback`) — Wave 7 removal; Wave 3 user-data flows (favorites/history/progress
-relink by stable keys, hidden/locked Windows-only state); Wave 4 EPG store/programmes; Wave 6
+`XtreamCatalogRollback`) — Wave 7 removal; remaining Wave 3 user-data work (Room-native
+progress/metadata/downloads tables, legacy-data relink by stable keys — the coordinated slice
+above already keeps Catalog reads/writes on one DB); Wave 4 EPG store/programmes; Wave 6
 settings stores. **Catalog consumers in the app no longer depend on legacy `StorageDatabase`**;
 the old DB remains only for those later waves. No legacy fallback added.
 
