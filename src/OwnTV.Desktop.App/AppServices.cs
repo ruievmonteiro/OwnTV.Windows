@@ -115,11 +115,11 @@ public sealed class AppServices : IAsyncDisposable
         Stats = new MobileCatalogStats(mobileDatabase);
         PlaylistImporter = new MobileM3uPlaylistImporter(mobileDatabase);
         Importer = PlaylistImporter;
-        EpgSettingsStore = new SqliteEpgSettings(database);
+        EpgSettingsStore = new MobileEpgSettingsStore(mobileDatabase);
         OverlaySettingsStore = new SqliteOverlaySettings(database);
-        EpgStore = new SqliteEpgStore(database);
-        EpgFeeds = new SqliteEpgFeedStore(database);
-        Programmes = new SqliteProgrammeQuery(database, EpgFeeds);
+        EpgStore = new MobileEpgStore(mobileDatabase);
+        EpgFeeds = new MobileEpgFeedStore(mobileDatabase);
+        Programmes = new MobileProgrammeQuery(mobileDatabase, EpgFeeds);
         _sportsConfigs = new FileSportsConfigStore(AppPaths.DataRoot);
         UpdateSettingsStore = new SqliteUpdateSettings(database);
         Catchup = new CatchupResolver();

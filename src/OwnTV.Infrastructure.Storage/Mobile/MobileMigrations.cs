@@ -165,5 +165,30 @@ public static class MobileMigrations
                 )
                 """,
             ]),
+        new MobileMigration(
+            Version: 5,
+            Description: "Wave 4: Windows-only EPG feed registry (negative ids, linked source, sync state) and per-programme catch-up URLs with no Room v57 column.",
+            Statements:
+            [
+                """
+                CREATE TABLE IF NOT EXISTS `windows_epg_feeds` (
+                    `id` INTEGER NOT NULL PRIMARY KEY,
+                    `name` TEXT NOT NULL,
+                    `url` TEXT NOT NULL,
+                    `userAgent` TEXT,
+                    `sourceId` INTEGER,
+                    `sortOrder` INTEGER NOT NULL DEFAULT 0,
+                    `lastSyncMs` INTEGER,
+                    `lastError` TEXT
+                )
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `windows_programme_extensions` (
+                    `programmeId` INTEGER NOT NULL PRIMARY KEY,
+                    `catchupUrl` TEXT,
+                    FOREIGN KEY(`programmeId`) REFERENCES `epg_programmes`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """,
+            ]),
     ];
 }
