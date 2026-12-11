@@ -1,17 +1,23 @@
 using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
+using OwnTV.Infrastructure.Storage;
+using OwnTV.Infrastructure.Storage.Mobile;
 
 namespace OwnTV.Infrastructure.Storage.Tests;
 
+/// <summary>
+/// TrendingMatcher over the Mobile VOD query (ported in Wave 7 from the legacy-storage suite;
+/// snapshot store round-trips are covered by `MobileUserDataWave3Tests`).
+/// </summary>
 public sealed class TrendingTests
 {
     [Fact]
     public async Task Matcher_MatchesProviderTitlesAndBalancesMediaTypes()
     {
-        using var temp = await TempDatabase.CreateAsync();
+        using var temp = await TempMobileDatabase.CreateAsync();
         var ct = TestContext.Current.CancellationToken;
-        var source = await new CatalogWriter(temp.Database).EnsureSourceAsync(
-            new CatalogSourceDescriptor("Portal", "vod-test", null), ct);
+        var source = await new MobileCatalogSource(temp.Database).EnsureSourceAsync(
+            new CatalogSourceDescriptor("Portal", "m3u", "https://host/list.m3u"), ct);
 
         var titles = new List<VodTitle>();
         var candidates = new List<TrendingCandidate>();
@@ -41,10 +47,10 @@ public sealed class TrendingTests
                 "Plot", null, null, 8.0, 100 - i, i + 1));
         }
 
-        await new SqliteVodWriter(temp.Database)
+        await new MobileVodWriter(temp.Database)
             .ReplaceSourceAsync(source.Id, "Portal", titles, [], ct);
 
-        var result = await new TrendingMatcher(new SqliteVodQuery(temp.Database))
+        var result = await new TrendingMatcher(new MobileVodQuery(temp.Database))
             .MatchAsync(candidates, ct);
 
         Assert.Equal(10, result.Count);
@@ -56,12 +62,12 @@ public sealed class TrendingTests
     [Fact]
     public async Task Matcher_RejectsWrongMovieYearButAllowsOneYearSeriesOffset()
     {
-        using var temp = await TempDatabase.CreateAsync();
+        using var temp = await TempMobileDatabase.CreateAsync();
         var ct = TestContext.Current.CancellationToken;
-        var source = await new CatalogWriter(temp.Database).EnsureSourceAsync(
-            new CatalogSourceDescriptor("Portal", "vod-test", null), ct);
+        var source = await new MobileCatalogSource(temp.Database).EnsureSourceAsync(
+            new CatalogSourceDescriptor("Portal", "m3u", "https://host/list.m3u"), ct);
 
-        await new SqliteVodWriter(temp.Database).ReplaceSourceAsync(
+        await new MobileVodWriter(temp.Database).ReplaceSourceAsync(
             source.Id,
             "Portal",
             [
@@ -83,7 +89,7 @@ public sealed class TrendingTests
             [],
             ct);
 
-        var result = await new TrendingMatcher(new SqliteVodQuery(temp.Database)).MatchAsync(
+        var result = await new TrendingMatcher(new MobileVodQuery(temp.Database)).MatchAsync(
             [
                 new TrendingCandidate(
                     1, VodKind.Movie, "Old Movie", null, 2021,
@@ -96,41 +102,5 @@ public sealed class TrendingTests
 
         Assert.Equal("Show", Assert.Single(result).Title);
         Assert.Equal(VodKind.Series, result[0].Kind);
-    }
-
-    [Fact]
-    public async Task Store_RoundTripsSnapshotAndItems()
-    {
-        using var temp = await TempDatabase.CreateAsync();
-        var ct = TestContext.Current.CancellationToken;
-        var source = await new CatalogWriter(temp.Database).EnsureSourceAsync(
-            new CatalogSourceDescriptor("Portal", "vod-test", null), ct);
-        var store = new SqliteTrendingStore(temp.Database);
-
-        await store.SaveAsync(
-            new TrendingSnapshot(
-                source.Id,
-                TrendingSnapshotStatus.Ready,
-                "pt-PT",
-                1000,
-                900,
-                2000,
-                [
-                    new TrendingItem(
-                        0, VodKind.Movie, "1:m:1", 42, "Movie", 2020,
-                        "poster", "backdrop", "Plot", 8.2, "trailer", null, 7)
-                ]),
-            ct);
-
-        var loaded = await store.GetAsync(source.Id, ct);
-
-        Assert.NotNull(loaded);
-        Assert.Equal(TrendingSnapshotStatus.Ready, loaded.Status);
-        Assert.Equal("pt-PT", loaded.Language);
-        Assert.Equal(2000, loaded.NextRefreshAtMs);
-        var item = Assert.Single(loaded.Items);
-        Assert.Equal("1:m:1", item.ItemKey);
-        Assert.Equal("trailer", item.TrailerKey);
-        Assert.Equal(7, item.TrendingRank);
     }
 }

@@ -284,6 +284,21 @@ public sealed class MobileEpgTests
         }
     }
 
+    [Fact]
+    public async Task FeedExportJson_CarriesFeedsWithoutTheirLocalSourceLink()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        var feeds = new MobileEpgFeedStore(temp.Database);
+        await feeds.AddAsync("Linked", "https://epg.test/linked.xml", null, sourceId: 9, CancellationToken.None);
+
+        var json = await feeds.ExportJsonAsync(CancellationToken.None);
+
+        using var document = System.Text.Json.JsonDocument.Parse(json);
+        var feed = Assert.Single(document.RootElement.EnumerateArray());
+        Assert.False(feed.TryGetProperty("sourceId", out _));
+        Assert.Equal("https://epg.test/linked.xml", feed.GetProperty("url").GetString());
+    }
+
     private sealed class DelegatingObserver<T>(Action<T> onNext) : IObserver<T>
     {
         public void OnCompleted() { }

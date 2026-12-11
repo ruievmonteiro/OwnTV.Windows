@@ -141,6 +141,18 @@ public sealed class MobileXtreamCatalogImporterTests
         Assert.Equal(1L, await ScalarAsync(verify, "SELECT COUNT(*) FROM movies WHERE remoteId='other'"));
     }
 
+    [Fact]
+    public async Task PasswordWithLeadingAndTrailingSpaces_IsNotTrimmed()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        var importer = new MobileXtreamCatalogImporter(new FakeXtreamClient(), temp.Database);
+
+        await importer.ImportAsync(Request(replace: true) with { Password = " secret " });
+
+        var source = Assert.Single(await new MobileSourceRepository(temp.Database).ListAsync(CancellationToken.None));
+        Assert.Equal(" secret ", source.Password);
+    }
+
     private static XtreamImportRequest Request(bool replace) =>
         new(
             "Xtream",

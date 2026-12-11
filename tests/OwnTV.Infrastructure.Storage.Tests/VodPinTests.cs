@@ -9,10 +9,10 @@ public sealed class VodPinTests
     [Fact]
     public async Task CategoryPin_IsHashedPersistedAndSessionOnly()
     {
-        using var temp = await TempDatabase.CreateAsync();
+        using var temp = await TempMobileDatabase.CreateAsync();
         var ct = TestContext.Current.CancellationToken;
-        var store = new SqliteVodLibraryStore(temp.Database);
-        var library = new VodLibraryService(new SqliteVodQuery(temp.Database), store);
+        var store = new MobileVodLibraryStore(temp.Database);
+        var library = new VodLibraryService(new MobileVodQuery(temp.Database), store);
 
         await library.EnsureLoadedAsync(ct);
         Assert.False(library.HasPin);
@@ -33,12 +33,12 @@ public sealed class VodPinTests
     [Fact]
     public async Task ReloadedLibrary_StillAcceptsThePersistedPin()
     {
-        using var temp = await TempDatabase.CreateAsync();
+        using var temp = await TempMobileDatabase.CreateAsync();
         var ct = TestContext.Current.CancellationToken;
-        var store = new SqliteVodLibraryStore(temp.Database);
+        var store = new MobileVodLibraryStore(temp.Database);
         await store.SetSettingAsync("pin", ProfilePin.Hash("4321"), ct);
 
-        var reopened = new VodLibraryService(new SqliteVodQuery(temp.Database), store);
+        var reopened = new VodLibraryService(new MobileVodQuery(temp.Database), store);
         await reopened.EnsureLoadedAsync(ct);
 
         Assert.True(reopened.HasPin);

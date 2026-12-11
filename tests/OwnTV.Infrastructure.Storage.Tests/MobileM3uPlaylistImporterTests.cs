@@ -80,6 +80,149 @@ public sealed class MobileM3uPlaylistImporterTests
         Assert.Equal(1L, await ScalarAsync(verify, "SELECT COUNT(*) FROM sources WHERE id=" + sourceId));
     }
 
+    [Fact]
+    public async Task ImportAll_ReturnsHttpEpgUrlsFromHeader()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        const string playlist = """
+            #EXTM3U url-tvg="https://epg.example/a.xml,ftp://epg.example/skip.xml,https://epg.example/a.xml"
+            #EXTINF:-1 tvg-id="news",News HD
+            https://host/live/news.m3u8
+            """;
+
+        var result = await new MobileM3uPlaylistImporter(temp.Database).ImportAllAsync(
+            Request(playlist, replace: true, prune: true));
+
+        Assert.Equal(["https://epg.example/a.xml"], result.Channels.EpgUrls);
+    }
+
+    [Fact]
+    public async Task ImportAll_WithoutGuideHeaderHasNoEpgUrls()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        const string playlist = """
+            #EXTM3U
+            #EXTINF:-1 tvg-id="news",News HD
+            https://host/live/news.m3u8
+            """;
+
+        var result = await new MobileM3uPlaylistImporter(temp.Database).ImportAllAsync(
+            Request(playlist, replace: true, prune: true));
+
+        Assert.Empty(result.Channels.EpgUrls ?? []);
+    }
+
+    [Fact]
+    public async Task ImportAll_NumbersDuplicateNamesFromDifferentUrls_AndReimportKeepsName()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        const string playlist = """
+            #EXTM3U
+            #EXTINF:-1 tvg-id="news",News HD
+            https://host/live/news.m3u8
+            """;
+        var importer = new MobileM3uPlaylistImporter(temp.Database);
+        PlaylistImportRequest ForUrl(string url) => new(
+            "Provider", SourceUrl: url, Content: new MemoryStream(System.Text.Encoding.UTF8.GetBytes(playlist)), Kind: "m3u");
+
+        var first = await importer.ImportAllAsync(ForUrl("https://host/a.m3u"));
+        var second = await importer.ImportAllAsync(ForUrl("https://host/b.m3u"));
+        var third = await importer.ImportAllAsync(ForUrl("https://host/c.m3u"));
+        var reimport = await importer.ImportAllAsync(ForUrl("https://host/a.m3u"));
+
+        Assert.NotEqual(first.Channels.SourceId, second.Channels.SourceId);
+        Assert.NotEqual(second.Channels.SourceId, third.Channels.SourceId);
+        Assert.Equal(first.Channels.SourceId, reimport.Channels.SourceId);
+        var sources = await new MobileSourceRepository(temp.Database).ListAsync(CancellationToken.None);
+        Assert.Equal(["Provider", "Provider 2", "Provider 3"], sources.Select(s => s.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray());
+    }
+
+    [Fact]
+    public async Task ImportAll_FailingStream_RemovesCreatedSource_AndKeepsPreExistingSource()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        var importer = new MobileM3uPlaylistImporter(temp.Database);
+
+        await Assert.ThrowsAnyAsync<IOException>(() => importer.ImportAllAsync(
+            new PlaylistImportRequest("Broken", Content: new FailingStream(), Kind: "m3u")));
+        Assert.Empty(await new MobileSourceRepository(temp.Database).ListAsync(CancellationToken.None));
+
+        const string playlist = """
+            #EXTM3U
+            #EXTINF:-1 tvg-id="news",News HD
+            https://host/live/news.m3u8
+            """;
+        var first = await importer.ImportAllAsync(new PlaylistImportRequest(
+            "Provider", SourceUrl: "https://host/a.m3u",
+            Content: new MemoryStream(System.Text.Encoding.UTF8.GetBytes(playlist)), Kind: "m3u"));
+
+        await Assert.ThrowsAnyAsync<IOException>(() => importer.ImportAllAsync(
+            new PlaylistImportRequest("Provider", SourceUrl: "https://host/a.m3u", Content: new FailingStream(), Kind: "m3u")));
+
+        var source = Assert.Single(await new MobileSourceRepository(temp.Database).ListAsync(CancellationToken.None));
+        Assert.Equal(first.Channels.SourceId, source.Id);
+    }
+
+    [Fact]
+    public async Task ImportWithCleanupChangesDisplayNameButKeepsChannelIdentity()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        const string playlist = """
+            #EXTM3U
+            #EXTINF:-1 tvg-id="news.one",Promo | UK| News One HD
+            https://stream.example/news.m3u8
+            """;
+        var importer = new MobileM3uPlaylistImporter(temp.Database);
+        PlaylistImportRequest Req(OwnTV.Core.Domain.ChannelNameCleanupSettings? cleanup = null) => new(
+            "Clean",
+            Content: new MemoryStream(System.Text.Encoding.UTF8.GetBytes(playlist)),
+            NameCleanup: cleanup,
+            Kind: "m3u");
+
+        var raw = await importer.ImportAsync(Req());
+        await using var first = await temp.Database.OpenAsync();
+        var rawId = await ScalarAsync(first, "SELECT id FROM channels");
+        Assert.Equal("Promo | UK| News One HD", await ScalarStringAsync(first, "SELECT name FROM channels"));
+
+        var cleaned = await importer.ImportAsync(Req(new OwnTV.Core.Domain.ChannelNameCleanupSettings(true, "Promo")));
+        Assert.Equal(raw.SourceId, cleaned.SourceId);
+        await using var verify = await temp.Database.OpenAsync();
+        Assert.Equal(rawId, await ScalarAsync(verify, "SELECT id FROM channels"));
+        Assert.Equal("News One", await ScalarStringAsync(verify, "SELECT name FROM channels"));
+    }
+
+    private sealed class FailingStream : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            throw new IOException("Playlist read failed.");
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) =>
+            throw new IOException("Playlist read failed.");
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default) =>
+            throw new IOException("Playlist read failed.");
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     private static PlaylistImportRequest Request(string content, bool replace, bool prune) =>
         new(
             "Playlist",

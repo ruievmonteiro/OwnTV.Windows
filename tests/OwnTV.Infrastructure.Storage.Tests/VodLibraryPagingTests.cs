@@ -10,11 +10,11 @@ public sealed class VodLibraryPagingTests
     [Fact]
     public async Task LoadPageAsync_UsesOffsetAndLimitWithoutReloadingCategories()
     {
-        using var temp = await TempDatabase.CreateAsync();
+        using var temp = await TempMobileDatabase.CreateAsync();
         var ct = TestContext.Current.CancellationToken;
-        var source = await new CatalogWriter(temp.Database).EnsureSourceAsync(
-            new CatalogSourceDescriptor("Provider", "vod-paging", null), ct);
-        await new SqliteVodWriter(temp.Database).ReplaceSourceAsync(
+        var source = await new MobileCatalogSource(temp.Database).EnsureSourceAsync(
+            new CatalogSourceDescriptor("Provider", "m3u", null), ct);
+        await new MobileVodWriter(temp.Database).ReplaceSourceAsync(
             source.Id,
             "Provider",
             Enumerable.Range(0, 5).Select(i => new VodTitle(
@@ -22,8 +22,8 @@ public sealed class VodLibraryPagingTests
             [],
             ct);
 
-        var query = new CountingQuery(new SqliteVodQuery(temp.Database));
-        var library = new VodLibraryService(query, new SqliteVodLibraryStore(temp.Database));
+        var query = new CountingQuery(new MobileVodQuery(temp.Database));
+        var library = new VodLibraryService(query, new MobileVodLibraryStore(temp.Database));
 
         var first = await library.LoadPageAsync(
             VodKind.Movie, VodCategoryKeys.All, string.Empty, VodSort.Name, 0, 2, ct);

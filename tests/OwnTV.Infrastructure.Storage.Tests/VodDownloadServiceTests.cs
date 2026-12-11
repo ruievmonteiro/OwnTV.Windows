@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
+using OwnTV.Infrastructure.Storage.Mobile;
 
 namespace OwnTV.Infrastructure.Storage.Tests;
 
@@ -11,14 +12,15 @@ public sealed class VodDownloadServiceTests
     [Fact]
     public async Task ProviderWithoutRangesDownloadsSerially()
     {
-        using var temp = await TempDatabase.CreateAsync();
+        using var temp = await TempMobileDatabase.CreateAsync();
+        await SeedProfileAsync(temp.Database);
         var directory = NewDirectory();
         try
         {
             var payload = new byte[64 * 1024];
             var handler = new PayloadHandler(payload, HttpStatusCode.OK, acceptRanges: false);
             await using var service = new VodDownloadService(
-                new SqliteVodDownloadStore(temp.Database), directory, new HttpClient(handler));
+                new MobileVodDownloadStore(temp.Database), directory, new HttpClient(handler));
             _ = service.EnqueueAsync("1:m:1", "Filme", "https://cdn.test/filme.mp4", TestContext.Current.CancellationToken);
 
             await WaitForAsync(() => service.Downloads.FirstOrDefault()?.State == VodDownloadState.Completed);
@@ -37,14 +39,15 @@ public sealed class VodDownloadServiceTests
     [Fact]
     public async Task ProviderWithRangesOpensMoreThanOneConnection()
     {
-        using var temp = await TempDatabase.CreateAsync();
+        using var temp = await TempMobileDatabase.CreateAsync();
+        await SeedProfileAsync(temp.Database);
         var directory = NewDirectory();
         try
         {
             var payload = new byte[768 * 1024];
             var handler = new PayloadHandler(payload, HttpStatusCode.PartialContent, acceptRanges: true);
             await using var service = new VodDownloadService(
-                new SqliteVodDownloadStore(temp.Database), directory, new HttpClient(handler));
+                new MobileVodDownloadStore(temp.Database), directory, new HttpClient(handler));
             _ = service.EnqueueAsync("1:m:2", "Serie", "https://cdn.test/serie.mp4", TestContext.Current.CancellationToken);
 
             await WaitForAsync(() => service.Downloads.FirstOrDefault()?.State == VodDownloadState.Completed, 30_000);
@@ -63,14 +66,15 @@ public sealed class VodDownloadServiceTests
     [Fact]
     public async Task SessionLimitBacksOffThenRetries()
     {
-        using var temp = await TempDatabase.CreateAsync();
+        using var temp = await TempMobileDatabase.CreateAsync();
+        await SeedProfileAsync(temp.Database);
         var directory = NewDirectory();
         try
         {
             var payload = new byte[32 * 1024];
             var handler = new PayloadHandler(payload, HttpStatusCode.OK, acceptRanges: false, refusalCount: 1);
             await using var service = new VodDownloadService(
-                new SqliteVodDownloadStore(temp.Database), directory, new HttpClient(handler));
+                new MobileVodDownloadStore(temp.Database), directory, new HttpClient(handler));
             _ = service.EnqueueAsync("1:m:3", "Filme", "https://cdn.test/filme.mp4", TestContext.Current.CancellationToken);
 
             await WaitForAsync(() => service.Downloads.FirstOrDefault()?.State == VodDownloadState.Completed, 10_000);
@@ -87,6 +91,15 @@ public sealed class VodDownloadServiceTests
         var directory = Path.Combine(Path.GetTempPath(), "owntv-tests", "downloads-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         return directory;
+    }
+
+    /// <summary>Mobile downloads are profile-scoped; the service-level tests seed the default profile.</summary>
+    private static async Task SeedProfileAsync(OwnTV.Infrastructure.Storage.Mobile.MobileDatabase database)
+    {
+        await using var connection = await database.OpenAsync();
+        await using var command = connection.Command(
+            "INSERT INTO profiles(name,avatarColor,avatarId,isKids,createdAt) VALUES('P',0,0,0,1)");
+        await command.ExecuteNonQueryAsync();
     }
 
     private static async Task WaitForAsync(Func<bool> condition, int timeoutMs = 10_000)

@@ -223,6 +223,24 @@ public sealed class MobileCatalogQueryTests
         Assert.Equal(2, Assert.Single(await stats.GetSourceCountsAsync(CancellationToken.None)).Channels);
     }
 
+    [Fact]
+    public async Task ClearAsync_RemovesAllCatalogRows()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        _ = await SeedAsync(temp.Database);
+        var writer = new MobileCatalogWriter(temp.Database);
+
+        var removed = await writer.ClearAsync(CancellationToken.None);
+
+        Assert.Equal(3, removed); // channels removed (legacy ClearAsync parity)
+        await using var connection = await temp.Database.OpenAsync();
+        Assert.Equal(0L, await ScalarAsync(connection, "SELECT COUNT(*) FROM sources"));
+        Assert.Equal(0L, await ScalarAsync(connection, "SELECT COUNT(*) FROM channels"));
+        Assert.Equal(0L, await ScalarAsync(connection, "SELECT COUNT(*) FROM categories"));
+        Assert.Equal(0L, await ScalarAsync(connection, "SELECT COUNT(*) FROM movies"));
+        Assert.Equal(0L, await ScalarAsync(connection, "SELECT COUNT(*) FROM series"));
+    }
+
     /// <summary>Seeds one M3U-shaped source: 3 channels / 2 LIVE categories + 1 movie + 1 series w/ episode.</summary>
     private static async Task<long> SeedAsync(MobileDatabase database)
     {
