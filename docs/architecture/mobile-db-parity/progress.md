@@ -3,7 +3,7 @@
 > Live status of the Mobile database parity initiative. Updated at the end of every wave.
 > Last updated: 2026-12-11.
 
-## Current wave: 0-6 - **complete** (Waves 2-4 integrated into `main` at `39db018`/`08f5002`/`8d7b774`; Wave 5 at `e595be2`; Wave 6 approved 2026-12-11 and integrated into `main` at `f8803cf`); Wave 7 - **next**. Legacy classes remain in-tree, unreachable from migrated flows, until Wave 7 cleanup; `owntv.db` remains only for Wave 7 removal.
+## Current wave: 0-7 - **complete pending final approval** (Waves 2–6 integrated into `main` at `39db018`/`08f5002`/`8d7b774`/`e595be2`/`f8803cf`); Wave 7 implemented on `wave7-cleanup`. `owntv.db` is no longer created, opened, migrated or read anywhere in production; existing files on user disks are simply left untouched.
 
 ### Wave 0 recap
 
@@ -373,6 +373,32 @@ pushed `wave2-catalog`. No `main` merge.
   reminder DAO completeness. Full suite **670/670** (669 parallel + known intermittent passing
   isolated); build 0/0. Not merged pending approval.
 
+### Wave 7 checkpoint — cleanup (branch `wave7-cleanup`, from `5f569ce`; pending approval)
+
+- **Shared code relocated first (W7-1):** catalog contracts to `CatalogContracts.cs`; Stalker
+  `ResolveLogoUrl`/`BuildNativeId` into `MobileStalkerCatalogImporter`; `Kind`/`Normalize` into
+  `MobileStalkerSources`.
+- **Coverage ported before removal (W7-2):** 50k scale gate + >999-key programme query on Mobile
+  paths; service suites (downloads/trending matcher/pin/paging) re-pointed to Mobile stores;
+  M3U header EPG URLs, duplicate naming, failing-stream semantics, name-cleanup identity; Xtream
+  password whitespace; `MobileCatalogWriter.ClearAsync` fact; feed backup JSON without local link;
+  parser/collector facts preserved DB-free. Bridge-only and legacy-migration suites deleted with
+  their classes (channel-favorites→facts bridge intentionally absent since Wave 3, recorded).
+- **Removed (W7-3/W7-4/W7-6):** legacy catalog graph (writers, session, importers, rollback,
+  merges/repairs), all 30 dead `Sqlite*` stores (28 + `SqliteVodWriter`/`SqliteSourceRepository`),
+  legacy `CategoryVisibility`/`VodCategoryVisibility`, then `StorageDatabase` + legacy
+  `Migrations.cs` + test `TempDatabase`. `CatalogText`/`CatalogConversions`/`SqliteProfileRepository`
+  kept by decision (shared/Mobile-backed; names unchanged per approved D4/D5).
+- **Startup cutover (W7-5):** `App.OnStartup` no longer constructs/migrates any legacy database —
+  `MobileDatabase` migration inside `AppServices.CreateAsync` is the only initialization, with the
+  same log + dialog + shutdown on failure. `owntv.db` is never created or opened in production;
+  pre-existing files on user disks are left untouched. `MobileDatabase` name kept (Room-parity
+  abstraction; renaming judged churn without benefit).
+- **Final audit:** zero code references to `StorageDatabase`/`owntv.db` in `src/` (doc comments
+  only); the only `Sqlite*` construction left is Mobile-backed `SqliteProfileRepository`.
+  Suite **602/602** (≈93 legacy-only tests removed with their classes; intermittent download
+  test passes isolated); build 0/0. Not merged pending approval.
+
 ### Wave 6 checkpoint — settings/sync persistence (branch `wave6-settings-sync`, from `cf913b3`)
 
 - **Settings:** all eight legacy stores ported to `Mobile*` implementations on `windows_meta` with
@@ -473,3 +499,4 @@ were already completed early in Wave 2 and are not Wave 3 pending.
 | 2026-12-11 | **Wave 4 (EPG) complete and approved**: atomic Room EPG promotion, feeds/settings, fetched-at concurrency guard, Lisbon DST + feed-integrity verification, 38-method `EpgDao` matrix; **664/664**; integrated into `main` at `8d7b774`. Wave 5 (Recordings) next. |
 | 2026-12-11 | **Wave 5 (Recordings) complete and approved**: Room-native recordings/rules/reminders, migration v6, encoded capture ids, reminder dedupe, orphan purge, download/recording file preservation; pre-merge verification (v5→v6 on populated DB, restart-before-start, cancellation); **674/674** on `main`; integrated at `e595be2`. Wave 6 (Settings/Sync) next. |
 | 2026-12-11 | **Wave 6 (Settings/Sync) complete and approved**: windows_meta settings (legacy-exact formats, gated atomic RMW), windows_sync_* (migration v7), clean-slate identity, both wire contracts preserved; pre-merge verification (real rollback, HMAC/nonce ordering on both handlers, pairing lifecycle, reconvergence); **695/695** on `main`; integrated at `f8803cf`. Wave 7 (Cleanup) next. |
+| 2026-12-11 | Wave 7 implemented on `wave7-cleanup`: shared contracts/helpers relocated, coverage gaps ported (50k scale, service suites, importer nuances), legacy catalog graph + 30 dead stores + `StorageDatabase`/`Migrations`/`TempDatabase` removed, startup cutover to `owntv-core.db` only; **602/602**; pending approval. |

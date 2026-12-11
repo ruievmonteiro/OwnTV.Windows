@@ -5,7 +5,8 @@
 > 2026-12-11, integrated into `main` at `08f5002`); **Wave 4 (EPG) complete** (approved
 > 2026-12-11, integrated into `main` at `8d7b774`); **Wave 5 (Recordings) complete** (approved
 > 2026-12-11, integrated into `main` at `e595be2`); **Wave 6 (Settings/Sync) complete** (approved
-> 2026-12-11, integrated into `main` at `f8803cf`); **Wave 7 (Cleanup) next**. Wave boundaries revised
+> 2026-12-11, integrated into `main` at `f8803cf`); **Wave 7 (Cleanup) implemented** on
+> `wave7-cleanup` (single persistence `owntv-core.db`; pending approval). Wave boundaries revised
 > 2026-12-11 at user request; see "Plan change policy". Last updated: 2026-12-11.
 
 The port is split into waves so that each consumer migration is small enough to validate and revert.
@@ -229,7 +230,7 @@ concurrency fixed via gated atomic RMW; sync tables `windows_sync_*` (migration 
 cascade; clean-slate device identity documented (re-pairing required); `TombstoneDao` untouched,
 no tombstone/favorite bridges. Tests: `MobileSettingsSyncTests` (9). Suite **683/683**. Pending approval.
 
-## Wave 7 — Cleanup
+## Wave 7 - Cleanup — **implemented on `wave7-cleanup` (pending approval)**
 
 **Actions:** delete `Migrations.cs`, `StorageDatabase` and `owntv.db`; delete legacy stores; remove
 `AppPaths.DatabasePath`; rename `MobileDatabase` if the name is no longer meaningful; update
@@ -237,6 +238,13 @@ no tombstone/favorite bridges. Tests: `MobileSettingsSyncTests` (9). Suite **683
 
 **Gate:** the consumer matrix is empty, no code references the legacy file, and the full suite passes
 with only `owntv-core.db` present.
+
+**Completion record (2026-12-11):** gate met — zero `StorageDatabase`/`owntv.db` code references in
+`src/` (doc comments only), `owntv.db` is never created/opened/migrated in production (startup creates
+only `owntv-core.db`; pre-existing legacy files are left untouched on disk), suite **602/602** with
+only `owntv-core.db` present. `MobileDatabase` name kept by decision (Room-parity abstraction name;
+file name unchanged). Shared code retained by decision: `CatalogText`, `CatalogConversions`,
+`SqliteProfileRepository` (MobileDatabase-backed), catalog contracts in `CatalogContracts.cs`.
 
 ## Plan change policy
 

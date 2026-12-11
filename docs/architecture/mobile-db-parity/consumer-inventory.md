@@ -62,8 +62,8 @@ with no legacy SQL (paths, file assets, JSON parsing) are excluded from the wave
 | `SqliteSyncPayloadStore` | `sync_facts` | Windows sync table | 6 — **migrated**: `MobileSyncPayloadStore` on `windows_sync_facts` (migration v7), legacy conflict rule verbatim |
 | `SqliteSyncSettings` | `settings` | Windows setting | 6 — **migrated**: `MobileSyncSettings` (`sync.*` in `windows_meta`) |
 | `SqliteSyncStateStore` | `paired_devices`, `auto_sync_agreements`, `sync_nonces`, `settings` | Windows sync tables | 6 — **migrated**: `MobileSyncStateStore` on `windows_sync_devices`/`windows_sync_agreements`/`windows_sync_nonces` (migration v7, FK CASCADE preserved) |
-| `Migrations.cs` | all | removed | 7 |
-| `StorageDatabase` | connection/pragmas | replaced by `MobileDatabase` | 7 |
+| `Migrations.cs` | all | removed | 7 — **removed**: legacy schema deleted with `StorageDatabase.cs` (Wave 7) |
+| `StorageDatabase` | connection/pragmas | replaced by `MobileDatabase` | 7 — **removed**: type deleted; `owntv.db` never created/opened in production (Wave 7) |
 
 ## 3. Non-database storage (not part of the port)
 
