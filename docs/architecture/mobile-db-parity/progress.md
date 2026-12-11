@@ -3,7 +3,7 @@
 > Live status of the Mobile database parity initiative. Updated at the end of every wave.
 > Last updated: 2026-12-11.
 
-## Current wave: 0–2 — **complete** (Wave 2 approved 2026-12-11 and integrated into `main`); Wave 3 — **next**. Legacy Catalog classes remain in-tree, unreachable from the app, until Wave 7; `owntv.db` remains for Waves 3–6 flows.
+## Current wave: 0–2 — **complete** (Wave 2 approved 2026-12-11 and integrated into `main` at `39db018`); Wave 3 — **in progress on `wave3-userdata`** (user-data persistence layer ported; closure pending sync-integration review). Legacy Catalog classes remain in-tree, unreachable from the app, until Wave 7; `owntv.db` remains for Waves 3–6 flows.
 
 ### Wave 0 recap
 
@@ -285,6 +285,30 @@ pushed `wave2-catalog`. No `main` merge.
 - Tests: `MobileFtsSyncTests` (2), `MobileVodLibraryStoreTests` (3). Full solution green (see
   run below); build 0 warnings/0 errors.
 
+### Wave 3 checkpoint — user-data persistence layer (branch `wave3-userdata`, from `39db018`)
+
+- **Room-native progress/metadata:** `MobileVodLibraryStore` progress now uses `playback_progress`
+  (episode composite keys resolved to episode rows; orphans skipped/purged) and metadata uses
+  `metadata_cache` + `metadata_match`; migration-v3 `windows_vod_progress`/`windows_vod_metadata`
+  are superseded (tables kept, no longer read/written). Favorites/history/hidden/locked/settings
+  unchanged and still consistent with `MobileVodQuery`.
+- **Downloads:** `MobileVodDownloadStore` on Room `downloads` (per-profile, unique per item;
+  re-add replaces) + `windows_download_extensions` (migration v4: item key, provider, speed/ETA/
+  connections, free-text error, nullable total). File-transfer logic stays in the Windows service;
+  only persistence moved. Wired in `AppServices` (replaces `SqliteVodDownloadStore`).
+- **Trending:** `MobileTrendingStore` on Room `trending_snapshots`/`trending_items` via
+  `TrendingDao` (generation/attempt semantics + Room validation) + `windows_trending_extensions`
+  (next-refresh, item logos). Wired in `AppServices`.
+- **DAO completeness:** focused CRUD/purge tests for `PlaybackPrefsDao`, `PlaybackQuirkDao`,
+  `ContentOrderDao`, `SeriesSortOrderDao`, `TombstoneDao`, `SubtitleDao`, `CustomCategoryDao`
+  (`MobileUserDataDaoTests`); purge wired after catalog clear/source-delete in `AppServices`
+  (per-source prefs/quirks deletion + Room orphan purges; downloads kept as local files).
+- Tests: `MobileUserDataWave3Tests` (7: downloads states/replacement, trending round-trip +
+  Room validation, episode progress keys, purge, custom categories, restart persistence, profile
+  FK cascades). Full solution **648/648**; build 0/0. Not merged to `main` pending review.
+  Remaining for Wave 3 closure: local-sync tombstone/merge integration (Wave 6 by plan) and
+  Windows consumer adoption of prefs/ordering/custom-category/subtitle persistence.
+
 ### Wave 2 completion (approved 2026-12-11; integrated into `main`)
 
 All Wave 2 acceptance criteria met: Room v57 schema preserved (FTS4 included), Windows extensions
@@ -338,3 +362,4 @@ were already completed early in Wave 2 and are not Wave 3 pending.
 | 2026-12-11 | Plan revised (Flow + catalog boundaries); Wave 1 Profiles migrated and validated; **530/530**. |
 | 2026-12-11 | Flow verified for WITHOUT ROWID, REPLACE, truncate, SAVEPOINT, rollback, commit, multi-connection, callbacks; after-commit WAL + invalidation triggers; **538/538**. |
 | 2026-12-11 | **Wave 2 (Catalog) complete and approved**: importers, read layer, wiring, FTS4 verification, coordinated user-data slice (migration v3), dependency audit; **635/635**; integrated into `main`. Wave 3 next. |
+| 2026-12-11 | Wave 3 on `wave3-userdata`: Room-native progress/metadata, downloads + trending persistence (migration v4), orphan purge wiring, DAO completeness tests; **648/648**; not yet merged pending review. |

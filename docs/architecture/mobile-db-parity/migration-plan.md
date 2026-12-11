@@ -1,7 +1,8 @@
 # Migration plan, waves and completion criteria
 
 > Status: Wave 0 complete; **Wave 1 (Profiles) complete**; **Wave 2 (Catalog) complete** (approved
-> 2026-12-11, integrated into `main`); **Wave 3 (User data) next**. Wave boundaries revised
+> 2026-12-11, integrated into `main` at `39db018`); **Wave 3 (User data) in progress** on
+> `wave3-userdata` (persistence layer ported; see Wave 3 completion record). Wave boundaries revised
 > 2026-12-11 at user request; see "Plan change policy". Last updated: 2026-12-11.
 
 The port is split into waves so that each consumer migration is small enough to validate and revert.
@@ -149,6 +150,18 @@ migrated) tables hold the data.
 with regression tests; no flow writes the legacy store while reading the new tables; readers and
 writers of a functional flow move together; re-sync relink uses stable keys; `purgeOrphans*` runs;
 local-sync merge + tombstones are preserved for favorites.
+
+**Progress record (2026-12-11, branch `wave3-userdata`):** persistence layer ported — progress and
+metadata now Room-native (`playback_progress`, `metadata_cache`/`metadata_match` via
+`MobileVodLibraryStore`; interim `windows_vod_progress`/`windows_vod_metadata` superseded),
+downloads on Room `downloads` + `windows_download_extensions` (transfer engine stays Windows-side),
+trending on Room `trending_snapshots`/`trending_items` + `windows_trending_extensions`, orphan
+purge wired after catalog clear/source-delete, DAO completeness tests for playback prefs/quirks,
+content order, custom categories, series sort order, tombstones and subtitles. No legacy-data
+migration is performed (pre-1.0 policy). Remaining for closure: local-sync merge/tombstone
+integration (Wave 6 by plan) and Windows consumer adoption of prefs/ordering/custom-category/
+subtitle persistence as features land. Favorites/history/hidden/locked/channel-favorites/watch-history
+were completed early in Wave 2 — not pending here.
 
 ## Wave 4 — EPG
 
