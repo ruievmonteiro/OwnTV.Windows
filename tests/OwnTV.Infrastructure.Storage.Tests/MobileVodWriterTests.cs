@@ -97,6 +97,31 @@ public sealed class MobileVodWriterTests
     }
 
     [Fact]
+    public async Task EpisodeStills_AppliesKeepOwnAndShowArt_AcrossEverySyncPath()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        var sourceId = await SeedSourceAsync(temp.Database);
+        var writer = new MobileVodWriter(temp.Database);
+        var shared = "https://cdn.test/shared.jpg";
+        var unique = "https://cdn.test/unique.jpg";
+        var series = Series(sourceId, "s1", "Show", "Series") with { PosterUrl = "https://cdn.test/poster.jpg", BackdropUrl = "https://cdn.test/backdrop.jpg" };
+
+        await writer.ReplaceSourceAsync(sourceId, "Provider", [series], [
+            new VodEpisode("e1", new VodKey(sourceId, "s1"), 1, 1, "A", "a", StillUrl: shared),
+            new VodEpisode("e2", new VodKey(sourceId, "s1"), 1, 2, "B", "b", StillUrl: shared),
+            new VodEpisode("e3", new VodKey(sourceId, "s1"), 1, 3, "C", "c", StillUrl: series.PosterUrl),
+            new VodEpisode("e4", new VodKey(sourceId, "s1"), 1, 4, "D", "d", StillUrl: unique),
+        ], CancellationToken.None);
+
+        await using var connection = await temp.Database.OpenAsync();
+        var images = new List<string?>();
+        await using var command = connection.Command("SELECT imageUrl FROM episodes ORDER BY episodeNumber");
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync()) { images.Add(reader.IsDBNull(0) ? null : reader.GetString(0)); }
+        Assert.Equal([null, null, null, unique], images);
+    }
+
+    [Fact]
     public async Task FailedStage_RollsBackWholeSourceReplacement_IncludingFtsRelationsAndExtensions_AndRetryWorks()
     {
         using var temp = await TempMobileDatabase.CreateAsync();

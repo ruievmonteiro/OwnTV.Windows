@@ -252,7 +252,8 @@ public sealed class MobileVodWriter(MobileDatabase database)
 
     private static async Task WriteEpisodesAsync(SqliteConnection connection, long sourceId, IReadOnlyList<VodEpisode> episodes, CancellationToken ct)
     {
-        foreach (var item in episodes)
+        var preparedEpisodes = await ApplyEpisodeStillsAsync(connection, sourceId, episodes, ct).ConfigureAwait(false);
+        foreach (var item in preparedEpisodes)
         {
             var seriesId = await FindSeriesIdAsync(connection, sourceId, item.SeriesKey.NativeId, ct).ConfigureAwait(false);
             if (seriesId is null)
@@ -331,6 +332,46 @@ public sealed class MobileVodWriter(MobileDatabase database)
 
             await UpsertEpisodeExtensionAsync(connection, existingId.Value, nameSearch, sortKey, airDateOriginal, ct).ConfigureAwait(false);
         }
+    }
+
+    private static async Task<IReadOnlyList<VodEpisode>> ApplyEpisodeStillsAsync(
+        SqliteConnection connection,
+        long sourceId,
+        IReadOnlyList<VodEpisode> episodes,
+        CancellationToken ct)
+    {
+        if (episodes.Count == 0)
+        {
+            return episodes;
+        }
+
+        var prepared = new List<VodEpisode>();
+        foreach (var group in episodes.GroupBy(episode => episode.SeriesKey.NativeId, StringComparer.Ordinal))
+        {
+            var seriesRemoteId = group.Key;
+            var seriesId = await FindSeriesIdAsync(connection, sourceId, seriesRemoteId, ct).ConfigureAwait(false);
+            var seriesEpisodes = group.ToList();
+            if (seriesId is null)
+            {
+                prepared.AddRange(seriesEpisodes); // caller reports missing series; don't hide it.
+                continue;
+            }
+
+            var showArt = new HashSet<string>(StringComparer.Ordinal);
+            await using (var find = connection.Command("SELECT posterUrl, backdropUrl FROM series WHERE id = $id").Bind("$id", seriesId.Value))
+            await using (var reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false))
+            {
+                if (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    if (!reader.IsDBNull(0) && reader.GetString(0).Length > 0) { showArt.Add(reader.GetString(0)); }
+                    if (!reader.IsDBNull(1) && reader.GetString(1).Length > 0) { showArt.Add(reader.GetString(1)); }
+                }
+            }
+
+            prepared.AddRange(MobileEpisodeStills.KeepOwnVod(seriesEpisodes, showArt));
+        }
+
+        return prepared;
     }
 
     private static async Task PruneAsync(SqliteConnection connection, long sourceId, IReadOnlyList<VodTitle> titles, IReadOnlyList<VodEpisode> episodes, CancellationToken ct)

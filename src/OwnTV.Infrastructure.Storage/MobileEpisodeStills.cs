@@ -36,6 +36,22 @@ public static class MobileEpisodeStills
         return output;
     }
 
+    /// <summary>Windows <c>VodEpisode</c> adapter preserving all other fields; image field is <c>StillUrl</c>.</summary>
+    public static IReadOnlyList<OwnTV.Core.Domain.VodEpisode> KeepOwnVod(
+        IReadOnlyList<OwnTV.Core.Domain.VodEpisode> episodes,
+        ISet<string>? showArt = null)
+    {
+        ArgumentNullException.ThrowIfNull(episodes);
+        var placeholders = episodes.Select(episode => new EpisodeEntity
+        {
+            Name = episode.Name,
+            StreamUrl = episode.StreamUrl,
+            ImageUrl = episode.StillUrl,
+        }).ToList();
+        var filtered = KeepOwn(placeholders, showArt);
+        return episodes.Zip(filtered, (original, kept) => original with { StillUrl = kept.ImageUrl }).ToList();
+    }
+
     public static string? UrlOrNull(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
