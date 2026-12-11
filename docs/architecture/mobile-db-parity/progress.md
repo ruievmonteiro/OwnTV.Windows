@@ -3,7 +3,7 @@
 > Live status of the Mobile database parity initiative. Updated at the end of every wave.
 > Last updated: 2026-12-11.
 
-## Current wave: 0-5 - **complete** (Waves 2–4 integrated into `main` at `39db018`/`08f5002`/`8d7b774`; Wave 5 at `e595be2`); Wave 6 - **in progress on `wave6-settings-sync`** (settings/sync persistence ported + wired; pending approval). Legacy classes remain in-tree, unreachable from migrated flows, until Wave 7; `owntv.db` remains only for Wave 7 removal.
+## Current wave: 0-6 - **complete** (Waves 2-4 integrated into `main` at `39db018`/`08f5002`/`8d7b774`; Wave 5 at `e595be2`; Wave 6 approved 2026-12-11 and integrated into `main` at `f8803cf`); Wave 7 - **next**. Legacy classes remain in-tree, unreachable from migrated flows, until Wave 7 cleanup; `owntv.db` remains only for Wave 7 removal.
 
 ### Wave 0 recap
 
@@ -472,3 +472,4 @@ were already completed early in Wave 2 and are not Wave 3 pending.
 | 2026-12-11 | **Wave 3 (User Data) complete and approved**: final verification (metadata catalog title, downloads lifecycle incl. file preservation on delete, episode composite-key progress + Mobile purge semantics); **653/653**; integrated into `main` at `08f5002`. Wave 4 (EPG) next. |
 | 2026-12-11 | **Wave 4 (EPG) complete and approved**: atomic Room EPG promotion, feeds/settings, fetched-at concurrency guard, Lisbon DST + feed-integrity verification, 38-method `EpgDao` matrix; **664/664**; integrated into `main` at `8d7b774`. Wave 5 (Recordings) next. |
 | 2026-12-11 | **Wave 5 (Recordings) complete and approved**: Room-native recordings/rules/reminders, migration v6, encoded capture ids, reminder dedupe, orphan purge, download/recording file preservation; pre-merge verification (v5→v6 on populated DB, restart-before-start, cancellation); **674/674** on `main`; integrated at `e595be2`. Wave 6 (Settings/Sync) next. |
+| 2026-12-11 | **Wave 6 (Settings/Sync) complete and approved**: windows_meta settings (legacy-exact formats, gated atomic RMW), windows_sync_* (migration v7), clean-slate identity, both wire contracts preserved; pre-merge verification (real rollback, HMAC/nonce ordering on both handlers, pairing lifecycle, reconvergence); **695/695** on `main`; integrated at `f8803cf`. Wave 7 (Cleanup) next. |

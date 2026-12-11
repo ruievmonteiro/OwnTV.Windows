@@ -4,8 +4,8 @@
 > 2026-12-11, integrated into `main` at `39db018`); **Wave 3 (User data) complete** (approved
 > 2026-12-11, integrated into `main` at `08f5002`); **Wave 4 (EPG) complete** (approved
 > 2026-12-11, integrated into `main` at `8d7b774`); **Wave 5 (Recordings) complete** (approved
-> 2026-12-11, integrated into `main` at `e595be2`); **Wave 6 (Settings/Sync) in progress** on
-> `wave6-settings-sync` (persistence ported + wired; pending approval). Wave boundaries revised
+> 2026-12-11, integrated into `main` at `e595be2`); **Wave 6 (Settings/Sync) complete** (approved
+> 2026-12-11, integrated into `main` at `f8803cf`); **Wave 7 (Cleanup) next**. Wave boundaries revised
 > 2026-12-11 at user request; see "Plan change policy". Last updated: 2026-12-11.
 
 The port is split into waves so that each consumer migration is small enough to validate and revert.
@@ -207,7 +207,7 @@ dedupe cannot be expressed by `programme_reminders`; `tv_provider_programs` excl
 (Android TV surface, schema preserved); DB cascades never delete local files; restart/overlap/
 EPG-change tests green (**670/670**). Pending approval; not merged.
 
-## Wave 6 — Windows-only settings and sync
+## Wave 6 — Windows-only settings and sync — **complete (approved 2026-12-11, integrated into `main` at `f8803cf`)**
 
 **Consumers:** `SqliteGeneralSettings`, `SqliteUiSettings`, `SqliteLanguageSettingsStore`,
 `SqliteOverlaySettings`, `SqliteNetworkSettingsStore`, `SqlitePlaylistPreferences`,
