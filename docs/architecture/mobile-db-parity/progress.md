@@ -142,22 +142,38 @@ pushed `wave2-catalog`. No `main` merge.
   `MobileSeriesRepository.ApplyEpisodesAsync` + `WriteM3uEpisodesAsync`; `MobileEpisodeStills`;
   `MobileContentHash.M3uEpisodesHash`, `M3uSeries`; id + remote/season match + airDate + no-op + stale +
   duplicate + `episodesSyncedAt` + FTS + seasons + inserted extras + ordering tests.
-- Full solution `dotnet test OwnTV.Windows.sln` **585/585**; build `0/0`. Branch pushed `wave2-catalog`.
-- A rejected oversized `MobileVodWriter` prototype was removed rather than left unvalidated; **no VOD
-  writer claim**. Failed probes are not counted as completed milestones.
+- At checkpoint **585/585**; build `0/0`. Branch pushed `wave2-catalog`.
+- **`MobileVodWriter` checkpoint (commits `6701742`, `2b917d9`):** atomic
+  replace/upsert/section/episodes/delete; `movies`/`series`/`seasons`/`episodes`; source+remote ids;
+  id + relationship + ordering + `nameKey` + `contentHash` + `titleSignature` + `canonicalTitle`
+  fields where supplied/preserved; insert/update + no-op + stale + prune + replace; remote matching;
+  season + episode; `airDateMs` + original + `airDate` conversion + incoming-null preserve; `imageUrl`;
+  `EpisodeStills` per series + show art + shared; `providerName` + `genresJson` + `streamUrl` +
+  episode extras; `episodesSyncedAt`; FTS; rollback + retry; other-source + per-kind scope;
+  `CatalogShrink`; tests + Mobile checks. `m3u`, `xtream`, `stalker` still need importer feeding it.
+  Failed prototype was removed; failed probes are not counted as completed milestones.
+- Full solution `dotnet test OwnTV.Windows.sln` **590/590** (final recorded green run; intermittent
+  unrelated `VodDownloadServiceTests.SessionLimitBacksOffThenRetries` can fail on some full-parallel
+  runs, passes isolated + re-run); build `0/0`; pushed `2b917d9`.
 
 ### Remaining for Wave 2 completion
 
-**Not implemented yet:** Catalog source + categories + channels + movies + series + seasons + episodes
-persistence; query + statistics + ordering + visibility rewrites; FTS verification; `MobileFlow`
-wiring; source + profile links; M3U/Xtream/Stalker importers; staging; atomic source/Live/VOD/merge
-transaction; `CatalogWriter`, `CatalogImportSession`, `SqliteVodWriter`, `SqliteVodQuery`,
-`SqliteChannelQuery`, `SqliteCategoryQuery`, `SqliteCatalogStats`, `SqliteSourceRepository`,
-`CatalogWriter` + `XtreamCatalogRollback`, `CatalogImportSession`, `XtreamCatalogImporter`,
-`M3uPlaylistImporter`, `M3uVodImporter`, `Stalker*`, `LegacySourceMerge`, rollback + replacement +
-prune; consumer switch; legacy removal per flow. **Catalog consumers still depend on legacy `StorageDatabase`;
-no per-flow legacy dependency has been removed yet**; old DB remains for other waves. No legacy
-fallback added.
+**Implemented standalone (not consumer-migrated):** `MobileCatalogSource`, `MobileCatalogImportSession`
+(source/category/channel), `MobileVodWriter` (movies/series/seasons/episodes, insert/update + prune +
+replace + staging-internal transaction), `MobileSeriesRepository`, `MobileEpisodeMerge`,
+`MobileEpisodeStills`, FTS + id + atomicity + `MobileVodWriter` tests. 
+
+**Not implemented/validated yet:** actual `CatalogWriter`, `CatalogImportSession`, `SqliteVodWriter`,
+`SqliteVodQuery`, `SqliteVodQuery`, `SqliteChannelQuery`, `SqliteCategoryQuery`, `SqliteCatalogStats`,
+`SqliteSourceRepository`, `SqliteVodWriter`, `SqliteVodWriter`, query + statistics + ordering +
+visibility rewrites; `MobileFlow` consumer wiring; remaining source/profile-link + source-specific
+provider fields; M3U/Xtream/Stalker importers; external staging + `XtreamCatalogRollback`; `CatalogWriter`
++ `CatalogImportSession` replacement; `XtreamCatalogImporter`, `M3uPlaylistImporter`, `M3uVodImporter`,
+`Stalker*`, `LegacySourceMerge`, `StalkerSources`; `LegacySourceMerge`, `XtreamCatalogRollback`,
+`CatalogWriter`, `SqliteVodWriter`, `MobileVodWriter` + `MobileCatalog*` integration into **one outer
+atomic source/Live/VOD/merge transaction**; consumer switch; legacy removal per flow. **Catalog
+consumers still depend on legacy `StorageDatabase`; no per-flow legacy dependency has been removed
+yet**; old DB remains for other waves. No legacy fallback added.
 
 ## Next steps - Wave 2 (Catalog, one complete unit)
 
