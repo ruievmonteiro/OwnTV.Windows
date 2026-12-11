@@ -296,21 +296,19 @@ public sealed class MobileVodQuery(MobileDatabase database) : IVodQuery
         // searchListFts: every term is a prefix term, implicit AND. Loss accepted there (and
         // only there): mid-word substring no longer matches. Category/Favorites/History
         // searches keep the folded LIKE below, exactly like Mobile's folder-scoped DAOs.
-        // Tokenless input (Build == null) also keeps the current LIKE behaviour untouched.
+        // Tokenless input (Build == null) also keeps the LIKE path below, with literal escaping.
         var fts = filter.GlobalSearch ? FtsQuery.Build(filter.Search) : null;
         if (fts is not null)
         {
             where.Add($"t.id IN (SELECT rowid FROM {ftsTable} WHERE {ftsTable} MATCH $fts)");
             bindings.Add(("$fts", fts));
         }
-        else
+        else if (CatalogText.LikePattern(filter.Search) is { } pattern)
         {
-            var folded = TextSearch.Fold(filter.Search);
-            if (folded.Length > 0)
-            {
-                where.Add("COALESCE(x.nameSearch, '') LIKE $search");
-                bindings.Add(("$search", "%" + folded.Replace('%', ' ').Replace('_', ' ') + "%"));
-            }
+            // Folded substring search with literal escaping of %, _ and \ (W8-4): LikePattern
+            // returns null exactly when the folded term is empty, which here means no filter.
+            where.Add("COALESCE(x.nameSearch, '') LIKE $search ESCAPE '\\'");
+            bindings.Add(("$search", pattern));
         }
 
         var mediaType = filter.Kind == VodKind.Movie ? "MOVIE" : "SERIES";

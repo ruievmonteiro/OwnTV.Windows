@@ -115,9 +115,9 @@ public sealed class MobileVodQueryFtsTests
     }
 
     [Theory]
-    // Fallback = CURRENT VOD LIKE ('%'/'_' replaced by space, no ESCAPE): characterized, W8-4 fixes.
-    [InlineData("%", 8)]            // '% %' pattern: titles whose folded name contains a space (all but "Back\Slash")
-    [InlineData("_", 8)]            // same
+    // Fallback = W8-4 escaped LIKE: %/_ are literals now (was space-substitution pre-W8-4).
+    [InlineData("%", 1)]            // only "100% Live" contains a literal %
+    [InlineData("_", 0)]            // no fixture title contains a literal _
     [InlineData("\\", 1)]           // literal backslash substring
     [InlineData("--", 1)]           // punctuation-only literal
     [InlineData("   ", 9)]          // no tokens + empty folded -> no filter
