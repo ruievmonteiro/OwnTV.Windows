@@ -3,7 +3,7 @@
 > Live status of the Mobile database parity initiative. Updated at the end of every wave.
 > Last updated: 2026-12-11.
 
-## Current wave: 0-4 - **complete** (Wave 2 integrated into `main` at `39db018`; Wave 3 approved 2026-12-11 and integrated into `main` at `08f5002`; Wave 4 approved 2026-12-11 and integrated into `main` at `8d7b774`); Wave 5 - **next**. Legacy classes remain in-tree, unreachable from migrated flows, until Wave 7; `owntv.db` remains for Waves 5-6 flows.
+## Current wave: 0-4 - **complete** (Wave 2 at `39db018`; Wave 3 at `08f5002`; Wave 4 at `8d7b774`, all on `main`); Wave 5 - **in progress on `wave5-recordings`** (recordings persistence ported + wired; pending approval). Legacy classes remain in-tree, unreachable from migrated flows, until Wave 7; `owntv.db` remains for Waves 5-6 flows.
 
 ### Wave 0 recap
 
@@ -351,6 +351,27 @@ pushed `wave2-catalog`. No `main` merge.
 - Dedicated `epg-traceability-matrix.md` created. Tests: `MobileEpgTests` (6). Full suite
   **659/659**; build 0/0. Not merged pending approval. Remaining: none for the persistence
   layer; Wave 5 (recordings/reminders) next after approval.
+
+### Wave 5 checkpoint — recordings persistence (branch `wave5-recordings`, from `cf913b3`)
+
+- **Room-native recordings:** `MobileRecordingStore` (`IRecordingStore` + `IReminderFireStore`) and
+  `MobileRecordingScheduleStore` on `recordings`/`recording_rules`/`programme_reminders` via the
+  Wave-0 DAOs. One-off capture schedules and their recordings are the same Room row (Scheduled →
+  Recording → Completed/Failed/Refused); the port exposes capture schedule ids negated (documented
+  store encoding, decoded internally) because Room id spaces are per-table. Scheduled rows are
+  invisible to recording reads until the engine starts them (legacy two-table semantics).
+- **Decisions:** `reminder_fired` one-shot dedupe cannot be expressed by `programme_reminders`
+  (rows persist after firing), so it stays Windows-only (`windows_reminder_fired`, migration v6);
+  `tv_provider_programs` has no Windows consumer (Android TV surface) — schema/DAO preserved,
+  functional port excluded with justification in `traceability-matrix.md`. DB deletions (source,
+  profile, download/recording rows) cascade in Room tables only — local files are never deleted
+  by persistence operations. EPG time shifts/deletions do not mutate reminder/recording snapshots.
+- Wired in `AppServices` (both stores + manager/engine unchanged); audit: zero legacy recording
+  store constructions outside `Infrastructure.Storage`. Tests: `MobileRecordingTests` (6) incl.
+  engine lifecycle, refusal error text, overlapping captures, restart recovery, reminder dedupe
+  across restart, EPG-change resilience, source/profile cascades with file preservation, rules +
+  reminder DAO completeness. Full suite **670/670** (669 parallel + known intermittent passing
+  isolated); build 0/0. Not merged pending approval.
 
 ### Wave 4 final-verification checkpoint (branch `wave4-epg`; pending approval)
 

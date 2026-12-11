@@ -129,6 +129,7 @@ that consumes them.
 | Room-generated DAO implementation code | Windows DAOs execute the same SQL directly. |
 | Android `Flow` observer plumbing | Not recreated as Android Flow; replaced by snapshot reads + `MobileFlow` invalidation-driven observable on Windows (ADR-004); persistence semantics are unchanged. |
 | Android-specific seeding/`SystemClock`/`Log` behaviour in `BulkInsertHelper` | Windows implements the same bulk strategy (drop non-unique indexes/FTS trigger, insert, restore canonical indexes, rebuild FTS) without Android logging/clock APIs. |
+| `tv_provider_programs` functional consumer | Android TV WatchNext/RecentLive surface (`TvProviderProgramDao` schema preserved verbatim in Wave 0). No Windows/Android-TV consumer exists or is planned; the table and DAO remain for parity, with no Windows functional port. |
 
 ## 5. Windows-only tables
 
@@ -143,6 +144,9 @@ that consumes them.
 | `windows_vod_progress` / `windows_vod_metadata` | `MobileVodLibraryStore` (superseded) | Interim Wave-2 string-keyed progress/metadata. Superseded in Wave 3 by Room `playback_progress` and `metadata_cache`/`metadata_match`; tables retained harmlessly (pre-1.0 policy). | 2/3 coordination (migration v3), superseded by Wave 3 |
 | `windows_download_extensions` | `MobileVodDownloadStore` | Windows download fields with no Room column: item key, provider, speed/ETA/connections, free-text error, nullable total. | 3 (migration v4) |
 | `windows_trending_extensions` | `MobileTrendingStore` | Next-refresh instant and per-item logo URLs (no Room trending column). | 3 (migration v4) |
+| `windows_recording_extensions` | `MobileRecordingStore` | Exact Windows channel key, free-text error, exact local state and capture lead minutes (Room `failure` enum is mapped from the error-code prefix). | 5 (migration v6) |
+| `windows_reminder_extensions` | `MobileRecordingScheduleStore` | Reminder logo URL (no Room column on `programme_reminders`). | 5 (migration v6) |
+| `windows_reminder_fired` | `MobileRecordingStore` (`IReminderFireStore`) | One-shot reminder dedupe log; cannot be expressed by `programme_reminders` rows (reminders persist after firing), so the legacy `reminder_fired` responsibility stays Windows-only. | 5 (migration v6) |
 | `windows_watch_history` | `MobileWatchHistoryStore` | Denormalized live-TV recents (global, snapshot name/category/logo) vs Room profile-scoped joined history. | 2/3 coordination (migration v3) — **complete, not Wave 3 pending** |
 | `settings` | settings stores | Mobile uses DataStore/SharedPreferences for device settings; Windows keeps a key/value table. Final shape defined in Wave 6. | 6 |
 | `paired_devices`, `auto_sync_agreements`, `sync_nonces`, `sync_facts` | local sync | Windows local-network sync has no Mobile counterpart. | 6 |

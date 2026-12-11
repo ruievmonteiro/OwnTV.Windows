@@ -3,7 +3,8 @@
 > Status: Wave 0 complete; **Wave 1 (Profiles) complete**; **Wave 2 (Catalog) complete** (approved
 > 2026-12-11, integrated into `main` at `39db018`); **Wave 3 (User data) complete** (approved
 > 2026-12-11, integrated into `main` at `08f5002`); **Wave 4 (EPG) complete** (approved
-> 2026-12-11, integrated into `main` at `8d7b774`); **Wave 5 (Recordings) next**. Wave boundaries revised
+> 2026-12-11, integrated into `main` at `8d7b774`); **Wave 5 (Recordings) in progress** on
+> `wave5-recordings` (persistence ported + wired; pending approval). Wave boundaries revised
 > 2026-12-11 at user request; see "Plan change policy". Last updated: 2026-12-11.
 
 The port is split into waves so that each consumer migration is small enough to validate and revert.
@@ -197,6 +198,13 @@ with Mobile rows.
 
 **Done when:** scheduled/running/finished recordings and reminder rules persist in the Mobile tables,
 restart recovery is covered by tests, and no legacy recording table is read.
+
+**Progress record (2026-12-11, branch `wave5-recordings`):** `MobileRecordingStore` +
+`MobileRecordingScheduleStore` wired in `AppServices`; capture schedules unified with recording
+rows (negated-id encoding documented); `reminder_fired` kept Windows-only (migration v6) because
+dedupe cannot be expressed by `programme_reminders`; `tv_provider_programs` excluded functionally
+(Android TV surface, schema preserved); DB cascades never delete local files; restart/overlap/
+EPG-change tests green (**670/670**). Pending approval; not merged.
 
 ## Wave 6 — Windows-only settings and sync
 

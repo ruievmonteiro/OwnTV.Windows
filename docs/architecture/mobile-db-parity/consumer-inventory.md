@@ -47,8 +47,8 @@ with no legacy SQL (paths, file assets, JSON parsing) are excluded from the wave
 | `SqliteEpgSettings` | `settings` | Windows setting | 4 — **migrated**: `MobileEpgSettingsStore` on `windows_meta` (`epg.*`, `stalker.mac.*`) |
 | `SqliteEpgFeedStore` | `epg_feeds`, `epg_programmes` | `epg_feeds` (Windows-only) + `epg_programmes` | 4 — **migrated**: `MobileEpgFeedStore` on `windows_epg_feeds` (migration v5), negative ids + merge remap preserved |
 | `SqliteProgrammeQuery` | `epg_programmes` | `epg_programmes` | 4 — **migrated**: `MobileProgrammeQuery` (window overlap + `EpgPriority` feed priority) |
-| `SqliteRecordingScheduleStore` | `recording_schedules` | `recording_rules`, `programme_reminders` | 5 |
-| `SqliteRecordingStore` | `local_recordings`, `reminder_fired` | `recordings`, `reminder_fired` (Windows-only) | 5 |
+| `SqliteRecordingScheduleStore` | `recording_schedules` | `recording_rules`, `programme_reminders` | 5 — **migrated**: `MobileRecordingScheduleStore` (reminders → `programme_reminders`; captures → unified `recordings` rows with negated-id encoding) wired in `AppServices` |
+| `SqliteRecordingStore` | `local_recordings`, `reminder_fired` | `recordings`, `reminder_fired` (Windows-only) | 5 — **migrated**: `MobileRecordingStore`/`IReminderFireStore` on Room `recordings` + `windows_reminder_fired` (migration v6); engine/files remain Windows-side; DB deletions never delete local files |
 | `SqliteGeneralSettings` | `settings` | Windows setting | 6 |
 | `SqliteUiSettings` | `settings` | Windows setting | 6 |
 | `SqliteLanguageSettingsStore` | `settings` | Windows setting | 6 |
