@@ -11,17 +11,19 @@ namespace OwnTV.Infrastructure.Storage;
 /// <summary>
 /// MobileDatabase <see cref="IVodQuery" />. Reproduces the legacy <c>SqliteVodQuery</c> consumer
 /// contract on Room <c>movies</c>/<c>series</c>/<c>seasons</c>/<c>episodes</c> + Windows extensions:
-/// per-kind sync-scope gating, exact category filter, folded LIKE search over <c>nameSearch</c>,
-/// Provider/Name/Rating/Added ordering, LIMIT/OFFSET paging, regex+kids visibility exclusion by
-/// category name, and Favorites/History special categories joined to the Room
-/// <c>favorites</c>/<c>watch_history</c> tables by row id.
+/// per-kind sync-scope gating, exact category filter, Provider/Name/Rating/Added ordering,
+/// LIMIT/OFFSET paging, regex+kids visibility exclusion by category name, and Favorites/History
+/// special categories joined to the Room <c>favorites</c>/<c>watch_history</c> tables by row id.
+///
+/// Global search (<see cref="VodFilter.GlobalSearch"/>) runs over the trigger-synchronized Room
+/// FTS4 tables (<c>movies_fts</c>/<c>series_fts</c>) like Mobile's <c>searchListFts</c>;
+/// category-scoped, Favorites and History searches keep the folded <c>nameSearch</c> LIKE
+/// substring semantics (Mobile's folder-scoped DAOs do the same).
 ///
 /// Per-profile hidden titles and PIN-locked categories (Windows-only state, migration v3) are
 /// applied here exactly like the legacy query; <c>VodLibraryService</c> additionally filters hidden
 /// through its store, which now reads the same tables (<see cref="MobileVodLibraryStore" />).
-/// Favorites/history writes land in the same Room tables this query joins. Room FTS4 tables are
-/// trigger-synchronized by the schema itself and searched through the Mobile DAOs; this port keeps
-/// its name-search semantics (see <c>catalog-field-matrix.md</c>).
+/// Favorites/history writes land in the same Room tables this query joins.
 /// </summary>
 public sealed class MobileVodQuery(MobileDatabase database) : IVodQuery
 {
@@ -32,7 +34,7 @@ public sealed class MobileVodQuery(MobileDatabase database) : IVodQuery
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         var excluded = await MobileVodVisibility.ExcludedNamesAsync(connection, kidsOnly, ct).ConfigureAwait(false);
-        var (table, extTable, idColumn, syncColumn) = KindTables(kind);
+        var (table, extTable, idColumn, syncColumn, _) = KindTables(kind);
 
         await using var command = connection.Command("");
         var sql = new StringBuilder($"""
@@ -85,7 +87,12 @@ public sealed class MobileVodQuery(MobileDatabase database) : IVodQuery
     public async Task<int> CountAsync(
         VodKind kind, string category, string search, bool kidsOnly = false, CancellationToken ct = default)
     {
-        var filter = new VodFilter(kind, category ?? string.Empty, search ?? string.Empty, KidsOnly: kidsOnly);
+        var filter = new VodFilter(
+            kind,
+            category ?? string.Empty,
+            search ?? string.Empty,
+            KidsOnly: kidsOnly,
+            GlobalSearch: string.IsNullOrEmpty(category));
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         var excluded = await MobileVodVisibility.ExcludedNamesAsync(connection, kidsOnly, ct).ConfigureAwait(false);
         var (sql, bindings) = BuildListSql(filter, includePaging: false, excluded, includeOrder: false);
@@ -224,10 +231,10 @@ public sealed class MobileVodQuery(MobileDatabase database) : IVodQuery
             ManifestType: reader.IsDBNull(15) ? null : reader.GetString(15));
     }
 
-    private static (string Table, string ExtTable, string IdColumn, string SyncColumn) KindTables(VodKind kind) =>
+    private static (string Table, string ExtTable, string IdColumn, string SyncColumn, string FtsTable) KindTables(VodKind kind) =>
         kind == VodKind.Movie
-            ? ("movies", "windows_movie_extensions", "movieId", "syncMovies")
-            : ("series", "windows_series_extensions", "seriesId", "syncSeries");
+            ? ("movies", "windows_movie_extensions", "movieId", "syncMovies", "movies_fts")
+            : ("series", "windows_series_extensions", "seriesId", "syncSeries", "series_fts");
 
     private static string TitleSelectColumns(VodKind kind)
     {
@@ -249,7 +256,7 @@ public sealed class MobileVodQuery(MobileDatabase database) : IVodQuery
 
     private static (string Sql, List<(string Name, object Value)> Bindings) BuildGetSql(VodKey key, VodKind kind)
     {
-        var (table, extTable, idColumn, syncColumn) = KindTables(kind);
+        var (table, extTable, idColumn, syncColumn, _) = KindTables(kind);
         var sql = TitleSelectColumns(kind) + $"""
              FROM {table} t
              JOIN sources src ON src.id = t.sourceId
@@ -268,7 +275,7 @@ public sealed class MobileVodQuery(MobileDatabase database) : IVodQuery
         IReadOnlySet<string> excluded,
         bool includeOrder = true)
     {
-        var (table, extTable, idColumn, syncColumn) = KindTables(filter.Kind);
+        var (table, extTable, idColumn, syncColumn, ftsTable) = KindTables(filter.Kind);
         var sql = new StringBuilder(TitleSelectColumns(filter.Kind));
         sql.Append($"""
              FROM {table} t
@@ -285,11 +292,25 @@ public sealed class MobileVodQuery(MobileDatabase database) : IVodQuery
             bindings.Add(("$category", filter.Category));
         }
 
-        var folded = TextSearch.Fold(filter.Search);
-        if (folded.Length > 0)
+        // Global search (All categories) runs over the Room FTS4 index like Mobile's
+        // searchListFts: every term is a prefix term, implicit AND. Loss accepted there (and
+        // only there): mid-word substring no longer matches. Category/Favorites/History
+        // searches keep the folded LIKE below, exactly like Mobile's folder-scoped DAOs.
+        // Tokenless input (Build == null) also keeps the current LIKE behaviour untouched.
+        var fts = filter.GlobalSearch ? FtsQuery.Build(filter.Search) : null;
+        if (fts is not null)
         {
-            where.Add("COALESCE(x.nameSearch, '') LIKE $search");
-            bindings.Add(("$search", "%" + folded.Replace('%', ' ').Replace('_', ' ') + "%"));
+            where.Add($"t.id IN (SELECT rowid FROM {ftsTable} WHERE {ftsTable} MATCH $fts)");
+            bindings.Add(("$fts", fts));
+        }
+        else
+        {
+            var folded = TextSearch.Fold(filter.Search);
+            if (folded.Length > 0)
+            {
+                where.Add("COALESCE(x.nameSearch, '') LIKE $search");
+                bindings.Add(("$search", "%" + folded.Replace('%', ' ').Replace('_', ' ') + "%"));
+            }
         }
 
         var mediaType = filter.Kind == VodKind.Movie ? "MOVIE" : "SERIES";

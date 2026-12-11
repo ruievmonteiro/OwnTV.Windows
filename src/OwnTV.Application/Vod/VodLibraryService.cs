@@ -143,7 +143,10 @@ public sealed class VodLibraryService(
             offset,
             limit,
             _unlocked,
-            _kidsOnly);
+            _kidsOnly,
+            // Only the All-categories library search is global (FTS4); a chosen category,
+            // Favorites or History keeps the local LIKE substring search.
+            GlobalSearch: string.IsNullOrEmpty(category));
         var titles = await _query.ListAsync(filter, ct).ConfigureAwait(false);
         var categories = offset == 0
             ? await _query.ListCategoriesAsync(kind, _kidsOnly, ct).ConfigureAwait(false)

@@ -109,7 +109,13 @@ public sealed record VodFilter(
     int Offset = 0,
     int Limit = 240,
     IReadOnlySet<string>? UnlockedCategories = null,
-    bool KidsOnly = false);
+    bool KidsOnly = false,
+    /// <summary>
+    /// True only for the library's global search (All categories + typed term), which runs over
+    /// the Room FTS4 index like Mobile's <c>searchListFts</c>. Category-scoped, Favorites and
+    /// History searches keep the folded-LIKE substring semantics of Mobile's folder DAOs.
+    /// </summary>
+    bool GlobalSearch = false);
 
 public enum VodSpecialCategory
 {
