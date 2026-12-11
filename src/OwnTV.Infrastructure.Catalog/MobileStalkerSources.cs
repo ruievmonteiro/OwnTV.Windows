@@ -13,9 +13,33 @@ namespace OwnTV.Infrastructure.Catalog;
 /// </summary>
 public static class MobileStalkerSources
 {
-    public const string Kind = StalkerSources.Kind;
+    public const string Kind = "stalker";
 
     private const string LegacyPrefix = "vod-stalker";
+
+    /// <summary>
+    /// Normalizes a portal URL for grouping: trims trailing slashes and the well-known Stalker
+    /// path suffixes (`/c`, `/server`, `/stalker_portal`). Moved here in Wave 7 (was
+    /// `StalkerSources.Normalize` on the legacy class, now deleted with it).
+    /// </summary>
+    public static string Normalize(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return string.Empty;
+        }
+
+        var value = url.Trim().TrimEnd('/');
+        foreach (var suffix in new[] { "/c", "/server", "/stalker_portal" })
+        {
+            if (value.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                value = value[..^suffix.Length].TrimEnd('/');
+            }
+        }
+
+        return value;
+    }
 
     /// <summary>Repairs a MobileDatabase that already contains split/duplicated Stalker sources.</summary>
     public static async Task RepairAsync(MobileDatabase database, CancellationToken ct = default)
@@ -43,7 +67,7 @@ public static class MobileStalkerSources
                 }
             }
 
-            var groups = rows.GroupBy(row => StalkerSources.Normalize(row.Url), StringComparer.OrdinalIgnoreCase);
+            var groups = rows.GroupBy(row => Normalize(row.Url), StringComparer.OrdinalIgnoreCase);
             foreach (var group in groups)
             {
                 var members = group.ToList();

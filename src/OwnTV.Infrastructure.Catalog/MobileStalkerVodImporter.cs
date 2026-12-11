@@ -26,7 +26,7 @@ public sealed class MobileStalkerVodImporter(
     MobileDatabase database)
     : IVodImporter
 {
-    public const string Kind = StalkerSources.Kind;
+    public const string Kind = MobileStalkerSources.Kind;
 
     private readonly IStalkerVodSource _source = source ?? throw new ArgumentNullException(nameof(source));
     private readonly MobileDatabase _database = database ?? throw new ArgumentNullException(nameof(database));
@@ -285,7 +285,7 @@ public sealed class MobileStalkerVodImporter(
         string? portalUrl,
         CancellationToken ct)
     {
-        var normalized = StalkerSources.Normalize(portalUrl);
+        var normalized = MobileStalkerSources.Normalize(portalUrl);
         var ids = new List<long>();
         await using var read = connection.Command("""
             SELECT s.id, s.url, w.originalKind
@@ -302,7 +302,7 @@ public sealed class MobileStalkerVodImporter(
                 originalKind.StartsWith("vod-stalker", StringComparison.OrdinalIgnoreCase);
             var url = reader.IsDBNull(1) ? null : reader.GetString(1);
             if (isLegacy &&
-                string.Equals(StalkerSources.Normalize(url), normalized, StringComparison.OrdinalIgnoreCase))
+                string.Equals(MobileStalkerSources.Normalize(url), normalized, StringComparison.OrdinalIgnoreCase))
             {
                 ids.Add(reader.GetInt64(0));
             }

@@ -25,7 +25,46 @@ public sealed class MobileStalkerCatalogImporter(
     MobileDatabase database)
     : IStalkerCatalogImporter
 {
-    public const string Kind = StalkerSources.Kind;
+    public const string Kind = MobileStalkerSources.Kind;
+
+    /// <summary>Portal logos are often relative; make them loadable by the desktop cache. (Moved here in Wave 7 from the legacy importer.)</summary>
+    public static string? ResolveLogoUrl(string? logo, string portalUrl)
+    {
+        if (string.IsNullOrWhiteSpace(logo))
+        {
+            return null;
+        }
+
+        var value = logo.Trim();
+        if (Uri.TryCreate(value, UriKind.Absolute, out _))
+        {
+            return value;
+        }
+
+        if (!Uri.TryCreate(portalUrl, UriKind.Absolute, out var portal))
+        {
+            return null;
+        }
+
+        var authority = portal.GetLeftPart(UriPartial.Authority);
+        var baseUrl = value.StartsWith("/", StringComparison.Ordinal)
+            ? authority
+            : portal.AbsolutePath.EndsWith("/", StringComparison.Ordinal)
+                ? portal.AbsoluteUri
+                : portal.AbsoluteUri + "/";
+
+        return Uri.TryCreate(new Uri(baseUrl), value.TrimStart('/'), out var resolved)
+            ? resolved.AbsoluteUri
+            : null;
+    }
+
+    internal static string BuildNativeId(string portalUrl, StalkerChannel channel)
+    {
+        var identity = string.Concat(portalUrl, "\n", channel.Id);
+        var hash = Convert.ToHexStringLower(
+            System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(identity)).AsSpan(0, 8));
+        return string.Concat(string.IsNullOrWhiteSpace(channel.EpgKey) ? channel.Id : channel.EpgKey, "#", hash);
+    }
 
     private readonly IStalkerPortalSource _source = source ?? throw new ArgumentNullException(nameof(source));
     private readonly MobileDatabase _database = database ?? throw new ArgumentNullException(nameof(database));
@@ -58,7 +97,7 @@ public sealed class MobileStalkerCatalogImporter(
         {
             ct.ThrowIfCancellationRequested();
             var channel = channels[index];
-            var nativeId = StalkerCatalogImporter.BuildNativeId(_source.PortalUrl, channel);
+            var nativeId = BuildNativeId(_source.PortalUrl, channel);
             if (!seen.Add(nativeId))
             {
                 skipped++;
@@ -70,7 +109,7 @@ public sealed class MobileStalkerCatalogImporter(
                 channel.Name,
                 channel.CategoryName ?? string.Empty,
                 "stalker:" + channel.Id + "\n" + channel.Cmd,
-                StalkerCatalogImporter.ResolveLogoUrl(channel.LogoUrl, _source.PortalUrl),
+                ResolveLogoUrl(channel.LogoUrl, _source.PortalUrl),
                 channel.IsRadio,
                 index.ToString("D10", CultureInfo.InvariantCulture),
                 EpgChannelId: string.IsNullOrWhiteSpace(channel.EpgKey) ? channel.Id : channel.EpgKey.Trim(),

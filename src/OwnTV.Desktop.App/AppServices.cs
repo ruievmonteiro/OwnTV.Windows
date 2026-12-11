@@ -1280,7 +1280,7 @@ public sealed class AppServices : IAsyncDisposable
                     continue;
                 }
 
-                var url = StalkerCatalogImporter.ResolveLogoUrl(channel.LogoUrl, source.Url ?? string.Empty);
+                var url = MobileStalkerCatalogImporter.ResolveLogoUrl(channel.LogoUrl, source.Url ?? string.Empty);
                 if (url is not null)
                 {
                     logos[channel.EpgKey] = url;
@@ -2071,7 +2071,7 @@ public sealed class AppServices : IAsyncDisposable
         var source = await writer.EnsureSourceAsync(
                 new CatalogSourceDescriptor(
                     sourceName,
-                    StalkerSources.Kind,
+                    MobileStalkerSources.Kind,
                     portalUrl,
                     portalUrl,
                     Username: NullIfBlank(options.Login),
