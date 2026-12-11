@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.Data.Sqlite;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
@@ -160,6 +161,42 @@ public sealed class MobileChannelQueryFtsValidationTests
         // Preserved with keyset paging: pageSize=1 still yields exactly the surviving set.
         var paged = await Ids(new ChannelFilter(null, null, "news", PageSize: 1));
         Assert.Equal(["n2#h"], paged);
+    }
+
+    [Fact]
+    public async Task ImportPath_NeverProducesNullOrDuplicateKeysetTuples()
+    {
+        // Regression lock for the keyset-uniqueness investigation: through the real M3U import
+        // path every channel has a non-null, non-empty remoteId (hash/tvg based native id) and
+        // the (sortKey, sourceId, remoteId) tuple the cursor orders by is unique. Duplicate
+        // URLs in the playlist collapse onto one row via the writer's upsert-by-remoteId.
+        using var temp = await TempMobileDatabase.CreateAsync();
+        var playlist = new StringBuilder("#EXTM3U\n");
+        for (var i = 0; i < 200; i++)
+        {
+            playlist.Append($"#EXTINF:-1,Channel {i}\nhttp://x/{i % 100}.ts\n"); // each URL twice
+        }
+
+        await new OwnTV.Infrastructure.Catalog.MobileM3uPlaylistImporter(temp.Database).ImportAllAsync(
+            new PlaylistImportRequest("P", SourceUrl: "https://host/p.m3u", Content: new MemoryStream(Encoding.UTF8.GetBytes(playlist.ToString()))),
+            ct: CancellationToken.None);
+
+        await using var connection = await temp.Database.OpenAsync();
+        async Task<long> Scalar(string sql)
+        {
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = sql;
+            return Convert.ToInt64(await cmd.ExecuteScalarAsync());
+        }
+
+        Assert.Equal(0, await Scalar("SELECT COUNT(*) FROM channels WHERE remoteId IS NULL OR remoteId = ''"));
+        Assert.Equal(0, await Scalar("""
+            SELECT COUNT(*) FROM (
+                SELECT 1 FROM channels c
+                JOIN windows_channel_extensions w ON w.channelId = c.id
+                GROUP BY COALESCE(w.sortKey,''), c.sourceId, COALESCE(c.remoteId,'')
+                HAVING COUNT(*) > 1)
+            """));
     }
 
     [Fact]
