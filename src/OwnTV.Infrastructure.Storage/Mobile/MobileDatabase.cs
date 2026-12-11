@@ -20,7 +20,10 @@ public sealed class MobileDatabase
     /// reference version (<see cref="RoomReferenceVersion"/>): the Windows file may gain
     /// platform-specific migrations while still targeting the same Mobile schema.
     /// </summary>
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
+
+    /// <summary>Room v57 baseline version; later versions are Windows-only migrations.</summary>
+    public const int RoomBaselineVersion = 1;
 
     /// <summary>Room schema version this layer is faithful to.</summary>
     public const int RoomReferenceVersion = MobileSchema57.ReferenceVersion;
@@ -280,12 +283,20 @@ public sealed class MobileDatabase
         {
             await CreateFreshAsync(connection, ct).ConfigureAwait(false);
             await EnsureWithoutRowidInvalidationTriggersAsync(connection, ct).ConfigureAwait(false);
+            await ApplyPendingMigrationsAsync(connection, RoomBaselineVersion, ct).ConfigureAwait(false);
             return;
         }
 
         await EnsureMetaAsync(connection, null, ct).ConfigureAwait(false);
         await EnsureWithoutRowidInvalidationTriggersAsync(connection, ct).ConfigureAwait(false);
+        await ApplyPendingMigrationsAsync(connection, current, ct).ConfigureAwait(false);
+    }
 
+    private static async Task ApplyPendingMigrationsAsync(
+        SqliteConnection connection,
+        int current,
+        CancellationToken ct)
+    {
         var pending = MobileMigrations.All
             .Where(m => m.Version > current)
             .OrderBy(m => m.Version)
@@ -355,7 +366,7 @@ public sealed class MobileDatabase
         await using (var stamp = connection.CreateCommand())
         {
             stamp.Transaction = transaction;
-            stamp.CommandText = $"PRAGMA user_version = {SchemaVersion};";
+            stamp.CommandText = $"PRAGMA user_version = {RoomBaselineVersion};";
             await stamp.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 

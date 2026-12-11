@@ -208,6 +208,56 @@ public sealed class MobileDatabaseSchemaTests
     }
 
     [Fact]
+    public async Task Migrate_AppliesWave2CatalogExtensionsToAVersion1File()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+
+        await using (var connection = await temp.Database.OpenAsync())
+        {
+            foreach (var table in new[]
+                     {
+                         "windows_episode_extensions",
+                         "windows_series_extensions",
+                         "windows_movie_extensions",
+                         "windows_channel_extensions",
+                         "windows_source_epg_extensions",
+                         "windows_source_extensions",
+                     })
+            {
+                await using var drop = connection.Command($"DROP TABLE `{table}`");
+                await drop.ExecuteNonQueryAsync();
+            }
+
+            await using var insert = connection.Command("""
+                INSERT INTO profiles (`name`, `avatarColor`, `avatarId`, `isKids`, `createdAt`)
+                VALUES ('Default', 0, 0, 0, 1)
+                """);
+            await insert.ExecuteNonQueryAsync();
+
+            await using var version = connection.Command("PRAGMA user_version = 1;");
+            await version.ExecuteNonQueryAsync();
+        }
+
+        await temp.Database.MigrateAsync();
+
+        await using var reopened = await temp.Database.OpenAsync();
+        Assert.Equal(MobileDatabase.SchemaVersion, await ScalarAsync<long>(reopened, "PRAGMA user_version"));
+        Assert.Equal(1L, await ScalarAsync<long>(reopened, "SELECT COUNT(*) FROM profiles"));
+        foreach (var table in new[]
+                 {
+                     "windows_source_extensions",
+                     "windows_source_epg_extensions",
+                     "windows_channel_extensions",
+                     "windows_movie_extensions",
+                     "windows_series_extensions",
+                     "windows_episode_extensions",
+                 })
+        {
+            Assert.Equal(0L, await ScalarAsync<long>(reopened, $"SELECT COUNT(*) FROM `{table}`"));
+        }
+    }
+
+    [Fact]
     public async Task Migrate_IsIdempotentAndNeverRecreatesTheFile()
     {
         using var temp = await TempMobileDatabase.CreateAsync();
