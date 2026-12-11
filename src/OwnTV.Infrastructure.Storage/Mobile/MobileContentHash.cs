@@ -1,5 +1,16 @@
 namespace OwnTV.Infrastructure.Storage.Mobile;
 
+/// <summary>One accumulated M3U episode used in Mobile's <c>episodesHash</c>.</summary>
+public sealed record MobileM3uEpisodeHashInput(
+    int Season,
+    int Episode,
+    string Title,
+    string StreamUrl,
+    string? HttpHeaders = null,
+    string? DrmConfig = null,
+    string? ManifestType = null,
+    string? Logo = null);
+
 /// <summary>
 /// OwnTV Mobile <c>computeContentHash</c> for Channel/Movie/Series. Hash semantics match Kotlin
 /// <c>java.util.Objects.hash</c>; fields outside Mobile's provider-content hash (ordering, local
@@ -92,5 +103,31 @@ public static class MobileContentHash
             entity.Plot,
             entity.RemoteId,
             entity.AddedAt);
+    }
+
+    /// <summary>Mobile M3U <c>episodesHash</c> for one accumulated show.</summary>
+    public static int M3uEpisodesHash(IEnumerable<MobileM3uEpisodeHashInput> episodes)
+    {
+        ArgumentNullException.ThrowIfNull(episodes);
+
+        var acc = 0;
+        foreach (var episode in episodes)
+        {
+            var baseHash = KotlinJavaHash.Hash(episode.Season, episode.Episode, episode.Title, episode.StreamUrl);
+            var withHeaders = episode.HttpHeaders is null ? baseHash : KotlinJavaHash.Hash(baseHash, episode.HttpHeaders);
+            var withDrm = episode.DrmConfig is null ? withHeaders : KotlinJavaHash.Hash(withHeaders, episode.DrmConfig);
+            var withManifest = episode.ManifestType is null ? withDrm : KotlinJavaHash.Hash(withDrm, episode.ManifestType);
+            var withLogo = episode.Logo is null ? withManifest : KotlinJavaHash.Hash(withManifest, episode.Logo);
+            acc = unchecked(31 * acc + withLogo);
+        }
+
+        return acc;
+    }
+
+    /// <summary>Mobile M3U series total: <c>Objects.hash(Series.computeContentHash, sortOrder, episodesHash)</c>.</summary>
+    public static int M3uSeries(SeriesEntity entity, int sortOrder, IEnumerable<MobileM3uEpisodeHashInput> episodes)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        return KotlinJavaHash.Hash(Series(entity), sortOrder, M3uEpisodesHash(episodes));
     }
 }
