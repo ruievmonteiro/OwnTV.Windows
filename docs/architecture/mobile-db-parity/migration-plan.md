@@ -5,8 +5,9 @@
 > 2026-12-11, integrated into `main` at `08f5002`); **Wave 4 (EPG) complete** (approved
 > 2026-12-11, integrated into `main` at `8d7b774`); **Wave 5 (Recordings) complete** (approved
 > 2026-12-11, integrated into `main` at `e595be2`); **Wave 6 (Settings/Sync) complete** (approved
-> 2026-12-11, integrated into `main` at `f8803cf`); **Wave 7 (Cleanup) implemented** on
-> `wave7-cleanup` (single persistence `owntv-core.db`; pending approval). Wave boundaries revised
+> 2026-12-11, integrated into `main` at `f8803cf`); **Wave 7 (Cleanup) complete** (approved
+> 2026-12-11, integrated into `main` at `7ef0fb3`; single persistence `owntv-core.db`). The port
+> is finished (Waves 0–7). Wave boundaries revised
 > 2026-12-11 at user request; see "Plan change policy". Last updated: 2026-12-11.
 
 The port is split into waves so that each consumer migration is small enough to validate and revert.
@@ -230,7 +231,7 @@ concurrency fixed via gated atomic RMW; sync tables `windows_sync_*` (migration 
 cascade; clean-slate device identity documented (re-pairing required); `TombstoneDao` untouched,
 no tombstone/favorite bridges. Tests: `MobileSettingsSyncTests` (9). Suite **683/683**. Pending approval.
 
-## Wave 7 - Cleanup — **implemented on `wave7-cleanup` (pending approval)**
+## Wave 7 - Cleanup — **complete (approved 2026-12-11, integrated into `main` at `7ef0fb3`)**
 
 **Actions:** delete `Migrations.cs`, `StorageDatabase` and `owntv.db`; delete legacy stores; remove
 `AppPaths.DatabasePath`; rename `MobileDatabase` if the name is no longer meaningful; update
