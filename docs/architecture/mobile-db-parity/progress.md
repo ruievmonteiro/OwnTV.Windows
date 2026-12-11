@@ -130,6 +130,22 @@ FTS; source `kind→type`.
 after re-running one known unrelated intermittent test; `dotnet build` `0/0`. Branch commit `a191ac7`;
 pushed `wave2-catalog`. No `main` merge.
 
+### Checkpoint update — Etapa A + partial Etapa B (branch `wave2-catalog`)
+
+- **Etapa A (commit `e98a8cb`):** `MobileCatalogSource`; `MobileCatalogImportSession`.
+  Source matching + uniqueness + source type + original kind + URL null + provider + catchup +
+  `give_up_ms`, `liveTuneTimeoutSecs`, `updatedAtMs`, `importOrigin`, `catchupDays`, EPG extension;
+  `profile_source`; category + channel; `remoteId`; id preservation; conflict update + version; `name`,
+  `providerName`, `nameKey`, `nameSearch`, `sortKey`, `sortOrder`, `contentHash`, `categoryId`, `catchup*`,
+  `epg`, `direct`, `DRM`, `isRadio`, `version`, `deleted`, FTS; injected failure atomic rollback; no app.
+- **Etapa B (commit `c322585`):** `MobileEpisodeMerge` + `ShouldRefreshEpisodes`;
+  `MobileSeriesRepository.ApplyEpisodesAsync` + `WriteM3uEpisodesAsync`; `MobileEpisodeStills`;
+  `MobileContentHash.M3uEpisodesHash`, `M3uSeries`; id + remote/season match + airDate + no-op + stale +
+  duplicate + `episodesSyncedAt` + FTS + seasons + inserted extras + ordering tests.
+- Full solution `dotnet test OwnTV.Windows.sln` **585/585**; build `0/0`. Branch pushed `wave2-catalog`.
+- A rejected oversized `MobileVodWriter` prototype was removed rather than left unvalidated; **no VOD
+  writer claim**. Failed probes are not counted as completed milestones.
+
 ### Remaining for Wave 2 completion
 
 **Not implemented yet:** Catalog source + categories + channels + movies + series + seasons + episodes
