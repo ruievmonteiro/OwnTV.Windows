@@ -68,6 +68,24 @@ public sealed class MobileCatalogScaleTests
         Assert.Equal(1500, items.Count);
     }
 
+    [Fact]
+    public async Task GuideChannelsReturnEveryMatchWithoutCap()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        var descriptor = new CatalogSourceDescriptor(
+            "P", "m3u", "https://host/big.m3u", "https://host/big.m3u", PreserveProviderConfig: true);
+        var drafts = Enumerable.Range(0, 450)
+            .Select(i => new CatalogChannelDraft(
+                $"ch{i}#h{i}", $"Channel {i}", "G", $"http://host/{i}", null, false, EpgChannelId: $"ch{i}"))
+            .ToArray();
+        await MobileCatalogUnitOfWork.PromoteSourceAsync(
+            temp.Database, descriptor, liveChannels: drafts, ct: TestContext.Current.CancellationToken);
+
+        var guide = await new MobileChannelQuery(temp.Database).ListGuideChannelsAsync(null, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(450, guide.Count);
+    }
+
     private static string BuildPlaylist(int count)
     {
         var builder = new StringBuilder("#EXTM3U\n");

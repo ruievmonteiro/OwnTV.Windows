@@ -1,11 +1,15 @@
 using System.Text;
 using OwnTV.Core.Domain;
-using OwnTV.Core.Ports;
 using OwnTV.Infrastructure.Catalog;
 
 namespace OwnTV.Infrastructure.Storage.Tests;
 
-public sealed class M3uVodTests
+/// <summary>
+/// Shared parser/collector behavior ported verbatim from the deleted legacy
+/// `M3uVodTests` suite (Wave 7): `M3uPlaylistParser` and `M3uVodCollector` are production
+/// code consumed by `MobileM3uPlaylistImporter`, so this coverage stays.
+/// </summary>
+public sealed class M3uParserCollectorTests
 {
     [Fact]
     public async Task Parser_ReadsTypeTagsAndClassifiesLikeCore()
@@ -106,89 +110,5 @@ public sealed class M3uVodTests
 
         var movie = Assert.Single(collection.Titles, title => title.Kind == VodKind.Movie);
         Assert.Equal("Untagged Show S02E03", movie.Name);
-    }
-
-    [Fact]
-    public async Task ImportAll_WritesLiveChannelsAndMoviesFromOnePlaylist()
-    {
-        using var temp = await TempDatabase.CreateAsync();
-        const string playlist = """
-            #EXTM3U
-            #EXTINF:-1 tvg-id="news",News HD
-            https://host/live/news.m3u8
-            #EXTINF:-1 tvg-id="film" type="movie",A Film
-            https://host/films/film.mp4
-            """;
-
-        var result = await new M3uPlaylistImporter(temp.Database).ImportAllAsync(
-            new PlaylistImportRequest("Mixed", Content: new MemoryStream(Encoding.UTF8.GetBytes(playlist))),
-            ct: TestContext.Current.CancellationToken);
-
-        Assert.Equal(1, result.Channels.Channels);
-        Assert.Equal(1, result.Vod.Titles);
-        var movies = await new SqliteVodQuery(temp.Database)
-            .ListAsync(new VodFilter(VodKind.Movie, Limit: 240), TestContext.Current.CancellationToken);
-        Assert.Equal("A Film", Assert.Single(movies).Name);
-
-        var counts = Assert.Single(
-            await new SqliteCatalogStats(temp.Database).GetSourceCountsAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(new SourceCounts(counts.SourceId, 1, 1, 0), counts);
-    }
-
-    [Fact]
-    public async Task ImportAll_UsesOneSourceForLiveAndVod()
-    {
-        using var temp = await TempDatabase.CreateAsync();
-        const string playlist = """
-            #EXTM3U
-            #EXTINF:-1 tvg-id="news",News HD
-            https://host/live/news.m3u8
-            #EXTINF:-1 tvg-id="film" group-title="Filmes",A Film
-            https://host/films/film.m3u8
-            """;
-
-        await new M3uPlaylistImporter(temp.Database).ImportAllAsync(
-            new PlaylistImportRequest(
-                "Mixed", "https://host/list.m3u", Content: new MemoryStream(Encoding.UTF8.GetBytes(playlist))),
-            ct: TestContext.Current.CancellationToken);
-
-        var sources = await new SqliteSourceRepository(temp.Database)
-            .ListAsync(TestContext.Current.CancellationToken);
-        var source = Assert.Single(sources);
-        Assert.Equal("m3u", source.Kind);
-
-        var counts = Assert.Single(
-            await new SqliteCatalogStats(temp.Database).GetSourceCountsAsync(TestContext.Current.CancellationToken));
-        Assert.Equal(new SourceCounts(source.Id, 1, 1, 0), counts);
-    }
-
-    [Fact]
-    public async Task Repair_MergesLegacyVodSourceIntoM3u()
-    {
-        using var temp = await TempDatabase.CreateAsync();
-        var ct = TestContext.Current.CancellationToken;
-        var writer = new CatalogWriter(temp.Database);
-        var canonical = await writer.EnsureSourceAsync(
-            new CatalogSourceDescriptor("Mixed", "m3u", "https://host/list.m3u", "https://host/list.m3u"), ct);
-        var legacy = await writer.EnsureSourceAsync(
-            new CatalogSourceDescriptor("Mixed", "vod-m3u", "https://host/list.m3u", "https://host/list.m3u"), ct);
-        var legacyKey = new VodKey(legacy.Id, "m:legacy");
-        await new SqliteVodWriter(temp.Database).ReplaceSourceAsync(
-            legacy.Id, "Mixed",
-            [new VodTitle(legacyKey, VodKind.Movie, "Legacy Film", "Movies", "https://host/m.mp4")],
-            [], ct);
-        var library = new SqliteVodLibraryStore(temp.Database);
-        await library.SetFavoriteAsync(1, VodKind.Movie, legacyKey.Value, true, ct);
-
-        await M3uSources.RepairAsync(
-            temp.Database, new SqliteSourceRepository(temp.Database), ct);
-
-        var sources = await new SqliteSourceRepository(temp.Database).ListAsync(ct);
-        Assert.Equal(canonical.Id, Assert.Single(sources).Id);
-        var favorites = await library.ListFavoritesAsync(1, VodKind.Movie, ct);
-        Assert.Contains(new VodKey(canonical.Id, "m:legacy").Value, favorites);
-        var titles = await new SqliteVodQuery(temp.Database)
-            .ListAsync(new VodFilter(VodKind.Movie, Limit: 240), ct);
-        Assert.Single(titles);
     }
 }
