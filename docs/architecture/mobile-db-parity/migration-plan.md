@@ -1,8 +1,8 @@
 # Migration plan, waves and completion criteria
 
 > Status: Wave 0 complete; **Wave 1 (Profiles) complete**; **Wave 2 (Catalog) complete** (approved
-> 2026-12-11, integrated into `main` at `39db018`); **Wave 3 (User data) in progress** on
-> `wave3-userdata` (persistence layer ported; see Wave 3 completion record). Wave boundaries revised
+> 2026-12-11, integrated into `main` at `39db018`); **Wave 3 (User data) complete** (approved
+> 2026-12-11, integrated into `main` at `08f5002`); **Wave 4 (EPG) next**. Wave boundaries revised
 > 2026-12-11 at user request; see "Plan change policy". Last updated: 2026-12-11.
 
 The port is split into waves so that each consumer migration is small enough to validate and revert.
@@ -128,7 +128,7 @@ Search distinction stands: Room **FTS4** tables/triggers serve Mobile DAO search
 their folded-LIKE semantics — no equivalence is claimed. Legacy Catalog classes remain in-tree,
 unreachable from the app, for Wave 7 removal; `owntv.db` remains for Waves 3–6 flows.
 
-## Wave 3 — User data (**next**)
+## Wave 3 — User data — **complete (approved 2026-12-11, integrated into `main` at `08f5002`)**
 
 **Already completed in Wave 2 (coordinated anticipation — not pending here):** VOD + channel
 favorites, VOD history, hidden titles, locked categories, live watch-history snapshots and

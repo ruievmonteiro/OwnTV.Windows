@@ -3,7 +3,7 @@
 > Live status of the Mobile database parity initiative. Updated at the end of every wave.
 > Last updated: 2026-12-11.
 
-## Current wave: 0–2 — **complete** (Wave 2 approved 2026-12-11 and integrated into `main` at `39db018`); Wave 3 — **in progress on `wave3-userdata`** (user-data persistence layer ported; closure pending sync-integration review). Legacy Catalog classes remain in-tree, unreachable from the app, until Wave 7; `owntv.db` remains for Waves 3–6 flows.
+## Current wave: 0–3 — **complete** (Wave 2 integrated into `main` at `39db018`; Wave 3 approved 2026-12-11 and integrated into `main` at `08f5002`); Wave 4 — **next**. Legacy Catalog/user-data classes remain in-tree, unreachable from the app, until Wave 7; `owntv.db` remains for Waves 4–6 flows.
 
 ### Wave 0 recap
 
@@ -390,3 +390,4 @@ were already completed early in Wave 2 and are not Wave 3 pending.
 | 2026-12-11 | Flow verified for WITHOUT ROWID, REPLACE, truncate, SAVEPOINT, rollback, commit, multi-connection, callbacks; after-commit WAL + invalidation triggers; **538/538**. |
 | 2026-12-11 | **Wave 2 (Catalog) complete and approved**: importers, read layer, wiring, FTS4 verification, coordinated user-data slice (migration v3), dependency audit; **635/635**; integrated into `main`. Wave 3 next. |
 | 2026-12-11 | Wave 3 on `wave3-userdata`: Room-native progress/metadata, downloads + trending persistence (migration v4), orphan purge wiring, DAO completeness tests; **648/648**; not yet merged pending review. |
+| 2026-12-11 | **Wave 3 (User Data) complete and approved**: final verification (metadata catalog title, downloads lifecycle incl. file preservation on delete, episode composite-key progress + Mobile purge semantics); **653/653**; integrated into `main` at `08f5002`. Wave 4 (EPG) next. |
