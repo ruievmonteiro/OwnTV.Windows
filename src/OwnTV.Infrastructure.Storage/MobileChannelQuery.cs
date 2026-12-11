@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.Data.Sqlite;
+using OwnTV.Core;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Playback;
 using OwnTV.Core.Ports;
@@ -11,11 +12,11 @@ namespace OwnTV.Infrastructure.Storage;
 /// <summary>
 /// MobileDatabase <see cref="IChannelQuery" />, preserving the legacy consumer contract of
 /// <c>SqliteChannelQuery</c>: keyset pagination ordered by (sort_key, source_id, native_id) over
-/// the Windows extension sort key, name-search LIKE over <c>nameSearch</c>, EPG keys derived from
-/// the remote-id prefix before '#', <c>syncLive</c> gating and regex visibility exclusion.
-/// Deleted channels (<c>windows_channel_extensions.deleted</c>) are hidden. Room FTS4 search
-/// (<c>ChannelDao</c>) remains available for Mobile-parity consumers; this port keeps its stable
-/// keyset semantics.
+/// the Windows extension sort key, EPG keys derived from the remote-id prefix before '#',
+/// <c>syncLive</c> gating and regex visibility exclusion. Global search goes through the Room
+/// FTS4 index (<c>channels_fts MATCH</c>, see <see cref="FtsQuery.Build"/>) with the folded
+/// <c>nameSearch</c> LIKE kept as fallback when no tokenizable term remains. Deleted channels
+/// (<c>windows_channel_extensions.deleted</c>) are hidden.
 /// </summary>
 public sealed class MobileChannelQuery(MobileDatabase database) : IChannelQuery
 {
@@ -31,11 +32,12 @@ public sealed class MobileChannelQuery(MobileDatabase database) : IChannelQuery
 
         var pageSize = Math.Clamp(filter.PageSize, 1, 10_000);
         var search = CatalogText.LikePattern(filter.Search);
+        var fts = string.IsNullOrEmpty(filter.Search) ? null : FtsQuery.Build(filter.Search);
         var after = Cursor.TryDecode(filter.AfterKey);
 
         while (true)
         {
-            var (rows, next) = await ReadPageAsync(filter, search, after, pageSize, ct).ConfigureAwait(false);
+            var (rows, next) = await ReadPageAsync(filter, search, fts, after, pageSize, ct).ConfigureAwait(false);
             foreach (var row in rows)
             {
                 yield return row.Channel;
@@ -219,6 +221,7 @@ public sealed class MobileChannelQuery(MobileDatabase database) : IChannelQuery
     private async Task<(List<ChannelRow> Rows, Cursor? Next)> ReadPageAsync(
         ChannelFilter filter,
         string? search,
+        string? fts,
         Cursor? after,
         int pageSize,
         CancellationToken ct)
@@ -252,7 +255,12 @@ public sealed class MobileChannelQuery(MobileDatabase database) : IChannelQuery
             command.Parameters.AddWithValue("$category", filter.CategoryId.Value);
         }
 
-        if (search is not null)
+        if (fts is not null)
+        {
+            sql.Append("\n  AND c.id IN (SELECT rowid FROM channels_fts WHERE channels_fts MATCH $fts)");
+            command.Parameters.AddWithValue("$fts", fts);
+        }
+        else if (search is not null)
         {
             sql.Append("\n  AND COALESCE(w.nameSearch, '') LIKE $search ESCAPE '\\'");
             command.Parameters.AddWithValue("$search", search);
