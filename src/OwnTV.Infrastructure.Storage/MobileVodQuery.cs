@@ -16,12 +16,12 @@ namespace OwnTV.Infrastructure.Storage;
 /// category name, and Favorites/History special categories joined to the Room
 /// <c>favorites</c>/<c>watch_history</c> tables by row id.
 ///
-/// Documented Wave-3 deferrals (user-data flows, not Catalog reads): per-profile <c>hidden</c>
-/// filtering is applied by <c>VodLibraryService</c> through its store, and PIN <c>locked</c>
-/// categories have no Mobile column yet — <see cref="VodCategoryInfo.Locked"/> is therefore false
-/// and no locked filter is applied here. FTS5 tables are maintained by the writers and searched
-/// through the Mobile DAOs; this port keeps its name-search semantics (see
-/// <c>catalog-field-matrix.md</c>).
+/// Per-profile hidden titles and PIN-locked categories (Windows-only state, migration v3) are
+/// applied here exactly like the legacy query; <c>VodLibraryService</c> additionally filters hidden
+/// through its store, which now reads the same tables (<see cref="MobileVodLibraryStore" />).
+/// Favorites/history writes land in the same Room tables this query joins. Room FTS4 tables are
+/// trigger-synchronized by the schema itself and searched through the Mobile DAOs; this port keeps
+/// its name-search semantics (see <c>catalog-field-matrix.md</c>).
 /// </summary>
 public sealed class MobileVodQuery(MobileDatabase database) : IVodQuery
 {
@@ -36,15 +36,16 @@ public sealed class MobileVodQuery(MobileDatabase database) : IVodQuery
 
         await using var command = connection.Command("");
         var sql = new StringBuilder($"""
-            SELECT COALESCE(cat.name, ''), COALESCE(x.providerName, src.name), COUNT(*), 0
+            SELECT COALESCE(cat.name, ''), COALESCE(x.providerName, src.name), COUNT(*), COALESCE(l.locked, 0)
             FROM {table} t
             JOIN sources src ON src.id = t.sourceId
             LEFT JOIN categories cat ON cat.id = t.categoryId
             LEFT JOIN {extTable} x ON x.{idColumn} = t.id
+            LEFT JOIN windows_vod_locked_categories l ON l.categoryName = COALESCE(cat.name, '')
             WHERE src.{syncColumn} = 1
             """);
         AppendExclusion(sql, command, excluded, counter: 0);
-        sql.Append("\nGROUP BY COALESCE(cat.name, ''), COALESCE(x.providerName, src.name)\n" +
+        sql.Append("\nGROUP BY COALESCE(cat.name, ''), COALESCE(x.providerName, src.name), COALESCE(l.locked, 0)\n" +
                    "ORDER BY COALESCE(x.providerName, src.name) COLLATE NOCASE, COALESCE(cat.name, '') COLLATE NOCASE;");
         command.CommandText = sql.ToString();
 
@@ -303,9 +304,28 @@ public sealed class MobileVodQuery(MobileDatabase database) : IVodQuery
             bindings.Add(("$profile", filter.ProfileId));
         }
 
-        // Locked/hidden titles are Wave-3 user-data state: hidden filtering is applied by
-        // VodLibraryService through its store; locked categories have no Mobile column yet and
-        // are intentionally not filtered here (documented deferral, see class summary).
+        // Hidden titles are per profile (Windows-only state, same table the library store writes).
+        where.Add("NOT EXISTS (SELECT 1 FROM windows_vod_hidden h WHERE h.profileId = $hiddenProfile AND h.itemKey = t.sourceId || ':' || COALESCE(t.remoteId, ''))");
+        bindings.Add(("$hiddenProfile", filter.ProfileId));
+
+        // Locked categories stay hidden until the PIN gate unlocks them for this session.
+        const string LockedCheck = "COALESCE((SELECT locked FROM windows_vod_locked_categories l WHERE l.categoryName = COALESCE(cat.name, '')), 0) = 0";
+        if (filter.UnlockedCategories is { Count: > 0 })
+        {
+            var unlocked = filter.UnlockedCategories.ToArray();
+            var terms = new List<string>();
+            for (var i = 0; i < unlocked.Length; i++)
+            {
+                terms.Add($"COALESCE(cat.name, '') = $unlocked{i}");
+                bindings.Add(($"unlocked{i}", unlocked[i]));
+            }
+
+            where.Add("(" + LockedCheck + " OR " + string.Join(" OR ", terms) + ")");
+        }
+        else
+        {
+            where.Add(LockedCheck);
+        }
 
         if (excluded.Count > 0)
         {

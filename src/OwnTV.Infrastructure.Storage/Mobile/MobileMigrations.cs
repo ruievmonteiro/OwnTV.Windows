@@ -83,5 +83,60 @@ public static class MobileMigrations
                 )
                 """,
             ]),
+        new MobileMigration(
+            Version: 3,
+            Description: "Wave-2/3 coordination: Windows-only VOD library state with no Room v57 equivalent (hidden, locked categories, string-keyed progress/metadata) + denormalized live watch history. Favorites/history use Room tables.",
+            Statements:
+            [
+                """
+                CREATE TABLE IF NOT EXISTS `windows_vod_hidden` (
+                    `profileId` INTEGER NOT NULL,
+                    `itemKey` TEXT NOT NULL,
+                    PRIMARY KEY(`profileId`, `itemKey`),
+                    FOREIGN KEY(`profileId`) REFERENCES `profiles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `windows_vod_locked_categories` (
+                    `categoryName` TEXT NOT NULL PRIMARY KEY,
+                    `locked` INTEGER NOT NULL DEFAULT 1
+                )
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `windows_vod_progress` (
+                    `profileId` INTEGER NOT NULL,
+                    `itemKey` TEXT NOT NULL,
+                    `positionMs` INTEGER NOT NULL,
+                    `durationMs` INTEGER NOT NULL,
+                    `updatedAtMs` INTEGER NOT NULL,
+                    PRIMARY KEY(`profileId`, `itemKey`),
+                    FOREIGN KEY(`profileId`) REFERENCES `profiles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `windows_vod_metadata` (
+                    `itemKey` TEXT NOT NULL PRIMARY KEY,
+                    `tmdbId` TEXT,
+                    `titleArtUrl` TEXT,
+                    `backdropUrl` TEXT,
+                    `overview` TEXT,
+                    `genresJson` TEXT,
+                    `castJson` TEXT,
+                    `trailerKey` TEXT,
+                    `rating` REAL,
+                    `year` INTEGER,
+                    `fetchedAtMs` INTEGER NOT NULL DEFAULT 0
+                )
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `windows_watch_history` (
+                    `channelKey` TEXT NOT NULL PRIMARY KEY,
+                    `name` TEXT NOT NULL,
+                    `category` TEXT,
+                    `logoUrl` TEXT,
+                    `watchedAtMs` INTEGER NOT NULL
+                )
+                """,
+            ]),
     ];
 }

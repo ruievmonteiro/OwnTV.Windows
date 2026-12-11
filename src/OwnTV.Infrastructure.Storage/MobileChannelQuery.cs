@@ -13,7 +13,7 @@ namespace OwnTV.Infrastructure.Storage;
 /// <c>SqliteChannelQuery</c>: keyset pagination ordered by (sort_key, source_id, native_id) over
 /// the Windows extension sort key, name-search LIKE over <c>nameSearch</c>, EPG keys derived from
 /// the remote-id prefix before '#', <c>syncLive</c> gating and regex visibility exclusion.
-/// Deleted channels (<c>windows_channel_extensions.deleted</c>) are hidden. Room FTS5 search
+/// Deleted channels (<c>windows_channel_extensions.deleted</c>) are hidden. Room FTS4 search
 /// (<c>ChannelDao</c>) remains available for Mobile-parity consumers; this port keeps its stable
 /// keyset semantics.
 /// </summary>
