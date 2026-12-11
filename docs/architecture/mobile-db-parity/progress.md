@@ -309,6 +309,33 @@ pushed `wave2-catalog`. No `main` merge.
   Remaining for Wave 3 closure: local-sync tombstone/merge integration (Wave 6 by plan) and
   Windows consumer adoption of prefs/ordering/custom-category/subtitle persistence.
 
+### Wave 3 final-verification checkpoint (branch `wave3-userdata`; pending approval)
+
+- **Metadata title:** Room `metadata_cache.title` is a display field only — no DAO query filters,
+  orders or matches by it (matching uses `key` + `metadata_match.tmdbId`; Windows `VodMetadata`
+  has no title field and the UI shows catalog titles). Saves now resolve the **catalog title** by
+  (kind, sourceId, remoteId) and fall back to the item key only when the title row is gone, so the
+  cache row is semantically faithful without affecting search, presentation or matching
+  (`MobileUserDataWave3Tests.Metadata_SaveResolvesCatalogTitle_WhenTitleAvailable`).
+- **Downloads lifecycle (Room model):** re-adding a completed download replaces the
+  (profile,type,item) row + extension; deleting a catalog source keeps download rows and local
+  files; deleting a download row or the profile cascades rows/extensions in DB but **never deletes
+  local files**; a `Running` row persists across restart and `VodDownloadService.InitializeAsync`
+  re-queues it (service logic unchanged, Windows-specific by design).
+- **Episode progress resolution:** identical episode `remoteId`s in different series/sources
+  resolve to distinct rows (composite key + catalog join, never by remoteId alone); incremental
+  reimport preserves surviving episode rows and their progress; a removed+recreated episode gets a
+  new row id and its old progress is orphaned/invisible — global `purgeOrphans` deliberately
+  excludes EPISODE rows (faithful to the ported Room SQL), and `PurgeSnapshotOrphanAsync` is the
+  episode cleanup path. No accidental cross-episode association is possible.
+- **Dependency audit:** zero constructions of legacy user-data stores
+  (`SqliteVodLibraryStore`/`SqliteVodDownloadStore`/`SqliteTrendingStore`/`SqliteWatchHistory`/
+  `SqliteChannelFavoriteStore`) anywhere in `src` outside their own legacy implementation files;
+  remaining `Sqlite*` constructions in `AppServices` belong exclusively to Waves 4–6
+  (EPG/settings/recordings/sync). Wave 3 persistence layer is complete pending approval;
+  sync tombstone/merge integration (Wave 6), screen adoption of prefs/ordering/subtitles, and
+  legacy deletion (Wave 7) remain out of scope as planned.
+
 ### Wave 2 completion (approved 2026-12-11; integrated into `main`)
 
 All Wave 2 acceptance criteria met: Room v57 schema preserved (FTS4 included), Windows extensions

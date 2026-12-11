@@ -161,7 +161,11 @@ content order, custom categories, series sort order, tombstones and subtitles. N
 migration is performed (pre-1.0 policy). Remaining for closure: local-sync merge/tombstone
 integration (Wave 6 by plan) and Windows consumer adoption of prefs/ordering/custom-category/
 subtitle persistence as features land. Favorites/history/hidden/locked/channel-favorites/watch-history
-were completed early in Wave 2 — not pending here.
+were completed early in Wave 2 — not pending here. Final verification (2026-12-11): metadata
+`title` is display-only (catalog title now resolved on save); downloads lifecycle across
+replace/source-delete/profile-delete/restart proven with local files preserved; episode progress
+composite-key resolution proven across series/sources/reimports/removals; dependency audit clean.
+Persistence layer complete pending approval.
 
 ## Wave 4 — EPG
 
