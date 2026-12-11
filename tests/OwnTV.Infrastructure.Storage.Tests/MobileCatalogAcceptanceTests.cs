@@ -266,17 +266,20 @@ public sealed class MobileCatalogAcceptanceTests
             typeof(MobileM3uSources),
         };
 
+        // Wave 7: the legacy StorageDatabase type no longer exists, so this guard now asserts
+        // by name that no Mobile catalog consumer references it (compile-time impossibility
+        // for the type itself; the name check also catches a future reintroduction).
         foreach (var type in catalogTypes)
         {
             foreach (var ctor in type.GetConstructors())
             {
                 Assert.DoesNotContain(ctor.GetParameters(),
-                    parameter => parameter.ParameterType == typeof(StorageDatabase));
+                    parameter => parameter.ParameterType.Name == "StorageDatabase");
             }
 
             foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public))
             {
-                Assert.NotEqual(typeof(StorageDatabase), field.FieldType);
+                Assert.NotEqual("StorageDatabase", field.FieldType.Name);
             }
         }
     }
