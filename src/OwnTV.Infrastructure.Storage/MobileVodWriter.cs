@@ -22,13 +22,33 @@ public sealed class MobileVodWriter(MobileDatabase database)
         IReadOnlyList<VodTitle> titles,
         IReadOnlyList<VodEpisode> episodes,
         CancellationToken ct = default) =>
-        RunAtomicAsync(async (connection, token) =>
-        {
-            await DeleteSourceCoreAsync(connection, sourceId, token).ConfigureAwait(false);
-            await WriteTitlesAsync(connection, sourceId, providerName, titles, token).ConfigureAwait(false);
-            await WriteEpisodesAsync(connection, sourceId, episodes, token).ConfigureAwait(false);
-            return Result(titles, episodes);
-        }, ct);
+        RunAtomicAsync((connection, token) => ReplaceSourceCoreAsync(connection, sourceId, providerName, titles, episodes, token), ct);
+
+    /// <summary>VOD-only replacement on an existing transaction/connection; caller owns outer commit.</summary>
+    public Task<VodImportResult> ReplaceSourceOnConnectionAsync(
+        SqliteConnection connection,
+        long sourceId,
+        string providerName,
+        IReadOnlyList<VodTitle> titles,
+        IReadOnlyList<VodEpisode> episodes,
+        CancellationToken ct = default) =>
+        ReplaceSourceCoreAsync(connection, sourceId, providerName, titles, episodes, ct);
+
+    private static async Task<VodImportResult> ReplaceSourceCoreAsync(
+        SqliteConnection connection,
+        long sourceId,
+        string providerName,
+        IReadOnlyList<VodTitle> titles,
+        IReadOnlyList<VodEpisode> episodes,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(titles);
+        ArgumentNullException.ThrowIfNull(episodes);
+        await DeleteSourceCoreAsync(connection, sourceId, ct).ConfigureAwait(false);
+        await WriteTitlesAsync(connection, sourceId, providerName, titles, ct).ConfigureAwait(false);
+        await WriteEpisodesAsync(connection, sourceId, episodes, ct).ConfigureAwait(false);
+        return Result(titles, episodes);
+    }
 
     public Task<VodImportResult> UpsertSourceAsync(
         long sourceId,
@@ -37,17 +57,35 @@ public sealed class MobileVodWriter(MobileDatabase database)
         IReadOnlyList<VodEpisode> episodes,
         CancellationToken ct = default,
         bool prune = true) =>
-        RunAtomicAsync(async (connection, token) =>
-        {
-            await WriteTitlesAsync(connection, sourceId, providerName, titles, token).ConfigureAwait(false);
-            await WriteEpisodesAsync(connection, sourceId, episodes, token).ConfigureAwait(false);
-            if (prune)
-            {
-                await PruneAsync(connection, sourceId, titles, episodes, token).ConfigureAwait(false);
-            }
+        RunAtomicAsync((connection, token) => UpsertSourceCoreAsync(connection, sourceId, providerName, titles, episodes, token, prune), ct);
 
-            return Result(titles, episodes);
-        }, ct);
+    /// <summary>Full VOD upsert on an existing transaction/connection; caller owns outer commit.</summary>
+    public Task<VodImportResult> UpsertSourceOnConnectionAsync(
+        SqliteConnection connection,
+        long sourceId,
+        string providerName,
+        IReadOnlyList<VodTitle> titles,
+        IReadOnlyList<VodEpisode> episodes,
+        CancellationToken ct = default,
+        bool prune = true) =>
+        UpsertSourceCoreAsync(connection, sourceId, providerName, titles, episodes, ct, prune);
+
+    private static async Task<VodImportResult> UpsertSourceCoreAsync(
+        SqliteConnection connection,
+        long sourceId,
+        string providerName,
+        IReadOnlyList<VodTitle> titles,
+        IReadOnlyList<VodEpisode> episodes,
+        CancellationToken ct,
+        bool prune)
+    {
+        ArgumentNullException.ThrowIfNull(titles);
+        ArgumentNullException.ThrowIfNull(episodes);
+        await WriteTitlesAsync(connection, sourceId, providerName, titles, ct).ConfigureAwait(false);
+        await WriteEpisodesAsync(connection, sourceId, episodes, ct).ConfigureAwait(false);
+        if (prune) { await PruneAsync(connection, sourceId, titles, episodes, ct).ConfigureAwait(false); }
+        return Result(titles, episodes);
+    }
 
     public Task<VodImportResult> UpsertTitleSectionAsync(
         long sourceId,
