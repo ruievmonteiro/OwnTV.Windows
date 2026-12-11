@@ -495,6 +495,7 @@ public sealed class MobileVodWriter(MobileDatabase database)
         }
 
         var stale = existing.Where(row => !incoming.Contains(row.RemoteId)).Select(row => row.Id).ToList();
+        if (!MobileCatalogShrink.ShouldPrune(existing.Count, stale.Count)) { return; } // Mobile CatalogShrink
         foreach (var id in stale)
         {
             await using var delete = connection.Command($"DELETE FROM `{table}` WHERE id = $id").Bind("$id", id);
@@ -514,7 +515,7 @@ public sealed class MobileVodWriter(MobileDatabase database)
         }
 
         var stale = existing.Where(row => !incoming.Contains(row.RemoteId)).ToList();
-        if (existing.Count > 100 && stale.Count > existing.Count * 0.5)
+        if (!MobileCatalogShrink.ShouldPrune(existing.Count, stale.Count))
         {
             return; // OwnTV Mobile/Catalog catalog-shrink guard for per-kind replace.
         }

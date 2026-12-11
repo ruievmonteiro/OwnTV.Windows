@@ -172,6 +172,7 @@ public static class MobileCatalogUnitOfWork
     {
         var incoming = incomingNativeIds.ToHashSet(StringComparer.Ordinal);
         var staleIds = new List<long>();
+        var existingCount = 0;
         await using (var read = connection.Command("""
             SELECT id, remoteId FROM channels WHERE sourceId = $source AND remoteId IS NOT NULL
             """).Bind("$source", sourceId))
@@ -179,24 +180,31 @@ public static class MobileCatalogUnitOfWork
         {
             while (await reader.ReadAsync(ct).ConfigureAwait(false))
             {
+                existingCount++;
                 var id = reader.GetInt64(0);
                 var remoteId = reader.GetString(1);
                 if (!incoming.Contains(remoteId)) { staleIds.Add(id); }
             }
         }
 
-        foreach (var id in staleIds)
+        if (MobileCatalogShrink.ShouldPrune(existingCount, staleIds.Count))
         {
-            await using var delete = connection.Command("DELETE FROM channels WHERE id = $id").Bind("$id", id);
-            await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            foreach (var id in staleIds)
+            {
+                await using var delete = connection.Command("DELETE FROM channels WHERE id = $id").Bind("$id", id);
+                await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
         }
 
-        // Remove empty LIVE categories only; Movies/Series + unrelated source/category data survive.
-        await using var empty = connection.Command("""
-            DELETE FROM categories WHERE sourceId = $source AND mediaType = 'LIVE'
-              AND id NOT IN (SELECT categoryId FROM channels WHERE sourceId = $source AND categoryId IS NOT NULL)
-            """).Bind("$source", sourceId);
-        await empty.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        if (MobileCatalogShrink.ShouldPrune(existingCount, staleIds.Count))
+        {
+            // Remove empty LIVE categories only; Movies/Series + unrelated source/category data survive.
+            await using var empty = connection.Command("""
+                DELETE FROM categories WHERE sourceId = $source AND mediaType = 'LIVE'
+                  AND id NOT IN (SELECT categoryId FROM channels WHERE sourceId = $source AND categoryId IS NOT NULL)
+                """).Bind("$source", sourceId);
+            await empty.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
     }
 }
 
