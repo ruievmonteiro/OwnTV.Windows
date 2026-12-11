@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 using OwnTV.Core.Ports;
@@ -13,15 +14,20 @@ namespace OwnTV.Infrastructure.Storage;
 /// pruned, and the last-refresh stamp goes to <c>windows_meta</c>. Parsing/network happen in the
 /// callers before <see cref="ApplyAsync" />; a failed batch rolls back with no partial state.
 ///
-/// Differences from the legacy store, documented: the legacy fetched-at guard on conflict has no
-/// Room column and is dropped (per-source/feed batches are authoritative by construction);
-/// programme <c>contentHash</c> is stored as 0 (sync-merge metadata the Windows reads never use).
-/// Feed programmes use the feed's negative id as sourceId, exactly like the legacy store.
+/// Concurrency: promotions for the same source/feed are serialized (process-local gate), and a
+/// per-source fetched-at stamp in <c>windows_meta</c> (<c>epg.fetched.{sourceId}</c>) makes a
+/// stale batch that finishes after a newer one a no-op (returns 0, no prune) — the legacy
+/// per-row fetched-at guard expressed at batch granularity without a non-Room column. Programme
+/// <c>contentHash</c> is stored as 0 (sync-merge metadata the Windows reads never use; dedupe is
+/// by natural key). Feed programmes use the feed's negative id as sourceId, exactly like legacy.
 /// </summary>
 public sealed class MobileEpgStore(MobileDatabase database) : IEpgStore
 {
     private const string LastUpdatedKey = "epg.lastUpdatedMs";
+    private const string FetchedKeyPrefix = "epg.fetched.";
     private const long RetentionMs = 7L * 24 * 60 * 60 * 1000;
+
+    private static readonly ConcurrentDictionary<long, SemaphoreSlim> SourceGates = new();
 
     private readonly MobileDatabase _database = database ?? throw new ArgumentNullException(nameof(database));
 
@@ -29,9 +35,44 @@ public sealed class MobileEpgStore(MobileDatabase database) : IEpgStore
     {
         ArgumentNullException.ThrowIfNull(batch);
 
+        var gate = SourceGates.GetOrAdd(sourceId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await ApplyLockedAsync(sourceId, batch, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<int> ApplyLockedAsync(long sourceId, EpgBatch batch, CancellationToken ct)
+    {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         return await MobileTransactions.RunAsync(connection, async (conn, token) =>
         {
+            var fetchedKey = FetchedKeyPrefix + sourceId.ToString(CultureInfo.InvariantCulture);
+            var fetchedMs = batch.FetchedAtUtc.ToUnixTimeMilliseconds();
+            long? lastFetched = null;
+            await using (var read = conn.Command("""
+                SELECT `value` FROM windows_meta WHERE `key` = $key;
+                """).Bind("$key", fetchedKey))
+            {
+                var value = await read.ExecuteScalarAsync(token).ConfigureAwait(false);
+                if (value is not null and not DBNull &&
+                    long.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture),
+                        NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+                {
+                    lastFetched = parsed;
+                }
+            }
+
+            if (lastFetched is { } newest && fetchedMs < newest)
+            {
+                return 0; // stale batch finishing late: newer data already promoted
+            }
+
             // Channels directory rows for every channel in the batch (existing rows untouched).
             var channelKeys = batch.Programmes
                 .Select(programme => programme.ChannelKey)
@@ -100,8 +141,15 @@ public sealed class MobileEpgStore(MobileDatabase database) : IEpgStore
                 INSERT INTO windows_meta (`key`, `value`) VALUES ($key, $value)
                 ON CONFLICT (`key`) DO UPDATE SET `value` = excluded.`value`;
                 """).Bind("$key", LastUpdatedKey)
-                .Bind("$value", batch.FetchedAtUtc.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
+                .Bind("$value", fetchedMs.ToString(CultureInfo.InvariantCulture));
             await stamp.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+
+            await using var fetchedStamp = conn.Command("""
+                INSERT INTO windows_meta (`key`, `value`) VALUES ($key, $value)
+                ON CONFLICT (`key`) DO UPDATE SET `value` = excluded.`value`;
+                """).Bind("$key", fetchedKey)
+                .Bind("$value", fetchedMs.ToString(CultureInfo.InvariantCulture));
+            await fetchedStamp.ExecuteNonQueryAsync(token).ConfigureAwait(false);
 
             return written;
         }, ct).ConfigureAwait(false);
