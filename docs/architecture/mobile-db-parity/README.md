@@ -69,6 +69,7 @@ DAO inventory, automated tests and the tracking documents are validated.
 | `architecture.md` | Target architecture and architectural decisions (ADRs) |
 | `migration-plan.md` | Full plan, dependencies, per-wave completion criteria |
 | `traceability-matrix.md` | Mobile → Windows mapping for every table/entity/DAO/operation |
+| `epg-traceability-matrix.md` | Wave 4 EPG-specific traceability (entities, DAOs, queries, consumers) |
 | `flow-inventory.md` | All Room Flow methods, consumers, reactivity analysis, `MobileFlow` contract |
 | `consumer-inventory.md` | Legacy stores/repositories, tables and dependencies |
 | `validation.md` | Test strategy and validation criteria |

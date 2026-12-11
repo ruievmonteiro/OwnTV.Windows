@@ -43,10 +43,10 @@ with no legacy SQL (paths, file assets, JSON parsing) are excluded from the wave
 | `SqliteWatchHistory` | `watch_history` | `watch_history` | 3 — **anticipated**: `MobileWatchHistoryStore` (`windows_watch_history`, snapshot semantics) wired; Room profile-scoped history remains Wave 3 |
 | `SqliteVodLibraryStore`, `SqliteVodDownloadStore` | `vod_favorites`, `vod_history`, `vod_progress`, `vod_hidden`, `vod_locked_categories`, `vod_metadata`, `vod_titles`, `vod_episodes`, `vod_downloads`, `vod_incoming_*`, `settings` | `favorites`, `watch_history`, `playback_progress`, `custom_category_members`, `content_order`, `metadata_cache`, `metadata_match`, `downloads`, `user_data_tombstones`, `series_sort_order`, `movies`, `series`, `episodes`, Windows-only hidden/locked only if no Mobile column exists | 3 — **migrated**: `MobileVodLibraryStore` (Room favorites/watch_history/playback_progress/metadata_cache+match; Windows-only hidden/locked/settings) and `MobileVodDownloadStore` (Room `downloads` + `windows_download_extensions`) wired in `AppServices`; transfer engine stays Windows-side |
 | `SqliteTrendingStore` | `trending_snapshots`, `trending_items` | `trending_snapshots`, `trending_items` | 3 — **migrated**: `MobileTrendingStore` (Room trending tables via `TrendingDao` + `windows_trending_extensions`) wired in `AppServices` |
-| `SqliteEpgStore` | `epg_programmes` | `epg_channels`, `epg_programmes` | 4 |
-| `SqliteEpgSettings` | `settings` | Windows setting | 4 |
-| `SqliteEpgFeedStore` | `epg_feeds`, `epg_programmes` | `epg_feeds` (Windows-only) + `epg_programmes` | 4 |
-| `SqliteProgrammeQuery` | `epg_programmes` | `epg_programmes` | 4 |
+| `SqliteEpgStore` | `epg_programmes` | `epg_channels`, `epg_programmes` | 4 — **migrated**: `MobileEpgStore` (atomic batch promotion, catch-up extensions, 7-day prune) wired in `AppServices`; see `epg-traceability-matrix.md` |
+| `SqliteEpgSettings` | `settings` | Windows setting | 4 — **migrated**: `MobileEpgSettingsStore` on `windows_meta` (`epg.*`, `stalker.mac.*`) |
+| `SqliteEpgFeedStore` | `epg_feeds`, `epg_programmes` | `epg_feeds` (Windows-only) + `epg_programmes` | 4 — **migrated**: `MobileEpgFeedStore` on `windows_epg_feeds` (migration v5), negative ids + merge remap preserved |
+| `SqliteProgrammeQuery` | `epg_programmes` | `epg_programmes` | 4 — **migrated**: `MobileProgrammeQuery` (window overlap + `EpgPriority` feed priority) |
 | `SqliteRecordingScheduleStore` | `recording_schedules` | `recording_rules`, `programme_reminders` | 5 |
 | `SqliteRecordingStore` | `local_recordings`, `reminder_fired` | `recordings`, `reminder_fired` (Windows-only) | 5 |
 | `SqliteGeneralSettings` | `settings` | Windows setting | 6 |

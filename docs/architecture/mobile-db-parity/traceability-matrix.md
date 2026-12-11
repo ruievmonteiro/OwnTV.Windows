@@ -146,7 +146,8 @@ that consumes them.
 | `windows_watch_history` | `MobileWatchHistoryStore` | Denormalized live-TV recents (global, snapshot name/category/logo) vs Room profile-scoped joined history. | 2/3 coordination (migration v3) — **complete, not Wave 3 pending** |
 | `settings` | settings stores | Mobile uses DataStore/SharedPreferences for device settings; Windows keeps a key/value table. Final shape defined in Wave 6. | 6 |
 | `paired_devices`, `auto_sync_agreements`, `sync_nonces`, `sync_facts` | local sync | Windows local-network sync has no Mobile counterpart. | 6 |
-| `epg_feeds` | EPG | Feed URL/refresh state; Mobile keeps EPG feeds in its own configuration, not Room. | 4 |
+| `epg_feeds` → `windows_epg_feeds` | EPG | Feed URL/refresh state; Mobile keeps EPG feeds in its own configuration, not Room. | 4 (migration v5) |
+| `windows_programme_extensions` | EPG | Per-programme catch-up URL (no Room column); FK cascades from `epg_programmes`. | 4 (migration v5) |
 | `reminder_fired` | recordings | Local deduplication of fired reminders; may be replaced by Mobile rows if equivalent information exists. | 5 |
 
 Any new Windows-only table must be added through `MobileMigrations` and recorded here with the same

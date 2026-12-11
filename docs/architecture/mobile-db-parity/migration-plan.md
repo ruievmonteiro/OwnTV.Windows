@@ -2,7 +2,8 @@
 
 > Status: Wave 0 complete; **Wave 1 (Profiles) complete**; **Wave 2 (Catalog) complete** (approved
 > 2026-12-11, integrated into `main` at `39db018`); **Wave 3 (User data) complete** (approved
-> 2026-12-11, integrated into `main` at `08f5002`); **Wave 4 (EPG) next**. Wave boundaries revised
+> 2026-12-11, integrated into `main` at `08f5002`); **Wave 4 (EPG) in progress** on `wave4-epg`
+> (persistence ported + wired; see `epg-traceability-matrix.md`). Wave boundaries revised
 > 2026-12-11 at user request; see "Plan change policy". Last updated: 2026-12-11.
 
 The port is split into waves so that each consumer migration is small enough to validate and revert.

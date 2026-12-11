@@ -3,7 +3,7 @@
 > Live status of the Mobile database parity initiative. Updated at the end of every wave.
 > Last updated: 2026-12-11.
 
-## Current wave: 0–3 — **complete** (Wave 2 integrated into `main` at `39db018`; Wave 3 approved 2026-12-11 and integrated into `main` at `08f5002`); Wave 4 — **next**. Legacy Catalog/user-data classes remain in-tree, unreachable from the app, until Wave 7; `owntv.db` remains for Waves 4–6 flows.
+## Current wave: 0–3 — **complete** (Wave 2 integrated into `main` at `39db018`; Wave 3 approved 2026-12-11 and integrated into `main` at `08f5002`); Wave 4 — **in progress on `wave4-epg`** (EPG persistence ported + wired; pending approval). Legacy classes remain in-tree, unreachable from migrated flows, until Wave 7; `owntv.db` remains for Waves 4–6 non-EPG flows.
 
 ### Wave 0 recap
 
@@ -335,6 +335,22 @@ pushed `wave2-catalog`. No `main` merge.
   (EPG/settings/recordings/sync). Wave 3 persistence layer is complete pending approval;
   sync tombstone/merge integration (Wave 6), screen adoption of prefs/ordering/subtitles, and
   legacy deletion (Wave 7) remain out of scope as planned.
+
+### Wave 4 checkpoint — EPG persistence port (branch `wave4-epg`, from `39e4aef`)
+
+- **Room-native EPG:** `MobileEpgStore` promotes each batch in one transaction (epg_channels
+  created for seen channels, programmes upserted by natural key preserving ids, catch-up URLs in
+  `windows_programme_extensions`, 7-day prune, `epg.lastUpdatedMs` in `windows_meta`); network/
+  parsing stay outside the transaction. `MobileProgrammeQuery` preserves the guide contract
+  (overlap window, key filter, `EpgPriority` feed priority in `ListAsync`).
+- **Feeds:** `MobileEpgFeedStore` on `windows_epg_feeds` (migration v5) mirrors legacy semantics
+  exactly — negative ids, sort-order priority, merge remap across programmes+channels, linked
+  removal cascades. Feed programmes live in Room tables under the negative feed id.
+- **Settings:** `MobileEpgSettingsStore` on `windows_meta` (`epg.*`, `stalker.mac.*`, legacy
+  validation/clamps). Per-source EPG config already lived in `windows_source_epg_extensions` (Wave 2).
+- Dedicated `epg-traceability-matrix.md` created. Tests: `MobileEpgTests` (6). Full suite
+  **659/659**; build 0/0. Not merged pending approval. Remaining: none for the persistence
+  layer; Wave 5 (recordings/reminders) next after approval.
 
 ### Wave 2 completion (approved 2026-12-11; integrated into `main`)
 
