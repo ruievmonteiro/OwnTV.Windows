@@ -664,7 +664,12 @@ public partial class MainWindow : Window
                 request.StartSeconds,
                 request.Progress,
                 request.Refresh,
-                request.Next);
+                request.Next,
+                request.ForceInternalPlayer);
+        }
+        catch (OperationCanceledException)
+        {
+            ShellViewbox.Visibility = Visibility.Visible;
         }
         catch (Exception ex)
         {
@@ -1308,19 +1313,31 @@ public partial class MainWindow : Window
     private async void OnHeroTrailer(object sender, RoutedEventArgs e)
     {
         var hero = _heroes.ElementAtOrDefault(_heroIndex);
-        if (hero?.TrailerUrl is null)
+        if (hero is null || string.IsNullOrWhiteSpace(hero.TrailerUrl))
         {
             _status.Text = T.Get("Movies.NoTrailer");
             return;
         }
 
-        await OpenVodPlaybackAsync(new VodPlaybackRequest(
-            new ResolvedPlayback(hero.TrailerUrl, null, null),
-            (hero.Vod?.Name ?? hero.Title) + " · " + T.Get("Movies.Trailer"),
-            (hero.Vod?.Key.Value ?? "home") + ":trailer",
-            0,
-            _ => { },
-            null));
+        try
+        {
+            await OpenVodPlaybackAsync(new VodPlaybackRequest(
+                new ResolvedPlayback(hero.TrailerUrl, null, null),
+                (hero.Vod?.Name ?? hero.Title) + " · " + T.Get("Movies.Trailer"),
+                (hero.Vod?.Key.Value ?? "home") + ":trailer",
+                0,
+                _ => { },
+                null,
+                ForceInternalPlayer: true));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to launch trailer", ex);
+            _status.Text = T.Get("Common.Error", ex.Message);
+        }
     }
 
     private static HomeVodCard? GetVodCard(object sender) =>

@@ -8,6 +8,10 @@
 # libmpv binaries are downloaded, not committed (see native/mpv/README.md)
 native/mpv/x64/*.dll
 
+# yt-dlp helper for YouTube playback via mpv (manually placed; see native/yt-dlp/README.md)
+# keep the exe tracked in-repo only if explicitly desired; default: ignore binary
+native/yt-dlp/yt-dlp.exe
+
 # Local build artifacts from scripts/publish-portable.ps1
 artifacts/
 

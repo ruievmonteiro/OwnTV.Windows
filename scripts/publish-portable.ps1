@@ -22,6 +22,9 @@ if ($actualHash -ne $expectedHash) {
     throw "mpv-2.dll SHA256 mismatch: $actualHash"
 }
 
+$ytdlp = Join-Path $root 'native\yt-dlp\yt-dlp.exe'
+$hasYtDlp = Test-Path $ytdlp
+
 $publishDir = Join-Path $root "artifacts\portable\OwnTV-$Version-portable"
 if (Test-Path $publishDir) {
     Remove-Item $publishDir -Recurse -Force
@@ -38,9 +41,18 @@ if (-not (Test-Path (Join-Path $publishDir 'mpv-2.dll'))) {
     throw 'mpv-2.dll was not copied to the publish folder.'
 }
 
+if ($hasYtDlp) {
+    Copy-Item $ytdlp -Destination (Join-Path $publishDir 'yt-dlp.exe') -Force
+} else {
+    Write-Warning 'native/yt-dlp/yt-dlp.exe not found; YouTube trailers may not play until yt-dlp is available in PATH or placed next to the app.'
+}
+
 Set-Content -Path (Join-Path $publishDir 'portable.txt') -Value `
     'OwnTV portable mode: data is stored in .\data next to this executable.'
 Copy-Item (Join-Path $root 'native\mpv\THIRD_PARTY_NOTICES.md') -Destination $publishDir -Force
+if (Test-Path (Join-Path $root 'native\yt-dlp\THIRD_PARTY_NOTICES.md')) {
+    Copy-Item (Join-Path $root 'native\yt-dlp\THIRD_PARTY_NOTICES.md') -Destination (Join-Path $publishDir 'THIRD_PARTY_NOTICES-yt-dlp.md') -Force
+}
 
 $zip = Join-Path $root "artifacts\OwnTV-$Version-portable.zip"
 if (Test-Path $zip) {

@@ -92,6 +92,7 @@ public partial class PlayerView : UserControl
     private bool _muted;
     private bool _subtitles = true;
     private bool _vodMode;
+    private bool _forceInternalPlayer;
     private string? _vodItemKey;
     private long _vodStartSeconds;
     private Action<VodPlaybackSnapshot>? _vodProgress;
@@ -192,8 +193,9 @@ public partial class PlayerView : UserControl
         long startSeconds,
         Action<VodPlaybackSnapshot> progress,
         Func<CancellationToken, Task<ResolvedPlayback>>? refresh = null,
-        Func<CancellationToken, Task<bool>>? next = null) =>
-        PlayCoreAsync(playback, title, null, null, refresh, itemKey, startSeconds, progress, next);
+        Func<CancellationToken, Task<bool>>? next = null,
+        bool forceInternalPlayer = false) =>
+        PlayCoreAsync(playback, title, null, null, refresh, itemKey, startSeconds, progress, next, forceInternalPlayer);
 
     private async Task PlayCoreAsync(
         ResolvedPlayback playback,
@@ -204,7 +206,8 @@ public partial class PlayerView : UserControl
         string? vodItemKey,
         long vodStartSeconds,
         Action<VodPlaybackSnapshot>? vodProgress,
-        Func<CancellationToken, Task<bool>>? vodNext = null)
+        Func<CancellationToken, Task<bool>>? vodNext = null,
+        bool forceInternalPlayer = false)
     {
         _epgLoad?.Cancel();
         _epgLoad = new CancellationTokenSource();
@@ -220,6 +223,7 @@ public partial class PlayerView : UserControl
         _vodStartSeconds = Math.Max(0, vodStartSeconds);
         _vodProgress = vodProgress;
         _vodNext = vodNext;
+        _forceInternalPlayer = forceInternalPlayer;
         _lastVodReportTicks = 0;
         _timelineDragging = false;
         _lastScrubSeekTicks = 0;
@@ -687,7 +691,7 @@ public partial class PlayerView : UserControl
                 _playback = await _refresh(CancellationToken.None);
             }
 
-            if (ShouldUseExternalPlayer(_playback.Url))
+            if (!_forceInternalPlayer && ShouldUseExternalPlayer(_playback.Url))
             {
                 LaunchExternalPlayer();
                 return;
@@ -1175,6 +1179,7 @@ public partial class PlayerView : UserControl
 
         _playback = new ResolvedPlayback(url, source.UserAgent, source.Referer);
         _timeshiftOffsetSeconds = offsetSeconds;
+        _forceInternalPlayer = false;
         _needsFresh = false;
         await StartPlaybackCoreAsync();
         ShowOverlay();

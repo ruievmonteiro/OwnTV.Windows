@@ -9,6 +9,7 @@ using Microsoft.Win32;
 using OwnTV.Application.Ports;
 using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
+using OwnTV.Core.Playback;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
 using Button = System.Windows.Controls.Button;
@@ -1050,7 +1051,7 @@ public sealed partial class MoviesView : UserControl
                     await PlayEpisodeAsync(item, episode, start);
                 }
             },
-            trailer: PlayTrailerAsync,
+            trailer: item => PlayTrailerAsync(item),
             favoriteChanged: async (item, favorite) =>
             {
                 await _services.VodLibrary.SetFavoriteAsync(item, favorite);
@@ -1145,26 +1146,45 @@ public sealed partial class MoviesView : UserControl
         return null;
     }
 
-    private async Task PlayTrailerAsync(VodTitle title)
+    private async Task PlayTrailerAsync(VodTitle title, CancellationToken ct = default)
     {
-        var metadata = await _services.VodLibraryStore.GetMetadataAsync(title.Key.Value);
-        var key = metadata?.TrailerKey;
-        var url = string.IsNullOrWhiteSpace(key)
-            ? null
-            : "https://www.youtube.com/watch?v=" + Uri.EscapeDataString(key);
-        if (url is null)
+        try
         {
-            StatusMessage?.Invoke(this, T.Get("Movies.NoTrailer"));
-            return;
-        }
+            var metadata = await _services.VodLibraryStore.GetMetadataAsync(title.Key.Value, ct);
+            var key = TrailerKeys.FirstValidKey(metadata?.TrailerKey);
 
-        PlaybackRequested?.Invoke(this, new VodPlaybackRequest(
-            new ResolvedPlayback(url, null, null),
-            title.Name + " · " + T.Get("Movies.Trailer"),
-            title.Key.Value + ":trailer",
-            0,
-            _ => { },
-            null));
+            if (key is null &&
+                string.Equals(_services.VodLibrary.MetadataSource, "tmdb", StringComparison.OrdinalIgnoreCase))
+            {
+                await _services.VodLibrary.RefreshMetadataAsync(title, ct);
+                metadata = await _services.VodLibraryStore.GetMetadataAsync(title.Key.Value, ct);
+                key = TrailerKeys.FirstValidKey(metadata?.TrailerKey);
+            }
+
+            if (key is null)
+            {
+                StatusMessage?.Invoke(this, T.Get("Movies.NoTrailer"));
+                return;
+            }
+
+            var url = "https://www.youtube.com/watch?v=" + Uri.EscapeDataString(key);
+            PlaybackRequested?.Invoke(this, new VodPlaybackRequest(
+                new ResolvedPlayback(url, null, null),
+                title.Name + " · " + T.Get("Movies.Trailer"),
+                title.Key.Value + ":trailer",
+                0,
+                _ => { },
+                null,
+                ForceInternalPlayer: true));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to play trailer", ex);
+            StatusMessage?.Invoke(this, T.Get("Common.Error", ex.Message));
+        }
     }
 
     private async Task EnqueueDownloadAsync(VodTitle title)

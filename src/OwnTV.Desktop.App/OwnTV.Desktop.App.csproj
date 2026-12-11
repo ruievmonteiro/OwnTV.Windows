@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\native\mpv\x64\mpv-2.dll" Link="mpv-2.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\native\yt-dlp\yt-dlp.exe" Link="yt-dlp.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\native\yt-dlp\yt-dlp.exe')" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Resources\Brand\*.png" />

@@ -15,7 +15,8 @@ public sealed record VodPlaybackRequest(
     long StartSeconds,
     Action<VodPlaybackSnapshot> Progress,
     Func<CancellationToken, Task<ResolvedPlayback>>? Refresh,
-    Func<CancellationToken, Task<bool>>? Next = null);
+    Func<CancellationToken, Task<bool>>? Next = null,
+    bool ForceInternalPlayer = false);
 
 /// <summary>Binding-friendly card for the Movies/Series grid and list.</summary>
 public sealed class VodCard
