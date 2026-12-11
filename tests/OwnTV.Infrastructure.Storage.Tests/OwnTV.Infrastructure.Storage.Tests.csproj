@@ -15,5 +15,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Fixtures\Sports\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\architecture\mobile-db-parity\reference\room-57.json"
+          Link="Reference\room-57.json"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

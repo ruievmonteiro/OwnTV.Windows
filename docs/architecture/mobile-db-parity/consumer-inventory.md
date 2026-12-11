@@ -1,0 +1,86 @@
+# Legacy consumer inventory and dependencies
+
+> Status: Wave 0. The list describes the legacy `owntv.db` consumers at the start of the port.
+> Updated as waves migrate them. Last updated: 2026-12-11.
+
+## 1. Legacy schema
+
+`Migrations.cs` owns `owntv.db` at `PRAGMA user_version = 20`. Tables:
+
+`sources`, `categories`, `channels`, `profiles`, `settings`, `paired_devices`,
+`auto_sync_agreements`, `sync_nonces`, `sync_facts`, `epg_programmes`, `watch_history`,
+`vod_titles`, `vod_episodes`, `vod_favorites`, `vod_history`, `vod_hidden`, `vod_progress`,
+`vod_metadata`, `vod_downloads`, `vod_locked_categories`, `recording_schedules`, `epg_feeds`,
+`local_recordings`, `reminder_fired`, `trending_snapshots`, `trending_items`.
+
+`StorageDatabase` opens the file per operation with WAL, `synchronous=NORMAL`, `foreign_keys=ON`,
+`busy_timeout=5000`, `temp_store=MEMORY`, pooling and a 15 s default timeout. `MobileDatabase`
+reuses the same pragmas so behaviour is comparable during the transition.
+
+## 2. Consumers
+
+"Tables" are the legacy tables the class reads or writes directly (derived from its SQL). Classes
+with no legacy SQL (paths, file assets, JSON parsing) are excluded from the waves.
+
+| Consumer | Legacy tables | New layer | Wave |
+|---|---|---|---|
+| `SqliteProfileRepository` | `profiles` | `profiles` | 1 |
+| `SqliteSourceRepository` | `sources`, `channels` | `sources`, `profile_source`, `channels` | 1 |
+| `SqliteCategoryQuery` | `categories` | `categories` | 1 |
+| `CategoryVisibility` | `categories`, `settings` | `categories` + Windows setting | 1 |
+| `SqliteChannelQuery` | `channels`, `categories`, `sources` | `channels`, `categories`, `sources` | 1 |
+| `SqliteCatalogStats` | `sources`, `categories`, `channels`, `vod_titles` | `sources`, `categories`, `channels`, `movies`, `series` | 1 |
+| `VodCategoryVisibility` | `vod_titles` | `movies`, `series` | 1 |
+| `CatalogWriter` | `sources`, `categories`, `channels`, `epg_programmes`, `vod_titles`, `vod_episodes` | catalog tables + `epg_channels`/`epg_programmes` | 2 |
+| `CatalogImportSession` | `categories`, `channels`, `sources` | catalog tables | 2 |
+| `XtreamCatalogRollback` | `sources`, `categories`, `channels`, `vod_titles`, `vod_episodes` | catalog tables | 2 |
+| `SqliteVodWriter` | `vod_titles`, `vod_episodes`, `vod_incoming_titles`, `vod_incoming_episodes` | `movies`, `series`, `seasons`, `episodes`, `catalog_backfill` | 2 |
+| `SqliteVodQuery` | `vod_titles`, `vod_episodes`, `vod_favorites`, `vod_hidden`, `vod_history`, `vod_locked_categories`, `sources` | `movies`, `series`, `episodes`, `favorites`, `watch_history`, `playback_progress` | 2 |
+| `SqliteChannelFavoriteStore` | `sync_facts` | `favorites` | 3 |
+| `SqliteWatchHistory` | `watch_history` | `watch_history` | 3 |
+| `SqliteVodLibraryStore` | `vod_favorites`, `vod_history`, `vod_progress`, `vod_hidden`, `vod_locked_categories`, `vod_metadata`, `vod_titles` | `favorites`, `watch_history`, `playback_progress`, `custom_category_members`, `content_order`, `metadata_cache`, `metadata_match` | 3 |
+| `SqliteVodDownloadStore` | `vod_downloads` | `downloads` | 3 |
+| `SqliteTrendingStore` | `trending_snapshots`, `trending_items` | `trending_snapshots`, `trending_items` | 3 |
+| `SqliteEpgStore` | `epg_programmes` | `epg_channels`, `epg_programmes` | 4 |
+| `SqliteEpgSettings` | `settings` | Windows setting | 4 |
+| `SqliteEpgFeedStore` | `epg_feeds`, `epg_programmes` | `epg_feeds` (Windows-only) + `epg_programmes` | 4 |
+| `SqliteProgrammeQuery` | `epg_programmes` | `epg_programmes` | 4 |
+| `SqliteRecordingScheduleStore` | `recording_schedules` | `recording_rules`, `programme_reminders` | 5 |
+| `SqliteRecordingStore` | `local_recordings`, `reminder_fired` | `recordings`, `reminder_fired` (Windows-only) | 5 |
+| `SqliteGeneralSettings` | `settings` | Windows setting | 6 |
+| `SqliteUiSettings` | `settings` | Windows setting | 6 |
+| `SqliteLanguageSettingsStore` | `settings` | Windows setting | 6 |
+| `SqliteOverlaySettings` | `settings` | Windows setting | 6 |
+| `SqliteNetworkSettingsStore` | `settings` | Windows setting | 6 |
+| `SqlitePlaylistPreferences` | `settings` | Windows setting | 6 |
+| `SqliteUpdateSettings` | `settings`, `preferences` | Windows setting | 6 |
+| `SqliteSourceConnectionTestStore` | `settings` | Windows setting | 6 |
+| `SqliteSourceFilterStore` | `settings` | Windows setting | 6 |
+| `SqliteDeviceIdentity` | `settings` | Windows setting | 6 |
+| `SqliteSyncPayloadStore` | `sync_facts` | Windows sync table | 6 |
+| `SqliteSyncSettings` | `settings` | Windows setting | 6 |
+| `SqliteSyncStateStore` | `paired_devices`, `auto_sync_agreements`, `sync_nonces`, `settings` | Windows sync tables | 6 |
+| `Migrations.cs` | all | removed | 7 |
+| `StorageDatabase` | connection/pragmas | replaced by `MobileDatabase` | 7 |
+
+## 3. Non-database storage (not part of the port)
+
+`AppDataPaths`, `AssetFileStore`, `SportsJson`, `FileSportsStores` manage paths, images and JSON
+files. They are not SQLite consumers and keep their current behaviour.
+
+## 4. Dependency notes
+
+- **Profiles are a prerequisite.** Every profile-scoped table (`favorites`, `watch_history`,
+  `playback_progress`, `downloads`, `recording_rules`, …) has a foreign key to `profiles`. Wave 1
+  must decide which profile is active before user data can move.
+- **Catalog ids are not portable.** Favorites/history/progress reference `channels`/`movies`/
+  `series` ids. A Wave 2 import recreates content rows, so Wave 3 must either migrate on the new
+  catalog or relink by stable keys (`sourceId` + `remoteId`). Read and write sides of each flow move
+  together to avoid mixed state.
+- **VOD shape changes.** The legacy flat `vod_titles`/`vod_episodes` becomes
+  `movies`/`series`/`seasons`/`episodes`; the mapping is Wave 2's main risk and needs its own
+  regression tests.
+- **Two files coexist until Wave 7.** A consumer must not read from one file and write to the other
+  within the same functional flow.
+- **`sync_facts` currently holds favorites.** Moving favorites to the Mobile table is Wave 3 and must
+  keep the local-sync merge semantics (timestamps, tombstones).

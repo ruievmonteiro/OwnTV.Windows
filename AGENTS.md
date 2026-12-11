@@ -11,6 +11,13 @@ The app is **pre-1.0** and still in development. Backwards compatibility for use
 
 Once 1.0 is released, every change to persisted user data requires a real migration path and backup compatibility tests.
 
+## Mobile database parity initiative
+
+An approved architectural plan is in progress to port the OwnTV Mobile (Room v57) database
+layer to Windows. Read `docs/architecture/mobile-db-parity/README.md` before changing
+persistence code, migrating legacy stores/repositories or adding new data tables. The new
+layer is authoritative for new features; the legacy database is being retired incrementally.
+
 ## Working agreements
 
 - Code and comments in English; chat explanations in Portuguese.

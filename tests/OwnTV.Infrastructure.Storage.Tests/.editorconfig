@@ -1,0 +1,4 @@
+# This project drives short-lived test databases; xUnit1051 would require threading
+# TestContext cancellation through every helper call without improving test value.
+[*.cs]
+dotnet_diagnostic.xUnit1051.severity = none
