@@ -2,8 +2,8 @@
 
 > Status: Wave 0 complete; **Wave 1 (Profiles) complete**; **Wave 2 (Catalog) complete** (approved
 > 2026-12-11, integrated into `main` at `39db018`); **Wave 3 (User data) complete** (approved
-> 2026-12-11, integrated into `main` at `08f5002`); **Wave 4 (EPG) in progress** on `wave4-epg`
-> (persistence ported + wired; see `epg-traceability-matrix.md`). Wave boundaries revised
+> 2026-12-11, integrated into `main` at `08f5002`); **Wave 4 (EPG) complete** (approved
+> 2026-12-11, integrated into `main` at `8d7b774`); **Wave 5 (Recordings) next**. Wave boundaries revised
 > 2026-12-11 at user request; see "Plan change policy". Last updated: 2026-12-11.
 
 The port is split into waves so that each consumer migration is small enough to validate and revert.
@@ -168,9 +168,14 @@ replace/source-delete/profile-delete/restart proven with local files preserved; 
 composite-key resolution proven across series/sources/reimports/removals; dependency audit clean.
 Persistence layer complete pending approval.
 
-## Wave 4 — EPG
+## Wave 4 — EPG — **complete (approved 2026-12-11, integrated into `main` at `8d7b774`)**
 
 **Consumers:** `SqliteEpgStore`, `SqliteEpgSettings`, `SqliteEpgFeedStore`, `SqliteProgrammeQuery`.
+
+**Completion record:** all 38 `EpgDao` methods mapped/tested (`epg-traceability-matrix.md`);
+`windows_epg_feeds` + `windows_programme_extensions` (migration v5); per-source fetched-at stamp +
+gate protects against stale concurrent batches; Europe/Lisbon DST, feed integrity and restart
+tests green (**664/664** on `main`).
 
 **Dependencies:** Wave 2 (sources/channels); profiles not required. `epg_channels`/`epg_programmes`
 replace the legacy `epg_programmes` shape; `epg_feeds` remains Windows-only (feed URLs and refresh

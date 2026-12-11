@@ -3,7 +3,7 @@
 > Live status of the Mobile database parity initiative. Updated at the end of every wave.
 > Last updated: 2026-12-11.
 
-## Current wave: 0–3 — **complete** (Wave 2 integrated into `main` at `39db018`; Wave 3 approved 2026-12-11 and integrated into `main` at `08f5002`); Wave 4 — **in progress on `wave4-epg`** (EPG persistence ported + wired; pending approval). Legacy classes remain in-tree, unreachable from migrated flows, until Wave 7; `owntv.db` remains for Waves 4–6 non-EPG flows.
+## Current wave: 0-4 - **complete** (Wave 2 integrated into `main` at `39db018`; Wave 3 approved 2026-12-11 and integrated into `main` at `08f5002`; Wave 4 approved 2026-12-11 and integrated into `main` at `8d7b774`); Wave 5 - **next**. Legacy classes remain in-tree, unreachable from migrated flows, until Wave 7; `owntv.db` remains for Waves 5-6 flows.
 
 ### Wave 0 recap
 
@@ -423,3 +423,4 @@ were already completed early in Wave 2 and are not Wave 3 pending.
 | 2026-12-11 | **Wave 2 (Catalog) complete and approved**: importers, read layer, wiring, FTS4 verification, coordinated user-data slice (migration v3), dependency audit; **635/635**; integrated into `main`. Wave 3 next. |
 | 2026-12-11 | Wave 3 on `wave3-userdata`: Room-native progress/metadata, downloads + trending persistence (migration v4), orphan purge wiring, DAO completeness tests; **648/648**; not yet merged pending review. |
 | 2026-12-11 | **Wave 3 (User Data) complete and approved**: final verification (metadata catalog title, downloads lifecycle incl. file preservation on delete, episode composite-key progress + Mobile purge semantics); **653/653**; integrated into `main` at `08f5002`. Wave 4 (EPG) next. |
+| 2026-12-11 | **Wave 4 (EPG) complete and approved**: atomic Room EPG promotion, feeds/settings, fetched-at concurrency guard, Lisbon DST + feed-integrity verification, 38-method `EpgDao` matrix; **664/664**; integrated into `main` at `8d7b774`. Wave 5 (Recordings) next. |
