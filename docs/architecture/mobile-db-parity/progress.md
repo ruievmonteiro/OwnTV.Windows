@@ -67,6 +67,40 @@ candidate, not a fallback.
   (no polling), backed by SQLite hooks. Consumers that need no reactivity can read once. Full
   migration wave boundaries revised; Catalog is one unit; Profiles independent; see
   `migration-plan.md` + `flow-inventory.md`.
+- **Catalog pre-migration scan (Wave 2 not started; no consumer/schema change made).** Real legacy
+  schemas confirm required explicit mappings beyond the original shorthand. Not yet claimed migrated:
+  - **Channels:** `is_radio`, `drm_scheme`, `version_ms`, `version_device`, `deleted`, legacy
+    `name_search`/`sort_key`, non-null legacy `category_id`, legacy `drmScheme`/`DirectSource`,
+    `catchup*`, `epgChannelId`, `directSource`; Room uses `nameKey`, `sortOrder`, `contentHash`,
+    `providerName`, `httpHeaders`, `drmConfig`, `manifestType`, `categoryId` + FTS. `isRadio`,
+    `drmScheme`, legacy version/deleted and some Windows-only fields need an explicit preserve/drop/
+    Windows-only-extension decision; must not silently lose currently rendered/playback behaviour.
+  - **Sources:** `kind→type`, `referer→httpReferer`, `give_up_ms→liveTuneTimeoutSecs`, user agent,
+    provider, sync, prefer-HLS, catch-up-HLS; source-level `catchup_days`, `import_origin`, legacy
+    EPG fields require Wave-4/Windows-only mapping. Legacy `sources` + `profiles` etc. no FK in
+    legacy, but Room has `profile_source` + stronger FKs. `CatalogSourceDescriptor` `CatchupDays`,
+    `GiveUpMs`, `DirectSource`, etc. must be preserved or recorded as dropped, not assumed.
+  - **VOD:** `VodTitle` legacy `vod_titles` has `genres_json`, `provider_name`, `category_name`,
+    `streamUrl`, `added_at_ms`, `episodes_synced_at`, `VodKind`; Room movies/series fields are
+    narrower (series has no `streamUrl`, movie no `genresJson`, etc.). `VodEpisode` legacy has
+    `nativeId`, `seriesNativeId`, `stillUrl`, `airDate`, `sortKey`, `nameSearch`; Room has local
+    `seriesId`, `seasonId`, `remoteId`, `imageUrl`, `airDateMs`, derived keys; `airDate` conversion
+    (string vs epoch ms), series/season creation, remote→local ids, category remote/name mapping,
+    `sortOrder`, `nameKey`, `titleSignature`, `canonicalTitle`, `parsedYear`, `contentHash` need
+    verified transforms. `vod_incoming_*` are `temp` staging, not persistent; any replacement must
+    remain transactional and documented.
+  - **Scope ordering:** `SqliteSourceRepository` spans Catalog + EPG + Windows-only fields; do not
+    constructor-switch it piecemeal. `CatalogWriter`, `SqliteVodWriter`, `SqliteVodQuery`,
+    `SqliteChannelQuery`, `SqliteCategoryQuery`, `SqliteCatalogStats`, importers, rollback and
+    `CatalogImportSession` must move **together per flow**. No legacy fallback; `CatalogWriter`
+    currently writes legacy `epg_programmes`, `vod_*`, `channels`, etc.; legacy `vod_incoming_*`
+    staging must be replaced for migrated flows.
+  - **Concrete porting order within Catalog (proposed, not done):** implement schema-mapping tests
+    first; add documented Windows-only extension columns/tables only where currently rendered or
+    written behaviour has no Room field; port source + category + channels + `CatalogWriter` +
+    `CatalogImportSession` + rollback + readers/stats; then VOD + all importers + staging/prune +
+    query + FTS + `MobileFlow`; prove per importer and run full suite. This does not permit
+    releasing read-only/write-only partial states.
 - **Two database files during the transition.** Accepted in ADR-001. No consumer may mix files inside
   one functional flow.
 - **No new table for Wave 1.** `windows_meta.active_profile_id` stores the active profile; other

@@ -189,6 +189,21 @@ with only `owntv-core.db` present.
 Any change to wave order, scope or a documented exclusion must be recorded here with its reason and
 reflected in `progress.md`. A task is only marked complete after it is validated.
 
+### Plan change — 2026-12-11 (Wave 2 pre-migration scan; no implementation yet)
+
+Full effective legacy + Room schema scan found that several shorthand mappings in this plan need
+explicit decisions before consumer migration. Do not assume fields map one-to-one. Required checks
+include legacy `is_radio`, `drm_scheme`, `directSource`, `version_*`, `deleted`, `name_search`,
+`sort_key`, `category_name`, `genres_json`, `airDate`, `stillUrl`, `streamUrl`, `provider_name`,
+`catchup*`, source `catchup_days`, `give_up_ms`, `import_origin`, `referer`, legacy EPG fields,
+Room `categoryId`, `remoteId`, `seasonId`, `nameKey`, `sortOrder`, `contentHash`, `titleSignature`,
+`canonicalTitle`, `drmConfig`, `manifestType`, `airDateMs`, `imageUrl`, and VOD `kind`. Any
+Windows-only preservation requires a `MobileMigrations` table/column addition + `traceability`
+entry + migration test; otherwise record an explicit compatibility-preserving mapping or justified
+drop. `CatalogWriter` etc. must not be constructor-switched piecemeal. Findings recorded in
+`progress.md`. **Reason:** actual schemas are wider than the original shorthand; starting edits
+before resolving mapping would risk silent feature regressions.
+
 ### Plan change — 2026-12-11 (user-approved revision before Wave 1)
 
 1. **Catalog as one functional unit.** The original Wave 1 (reads + profiles) + Wave 2 (writes +
