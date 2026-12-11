@@ -3,7 +3,7 @@
 > Live status of the Mobile database parity initiative. Updated at the end of every wave.
 > Last updated: 2026-12-11.
 
-## Current wave: 0-5 - **complete** (Wave 2 at `39db018`; Wave 3 at `08f5002`; Wave 4 at `8d7b774`; Wave 5 approved 2026-12-11 and integrated into `main` at `e595be2`); Wave 6 - **next**. Legacy classes remain in-tree, unreachable from migrated flows, until Wave 7; `owntv.db` remains for Wave 6 flows.
+## Current wave: 0-5 - **complete** (Waves 2–4 integrated into `main` at `39db018`/`08f5002`/`8d7b774`; Wave 5 at `e595be2`); Wave 6 - **in progress on `wave6-settings-sync`** (settings/sync persistence ported + wired; pending approval). Legacy classes remain in-tree, unreachable from migrated flows, until Wave 7; `owntv.db` remains only for Wave 7 removal.
 
 ### Wave 0 recap
 
@@ -372,6 +372,25 @@ pushed `wave2-catalog`. No `main` merge.
   across restart, EPG-change resilience, source/profile cascades with file preservation, rules +
   reminder DAO completeness. Full suite **670/670** (669 parallel + known intermittent passing
   isolated); build 0/0. Not merged pending approval.
+
+### Wave 6 checkpoint — settings/sync persistence (branch `wave6-settings-sync`, from `cf913b3`)
+
+- **Settings:** all eight legacy stores ported to `Mobile*` implementations on `windows_meta` with
+  byte-identical keys/formats/defaults/validation (incl. corrupt `general.values` JSON still
+  throwing). `MobileGeneralSettingsStore` serializes writes through one gate with atomic
+  `UpdateAsync` read-modify-write; `MobileNetworkSettingsStore` composes over it (no lost updates
+  under concurrent general/network edits, covered by tests). Grouped writes
+  (PlaylistPreferences cleanup pair, SourceConnectionTest four keys) are single transactions now.
+- **Sync:** `windows_sync_devices/agreements/nonces/facts` (migration **v7**) mirror the legacy
+  tables/constraints exactly; `MobileSyncStateStore`/`MobileSyncPayloadStore`/`MobileSyncSettings`/
+  `MobileDeviceIdentity` preserve protocol semantics (both wire contracts unchanged — `Sync.Local`
+  untouched). Device identity is clean-slate: new GUID in `windows_meta`, stable across restarts;
+  peers must re-pair (documented; no legacy data imported). `TombstoneDao`, `sync_facts.deleted`
+  and `core:tomb:` facts remain separate mechanisms — no bridges added.
+- Wired in `AppServices` (constructions + `SaveGeneralSettingAsync` via gated `UpdateAsync`;
+  proxy/dns saves refresh the general cache). Audit: zero legacy settings/sync store constructions
+  outside `Infrastructure.Storage`. Tests: `MobileSettingsSyncTests` (9). Full suite **683/683**;
+  build 0/0. Not merged pending approval.
 
 ### Wave 4 final-verification checkpoint (branch `wave4-epg`; pending approval)
 

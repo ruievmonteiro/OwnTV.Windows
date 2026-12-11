@@ -49,19 +49,19 @@ with no legacy SQL (paths, file assets, JSON parsing) are excluded from the wave
 | `SqliteProgrammeQuery` | `epg_programmes` | `epg_programmes` | 4 — **migrated**: `MobileProgrammeQuery` (window overlap + `EpgPriority` feed priority) |
 | `SqliteRecordingScheduleStore` | `recording_schedules` | `recording_rules`, `programme_reminders` | 5 — **migrated**: `MobileRecordingScheduleStore` (reminders → `programme_reminders`; captures → unified `recordings` rows with negated-id encoding) wired in `AppServices` |
 | `SqliteRecordingStore` | `local_recordings`, `reminder_fired` | `recordings`, `reminder_fired` (Windows-only) | 5 — **migrated**: `MobileRecordingStore`/`IReminderFireStore` on Room `recordings` + `windows_reminder_fired` (migration v6); engine/files remain Windows-side; DB deletions never delete local files |
-| `SqliteGeneralSettings` | `settings` | Windows setting | 6 |
-| `SqliteUiSettings` | `settings` | Windows setting | 6 |
-| `SqliteLanguageSettingsStore` | `settings` | Windows setting | 6 |
-| `SqliteOverlaySettings` | `settings` | Windows setting | 6 |
-| `SqliteNetworkSettingsStore` | `settings` | Windows setting | 6 |
-| `SqlitePlaylistPreferences` | `settings` | Windows setting | 6 |
-| `SqliteUpdateSettings` | `settings`, `preferences` | Windows setting | 6 |
-| `SqliteSourceConnectionTestStore` | `settings` | Windows setting | 6 |
-| `SqliteSourceFilterStore` | `settings` | Windows setting | 6 |
-| `SqliteDeviceIdentity` | `settings` | Windows setting | 6 |
-| `SqliteSyncPayloadStore` | `sync_facts` | Windows sync table | 6 |
-| `SqliteSyncSettings` | `settings` | Windows setting | 6 |
-| `SqliteSyncStateStore` | `paired_devices`, `auto_sync_agreements`, `sync_nonces`, `settings` | Windows sync tables | 6 |
+| `SqliteGeneralSettings` | `settings` | Windows setting | 6 — **migrated**: `MobileGeneralSettingsStore` (`general.values` JSON in `windows_meta`, gated atomic RMW) |
+| `SqliteUiSettings` | `settings` | Windows setting | 6 — **migrated**: `MobileUiSettings` (`ui.*` in `windows_meta`) |
+| `SqliteLanguageSettingsStore` | `settings` | Windows setting | 6 — **migrated**: `MobileLanguageSettingsStore` (`app.language` in `windows_meta`) |
+| `SqliteOverlaySettings` | `settings` | Windows setting | 6 — **migrated**: `MobileOverlaySettings` (`overlay.*` in `windows_meta`) |
+| `SqliteNetworkSettingsStore` | `settings` | Windows setting | 6 — **migrated**: `MobileNetworkSettingsStore` (atomic RMW over the general document; no duplicate storage) |
+| `SqlitePlaylistPreferences` | `settings` | Windows setting | 6 — **migrated**: `MobilePlaylistPreferences` (`playlist.*` in `windows_meta`, grouped writes transactional) |
+| `SqliteUpdateSettings` | `settings`, `preferences` | Windows setting | 6 — **migrated**: `MobileUpdateSettings` (`update.*` in `windows_meta`, "1"/"0" format preserved) |
+| `SqliteSourceConnectionTestStore` | `settings` | Windows setting | 6 — **migrated**: `MobileSourceConnectionTestStore` (`source.connection.*` in `windows_meta`, single-transaction saves) |
+| `SqliteSourceFilterStore` | `settings` | Windows setting | 6 — **migrated in Wave 2**: `MobileSourceFilterStore` on `windows_meta` |
+| `SqliteDeviceIdentity` | `settings` | Windows setting | 6 — **migrated**: `MobileDeviceIdentity` (clean-slate GUID in `windows_meta` `device.id`; re-pairing required, documented) |
+| `SqliteSyncPayloadStore` | `sync_facts` | Windows sync table | 6 — **migrated**: `MobileSyncPayloadStore` on `windows_sync_facts` (migration v7), legacy conflict rule verbatim |
+| `SqliteSyncSettings` | `settings` | Windows setting | 6 — **migrated**: `MobileSyncSettings` (`sync.*` in `windows_meta`) |
+| `SqliteSyncStateStore` | `paired_devices`, `auto_sync_agreements`, `sync_nonces`, `settings` | Windows sync tables | 6 — **migrated**: `MobileSyncStateStore` on `windows_sync_devices`/`windows_sync_agreements`/`windows_sync_nonces` (migration v7, FK CASCADE preserved) |
 | `Migrations.cs` | all | removed | 7 |
 | `StorageDatabase` | connection/pragmas | replaced by `MobileDatabase` | 7 |
 

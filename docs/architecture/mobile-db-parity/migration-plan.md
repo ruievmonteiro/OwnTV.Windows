@@ -4,7 +4,8 @@
 > 2026-12-11, integrated into `main` at `39db018`); **Wave 3 (User data) complete** (approved
 > 2026-12-11, integrated into `main` at `08f5002`); **Wave 4 (EPG) complete** (approved
 > 2026-12-11, integrated into `main` at `8d7b774`); **Wave 5 (Recordings) complete** (approved
-> 2026-12-11, integrated into `main` at `e595be2`); **Wave 6 (Settings/Sync) next**. Wave boundaries revised
+> 2026-12-11, integrated into `main` at `e595be2`); **Wave 6 (Settings/Sync) in progress** on
+> `wave6-settings-sync` (persistence ported + wired; pending approval). Wave boundaries revised
 > 2026-12-11 at user request; see "Plan change policy". Last updated: 2026-12-11.
 
 The port is split into waves so that each consumer migration is small enough to validate and revert.
@@ -221,6 +222,12 @@ and final table list are recorded in `traceability-matrix.md` and ADR-007.
 
 **Done when:** settings/sync no longer open `owntv.db`, a single `settings` table stores the
 key/value data, and sync tests pass against the new file.
+
+**Progress record (2026-12-11, branch `wave6-settings-sync`):** all settings stores on
+`windows_meta` with legacy-exact formats (corrupt general JSON still throws); general/network
+concurrency fixed via gated atomic RMW; sync tables `windows_sync_*` (migration v7) with FK
+cascade; clean-slate device identity documented (re-pairing required); `TombstoneDao` untouched,
+no tombstone/favorite bridges. Tests: `MobileSettingsSyncTests` (9). Suite **683/683**. Pending approval.
 
 ## Wave 7 — Cleanup
 
