@@ -268,6 +268,12 @@ public sealed class MobileCatalogImportSession(
 
         if (await FindAsync().ConfigureAwait(false) is { } existingId)
         {
+            if (sortOrder is { } providerOrder)
+            {
+                await using var updateOrder = _connection.Command("UPDATE categories SET sortOrder = $sortOrder WHERE id = $id")
+                    .Bind("$sortOrder", providerOrder).Bind("$id", existingId);
+                await updateOrder.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
             _categoryIds[cacheKey] = existingId;
             return existingId;
         }

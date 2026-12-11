@@ -47,7 +47,7 @@ public sealed class StalkerCatalogImporter(
         {
             var channel = channels[index];
             if (!session.Add(new CatalogChannelDraft(
-                    BuildNativeId(channel),
+                    BuildNativeId(_source.PortalUrl, channel),
                     channel.Name,
                     channel.CategoryName ?? string.Empty,
                     "stalker:" + channel.Id + "\n" + channel.Cmd,
@@ -100,9 +100,9 @@ public sealed class StalkerCatalogImporter(
             : null;
     }
 
-    private string BuildNativeId(StalkerChannel channel)
+    internal static string BuildNativeId(string portalUrl, StalkerChannel channel)
     {
-        var identity = string.Concat(_source.PortalUrl, "\n", channel.Id);
+        var identity = string.Concat(portalUrl, "\n", channel.Id);
         var hash = Convert.ToHexStringLower(
             SHA256.HashData(Encoding.UTF8.GetBytes(identity)).AsSpan(0, 8));
         return string.Concat(string.IsNullOrWhiteSpace(channel.EpgKey) ? channel.Id : channel.EpgKey, "#", hash);

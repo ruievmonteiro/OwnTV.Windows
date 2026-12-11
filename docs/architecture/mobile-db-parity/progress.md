@@ -173,22 +173,58 @@ pushed `wave2-catalog`. No `main` merge.
   is `MobileCatalogUnitOfWork.PromoteSourceAsync`. `MobileCatalogUnitOfWork` is **not** called
   `CatalogWriter` because actual provider importer/`LegacySourceMerge`/staging wrappers remain.
 
+### Checkpoint — real provider importers on MobileDatabase (branch `wave2-catalog`)
+
+- `MobileXtreamCatalogImporter` compiles and is tested end-to-end (Live + Movies + Series, optional
+  eager `fetchSeriesEpisodes`, on-demand `ImportSeriesEpisodesAsync`): provider reads happen before
+  promotion; source identity is base URL + username; existing `catchupDays`/`GiveUpMs` are read back
+  (`windows_source_extensions.originalGiveUpMs` preferred over `sources.liveTuneTimeoutSecs`).
+  `ConvertXtreamEpisodes` mirrors the verified Mobile conversion: air dates become `yyyy-MM-dd`
+  (Room `airDateMs` is therefore UTC midnight — see `catalog-field-matrix.md`), and pictures reused
+  within one series or used as show art are dropped. Series sync invalidates `episodesSyncedAt`
+  unless episodes were fetched, in which case it marks them synced — inside the promotion `merge`.
+- `MobileStalkerCatalogImporter` (Live) reuses the legacy native-id hash (`epgKey#hash`), the
+  `stalker:<id>\n<cmd>` stream reference and `ResolveLogoUrl`; `BuildNativeId` became `internal
+  static` on the legacy importer for reuse. `MobileStalkerVodImporter` mirrors the legacy rules:
+  portal walk outside the transaction, empty catalog leaves the library intact, `ReplaceExisting:
+  false` ensures/merges the source without writing titles, per-kind prune only when both kinds were
+  synced. Its on-demand episodes go through `applyEpisodes` with `EpisodeStills` filtering and
+  season rows materialized/linked.
+- **Decision (documented deviation from legacy `SqliteVodWriter.PruneAsync`):** a titles-only
+  (lazy-episode) sync never prunes stored episodes (`pruneEpisodes: false`); Mobile/Xtream/Stalker
+  episode removal happens only in `applyEpisodes`. Live replacement likewise requires a non-empty
+  incoming list, so an empty portal/playlist response never wipes the previous list.
+- Source unification: `MobileStalkerSources.RepairAsync` and `MobileM3uSources.RepairAsync` group
+  split `vod-stalker*`/`vod-m3u` sources by portal/playlist key and merge them (promoting a
+  legacy-only source in place) in one transaction via `MobileLegacySourceMerge`. The same legacy
+  merge now runs inside `MobileStalkerVodImporter` and `MobileM3uPlaylistImporter` promotions.
+- **Decision:** `XtreamCatalogRollback` snapshot/restore is superseded on MobileDatabase — the
+  single promotion transaction restores the original state atomically on any failure (verified by
+  injected-failure + cancellation tests, retry included). The legacy snapshot machinery remains only
+  for the not-yet-migrated legacy flows.
+- Tests: `MobileXtreamCatalogImporterTests` (3), `MobileStalkerCatalogImporterTests` (4),
+  `MobileSourceRepairTests` (3). Full solution **616/616**; build 0 warnings/0 errors.
+
 ### Remaining for Wave 2 completion
 
 **Implemented standalone (not consumer-migrated):** `MobileCatalogUnitOfWork`, `MobileCatalogSource`, `MobileCatalogImportSession`
 (source/category/channel), `MobileVodWriter` (movies/series/seasons/episodes, insert/update + prune +
 replace + staging-internal transaction), `MobileSeriesRepository`, `MobileEpisodeMerge`,
-`MobileEpisodeStills`, FTS + id + atomicity + `MobileVodWriter` tests. 
+`MobileEpisodeStills`, FTS + id + atomicity + `MobileVodWriter` tests,
+`MobileM3uPlaylistImporter`, `MobileXtreamCatalogImporter`, `MobileStalkerCatalogImporter`,
+`MobileStalkerVodImporter`, `MobileLegacySourceMerge`, `MobileStalkerSources`/`MobileM3uSources`
+repair flows; all three provider importers feed `MobileCatalogUnitOfWork` (network/parsing outside
+the transaction; injected-failure/cancellation rollback + retry tested per provider).
 
 **Not implemented/validated yet:** actual `CatalogWriter`, `CatalogImportSession`, `SqliteVodWriter`,
 `SqliteVodQuery`, `SqliteVodQuery`, `SqliteChannelQuery`, `SqliteCategoryQuery`, `SqliteCatalogStats`,
 `SqliteSourceRepository`, `SqliteVodWriter`, `SqliteVodWriter`, query + statistics + ordering +
 visibility rewrites; `MobileFlow` consumer wiring; remaining source/profile-link + source-specific
-provider fields; M3U/Xtream/Stalker importers; external staging + `XtreamCatalogRollback`; `CatalogWriter`
-+ `CatalogImportSession` replacement; `XtreamCatalogImporter`, `M3uPlaylistImporter`, `M3uVodImporter`,
-`Stalker*`, `LegacySourceMerge`, `StalkerSources`; `LegacySourceMerge`, `XtreamCatalogRollback`,
-`CatalogWriter`, `SqliteVodWriter`, `MobileVodWriter` + `MobileCatalog*` integration into **one outer
-atomic source/Live/VOD/merge transaction**; consumer switch; legacy removal per flow. **Catalog
+provider fields; external staging (Mobile promotion is in-memory staged; `XtreamCatalogRollback`
+snapshot/restore is superseded by transaction atomicity on MobileDatabase); `CatalogWriter`
++ `CatalogImportSession` replacement; legacy `XtreamCatalogImporter`, `M3uPlaylistImporter`, `M3uVodImporter`,
+`Stalker*`, `LegacySourceMerge`, `StalkerSources` remain only for unmigrated legacy consumers;
+consumer switch; legacy removal per flow. **Catalog
 consumers still depend on legacy `StorageDatabase`; no per-flow legacy dependency has been removed
 yet**; old DB remains for other waves. No legacy fallback added.
 

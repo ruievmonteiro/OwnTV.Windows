@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Data.Sqlite;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Infrastructure.Storage;
@@ -133,7 +134,85 @@ public sealed class MobileM3uPlaylistImporter(MobileDatabase database)
             replaceLive: request.ReplaceExistingChannels && prepared.Channels.Count > 0,
             preserveProviderConfig: source.PreserveProviderConfig,
             profileIds: profileIds,
+            // Legacy split sources (`vod-m3u`) for this playlist merge into the canonical source
+            // inside the same transaction; a matched legacy row is promoted to canonical.
+            merge: async (connection, sourceId, token) =>
+            {
+                var legacyIds = await UnifyLegacySourcesAsync(connection, sourceId, source, token)
+                    .ConfigureAwait(false);
+                if (legacyIds.Count > 0)
+                {
+                    await MobileLegacySourceMerge.MergeSourcesOnConnectionAsync(connection, sourceId, legacyIds, token)
+                        .ConfigureAwait(false);
+                }
+            },
             channelNameCleanup: request.NameCleanup);
+
+    /// <summary>Promotes a matched <c>vod-m3u</c> row to canonical and returns other legacy ids for this playlist.</summary>
+    private static async Task<IReadOnlyList<long>> UnifyLegacySourcesAsync(
+        SqliteConnection connection,
+        long canonicalId,
+        CatalogSourceDescriptor descriptor,
+        CancellationToken ct)
+    {
+        var descriptorKey = NormalizeKey(descriptor.Url ?? descriptor.ImportOrigin);
+        if (descriptorKey.Length == 0)
+        {
+            descriptorKey = "name:" + descriptor.Name.Trim();
+        }
+
+        var legacyIds = new List<long>();
+        await using (var read = connection.Command("""
+            SELECT s.id, s.name, s.url, w.importOrigin, w.originalKind
+            FROM sources s
+            LEFT JOIN windows_source_extensions w ON w.sourceId = s.id
+            WHERE s.type = 'M3U'
+            ORDER BY s.id
+            """))
+        await using (var reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                var id = reader.GetInt64(0);
+                var name = reader.GetString(1);
+                var url = reader.IsDBNull(2) ? null : reader.GetString(2);
+                var importOrigin = reader.IsDBNull(3) ? null : reader.GetString(3);
+                var originalKind = reader.IsDBNull(4) ? null : reader.GetString(4);
+                var isLegacy = originalKind is not null &&
+                    originalKind.StartsWith("vod-m3u", StringComparison.OrdinalIgnoreCase);
+                if (!isLegacy)
+                {
+                    continue;
+                }
+
+                if (id == canonicalId)
+                {
+                    // Promoted below, outside the reader.
+                    continue;
+                }
+
+                var rowOrigin = NormalizeKey(string.IsNullOrWhiteSpace(url) ? importOrigin : url);
+                var rowKey = rowOrigin.Length > 0 ? rowOrigin : "name:" + name.Trim();
+                if (string.Equals(rowKey, descriptorKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    legacyIds.Add(id);
+                }
+            }
+        }
+
+        await using (var promote = connection.Command("""
+            UPDATE windows_source_extensions SET originalKind = NULL
+            WHERE sourceId = $id AND originalKind LIKE 'vod-m3u%'
+            """).Bind("$id", canonicalId))
+        {
+            await promote.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        return legacyIds;
+    }
+
+    private static string NormalizeKey(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim().TrimEnd('/');
 
     private static async Task<PreparedM3u> PrepareAsync(
         Stream stream,

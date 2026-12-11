@@ -575,7 +575,17 @@ public sealed class MobileVodWriter(MobileDatabase database)
             """).Bind("$source", sourceId).Bind("$type", mediaType).Bind("$remote", remoteKey).Bind("$name", key))
         {
             var existing = await find.ExecuteScalarAsync(ct).ConfigureAwait(false);
-            if (existing is not null and not DBNull) { return Convert.ToInt64(existing, System.Globalization.CultureInfo.InvariantCulture); }
+            if (existing is not null and not DBNull)
+            {
+                var existingId = Convert.ToInt64(existing, System.Globalization.CultureInfo.InvariantCulture);
+                if (categorySortOrder is { } providerOrder)
+                {
+                    await using var updateOrder = connection.Command("UPDATE categories SET sortOrder = $sortOrder WHERE id = $id")
+                        .Bind("$sortOrder", providerOrder).Bind("$id", existingId);
+                    await updateOrder.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+                return existingId;
+            }
         }
 
         await using (var insert = connection.Command("""
