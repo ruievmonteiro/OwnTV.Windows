@@ -229,10 +229,10 @@ public sealed class MobileVodWriter(MobileDatabase database)
         entity.ProviderLanguage = existing?.ProviderLanguage;
         entity.QualityRank = existing?.QualityRank ?? 0;
         entity.AdvertisedCapabilities = existing?.AdvertisedCapabilities;
-        entity.ContainerExt = existing?.ContainerExt;
-        entity.HttpHeaders = existing?.HttpHeaders;
-        entity.DrmConfig = existing?.DrmConfig;
-        entity.ManifestType = existing?.ManifestType;
+        entity.ContainerExt = title.ContainerExt ?? existing?.ContainerExt;
+        entity.HttpHeaders = title.HttpHeaders ?? existing?.HttpHeaders;
+        entity.DrmConfig = title.DrmConfig ?? existing?.DrmConfig;
+        entity.ManifestType = title.ManifestType ?? existing?.ManifestType;
         entity.ContentHash = MobileContentHash.Movie(entity); // contentHash after preserved provider fields.
 
         long id;
