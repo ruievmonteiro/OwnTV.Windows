@@ -56,8 +56,9 @@ public sealed class MobileVodWriter(MobileDatabase database)
         IReadOnlyList<VodTitle> titles,
         IReadOnlyList<VodEpisode> episodes,
         CancellationToken ct = default,
-        bool prune = true) =>
-        RunAtomicAsync((connection, token) => UpsertSourceCoreAsync(connection, sourceId, providerName, titles, episodes, token, prune), ct);
+        bool prune = true,
+        bool pruneEpisodes = true) =>
+        RunAtomicAsync((connection, token) => UpsertSourceCoreAsync(connection, sourceId, providerName, titles, episodes, token, prune, pruneEpisodes), ct);
 
     /// <summary>Full VOD upsert on an existing transaction/connection; caller owns outer commit.</summary>
     public Task<VodImportResult> UpsertSourceOnConnectionAsync(
@@ -67,8 +68,9 @@ public sealed class MobileVodWriter(MobileDatabase database)
         IReadOnlyList<VodTitle> titles,
         IReadOnlyList<VodEpisode> episodes,
         CancellationToken ct = default,
-        bool prune = true) =>
-        UpsertSourceCoreAsync(connection, sourceId, providerName, titles, episodes, ct, prune);
+        bool prune = true,
+        bool pruneEpisodes = true) =>
+        UpsertSourceCoreAsync(connection, sourceId, providerName, titles, episodes, ct, prune, pruneEpisodes);
 
     private static async Task<VodImportResult> UpsertSourceCoreAsync(
         SqliteConnection connection,
@@ -77,13 +79,14 @@ public sealed class MobileVodWriter(MobileDatabase database)
         IReadOnlyList<VodTitle> titles,
         IReadOnlyList<VodEpisode> episodes,
         CancellationToken ct,
-        bool prune)
+        bool prune,
+        bool pruneEpisodes)
     {
         ArgumentNullException.ThrowIfNull(titles);
         ArgumentNullException.ThrowIfNull(episodes);
         await WriteTitlesAsync(connection, sourceId, providerName, titles, ct).ConfigureAwait(false);
         await WriteEpisodesAsync(connection, sourceId, episodes, ct).ConfigureAwait(false);
-        if (prune) { await PruneAsync(connection, sourceId, titles, episodes, ct).ConfigureAwait(false); }
+        if (prune) { await PruneAsync(connection, sourceId, titles, episodes, ct, pruneEpisodes).ConfigureAwait(false); }
         return Result(titles, episodes);
     }
 
@@ -424,7 +427,7 @@ public sealed class MobileVodWriter(MobileDatabase database)
         return prepared;
     }
 
-    private static async Task PruneAsync(SqliteConnection connection, long sourceId, IReadOnlyList<VodTitle> titles, IReadOnlyList<VodEpisode> episodes, CancellationToken ct)
+    private static async Task PruneAsync(SqliteConnection connection, long sourceId, IReadOnlyList<VodTitle> titles, IReadOnlyList<VodEpisode> episodes, CancellationToken ct, bool pruneEpisodes = true)
     {
         // Legacy UpsertSourceAsync.PruneAsync has NO catalog-shrink guard. Kinds absent from incoming
         // titles are untouched. `PruneTitleSectionAsync` is the separate guarded per-kind operation.
@@ -440,6 +443,10 @@ public sealed class MobileVodWriter(MobileDatabase database)
         }
 
         await PruneKindAsync(connection, sourceId, VodKind.Series, incomingSeriesRemoteIds, ct).ConfigureAwait(false);
+        if (!pruneEpisodes)
+        {
+            return; // title-section/series sync; episodes are untouched unless explicitly supplied + pruned.
+        }
 
         foreach (var seriesRemoteId in incomingSeriesRemoteIds)
         {

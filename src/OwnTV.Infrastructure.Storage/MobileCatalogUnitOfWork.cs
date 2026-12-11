@@ -36,7 +36,8 @@ public static class MobileCatalogUnitOfWork
         Func<SqliteConnection, long, CancellationToken, Task>? merge = null,
         Func<SqliteConnection, long, CancellationToken, Task>? sourceMerge = null,
         Func<SqliteConnection, long, CancellationToken, Task>? metadata = null,
-        ChannelNameCleanupSettings? channelNameCleanup = null)
+        ChannelNameCleanupSettings? channelNameCleanup = null,
+        bool pruneEpisodes = true)
     {
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(source);
@@ -60,7 +61,8 @@ public static class MobileCatalogUnitOfWork
                 merge,
                 sourceMerge,
                 metadata,
-                channelNameCleanup).ConfigureAwait(false);
+                channelNameCleanup,
+                pruneEpisodes).ConfigureAwait(false);
         }
         finally
         {
@@ -91,7 +93,8 @@ public static class MobileCatalogUnitOfWork
         Func<SqliteConnection, long, CancellationToken, Task>? merge,
         Func<SqliteConnection, long, CancellationToken, Task>? sourceMerge,
         Func<SqliteConnection, long, CancellationToken, Task>? metadata,
-        ChannelNameCleanupSettings? channelNameCleanup)
+        ChannelNameCleanupSettings? channelNameCleanup,
+        bool pruneEpisodes)
     {
         var live = liveChannels ?? [];
         var titles = vodTitles ?? [];
@@ -139,7 +142,7 @@ public static class MobileCatalogUnitOfWork
             }
             else
             {
-                await vodWriter.UpsertSourceOnConnectionAsync(conn, sourceId, providerName, reboundTitles, reboundEpisodes, token, pruneVod).ConfigureAwait(false);
+                await vodWriter.UpsertSourceOnConnectionAsync(conn, sourceId, providerName, reboundTitles, reboundEpisodes, token, pruneVod, pruneEpisodes).ConfigureAwait(false);
             }
 
             // Provider-specific merges (`LegacySourceMerge`, `StalkerSources`, etc.) and metadata

@@ -46,7 +46,8 @@ public sealed class MobileCatalogWriter(MobileDatabase database)
         Func<SqliteConnection, long, CancellationToken, Task>? merge = null,
         Func<SqliteConnection, long, CancellationToken, Task>? sourceMerge = null,
         Func<SqliteConnection, long, CancellationToken, Task>? metadata = null,
-        ChannelNameCleanupSettings? channelNameCleanup = null) =>
+        ChannelNameCleanupSettings? channelNameCleanup = null,
+        bool pruneEpisodes = true) =>
         MobileCatalogUnitOfWork.PromoteSourceAsync(
             _database,
             source,
@@ -62,7 +63,8 @@ public sealed class MobileCatalogWriter(MobileDatabase database)
             merge,
             sourceMerge,
             metadata,
-            channelNameCleanup);
+            channelNameCleanup,
+            pruneEpisodes);
 
     /// <summary>Deletes Catalog data + EPG owned by one source; profile/user data is not silently rewritten.</summary>
     public async Task DeleteSourceAsync(long sourceId, CancellationToken ct = default)
