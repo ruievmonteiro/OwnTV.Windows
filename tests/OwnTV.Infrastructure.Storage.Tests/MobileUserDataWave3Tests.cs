@@ -278,6 +278,239 @@ public sealed class MobileUserDataWave3Tests
         Assert.Equal(0L, await ScalarAsync(connection, "SELECT COUNT(*) FROM windows_vod_hidden"));
     }
 
+    [Fact]
+    public async Task Downloads_CompletedReaddReplacesRow_SourceDeleteKeepsRowAndFile_DeleteKeepsFile()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        var sourceId = await SeedAsync(temp.Database);
+        var profileId = await SeedProfileAsync(temp.Database);
+        var store = new MobileVodDownloadStore(temp.Database);
+        var ct = CancellationToken.None;
+        var itemKey = new VodKey(sourceId, "movie:1").Value;
+        var filePath = Path.Combine(Path.GetTempPath(), "owntv-tests", Guid.NewGuid().ToString("N") + ".mp4");
+        Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
+        await File.WriteAllTextAsync(filePath, "bytes");
+        try
+        {
+            var completed = await store.AddAsync(new VodDownload(
+                0, itemKey, "Alpha Movie", "http://x/a.mp4", filePath, VodDownloadState.Completed,
+                BytesDone: 100, BytesTotal: 100, AddedAtMs: 1, Provider: "Panel"), ct);
+
+            // Re-adding a completed download replaces the (profile,type,item) row + extension.
+            var readded = await store.AddAsync(new VodDownload(
+                0, itemKey, "Alpha Movie", "http://x/a.mp4", filePath, VodDownloadState.Queued,
+                Provider: "Other"), ct);
+            Assert.NotEqual(completed.Id, readded.Id);
+            var single = Assert.Single(await store.ListAsync(ct));
+            Assert.Equal(readded.Id, single.Id);
+            Assert.Equal("Other", single.Provider);
+            Assert.Equal(VodDownloadState.Queued, single.State);
+
+            // Deleting the catalog source keeps the download row, extension and local file.
+            await new MobileCatalogWriter(temp.Database).DeleteSourceAsync(sourceId, ct);
+            Assert.Single(await store.ListAsync(ct));
+            Assert.True(File.Exists(filePath));
+
+            // Deleting the download row never deletes the local file.
+            await store.DeleteAsync(readded.Id, ct);
+            Assert.Empty(await store.ListAsync(ct));
+            Assert.True(File.Exists(filePath));
+            _ = profileId;
+        }
+        finally
+        {
+            try { File.Delete(filePath); } catch (IOException) { }
+        }
+    }
+
+    [Fact]
+    public async Task Downloads_RestartDuringTransfer_PersistsRunningState_ProfileDeleteCascadesRowButKeepsFile()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "owntv-tests");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, $"{Guid.NewGuid():N}-wave3dl.db");
+        var filePath = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".mp4");
+        await File.WriteAllTextAsync(filePath, "partial");
+        try
+        {
+            long profileId;
+            long downloadId;
+            string itemKey;
+            {
+                var database = new MobileDatabase(path);
+                await database.MigrateAsync();
+                var sourceId = await SeedAsync(database);
+                profileId = await SeedProfileAsync(database);
+                itemKey = new VodKey(sourceId, "movie:1").Value;
+                var store = new MobileVodDownloadStore(database);
+                var added = await store.AddAsync(new VodDownload(
+                    0, itemKey, "Alpha Movie", "http://x/a.mp4", filePath, VodDownloadState.Downloading,
+                    BytesDone: 40, BytesTotal: 100), CancellationToken.None);
+                downloadId = added.Id;
+            }
+
+            SqliteConnection.ClearAllPools();
+            var reopened = new MobileDatabase(path);
+            await reopened.MigrateAsync();
+            var reopenedStore = new MobileVodDownloadStore(reopened);
+            var persisted = await reopenedStore.GetAsync(downloadId);
+            Assert.Equal(VodDownloadState.Downloading, persisted!.State); // service re-queues on start
+            Assert.Equal(40, persisted.BytesDone);
+
+            await using var connection = await reopened.OpenAsync();
+            await using var deleteProfile = connection.Command("DELETE FROM profiles WHERE id = $id").Bind("$id", profileId);
+            await deleteProfile.ExecuteNonQueryAsync();
+            Assert.Equal(0L, await ScalarAsync(connection, "SELECT COUNT(*) FROM downloads"));
+            Assert.Equal(0L, await ScalarAsync(connection, "SELECT COUNT(*) FROM windows_download_extensions"));
+            Assert.True(File.Exists(filePath)); // DB cascades never touch local files
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+            {
+                try { File.Delete(path + suffix); } catch (IOException) { }
+            }
+
+            try { File.Delete(filePath); } catch (IOException) { }
+        }
+    }
+
+    [Fact]
+    public async Task EpisodeProgress_SameRemoteIdAcrossSeriesAndSources_ResolvesCorrectly()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        var profileId = await SeedProfileAsync(temp.Database);
+        var store = new MobileVodLibraryStore(temp.Database);
+        var ct = CancellationToken.None;
+
+        // Source A: series:1 and series:2, both with episode remoteId "e:1".
+        var sourceA = await SeedTwoSeriesAsync(temp.Database, "https://a.test/list.m3u");
+        // Source B: series:1 with episode "e:1" (same remote ids, different source).
+        var sourceB = await SeedTwoSeriesAsync(temp.Database, "https://b.test/list.m3u", onlyFirstSeries: true);
+
+        var keyA1 = new VodKey(sourceA, "series:1").Value + ":e:1";
+        var keyA2 = new VodKey(sourceA, "series:2").Value + ":e:1";
+        var keyB1 = new VodKey(sourceB, "series:1").Value + ":e:1";
+        await store.SaveProgressAsync(new VodProgress(profileId, keyA1, 111, 1000, 1), ct);
+        await store.SaveProgressAsync(new VodProgress(profileId, keyA2, 222, 1000, 1), ct);
+        await store.SaveProgressAsync(new VodProgress(profileId, keyB1, 333, 1000, 1), ct);
+
+        Assert.Equal(111, (await store.GetProgressAsync(profileId, keyA1, ct))!.PositionMs);
+        Assert.Equal(222, (await store.GetProgressAsync(profileId, keyA2, ct))!.PositionMs);
+        Assert.Equal(333, (await store.GetProgressAsync(profileId, keyB1, ct))!.PositionMs);
+        var listed = await store.ListProgressAsync(profileId, ct);
+        Assert.Equal(3, listed.Count);
+        Assert.Equal(111, listed[keyA1].PositionMs);
+        Assert.Equal(222, listed[keyA2].PositionMs);
+        Assert.Equal(333, listed[keyB1].PositionMs);
+    }
+
+    [Fact]
+    public async Task EpisodeProgress_IncrementalReimportPreserves_RemovedRecreatedEpisodeOrphansThenPurges()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        var sourceId = await SeedAsync(temp.Database);
+        var profileId = await SeedProfileAsync(temp.Database);
+        var store = new MobileVodLibraryStore(temp.Database);
+        var ct = CancellationToken.None;
+        var episodeKey = new VodKey(sourceId, "series:1").Value + ":e:1";
+        await store.SaveProgressAsync(new VodProgress(profileId, episodeKey, 4242, 9000, 1), ct);
+        var writer = new MobileVodWriter(temp.Database);
+
+        // Incremental reimport: episode 1 updated (same remoteId), episode 2 added — row id preserved.
+        await writer.UpsertEpisodesAsync(sourceId,
+        [
+            new VodEpisode("e:1", new VodKey(sourceId, "series:1"), 1, 1, "Pilot Renamed", "http://x/e1.mp4"),
+            new VodEpisode("e:2", new VodKey(sourceId, "series:1"), 1, 2, "Second", "http://x/e2.mp4"),
+        ], ct);
+        Assert.Equal(4242, (await store.GetProgressAsync(profileId, episodeKey, ct))!.PositionMs);
+
+        // Removed + recreated with the same remoteId gets a new row id: old progress is orphaned
+        // (Room id-based semantics) and invisible to reads. Mobile's global purgeOrphans
+        // deliberately excludes EPISODE rows; snapshot purge is the episode cleanup path.
+        long oldEpisodeId;
+        await using (var connection = await temp.Database.OpenAsync())
+        {
+            oldEpisodeId = await ScalarAsync(connection, "SELECT id FROM episodes WHERE remoteId = 'e:1'");
+            await using var delete = connection.Command("DELETE FROM episodes WHERE remoteId = 'e:1'");
+            await delete.ExecuteNonQueryAsync(ct);
+        }
+        await writer.UpsertEpisodesAsync(sourceId,
+        [
+            new VodEpisode("e:1", new VodKey(sourceId, "series:1"), 1, 1, "Pilot New", "http://x/e1new.mp4"),
+        ], ct);
+        Assert.Null(await store.GetProgressAsync(profileId, episodeKey, ct));
+        Assert.DoesNotContain(episodeKey, (await store.ListProgressAsync(profileId, ct)).Keys);
+
+        await using (var connection = await temp.Database.OpenAsync())
+        {
+            await MobileTransactions.RunAsync(connection, async (conn, token) =>
+            {
+                await ProgressDao.PurgeOrphansAsync(conn, token);
+            }, ct);
+            Assert.Equal(1L, await ScalarAsync(connection,
+                "SELECT COUNT(*) FROM playback_progress WHERE profileId = " + profileId)); // episode rows excluded from global purge
+
+            await MobileTransactions.RunAsync(connection, async (conn, token) =>
+            {
+                await ProgressDao.PurgeSnapshotOrphanAsync(conn, profileId, MediaType.Episode, oldEpisodeId, token);
+            }, ct);
+            Assert.Equal(0L, await ScalarAsync(connection,
+                "SELECT COUNT(*) FROM playback_progress WHERE profileId = " + profileId));
+        }
+    }
+
+    [Fact]
+    public async Task Metadata_SaveResolvesCatalogTitle_WhenTitleAvailable()
+    {
+        using var temp = await TempMobileDatabase.CreateAsync();
+        var sourceId = await SeedAsync(temp.Database);
+        var store = new MobileVodLibraryStore(temp.Database);
+        var ct = CancellationToken.None;
+        var itemKey = new VodKey(sourceId, "movie:1").Value;
+
+        await store.SaveMetadataAsync(new VodMetadata(itemKey, TmdbId: "101", Rating: 8.0, FetchedAtMs: 42), ct);
+
+        await using var connection = await temp.Database.OpenAsync();
+        var title = await ScalarStringAsync(connection, "SELECT title FROM metadata_cache WHERE `key` = $k", itemKey);
+        Assert.Equal("Alpha Movie", title);
+    }
+
+    private static async Task<long> SeedTwoSeriesAsync(MobileDatabase database, string url, bool onlyFirstSeries = false)
+    {
+        var descriptor = new CatalogSourceDescriptor("P", "m3u", url, url, PreserveProviderConfig: true);
+        var source = await new MobileCatalogSource(database).EnsureSourceAsync(descriptor);
+        var titles = new List<VodTitle>
+        {
+            new(new VodKey(source.Id, "series:1"), VodKind.Series, "Show One", "Drama", ""),
+        };
+        if (!onlyFirstSeries)
+        {
+            titles.Add(new VodTitle(new VodKey(source.Id, "series:2"), VodKind.Series, "Show Two", "Drama", ""));
+        }
+
+        var episodes = new List<VodEpisode>
+        {
+            new("e:1", new VodKey(source.Id, "series:1"), 1, 1, "Pilot", "http://x/e1.mp4"),
+        };
+        if (!onlyFirstSeries)
+        {
+            episodes.Add(new VodEpisode("e:1", new VodKey(source.Id, "series:2"), 1, 1, "Pilot", "http://x/e1.mp4"));
+        }
+
+        await new MobileVodWriter(database).UpsertSourceAsync(
+            source.Id, "P", titles, episodes, CancellationToken.None, prune: false);
+        return source.Id;
+    }
+
+    private static async Task<string?> ScalarStringAsync(SqliteConnection connection, string sql, string bindValue)
+    {
+        await using var command = connection.Command(sql).Bind("$k", bindValue);
+        var value = await command.ExecuteScalarAsync();
+        return value is null or DBNull ? null : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     private static async Task<long> SeedAsync(MobileDatabase database)
     {
         var source = await new MobileCatalogSource(database).EnsureSourceAsync(

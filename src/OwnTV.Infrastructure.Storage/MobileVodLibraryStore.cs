@@ -325,13 +325,16 @@ public sealed class MobileVodLibraryStore(MobileDatabase database) : IVodLibrary
             var tmdbId = int.TryParse(metadata.TmdbId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
                 ? parsed
                 : 0;
+            // Room requires a title (display field; never used for matching/search — those key on
+            // Key/TmdbId). The port record carries no title, so resolve the catalog title and fall
+            // back to the item key only when the title row no longer exists.
+            var catalogTitle = await ResolveCatalogTitleAsync(conn, metadata.ItemKey, type, token).ConfigureAwait(false);
             await MetadataDao.UpsertCacheAsync(conn, new MetadataCacheEntity
             {
                 Key = metadata.ItemKey,
                 TmdbId = tmdbId,
                 Type = MobileConverters.ToDb(type),
-                // Room requires a title; the port record carries none — the item key is the stable placeholder.
-                Title = metadata.ItemKey,
+                Title = catalogTitle ?? metadata.ItemKey,
                 Year = metadata.Year,
                 Overview = metadata.Overview,
                 PosterPath = metadata.TitleArtUrl,
@@ -453,6 +456,25 @@ public sealed class MobileVodLibraryStore(MobileDatabase database) : IVodLibrary
          key.NativeId.StartsWith("s:", StringComparison.Ordinal))
             ? MediaType.Series
             : MediaType.Movie;
+
+    private static async Task<string?> ResolveCatalogTitleAsync(
+        SqliteConnection connection,
+        string itemKey,
+        MediaType type,
+        CancellationToken ct)
+    {
+        if (!VodKey.TryParse(itemKey, out var key))
+        {
+            return null;
+        }
+
+        var table = type == MediaType.Series ? "series" : "movies";
+        await using var command = connection.Command($"""
+            SELECT name FROM {table} WHERE sourceId = $source AND remoteId = $native LIMIT 1;
+            """).Bind("$source", key.SourceId).Bind("$native", key.NativeId);
+        var value = await command.ExecuteScalarAsync(ct).ConfigureAwait(false);
+        return value is null or DBNull ? null : Convert.ToString(value, CultureInfo.InvariantCulture);
+    }
 
     private static VodMetadata ToMetadata(MetadataCacheEntity entity) => new(
         entity.Key,
