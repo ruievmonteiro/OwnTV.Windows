@@ -106,12 +106,14 @@ public sealed class AppServices : IAsyncDisposable
         Pins = new PinGate();
         Profiles = new ProfileManager(new SqliteProfileRepository(mobileDatabase), Pins);
         Profiles.Changed += OnProfilesChanged;
-        Categories = new SqliteCategoryQuery(database);
+        // Wave 2 Catalog reads/writes run on MobileDatabase end-to-end (owntv-core.db);
+        // the legacy StorageDatabase file remains only for not-yet-migrated waves (EPG/user-data/settings).
+        Categories = new MobileCategoryQuery(mobileDatabase);
         Channels = new KidsChannelQuery(
-            new SqliteChannelQuery(database), Categories, () => CurrentProfile?.IsKids == true);
-        Sources = new SqliteSourceRepository(database);
-        Stats = new SqliteCatalogStats(database);
-        PlaylistImporter = new M3uPlaylistImporter(database);
+            new MobileChannelQuery(mobileDatabase), Categories, () => CurrentProfile?.IsKids == true);
+        Sources = new MobileSourceRepository(mobileDatabase);
+        Stats = new MobileCatalogStats(mobileDatabase);
+        PlaylistImporter = new MobileM3uPlaylistImporter(mobileDatabase);
         Importer = PlaylistImporter;
         EpgSettingsStore = new SqliteEpgSettings(database);
         OverlaySettingsStore = new SqliteOverlaySettings(database);
@@ -122,17 +124,17 @@ public sealed class AppServices : IAsyncDisposable
         UpdateSettingsStore = new SqliteUpdateSettings(database);
         Catchup = new CatchupResolver();
         SourceConnectionTestStore = new SqliteSourceConnectionTestStore(database);
-        VodQuery = new SqliteVodQuery(database);
-        VodWriter = new SqliteVodWriter(database);
+        VodQuery = new MobileVodQuery(mobileDatabase);
+        VodWriter = new MobileVodWriter(mobileDatabase);
         VodLibraryStore = new SqliteVodLibraryStore(database);
         VodDownloadStore = new SqliteVodDownloadStore(database);
-        M3uVodImporter = new M3uVodImporter(database);
+        M3uVodImporter = PlaylistImporter;
         TmdbVod = new TmdbVodClient(VodLibraryStore);
         HomeLibrary = new HomeLibraryService(VodQuery, VodLibraryStore, TmdbVod);
         TrendingStore = new SqliteTrendingStore(database);
         _recordingStore = new SqliteRecordingStore(database);
         SyncSettingsStore = new SqliteSyncSettings(database);
-        SourceFilterStore = new SqliteSourceFilterStore(database);
+        SourceFilterStore = new MobileSourceFilterStore(mobileDatabase);
         SyncState = new SqliteSyncStateStore(database);
         SyncPayloads = new SqliteSyncPayloadStore(database);
         Pairing = new PairingState();
@@ -196,7 +198,7 @@ public sealed class AppServices : IAsyncDisposable
 
         try
         {
-            await StalkerSources.RepairAsync(Database, Sources, CancellationToken.None).ConfigureAwait(false);
+            await MobileStalkerSources.RepairAsync(MobileDatabase, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -205,7 +207,7 @@ public sealed class AppServices : IAsyncDisposable
 
         try
         {
-            await M3uSources.RepairAsync(Database, Sources, CancellationToken.None).ConfigureAwait(false);
+            await MobileM3uSources.RepairAsync(MobileDatabase, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -226,11 +228,11 @@ public sealed class AppServices : IAsyncDisposable
 
         Xtream = new XtreamClient(_f2Client);
         XmltvEpg = new XmltvEpgSource(_f2Client);
-        XtreamImporter = new XtreamCatalogImporter(Xtream, Database);
+        XtreamImporter = new MobileXtreamCatalogImporter(Xtream, MobileDatabase);
 
         _stalkerPortal = new StalkerPortalSource(StalkerEpgOptions.From(epgSettings));
         StalkerPortal = _stalkerPortal;
-        StalkerImporter = new StalkerCatalogImporter(Database, StalkerPortal);
+        StalkerImporter = new MobileStalkerCatalogImporter(StalkerPortal, MobileDatabase);
         PlaybackResolver = CreatePlaybackResolver(epgSettings);
         ConnectionTester = new SourceConnectionTester(
             Channels,
@@ -240,7 +242,7 @@ public sealed class AppServices : IAsyncDisposable
             _playlistClient);
 
         StalkerVod = new StalkerVodSource(StalkerEpgOptions.From(epgSettings));
-        StalkerVodImporter = new StalkerVodImporter(Database, StalkerVod, Sources);
+        StalkerVodImporter = new MobileStalkerVodImporter(StalkerVod, MobileDatabase);
         VodLibrary = new VodLibraryService(VodQuery, VodLibraryStore, TmdbVod, StalkerVod, VodWriter, Pins, Sources, Xtream)
         {
             ProfileId = CurrentProfile?.Id ?? 1,
@@ -353,7 +355,7 @@ public sealed class AppServices : IAsyncDisposable
         IntroDb = new TheIntroDbClient(_introClient);
         Xtream = new XtreamClient(_f2Client);
         XmltvEpg = new XmltvEpgSource(_f2Client);
-        XtreamImporter = new XtreamCatalogImporter(Xtream, Database);
+        XtreamImporter = new MobileXtreamCatalogImporter(Xtream, MobileDatabase);
         if (ConnectionTester is not null && EpgSettingsStore is not null && SourceConnectionTestStore is not null)
         {
             ConnectionTester = new SourceConnectionTester(
@@ -392,7 +394,7 @@ public sealed class AppServices : IAsyncDisposable
     public ISourceRepository Sources { get; }
     public ICatalogStats Stats { get; }
     public IPlaylistImporter Importer { get; }
-    public M3uPlaylistImporter PlaylistImporter { get; }
+    public MobileM3uPlaylistImporter PlaylistImporter { get; }
     public IEpgSettingsStore EpgSettingsStore { get; }
     public ILanguageSettingsStore LanguageSettingsStore { get; }
     public LanguageSettings Language { get; private set; } = null!;
@@ -408,6 +410,9 @@ public sealed class AppServices : IAsyncDisposable
     public IRecordingScheduleStore RecordingScheduleStore { get; }
     public ProfileManager Profiles { get; }
     public Profile? CurrentProfile { get; private set; }
+
+    /// <summary>Profile link applied to newly imported sources (Room <c>profile_source</c>).</summary>
+    private long[] CurrentProfileIds => [CurrentProfile?.Id ?? 1];
     public event EventHandler? ProfilesChanged;
     public IOverlaySettingsStore OverlaySettingsStore { get; }
     public OverlayPreferences OverlaySettings { get; private set; } = null!;
@@ -418,7 +423,7 @@ public sealed class AppServices : IAsyncDisposable
     public SportsNotifier SportsNotifier => _sportsNotifier;
     public IEpgFeedStore EpgFeeds { get; }
     public IXtreamClient Xtream { get; private set; } = null!;
-    public XtreamCatalogImporter XtreamImporter { get; private set; } = null!;
+    public MobileXtreamCatalogImporter XtreamImporter { get; private set; } = null!;
     public IXmltvEpgSource XmltvEpg { get; private set; } = null!;
     public ICatchupResolver Catchup { get; }
     public INetworkSettingsStore NetworkSettings { get; }
@@ -759,7 +764,7 @@ public sealed class AppServices : IAsyncDisposable
         IProgress<PlaylistImportProgress>? progress = null,
         CancellationToken ct = default)
     {
-        var result = await XtreamImporter.ImportAsync(request, progress, ct).ConfigureAwait(false);
+        var result = await XtreamImporter.ImportAsync(request, progress, ct, profileIds: CurrentProfileIds).ConfigureAwait(false);
         CatalogChanged?.Invoke(this, EventArgs.Empty);
         QueueTrendingRefresh();
         return result;
@@ -782,7 +787,8 @@ public sealed class AppServices : IAsyncDisposable
                     created,
                     autoRefresh ?? PlaylistRefresh.Off,
                     makeDefault,
-                    ct))
+                    ct),
+                profileIds: CurrentProfileIds)
             .ConfigureAwait(false);
         CatalogChanged?.Invoke(this, EventArgs.Empty);
         QueueTrendingRefresh();
@@ -1311,14 +1317,14 @@ public sealed class AppServices : IAsyncDisposable
         var next = new StalkerPortalSource(StalkerEpgOptions.From(settings));
         _stalkerPortal = next;
         StalkerPortal = next;
-        StalkerImporter = new StalkerCatalogImporter(Database, next);
+        StalkerImporter = new MobileStalkerCatalogImporter(next, MobileDatabase);
         (PlaybackResolver as IDisposable)?.Dispose();
         PlaybackResolver = CreatePlaybackResolver(settings);
 
         StalkerVod?.Dispose();
         var nextVod = new StalkerVodSource(StalkerEpgOptions.From(settings));
         StalkerVod = nextVod;
-        StalkerVodImporter = new StalkerVodImporter(Database, nextVod, Sources);
+        StalkerVodImporter = new MobileStalkerVodImporter(nextVod, MobileDatabase);
         VodPlaybackResolver = new VodPlaybackUrlResolver(nextVod, nextVod.PortalUrl);
         VodLibrary.SetStalkerSource(nextVod);
         previous?.Dispose();
@@ -1608,7 +1614,7 @@ public sealed class AppServices : IAsyncDisposable
                     Referer: referer,
                     CatchupPreferHls: catchupPreferHls),
                 progress,
-                ct).ConfigureAwait(false);
+                ct, profileIds: CurrentProfileIds).ConfigureAwait(false);
         }
         else if (Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
                  uri.Scheme is "http" or "https")
@@ -1626,7 +1632,7 @@ public sealed class AppServices : IAsyncDisposable
                     Referer: referer,
                     CatchupPreferHls: catchupPreferHls),
                 progress,
-                ct).ConfigureAwait(false);
+                ct, profileIds: CurrentProfileIds).ConfigureAwait(false);
         }
         else
         {
@@ -1740,11 +1746,11 @@ public sealed class AppServices : IAsyncDisposable
             }
 
             using var portal = new StalkerPortalSource(options);
-            var channels = await new StalkerCatalogImporter(Database, portal)
+            var channels = await new MobileStalkerCatalogImporter(portal, MobileDatabase)
                 .ImportAsync(new StalkerImportRequest(
                     source.Name,
                     ReplaceExisting: removeMissing,
-                    NameCleanup: cleanup), ct)
+                    NameCleanup: cleanup), ct: ct, profileIds: CurrentProfileIds)
                 .ConfigureAwait(false);
             var vod = await ImportStalkerVodForSourceAsync(
                     source.Name, options, ct, prune: removeMissing)
@@ -1777,7 +1783,7 @@ public sealed class AppServices : IAsyncDisposable
                     source.GiveUpMs,
                     removeMissing,
                     cleanup),
-                ct: ct).ConfigureAwait(false);
+                ct: ct, profileIds: CurrentProfileIds).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
             QueueTrendingRefresh();
             return new SourceResyncResult(result.Channels, result.Vod);
@@ -1809,7 +1815,7 @@ public sealed class AppServices : IAsyncDisposable
                     UserAgent: source.UserAgent,
                     Referer: source.Referer,
                     CatchupPreferHls: source.CatchupPreferHls),
-                ct: ct).ConfigureAwait(false);
+                ct: ct, profileIds: CurrentProfileIds).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
             QueueTrendingRefresh();
             await RegisterEpgFeedsAsync(source.Id, source.Name, null, result.Channels.EpgUrls, source.UserAgent)
@@ -1835,7 +1841,7 @@ public sealed class AppServices : IAsyncDisposable
                     UserAgent: source.UserAgent,
                     Referer: source.Referer,
                     CatchupPreferHls: source.CatchupPreferHls),
-                ct: ct).ConfigureAwait(false);
+                ct: ct, profileIds: CurrentProfileIds).ConfigureAwait(false);
             CatalogChanged?.Invoke(this, EventArgs.Empty);
             QueueTrendingRefresh();
             await RegisterEpgFeedsAsync(source.Id, source.Name, null, result.Channels.EpgUrls, source.UserAgent)
@@ -1849,7 +1855,7 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>Clears every local channel, category and source while keeping settings and manual EPG feeds.</summary>
     public async Task<int> ClearChannelsAsync(CancellationToken ct = default)
     {
-        var removed = await new CatalogWriter(Database).ClearAsync(ct).ConfigureAwait(false);
+        var removed = await new MobileCatalogWriter(MobileDatabase).ClearAsync(ct).ConfigureAwait(false);
         await EpgFeeds.RemoveAllLinkedAsync(ct).ConfigureAwait(false);
         EpgChanged?.Invoke(this, EventArgs.Empty);
         return removed;
@@ -1858,7 +1864,7 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>Deletes one playlist, all catalog data imported from it and the guides it registered.</summary>
     public async Task DeleteSourceAsync(long sourceId, CancellationToken ct = default)
     {
-        await new CatalogWriter(Database).DeleteSourceAsync(sourceId, ct).ConfigureAwait(false);
+        await new MobileCatalogWriter(MobileDatabase).DeleteSourceAsync(sourceId, ct).ConfigureAwait(false);
         await EpgFeeds.RemoveBySourceAsync(sourceId, ct).ConfigureAwait(false);
         await PlaylistPreferencesStore.RemoveSourceAsync(sourceId, ct).ConfigureAwait(false);
         await SourceConnectionTestStore.RemoveSourceAsync(sourceId, ct).ConfigureAwait(false);
@@ -1968,8 +1974,8 @@ public sealed class AppServices : IAsyncDisposable
         if (priorityLive)
         {
             using var portal = new StalkerPortalSource(options);
-            channels = await new StalkerCatalogImporter(Database, portal)
-                .ImportAsync(new StalkerImportRequest(sourceName), ct)
+            channels = await new MobileStalkerCatalogImporter(portal, MobileDatabase)
+                .ImportAsync(new StalkerImportRequest(sourceName), ct: ct, profileIds: CurrentProfileIds)
                 .ConfigureAwait(false);
         }
 
@@ -2027,7 +2033,7 @@ public sealed class AppServices : IAsyncDisposable
         SyncScopeChoice series)
     {
         var portalUrl = options.PortalUrl!.Trim();
-        var writer = new CatalogWriter(Database);
+        var writer = new MobileCatalogWriter(MobileDatabase);
         var source = await writer.EnsureSourceAsync(
                 new CatalogSourceDescriptor(
                     sourceName,
@@ -2056,12 +2062,13 @@ public sealed class AppServices : IAsyncDisposable
         bool pruneMissing)
     {
         using var vodSource = new StalkerVodSource(options);
-        return await new StalkerVodImporter(Database, vodSource, Sources)
+        return await new MobileStalkerVodImporter(vodSource, MobileDatabase)
             .ImportAsync(
                 new VodImportRequest(sourceName, VodKind.Movie, true, progress, PruneMissing: pruneMissing),
                 ct,
                 includeMovies,
-                includeSeries)
+                includeSeries,
+                profileIds: CurrentProfileIds)
             .ConfigureAwait(false);
     }
 
@@ -2078,8 +2085,8 @@ public sealed class AppServices : IAsyncDisposable
         if (syncLive)
         {
             using var portal = new StalkerPortalSource(options);
-            _ = await new StalkerCatalogImporter(Database, portal)
-                .ImportAsync(new StalkerImportRequest(sourceName, ReplaceExisting: false), ct)
+            _ = await new MobileStalkerCatalogImporter(portal, MobileDatabase)
+                .ImportAsync(new StalkerImportRequest(sourceName, ReplaceExisting: false), ct: ct, profileIds: CurrentProfileIds)
                 .ConfigureAwait(false);
         }
 
@@ -2104,9 +2111,9 @@ public sealed class AppServices : IAsyncDisposable
         bool prune = true)
     {
         using var vodSource = new StalkerVodSource(options);
-        return await new StalkerVodImporter(Database, vodSource, Sources)
+        return await new MobileStalkerVodImporter(vodSource, MobileDatabase)
             .ImportAsync(new VodImportRequest(
-                sourceName, VodKind.Movie, true, PruneMissing: prune), ct)
+                sourceName, VodKind.Movie, true, PruneMissing: prune), ct, includeMovies: true, includeSeries: true, profileIds: CurrentProfileIds)
             .ConfigureAwait(false);
     }
 
@@ -2125,8 +2132,8 @@ public sealed class AppServices : IAsyncDisposable
         }
 
         using var vodSource = new StalkerVodSource(options);
-        var result = await new StalkerVodImporter(Database, vodSource, Sources)
-            .ImportAsync(new VodImportRequest(sourceName, kind, true, progress), ct)
+        var result = await new MobileStalkerVodImporter(vodSource, MobileDatabase)
+            .ImportAsync(new VodImportRequest(sourceName, kind, true, progress), ct, includeMovies: true, includeSeries: true, profileIds: CurrentProfileIds)
             .ConfigureAwait(false);
         QueueTrendingRefresh();
         return result;
@@ -2142,7 +2149,7 @@ public sealed class AppServices : IAsyncDisposable
         {
             Content = content
         };
-        var result = await M3uVodImporter.ImportAsync(request, ct).ConfigureAwait(false);
+        var result = await PlaylistImporter.ImportVodAsync(request, ct, CurrentProfileIds).ConfigureAwait(false);
         QueueTrendingRefresh();
         return result;
     }
@@ -2251,7 +2258,7 @@ public sealed class AppServices : IAsyncDisposable
         {
             foreach (var account in snapshot.XtreamSources)
             {
-                await new CatalogWriter(Database)
+                await new MobileCatalogWriter(MobileDatabase)
                     .EnsureSourceAsync(
                         new CatalogSourceDescriptor(
                             account.Name,

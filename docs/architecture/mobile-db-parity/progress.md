@@ -53,12 +53,13 @@ at `owntv.db` for unmigrated flows. No profile consumer falls back to legacy.
 
 ## Components still on the legacy database
 
-Everything except **Wave 1 profiles**; see `consumer-inventory.md`. Legacy `profiles` rows/tables are
-still created by `Migrations.cs`, but **no profile consumer reads or writes them**. Legacy
-`profile_id`-scoped user data on `owntv.db` is not migrated yet; profile ids are shared integers
-during the transition and those consumers remain legacy. `owntv.db` is still required by Catalog,
-EPG, user data, recordings, settings and sync. The legacy `profiles` table is only a Wave-7 removal
-candidate, not a fallback.
+Everything except **Wave 1 profiles** and the **Wave 2 Catalog flows** (importers, repositories,
+queries, stats, visibility — wired in `AppServices` on MobileDatabase); see `consumer-inventory.md`.
+Legacy `profiles` rows/tables are still created by `Migrations.cs`, but **no profile consumer reads
+or writes them**. Legacy `profile_id`-scoped user data on `owntv.db` is not migrated yet (Wave 3);
+profile ids are shared integers during the transition and those consumers remain legacy.
+`owntv.db` is still required by EPG (Wave 4), user data (Wave 3), recordings, settings (Wave 6) and
+sync. The legacy `profiles` table is only a Wave-7 removal candidate, not a fallback.
 
 ## Open problems and decisions
 
@@ -205,9 +206,51 @@ pushed `wave2-catalog`. No `main` merge.
 - Tests: `MobileXtreamCatalogImporterTests` (3), `MobileStalkerCatalogImporterTests` (4),
   `MobileSourceRepairTests` (3). Full solution **616/616**; build 0 warnings/0 errors.
 
+### Checkpoint — Mobile read layer + coordinated consumer wiring (branch `wave2-catalog`)
+
+- **Read layer implemented on MobileDatabase only:** `MobileSourceRepository` (`ISourceRepository`,
+  incl. provider/EPG config + scope + EPG logo mapping by key), `MobileCategoryQuery` +
+  `MobileCategoryVisibility` + `MobileSourceFilterStore` (LIVE categories; regex/show-hidden
+  preferences in `windows_meta` under the legacy keys), `MobileChannelQuery` (keyset paging over
+  extension `sortKey`, folded LIKE search over `nameSearch`, EPG keys/guide/Stalker-id mapping,
+  `syncLive` gating, deleted-channel hiding), `MobileCatalogStats`, and `MobileVodQuery` +
+  `MobileVodVisibility` (per-kind sync gating, category/search/orderings/paging, regex+kids
+  exclusion by category name, Favorites/History via Room `favorites`/`watch_history` joins by row
+  id, episode reads with original air-date strings).
+- **Semantics decision:** the Windows port contracts (ordering enums, keyset cursor, folded LIKE
+  search, visibility) are preserved on Room + Windows-extension storage. Room FTS5 tables are
+  maintained by the writers and remain the search path of the Mobile DAOs; the ports keep their
+  stable semantics. Deferred to Wave 3 (user-data, documented): per-profile hidden filtering
+  (applied by `VodLibraryService` through its store) and PIN locked categories (no Mobile column;
+  `VodCategoryInfo.Locked` is false for now).
+- **Consumer wiring:** `AppServices` now constructs only Mobile Catalog components (queries,
+  `MobileVodWriter` as `IVodWriter`, M3U/Xtream/Stalker Mobile importers, repairs, clear/delete,
+  source-filter store) and links new sources to the current profile. Audit: zero legacy Catalog
+  constructions remain in `OwnTV.Desktop.App`/`OwnTV.Application`; legacy Catalog classes survive
+  only as unreachable implementations (deletion is Wave 7). EPG programme storage (Wave 4),
+  user-data stores (Wave 3) and settings stores (Wave 6) are separate flows and remain legacy by plan.
+- **M3U coverage (explicit):** Live, Movies, Series, Seasons, Episodes —
+  `MobileM3uPlaylistImporterTests` + `MobileCatalogAcceptanceTests.M3u_FullLifecycle_*`;
+  incremental add/remove + repeated-import id stability — acceptance lifecycle;
+  staging/promotion/rollback — acceptance injected-failure snapshot/restore + retry, plus
+  `MobileCatalogUnitOfWorkTests`; VOD-only entry (`IVodImporter`/`ImportVodAsync`, Live ignored) —
+  acceptance `M3uVodOnly_*`. Xtream/Stalker equivalents: `MobileXtreamCatalogImporterTests`
+  (incl. `SyncRemainderAsync` deferred-series flow in acceptance), `MobileStalkerCatalogImporterTests`.
+- **Sync decisions coherence (verified against Mobile semantics):** titles-only syncs never prune
+  episodes (`pruneEpisodes: false`) — episode removal belongs to `applyEpisodes`, matching the
+  lazy Xtream/Stalker models; the legacy `SqliteVodWriter` episode prune is intentionally not
+  carried over. Empty portal/playlist responses preserve the existing library (legacy Stalker
+  guard, also applied to Live replacement). Episode identity is `remoteId` else
+  `(seasonNumber, episodeNumber)` (`MobileEpisodeMerge`). Incremental sync = upsert + per-kind
+  prune of kinds present in the promotion, guarded by `MobileCatalogShrink` — as in Mobile.
+- Tests: `MobileCatalogQueryTests` (5), `MobileVodQueryTests` (4), `MobileCatalogAcceptanceTests`
+  (5, incl. reflection audit for zero `StorageDatabase` dependency). Full solution **630/630**
+  (629 in the parallel run + known-intermittent `SessionLimitBacksOffThenRetries` passing isolated);
+  build 0 warnings/0 errors.
+
 ### Remaining for Wave 2 completion
 
-**Implemented standalone (not consumer-migrated):** `MobileCatalogUnitOfWork`, `MobileCatalogSource`, `MobileCatalogImportSession`
+**Implemented standalone + wired in `AppServices` (Wave 2 Catalog flows):** `MobileCatalogUnitOfWork`, `MobileCatalogSource`, `MobileCatalogImportSession`
 (source/category/channel), `MobileVodWriter` (movies/series/seasons/episodes, insert/update + prune +
 replace + staging-internal transaction), `MobileSeriesRepository`, `MobileEpisodeMerge`,
 `MobileEpisodeStills`, FTS + id + atomicity + `MobileVodWriter` tests,
@@ -215,18 +258,19 @@ replace + staging-internal transaction), `MobileSeriesRepository`, `MobileEpisod
 `MobileStalkerVodImporter`, `MobileLegacySourceMerge`, `MobileStalkerSources`/`MobileM3uSources`
 repair flows; all three provider importers feed `MobileCatalogUnitOfWork` (network/parsing outside
 the transaction; injected-failure/cancellation rollback + retry tested per provider).
+**Read layer:** `MobileSourceRepository`, `MobileCategoryQuery`/`MobileCategoryVisibility`/
+`MobileSourceFilterStore`, `MobileChannelQuery`, `MobileCatalogStats`, `MobileVodQuery`/
+`MobileVodVisibility` — all MobileDatabase-only, wired in `AppServices` for every Catalog flow
+(importers, repositories, queries, stats, visibility). Zero legacy Catalog constructions remain in
+the desktop composition root.
 
-**Not implemented/validated yet:** actual `CatalogWriter`, `CatalogImportSession`, `SqliteVodWriter`,
-`SqliteVodQuery`, `SqliteVodQuery`, `SqliteChannelQuery`, `SqliteCategoryQuery`, `SqliteCatalogStats`,
-`SqliteSourceRepository`, `SqliteVodWriter`, `SqliteVodWriter`, query + statistics + ordering +
-visibility rewrites; `MobileFlow` consumer wiring; remaining source/profile-link + source-specific
-provider fields; external staging (Mobile promotion is in-memory staged; `XtreamCatalogRollback`
-snapshot/restore is superseded by transaction atomicity on MobileDatabase); `CatalogWriter`
-+ `CatalogImportSession` replacement; legacy `XtreamCatalogImporter`, `M3uPlaylistImporter`, `M3uVodImporter`,
-`Stalker*`, `LegacySourceMerge`, `StalkerSources` remain only for unmigrated legacy consumers;
-consumer switch; legacy removal per flow. **Catalog
-consumers still depend on legacy `StorageDatabase`; no per-flow legacy dependency has been removed
-yet**; old DB remains for other waves. No legacy fallback added.
+**Not implemented/validated yet:** deletion of the now-unreachable legacy Catalog classes
+(`CatalogWriter`, `CatalogImportSession`, `SqliteVodWriter`, `SqliteVodQuery`, `SqliteChannelQuery`,
+`SqliteCategoryQuery`, `SqliteCatalogStats`, `SqliteSourceRepository`, legacy importers,
+`XtreamCatalogRollback`) — Wave 7 removal; Wave 3 user-data flows (favorites/history/progress
+relink by stable keys, hidden/locked Windows-only state); Wave 4 EPG store/programmes; Wave 6
+settings stores. **Catalog consumers in the app no longer depend on legacy `StorageDatabase`**;
+the old DB remains only for those later waves. No legacy fallback added.
 
 ## Next steps - Wave 2 (Catalog, one complete unit)
 
