@@ -129,11 +129,11 @@ public sealed class AppServices : IAsyncDisposable
         // Wave-2/3 coordination: favorites/history/hidden/locked/progress writes land in the same
         // MobileDatabase the Catalog queries read (Room favorites/watch_history + windows_vod_*).
         VodLibraryStore = new MobileVodLibraryStore(mobileDatabase);
-        VodDownloadStore = new SqliteVodDownloadStore(database);
+        VodDownloadStore = new MobileVodDownloadStore(mobileDatabase);
         M3uVodImporter = PlaylistImporter;
         TmdbVod = new TmdbVodClient(VodLibraryStore);
         HomeLibrary = new HomeLibraryService(VodQuery, VodLibraryStore, TmdbVod);
-        TrendingStore = new SqliteTrendingStore(database);
+        TrendingStore = new MobileTrendingStore(mobileDatabase);
         _recordingStore = new SqliteRecordingStore(database);
         SyncSettingsStore = new SqliteSyncSettings(database);
         SourceFilterStore = new MobileSourceFilterStore(mobileDatabase);
@@ -449,7 +449,7 @@ public sealed class AppServices : IAsyncDisposable
     public TmdbVodClient TmdbVod { get; }
     public VodLibraryService VodLibrary { get; private set; } = null!;
     public HomeLibraryService HomeLibrary { get; }
-    public SqliteTrendingStore TrendingStore { get; }
+    public ITrendingStore TrendingStore { get; }
     public TrendingService Trending { get; private set; } = null!;
     public VodDownloadService VodDownload { get; private set; } = null!;
     public string DownloadsDirectory { get; private set; } = null!;
@@ -1858,6 +1858,7 @@ public sealed class AppServices : IAsyncDisposable
     public async Task<int> ClearChannelsAsync(CancellationToken ct = default)
     {
         var removed = await new MobileCatalogWriter(MobileDatabase).ClearAsync(ct).ConfigureAwait(false);
+        await PurgeUserDataOrphansAsync(deletedSourceId: null, ct).ConfigureAwait(false);
         await EpgFeeds.RemoveAllLinkedAsync(ct).ConfigureAwait(false);
         EpgChanged?.Invoke(this, EventArgs.Empty);
         return removed;
@@ -1867,11 +1868,37 @@ public sealed class AppServices : IAsyncDisposable
     public async Task DeleteSourceAsync(long sourceId, CancellationToken ct = default)
     {
         await new MobileCatalogWriter(MobileDatabase).DeleteSourceAsync(sourceId, ct).ConfigureAwait(false);
+        await PurgeUserDataOrphansAsync(sourceId, ct).ConfigureAwait(false);
         await EpgFeeds.RemoveBySourceAsync(sourceId, ct).ConfigureAwait(false);
         await PlaylistPreferencesStore.RemoveSourceAsync(sourceId, ct).ConfigureAwait(false);
         await SourceConnectionTestStore.RemoveSourceAsync(sourceId, ct).ConfigureAwait(false);
         CatalogChanged?.Invoke(this, EventArgs.Empty);
         EpgChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Mobile orphan cleanup after catalog removal: per-source playback prefs/quirks are deleted
+    /// by source, then Room purge rules drop favorites/history/progress/content-order/custom-category/
+    /// series-order rows whose catalog items no longer exist. Downloads are kept (local files).
+    /// </summary>
+    private async Task PurgeUserDataOrphansAsync(long? deletedSourceId, CancellationToken ct)
+    {
+        await using var connection = await MobileDatabase.OpenAsync(ct).ConfigureAwait(false);
+        await MobileTransactions.RunAsync(connection, async (conn, token) =>
+        {
+            if (deletedSourceId is { } sourceId)
+            {
+                await PlaybackPrefsDao.DeleteBySourceAsync(conn, sourceId, token).ConfigureAwait(false);
+                await PlaybackQuirkDao.DeleteBySourceAsync(conn, sourceId, token).ConfigureAwait(false);
+            }
+
+            await FavoriteDao.PurgeOrphansAsync(conn, token).ConfigureAwait(false);
+            await HistoryDao.PurgeOrphansAsync(conn, token).ConfigureAwait(false);
+            await ProgressDao.PurgeOrphansAsync(conn, token).ConfigureAwait(false);
+            await ContentOrderDao.PurgeOrphansAsync(conn, token).ConfigureAwait(false);
+            await CustomCategoryDao.PurgeOrphansAsync(conn, token).ConfigureAwait(false);
+            await SeriesSortOrderDao.PurgeOrphansAsync(conn, token).ConfigureAwait(false);
+        }, ct).ConfigureAwait(false);
     }
 
     public async Task<SourceTestResult> TestSourceAsync(long sourceId, CancellationToken ct = default)

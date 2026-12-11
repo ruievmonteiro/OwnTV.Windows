@@ -7,17 +7,20 @@ using OwnTV.Infrastructure.Storage.Mobile;
 namespace OwnTV.Infrastructure.Storage;
 
 /// <summary>
-/// MobileDatabase <see cref="IVodLibraryStore" /> — the coordinated Wave-3 anticipation that keeps
-/// Catalog reads and user-data writes on the same database. Favorites and history use the Room
-/// <c>favorites</c>/<c>watch_history</c> tables by catalog row id (the same rows
-/// <see cref="MobileVodQuery" /> joins for its Favorites/History special categories); hidden,
-/// locked categories, string-keyed progress, metadata and settings live in Windows-only tables
-/// (<c>windows_vod_*</c>, migration v3) because Room v57 has no equivalent columns — the legacy
-/// string item-key semantics are preserved there verbatim.
+/// MobileDatabase <see cref="IVodLibraryStore" />. Favorites/history use Room
+/// <c>favorites</c>/<c>watch_history</c> by catalog row id (the same rows
+/// <see cref="MobileVodQuery" /> joins); progress uses Room <c>playback_progress</c> and metadata
+/// uses Room <c>metadata_cache</c>/<c>metadata_match</c> (Wave 3 Room-native migration — the
+/// interim <c>windows_vod_progress</c>/<c>windows_vod_metadata</c> tables from migration v3 are
+/// superseded and no longer read/written). Hidden, locked categories and settings live in
+/// Windows-only tables (<c>windows_vod_hidden</c>/<c>windows_vod_locked_categories</c>/
+/// <c>windows_meta</c>) because Room v57 has no equivalent columns.
 ///
-/// Documented difference from the legacy store: favorites/history for a title that no longer
-/// exists in the catalog are not listed (Room rows cannot resolve an item key), whereas the legacy
-/// store could keep orphan keys. Full Room-native progress/metadata migration remains Wave 3.
+/// Documented differences from the legacy store: rows whose catalog item was deleted are not
+/// listed (purge orphans cleans them); progress/metadata for unresolvable item keys are dropped
+/// on write (Room rows are id-based); a non-numeric TMDB id is stored as 0. Item keys keep the
+/// legacy <c>"sourceId:nativeId"</c> and episode <c>"sourceId:seriesNative:episodeNative"</c>
+/// formats and are resolved to catalog rows on every operation.
 /// </summary>
 public sealed class MobileVodLibraryStore(MobileDatabase database) : IVodLibraryStore
 {
@@ -111,13 +114,32 @@ public sealed class MobileVodLibraryStore(MobileDatabase database) : IVodLibrary
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
         await using var command = connection.Command("""
-            SELECT itemKey, positionMs, durationMs, updatedAtMs FROM windows_vod_progress WHERE profileId = $profile;
+            SELECT p.mediaType, p.positionMs, p.durationMs, p.updatedAt,
+                   m.sourceId, m.remoteId, s.sourceId, s.remoteId,
+                   es.sourceId, es.remoteId, COALESCE(e.remoteId, 's' || e.seasonNumber || 'e' || e.episodeNumber)
+            FROM playback_progress p
+            LEFT JOIN movies m ON p.mediaType = 'MOVIE' AND m.id = p.itemId
+            LEFT JOIN series s ON p.mediaType = 'SERIES' AND s.id = p.itemId
+            LEFT JOIN episodes e ON p.mediaType = 'EPISODE' AND e.id = p.itemId
+            LEFT JOIN series es ON es.id = e.seriesId
+            WHERE p.profileId = $profile;
             """).Bind("$profile", profileId);
         var result = new Dictionary<string, VodProgress>(StringComparer.Ordinal);
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
         {
-            var key = reader.GetString(0);
+            var key = reader.GetString(0) switch
+            {
+                "MOVIE" => reader.IsDBNull(4) ? null : reader.GetInt64(4).ToString(CultureInfo.InvariantCulture) + ":" + reader.GetString(5),
+                "SERIES" => reader.IsDBNull(6) ? null : reader.GetInt64(6).ToString(CultureInfo.InvariantCulture) + ":" + reader.GetString(7),
+                "EPISODE" => reader.IsDBNull(8) ? null : reader.GetInt64(8).ToString(CultureInfo.InvariantCulture) + ":" + reader.GetString(9) + ":" + reader.GetString(10),
+                _ => null,
+            };
+            if (key is null)
+            {
+                continue; // orphan row (catalog item deleted); PurgeOrphans removes it
+            }
+
             result[key] = new VodProgress(profileId, key, reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3));
         }
 
@@ -127,14 +149,17 @@ public sealed class MobileVodLibraryStore(MobileDatabase database) : IVodLibrary
     public async Task<VodProgress?> GetProgressAsync(long profileId, string itemKey, CancellationToken ct = default)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        await using var command = connection.Command("""
-            SELECT positionMs, durationMs, updatedAtMs FROM windows_vod_progress
-            WHERE profileId = $profile AND itemKey = $key;
-            """).Bind("$profile", profileId).Bind("$key", itemKey);
-        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        return await reader.ReadAsync(ct).ConfigureAwait(false)
-            ? new VodProgress(profileId, itemKey, reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2))
-            : null;
+        var target = await ResolveProgressTargetAsync(connection, itemKey, ct).ConfigureAwait(false);
+        if (target is null)
+        {
+            return null;
+        }
+
+        var row = await ProgressDao.GetAsync(connection, profileId, target.Value.Type, target.Value.ItemId, ct)
+            .ConfigureAwait(false);
+        return row is null
+            ? null
+            : new VodProgress(profileId, itemKey, row.PositionMs, row.DurationMs, row.UpdatedAt);
     }
 
     public async Task SaveProgressAsync(VodProgress progress, CancellationToken ct = default)
@@ -142,19 +167,21 @@ public sealed class MobileVodLibraryStore(MobileDatabase database) : IVodLibrary
         ArgumentNullException.ThrowIfNull(progress);
         await ExecuteAsync(async (conn, token) =>
         {
-            await using var command = conn.Command("""
-                INSERT INTO windows_vod_progress (profileId, itemKey, positionMs, durationMs, updatedAtMs)
-                VALUES ($profile, $key, $position, $duration, $updated)
-                ON CONFLICT (profileId, itemKey) DO UPDATE SET
-                    positionMs = excluded.positionMs,
-                    durationMs = excluded.durationMs,
-                    updatedAtMs = excluded.updatedAtMs;
-                """).Bind("$profile", progress.ProfileId)
-                .Bind("$key", progress.ItemKey)
-                .Bind("$position", Math.Max(0, progress.PositionMs))
-                .Bind("$duration", Math.Max(0, progress.DurationMs))
-                .Bind("$updated", progress.UpdatedAtMs);
-            await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            var target = await ResolveProgressTargetAsync(conn, progress.ItemKey, token).ConfigureAwait(false);
+            if (target is null)
+            {
+                return; // unresolvable key: Room progress is row-id based (see class summary)
+            }
+
+            await ProgressDao.SaveAsync(conn, new PlaybackProgressEntity
+            {
+                ProfileId = progress.ProfileId,
+                MediaType = target.Value.Type,
+                ItemId = target.Value.ItemId,
+                PositionMs = Math.Max(0, progress.PositionMs),
+                DurationMs = Math.Max(0, progress.DurationMs),
+                UpdatedAt = progress.UpdatedAtMs,
+            }, token).ConfigureAwait(false);
         }, ct).ConfigureAwait(false);
     }
 
@@ -162,10 +189,14 @@ public sealed class MobileVodLibraryStore(MobileDatabase database) : IVodLibrary
     {
         await ExecuteAsync(async (conn, token) =>
         {
-            await using var command = conn.Command("""
-                DELETE FROM windows_vod_progress WHERE profileId = $profile AND itemKey = $key;
-                """).Bind("$profile", profileId).Bind("$key", itemKey);
-            await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            var target = await ResolveProgressTargetAsync(conn, itemKey, token).ConfigureAwait(false);
+            if (target is null)
+            {
+                return;
+            }
+
+            await ProgressDao.ClearAsync(conn, profileId, target.Value.Type, target.Value.ItemId, token)
+                .ConfigureAwait(false);
         }, ct).ConfigureAwait(false);
     }
 
@@ -258,9 +289,8 @@ public sealed class MobileVodLibraryStore(MobileDatabase database) : IVodLibrary
     public async Task<VodMetadata?> GetMetadataAsync(string itemKey, CancellationToken ct = default)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        await using var command = connection.Command(MetadataSelect + " WHERE itemKey = $key;").Bind("$key", itemKey);
-        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        return await reader.ReadAsync(ct).ConfigureAwait(false) ? ReadMetadata(reader) : null;
+        var entity = await MetadataDao.GetCacheAsync(connection, itemKey, ct).ConfigureAwait(false);
+        return entity is null ? null : ToMetadata(entity);
     }
 
     public async Task<IReadOnlyDictionary<string, VodMetadata>> ListMetadataAsync(
@@ -272,21 +302,14 @@ public sealed class MobileVodLibraryStore(MobileDatabase database) : IVodLibrary
         foreach (var chunk in keys.Chunk(400))
         {
             await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-            var parameters = chunk
-                .Select((_, index) => "$key" + index.ToString(CultureInfo.InvariantCulture))
-                .ToArray();
-            await using var command = connection.Command(
-                MetadataSelect + $" WHERE itemKey IN ({string.Join(", ", parameters)});");
-            for (var index = 0; index < chunk.Length; index++)
+            foreach (var key in chunk)
             {
-                command.Parameters.AddWithValue(parameters[index], chunk[index]);
-            }
-
-            await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            while (await reader.ReadAsync(ct).ConfigureAwait(false))
-            {
-                var metadata = ReadMetadata(reader);
-                result[metadata.ItemKey] = metadata;
+                var entity = await MetadataDao.GetCacheAsync(connection, key, ct).ConfigureAwait(false);
+                if (entity is not null)
+                {
+                    var metadata = ToMetadata(entity);
+                    result[metadata.ItemKey] = metadata;
+                }
             }
         }
 
@@ -298,29 +321,36 @@ public sealed class MobileVodLibraryStore(MobileDatabase database) : IVodLibrary
         ArgumentNullException.ThrowIfNull(metadata);
         await ExecuteAsync(async (conn, token) =>
         {
-            await using var command = conn.Command("""
-                INSERT INTO windows_vod_metadata (
-                    itemKey, tmdbId, titleArtUrl, backdropUrl, overview, genresJson, castJson,
-                    trailerKey, rating, year, fetchedAtMs)
-                VALUES ($key, $tmdb, $art, $backdrop, $overview, $genres, $cast, $trailer, $rating, $year, $fetched)
-                ON CONFLICT (itemKey) DO UPDATE SET
-                    tmdbId = excluded.tmdbId, titleArtUrl = excluded.titleArtUrl,
-                    backdropUrl = excluded.backdropUrl, overview = excluded.overview,
-                    genresJson = excluded.genresJson, castJson = excluded.castJson,
-                    trailerKey = excluded.trailerKey, rating = excluded.rating,
-                    year = excluded.year, fetchedAtMs = excluded.fetchedAtMs;
-                """).Bind("$key", metadata.ItemKey)
-                .Bind("$tmdb", metadata.TmdbId)
-                .Bind("$art", metadata.TitleArtUrl)
-                .Bind("$backdrop", metadata.BackdropUrl)
-                .Bind("$overview", metadata.Overview)
-                .Bind("$genres", metadata.GenresJson)
-                .Bind("$cast", metadata.CastJson)
-                .Bind("$trailer", metadata.TrailerKey)
-                .Bind("$rating", metadata.Rating)
-                .Bind("$year", metadata.Year)
-                .Bind("$fetched", metadata.FetchedAtMs);
-            await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            var type = MetadataTypeOf(metadata.ItemKey);
+            var tmdbId = int.TryParse(metadata.TmdbId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+                ? parsed
+                : 0;
+            await MetadataDao.UpsertCacheAsync(conn, new MetadataCacheEntity
+            {
+                Key = metadata.ItemKey,
+                TmdbId = tmdbId,
+                Type = MobileConverters.ToDb(type),
+                // Room requires a title; the port record carries none — the item key is the stable placeholder.
+                Title = metadata.ItemKey,
+                Year = metadata.Year,
+                Overview = metadata.Overview,
+                PosterPath = metadata.TitleArtUrl,
+                BackdropPath = metadata.BackdropUrl,
+                Rating = metadata.Rating,
+                GenresJson = metadata.GenresJson,
+                CastJson = metadata.CastJson,
+                TrailerKey = metadata.TrailerKey,
+                LogoPath = metadata.LogoUrl,
+                UpdatedAt = metadata.FetchedAtMs,
+            }, token).ConfigureAwait(false);
+            await MetadataDao.UpsertMatchAsync(conn, new MetadataMatchEntity
+            {
+                LocalKey = metadata.ItemKey,
+                Type = MobileConverters.ToDb(type),
+                TmdbId = tmdbId > 0 ? tmdbId : null,
+                Confidence = 1.0,
+                UpdatedAt = metadata.FetchedAtMs,
+            }, token).ConfigureAwait(false);
         }, ct).ConfigureAwait(false);
     }
 
@@ -378,11 +408,65 @@ public sealed class MobileVodLibraryStore(MobileDatabase database) : IVodLibrary
         }, ct).ConfigureAwait(false);
     }
 
-    private const string MetadataSelect = """
-        SELECT itemKey, tmdbId, titleArtUrl, backdropUrl, overview, genresJson, castJson,
-               trailerKey, rating, year, fetchedAtMs
-        FROM windows_vod_metadata
-        """;
+    /// <summary>
+    /// Resolves a legacy item key to a Room progress target: episode composite keys
+    /// ("sourceId:seriesNative:episodeNative") first, then series, then movie.
+    /// </summary>
+    private static async Task<(MediaType Type, long ItemId)?> ResolveProgressTargetAsync(
+        SqliteConnection connection,
+        string itemKey,
+        CancellationToken ct)
+    {
+        if (!VodKey.TryParse(itemKey, out var key))
+        {
+            return null;
+        }
+
+        await using (var episode = connection.Command("""
+            SELECT e.id FROM episodes e
+            JOIN series s ON s.id = e.seriesId
+            WHERE s.sourceId = $source
+              AND $native = s.remoteId || ':' || COALESCE(e.remoteId, 's' || e.seasonNumber || 'e' || e.episodeNumber)
+            LIMIT 1;
+            """).Bind("$source", key.SourceId).Bind("$native", key.NativeId))
+        {
+            var value = await episode.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            if (value is not null and not DBNull)
+            {
+                return (MediaType.Episode, Convert.ToInt64(value, CultureInfo.InvariantCulture));
+            }
+        }
+
+        var seriesId = await ResolveItemIdAsync(connection, VodKind.Series, key, ct).ConfigureAwait(false);
+        if (seriesId is not null)
+        {
+            return (MediaType.Series, seriesId.Value);
+        }
+
+        var movieId = await ResolveItemIdAsync(connection, VodKind.Movie, key, ct).ConfigureAwait(false);
+        return movieId is null ? null : (MediaType.Movie, movieId.Value);
+    }
+
+    private static MediaType MetadataTypeOf(string itemKey) =>
+        VodKey.TryParse(itemKey, out var key) &&
+        (key.NativeId.StartsWith("series:", StringComparison.Ordinal) ||
+         key.NativeId.StartsWith("s:", StringComparison.Ordinal))
+            ? MediaType.Series
+            : MediaType.Movie;
+
+    private static VodMetadata ToMetadata(MetadataCacheEntity entity) => new(
+        entity.Key,
+        entity.TmdbId.ToString(CultureInfo.InvariantCulture),
+        entity.PosterPath,
+        entity.BackdropPath,
+        entity.Overview,
+        entity.GenresJson,
+        entity.CastJson,
+        entity.TrailerKey,
+        entity.Rating,
+        entity.Year,
+        entity.UpdatedAt,
+        LogoUrl: entity.LogoPath);
 
     private async Task ExecuteAsync(Func<SqliteConnection, CancellationToken, Task> body, CancellationToken ct)
     {
@@ -418,19 +502,4 @@ public sealed class MobileVodLibraryStore(MobileDatabase database) : IVodLibrary
         return value is null or DBNull ? null : Convert.ToInt64(value, CultureInfo.InvariantCulture);
     }
 
-    private static VodMetadata ReadMetadata(SqliteDataReader reader) => new(
-        reader.GetString(0),
-        NullableString(reader, 1),
-        NullableString(reader, 2),
-        NullableString(reader, 3),
-        NullableString(reader, 4),
-        NullableString(reader, 5),
-        NullableString(reader, 6),
-        NullableString(reader, 7),
-        reader.IsDBNull(8) ? null : reader.GetDouble(8),
-        reader.IsDBNull(9) ? null : reader.GetInt32(9),
-        reader.GetInt64(10));
-
-    private static string? NullableString(SqliteDataReader reader, int index) =>
-        reader.IsDBNull(index) ? null : reader.GetString(index);
 }

@@ -138,5 +138,32 @@ public static class MobileMigrations
                 )
                 """,
             ]),
+        new MobileMigration(
+            Version: 4,
+            Description: "Wave 3: Windows-only fields with no Room column for downloads (item key, provider, speed/ETA/connections, free-text error, nullable total) and trending (next refresh, item logos).",
+            Statements:
+            [
+                """
+                CREATE TABLE IF NOT EXISTS `windows_download_extensions` (
+                    `downloadId` INTEGER NOT NULL PRIMARY KEY,
+                    `itemKey` TEXT NOT NULL,
+                    `provider` TEXT,
+                    `speedBps` INTEGER NOT NULL DEFAULT 0,
+                    `etaSeconds` INTEGER,
+                    `connections` INTEGER NOT NULL DEFAULT 0,
+                    `errorText` TEXT,
+                    `bytesTotal` INTEGER,
+                    FOREIGN KEY(`downloadId`) REFERENCES `downloads`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `windows_trending_extensions` (
+                    `sourceId` INTEGER NOT NULL PRIMARY KEY,
+                    `nextRefreshAtMs` INTEGER NOT NULL DEFAULT 0,
+                    `logoJson` TEXT,
+                    FOREIGN KEY(`sourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """,
+            ]),
     ];
 }
