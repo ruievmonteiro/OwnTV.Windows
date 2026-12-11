@@ -74,7 +74,11 @@ public sealed record VodEpisode(
     string? StillUrl = null,
     string? Plot = null,
     int? DurationSecs = null,
-    string? AirDate = null);
+    string? AirDate = null,
+    string? ContainerExt = null,
+    string? HttpHeaders = null,
+    string? DrmConfig = null,
+    string? ManifestType = null);
 
 public sealed record VodCategoryInfo(string Name, string ProviderName, int Count, bool Locked = false);
 

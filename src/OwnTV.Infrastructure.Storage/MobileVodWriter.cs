@@ -343,14 +343,18 @@ public sealed class MobileVodWriter(MobileDatabase database)
                         seriesId, seasonId, seasonNumber, episodeNumber, name, plot, streamUrl, durationSecs,
                         remoteId, airDateMs, imageUrl, containerExt, httpHeaders, drmConfig, manifestType)
                     VALUES ($series, $season, $seasonNumber, $episodeNumber, $name, $plot, $stream, $duration,
-                        $remote, $airDateMs, $imageUrl, NULL, NULL, NULL, NULL)
+                        $remote, $airDateMs, $imageUrl, $containerExt, $httpHeaders, $drmConfig, $manifestType)
                     RETURNING id;
                     """)
                     .Bind("$series", seriesId.Value).Bind("$season", seasonId)
                     .Bind("$seasonNumber", item.SeasonNumber).Bind("$episodeNumber", item.EpisodeNumber)
                     .Bind("$name", item.Name).Bind("$plot", item.Plot).Bind("$stream", item.StreamUrl)
                     .Bind("$duration", item.DurationSecs).Bind("$remote", remoteId).Bind("$airDateMs", airDateMs)
-                    .Bind("$imageUrl", item.StillUrl);
+                    .Bind("$imageUrl", item.StillUrl)
+                    .Bind("$containerExt", item.ContainerExt)
+                    .Bind("$httpHeaders", item.HttpHeaders)
+                    .Bind("$drmConfig", item.DrmConfig)
+                    .Bind("$manifestType", item.ManifestType);
                 var newId = Convert.ToInt64(await insert.ExecuteScalarAsync(ct).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
                 await UpsertEpisodeExtensionAsync(connection, newId, nameSearch, sortKey, airDateOriginal, ct).ConfigureAwait(false);
                 continue;
@@ -359,13 +363,21 @@ public sealed class MobileVodWriter(MobileDatabase database)
             await using (var update = connection.Command("""
                 UPDATE episodes SET seasonId = $season, seasonNumber = $seasonNumber, episodeNumber = $episodeNumber,
                     name = $name, plot = $plot, streamUrl = $stream, durationSecs = $duration,
-                    airDateMs = $airDateMs, imageUrl = $imageUrl
+                    airDateMs = $airDateMs, imageUrl = $imageUrl,
+                    containerExt = COALESCE($containerExt, containerExt),
+                    httpHeaders = COALESCE($httpHeaders, httpHeaders),
+                    drmConfig = COALESCE($drmConfig, drmConfig),
+                    manifestType = COALESCE($manifestType, manifestType)
                 WHERE id = $id;
                 """)
                 .Bind("$id", existingId.Value).Bind("$season", seasonId).Bind("$seasonNumber", item.SeasonNumber)
                 .Bind("$episodeNumber", item.EpisodeNumber).Bind("$name", item.Name).Bind("$plot", item.Plot)
                 .Bind("$stream", item.StreamUrl).Bind("$duration", item.DurationSecs).Bind("$airDateMs", airDateMs)
-                .Bind("$imageUrl", item.StillUrl))
+                .Bind("$imageUrl", item.StillUrl)
+                .Bind("$containerExt", item.ContainerExt)
+                .Bind("$httpHeaders", item.HttpHeaders)
+                .Bind("$drmConfig", item.DrmConfig)
+                .Bind("$manifestType", item.ManifestType))
             { await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false); }
 
             await UpsertEpisodeExtensionAsync(connection, existingId.Value, nameSearch, sortKey, airDateOriginal, ct).ConfigureAwait(false);

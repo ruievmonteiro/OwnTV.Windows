@@ -51,13 +51,17 @@ public sealed class MobileCatalogImportSession(
             StreamUrl = draft.StreamUrl,
             EpgChannelId = draft.EpgChannelId,
             RemoteId = draft.NativeId,
-            SortOrder = ChannelsWritten,
+            Number = draft.Number,
+            SortOrder = draft.SortOrder ?? ChannelsWritten,
             Catchup = draft.Catchup,
             CatchupDays = catchupDays,
             CatchupSource = draft.CatchupSource,
             CatchupType = draft.CatchupType,
             CatchupCorrectionMin = draft.CatchupCorrectionMin,
             DirectSource = draft.DirectSource,
+            HttpHeaders = draft.HttpHeaders,
+            DrmConfig = draft.DrmConfig,
+            ManifestType = draft.ManifestType,
             ProviderName = providerName,
         };
         var contentHash = MobileContentHash.Channel(contentEntity);
@@ -104,11 +108,11 @@ public sealed class MobileCatalogImportSession(
             INSERT INTO channels (
                 sourceId, categoryId, name, logoUrl, streamUrl, epgChannelId, remoteId, sortOrder,
                 catchup, catchupDays, catchupSource, catchupType, catchupCorrectionMin, directSource,
-                contentHash, nameKey, providerName)
+                contentHash, nameKey, providerName, httpHeaders, drmConfig, manifestType, number)
             VALUES (
                 $source, $category, $name, $logo, $url, $epgId, $remote, $sortOrder,
                 $catchup, $catchupDays, $catchupSource, $catchupType, $catchupCorrection, $direct,
-                $contentHash, $nameKey, $providerName)
+                $contentHash, $nameKey, $providerName, $httpHeaders, $drmConfig, $manifestType, $number)
             RETURNING id;
             """)
             .Bind("$source", SourceId)
@@ -118,7 +122,7 @@ public sealed class MobileCatalogImportSession(
             .Bind("$url", draft.StreamUrl)
             .Bind("$epgId", draft.EpgChannelId)
             .Bind("$remote", draft.NativeId)
-            .Bind("$sortOrder", ChannelsWritten)
+            .Bind("$sortOrder", draft.SortOrder ?? ChannelsWritten)
             .Bind("$catchup", draft.Catchup)
             .Bind("$catchupDays", catchupDays)
             .Bind("$catchupSource", draft.CatchupSource)
@@ -127,7 +131,11 @@ public sealed class MobileCatalogImportSession(
             .Bind("$direct", draft.DirectSource)
             .Bind("$contentHash", contentHash)
             .Bind("$nameKey", contentEntity.NameKey)
-            .Bind("$providerName", providerName))
+            .Bind("$providerName", providerName)
+            .Bind("$httpHeaders", draft.HttpHeaders)
+            .Bind("$drmConfig", draft.DrmConfig)
+            .Bind("$manifestType", draft.ManifestType)
+            .Bind("$number", draft.Number))
         {
             var id = await insert.ExecuteScalarAsync(ct).ConfigureAwait(false);
             channelId = Convert.ToInt64(id, System.Globalization.CultureInfo.InvariantCulture);
@@ -138,8 +146,9 @@ public sealed class MobileCatalogImportSession(
             nameSearch,
             sortKey,
             draft.IsRadio,
-            versionMs,
+            draft.VersionMs ?? versionMs,
             draft.DrmScheme,
+            draft.Deleted,
             ct).ConfigureAwait(false);
         ChannelsWritten++;
         return true;
@@ -163,7 +172,8 @@ public sealed class MobileCatalogImportSession(
                 epgChannelId = $epgId, sortOrder = $sortOrder, catchup = $catchup,
                 catchupDays = $catchupDays, catchupSource = $catchupSource, catchupType = $catchupType,
                 catchupCorrectionMin = $catchupCorrection, directSource = $direct,
-                contentHash = $contentHash, nameKey = $nameKey, providerName = $providerName
+                contentHash = $contentHash, nameKey = $nameKey, providerName = $providerName,
+                httpHeaders = $httpHeaders, drmConfig = $drmConfig, manifestType = $manifestType, number = $number
             WHERE id = $id;
             """)
             .Bind("$category", categoryId)
@@ -171,7 +181,7 @@ public sealed class MobileCatalogImportSession(
             .Bind("$logo", draft.LogoUrl)
             .Bind("$url", draft.StreamUrl)
             .Bind("$epgId", draft.EpgChannelId)
-            .Bind("$sortOrder", ChannelsWritten)
+            .Bind("$sortOrder", draft.SortOrder ?? ChannelsWritten)
             .Bind("$catchup", draft.Catchup)
             .Bind("$catchupDays", catchupDays)
             .Bind("$catchupSource", draft.CatchupSource)
@@ -181,6 +191,10 @@ public sealed class MobileCatalogImportSession(
             .Bind("$contentHash", contentHash)
             .Bind("$nameKey", CatalogConversions.NameKey(name))
             .Bind("$providerName", providerName)
+            .Bind("$httpHeaders", draft.HttpHeaders)
+            .Bind("$drmConfig", draft.DrmConfig)
+            .Bind("$manifestType", draft.ManifestType)
+            .Bind("$number", draft.Number)
             .Bind("$id", id))
         {
             await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -191,8 +205,9 @@ public sealed class MobileCatalogImportSession(
             nameSearch,
             sortKey,
             draft.IsRadio,
-            versionMs,
+            draft.VersionMs ?? versionMs,
             draft.DrmScheme,
+            draft.Deleted,
             ct).ConfigureAwait(false);
     }
 
@@ -203,18 +218,19 @@ public sealed class MobileCatalogImportSession(
         bool isRadio,
         long version,
         string? drmScheme,
+        bool deleted,
         CancellationToken ct)
     {
         await using var command = _connection.Command("""
             INSERT INTO windows_channel_extensions (
                 channelId, nameSearch, sortKey, isRadio, versionMs, versionDevice, deleted, drmScheme)
-            VALUES ($id, $nameSearch, $sortKey, $isRadio, $versionMs, '', 0, $drmScheme)
+            VALUES ($id, $nameSearch, $sortKey, $isRadio, $versionMs, '', $deleted, $drmScheme)
             ON CONFLICT(channelId) DO UPDATE SET
                 nameSearch = excluded.nameSearch,
                 sortKey = excluded.sortKey,
                 isRadio = excluded.isRadio,
                 versionMs = excluded.versionMs,
-                deleted = 0,
+                deleted = excluded.deleted,
                 drmScheme = excluded.drmScheme;
             """)
             .Bind("$id", channelId)
@@ -222,6 +238,7 @@ public sealed class MobileCatalogImportSession(
             .Bind("$sortKey", sortKey)
             .Bind("$isRadio", isRadio)
             .Bind("$versionMs", version)
+            .Bind("$deleted", deleted)
             .Bind("$drmScheme", drmScheme);
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }

@@ -39,7 +39,14 @@ public sealed record CatalogChannelDraft(
     int CatchupCorrectionMin = 0,
     string? EpgChannelId = null,
     string? DirectSource = null,
-    string? DrmScheme = null);
+    string? DrmScheme = null,
+    string? HttpHeaders = null,
+    string? DrmConfig = null,
+    string? ManifestType = null,
+    int? Number = null,
+    int? SortOrder = null,
+    long? VersionMs = null,
+    bool Deleted = false);
 
 /// <summary>
 /// Write side of the catalog. The importer owns parsing; this type owns SQL,
