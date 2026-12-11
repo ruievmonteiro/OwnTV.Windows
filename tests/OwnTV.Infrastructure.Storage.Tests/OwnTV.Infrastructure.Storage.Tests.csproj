@@ -12,6 +12,8 @@
     <ProjectReference Include="..\..\src\OwnTV.Infrastructure.Storage\OwnTV.Infrastructure.Storage.csproj" />
     <ProjectReference Include="..\..\src\OwnTV.Infrastructure.Catalog\OwnTV.Infrastructure.Catalog.csproj" />
     <ProjectReference Include="..\..\src\OwnTV.Application\OwnTV.Application.csproj" />
+    <ProjectReference Include="..\..\src\OwnTV.Backup.Own\OwnTV.Backup.Own.csproj" />
+    <ProjectReference Include="..\..\src\OwnTV.Sync.Local\OwnTV.Sync.Local.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Fixtures\Sports\*.json" CopyToOutputDirectory="PreserveNewest" />
