@@ -73,7 +73,7 @@ public sealed class AppServices : IAsyncDisposable
     private CancellationTokenSource? _measurementCts;
     private readonly Dictionary<string, string> _stalkerMacs = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _trendingGate = new(1, 1);
-    private readonly SqliteRecordingStore _recordingStore;
+    private readonly MobileRecordingStore _recordingStore;
     private bool _syncStarted;
 
     private static TranslationSource T => TranslationSource.Instance;
@@ -102,7 +102,7 @@ public sealed class AppServices : IAsyncDisposable
         NetworkSettings = new SqliteNetworkSettingsStore(GeneralSettingsStore);
         PlaylistPreferencesStore = new SqlitePlaylistPreferences(database);
         WatchHistory = new MobileWatchHistoryStore(mobileDatabase);
-        RecordingScheduleStore = new SqliteRecordingScheduleStore(database);
+        RecordingScheduleStore = new MobileRecordingScheduleStore(mobileDatabase);
         Pins = new PinGate();
         Profiles = new ProfileManager(new SqliteProfileRepository(mobileDatabase), Pins);
         Profiles.Changed += OnProfilesChanged;
@@ -134,7 +134,7 @@ public sealed class AppServices : IAsyncDisposable
         TmdbVod = new TmdbVodClient(VodLibraryStore);
         HomeLibrary = new HomeLibraryService(VodQuery, VodLibraryStore, TmdbVod);
         TrendingStore = new MobileTrendingStore(mobileDatabase);
-        _recordingStore = new SqliteRecordingStore(database);
+        _recordingStore = new MobileRecordingStore(mobileDatabase);
         SyncSettingsStore = new SqliteSyncSettings(database);
         SourceFilterStore = new MobileSourceFilterStore(mobileDatabase);
         SyncState = new SqliteSyncStateStore(database);

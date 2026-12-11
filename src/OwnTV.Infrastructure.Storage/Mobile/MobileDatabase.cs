@@ -20,7 +20,7 @@ public sealed class MobileDatabase
     /// reference version (<see cref="RoomReferenceVersion"/>): the Windows file may gain
     /// platform-specific migrations while still targeting the same Mobile schema.
     /// </summary>
-    public const int SchemaVersion = 5;
+    public const int SchemaVersion = 6;
 
     /// <summary>Room v57 baseline version; later versions are Windows-only migrations.</summary>
     public const int RoomBaselineVersion = 1;

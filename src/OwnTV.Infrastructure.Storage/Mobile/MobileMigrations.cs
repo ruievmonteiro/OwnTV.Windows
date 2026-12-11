@@ -190,5 +190,34 @@ public static class MobileMigrations
                 )
                 """,
             ]),
+        new MobileMigration(
+            Version: 6,
+            Description: "Wave 5: Windows-only recording state with no Room column (exact channel key, free-text error/state/lead for recordings, reminder logos, one-shot reminder fire log).",
+            Statements:
+            [
+                """
+                CREATE TABLE IF NOT EXISTS `windows_recording_extensions` (
+                    `recordingId` INTEGER NOT NULL PRIMARY KEY,
+                    `channelKey` TEXT NOT NULL DEFAULT '',
+                    `errorText` TEXT,
+                    `state` INTEGER,
+                    `leadMinutes` INTEGER,
+                    FOREIGN KEY(`recordingId`) REFERENCES `recordings`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `windows_reminder_extensions` (
+                    `reminderId` INTEGER NOT NULL PRIMARY KEY,
+                    `logoUrl` TEXT,
+                    FOREIGN KEY(`reminderId`) REFERENCES `programme_reminders`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `windows_reminder_fired` (
+                    `scheduleId` INTEGER NOT NULL PRIMARY KEY,
+                    `firedAtMs` INTEGER NOT NULL
+                )
+                """,
+            ]),
     ];
 }
