@@ -1,7 +1,7 @@
 # Legacy consumer inventory and dependencies
 
-> Status: Wave 0. The list describes the legacy `owntv.db` consumers at the start of the port.
-> Updated as waves migrate them. Last updated: 2026-12-11.
+> Status: Wave 1 complete (Profiles); original inventory plus migration status. The list began with
+> legacy `owntv.db` consumers at the start of the port. Last updated: 2026-12-11.
 
 ## 1. Legacy schema
 
@@ -24,22 +24,21 @@ with no legacy SQL (paths, file assets, JSON parsing) are excluded from the wave
 
 | Consumer | Legacy tables | New layer | Wave |
 |---|---|---|---|
-| `SqliteProfileRepository` | `profiles` | `profiles` | 1 |
-| `SqliteSourceRepository` | `sources`, `channels` | `sources`, `profile_source`, `channels` | 1 |
-| `SqliteCategoryQuery` | `categories` | `categories` | 1 |
-| `CategoryVisibility` | `categories`, `settings` | `categories` + Windows setting | 1 |
-| `SqliteChannelQuery` | `channels`, `categories`, `sources` | `channels`, `categories`, `sources` | 1 |
-| `SqliteCatalogStats` | `sources`, `categories`, `channels`, `vod_titles` | `sources`, `categories`, `channels`, `movies`, `series` | 1 |
-| `VodCategoryVisibility` | `vod_titles` | `movies`, `series` | 1 |
-| `CatalogWriter` | `sources`, `categories`, `channels`, `epg_programmes`, `vod_titles`, `vod_episodes` | catalog tables + `epg_channels`/`epg_programmes` | 2 |
-| `CatalogImportSession` | `categories`, `channels`, `sources` | catalog tables | 2 |
-| `XtreamCatalogRollback` | `sources`, `categories`, `channels`, `vod_titles`, `vod_episodes` | catalog tables | 2 |
-| `SqliteVodWriter` | `vod_titles`, `vod_episodes`, `vod_incoming_titles`, `vod_incoming_episodes` | `movies`, `series`, `seasons`, `episodes`, `catalog_backfill` | 2 |
-| `SqliteVodQuery` | `vod_titles`, `vod_episodes`, `vod_favorites`, `vod_hidden`, `vod_history`, `vod_locked_categories`, `sources` | `movies`, `series`, `episodes`, `favorites`, `watch_history`, `playback_progress` | 2 |
+| `SqliteProfileRepository` | `profiles` | `profiles` + `windows_meta.active_profile_id` | **1 — Profiles — migrated 2026-12-11; no legacy fallback** |
+| `ProfileManager` | `profiles` | profiles + `Changed` + `MobileFlow` | **1 — Profiles — migrated; contract preserved** |
+| `SqliteSourceRepository`, `SourceRepository`, `ActiveSources` | `sources` | `sources`, `profile_source` | 2 |
+| `SqliteCategoryQuery`, `CategoryVisibility` | `categories`, `settings` | `categories`, `content_order`, `custom_category_members` + Windows setting | 2 (Wave 3 per user-data flow) |
+| `SqliteChannelQuery` | `channels`, `categories`, `sources`, `sync_facts`, `watch_history`, `content_order` | `channels`, `categories`, `sources`, `favorites`, `watch_history`, `content_order`, `custom_category_members`, `playback_quirks` | 2; Wave 3 per user-data flow |
+| `SqliteCatalogStats` | `sources`, `categories`, `channels`, `vod_titles` | `sources`, `categories`, `channels`, `movies`, `series`, `episodes` | 2 |
+| `VodCategoryVisibility`, `VodCategoryFilter`, `VodKidsFilter` | `vod_titles`, `vod_locked_categories`, `vod_hidden`, `settings` | `movies`, `series`, `custom_category_members` + Windows setting | 2 + Wave 3 per flow |
+| `CatalogWriter` | `sources`, `categories`, `channels`, `epg_programmes`, `vod_titles`, `vod_episodes` | `sources`, `profile_source`, `categories`, `channels`, `movies`, `series`, `seasons`, `episodes`, `catalog_backfill`, `epg_channels`/`epg_programmes` if links move; no legacy fallback | 2 (+Wave 4 after Catalog complete) |
+| `CatalogImportSession`, `CatalogText`, `CatalogImportSession` importers | `categories`, `channels`, `sources`, `vod_titles`, `vod_episodes`, `vod_incoming_titles`, `vod_incoming_episodes`, staging | Mobile tables + recorded staging | 2 atomic replacement |
+| `XtreamCatalogRollback`, `XtreamCatalogImporter` | `sources`, `categories`, `channels`, `vod_titles`, `vod_episodes`, `vod_incoming_*`, `epg_programmes` | snapshot + restore on Mobile tables in one transaction | 2 |
+| `SqliteVodWriter`, `SqliteVodQuery`, `SqliteVodQuery` reads, `SqliteVodWriter` writes | `vod_titles`, `vod_episodes`, `vod_incoming_titles`, `vod_incoming_episodes`, `vod_favorites`, `vod_hidden`, `vod_history`, `vod_locked_categories`, `vod_progress`, `vod_metadata`, `sources`, `categories` | `movies`, `series`, `seasons`, `episodes`, `catalog_backfill`, `sources`, `categories`, `favorites`, `watch_history`, `playback_progress`, `metadata_*`, `custom_category_members`, `content_order`, `series_sort_order` | 2 catalog + Wave 3 user-data per flow; read + write + importer + rollback + staging + query + stats together |
+| `M3uPlaylistImporter`, `M3uVodImporter`, `XtreamCatalogImporter`, `StalkerCatalogImporter`, `StalkerVodImporter`, other M3U/Xtream/Stalker importers | `sources`, `categories`, `channels`, `vod_titles`, `vod_episodes`, staging, rollback | `sources`, `categories`, `channels`, `movies`, `series`, `seasons`, `episodes`, `catalog_backfill`, `nameKey`, `titleSignature`, `contentHash`, `remoteId`, `sortOrder`, FTS | 2; no importer writes legacy for a read flow on `owntv-core.db` |
 | `SqliteChannelFavoriteStore` | `sync_facts` | `favorites` | 3 |
 | `SqliteWatchHistory` | `watch_history` | `watch_history` | 3 |
-| `SqliteVodLibraryStore` | `vod_favorites`, `vod_history`, `vod_progress`, `vod_hidden`, `vod_locked_categories`, `vod_metadata`, `vod_titles` | `favorites`, `watch_history`, `playback_progress`, `custom_category_members`, `content_order`, `metadata_cache`, `metadata_match` | 3 |
-| `SqliteVodDownloadStore` | `vod_downloads` | `downloads` | 3 |
+| `SqliteVodLibraryStore`, `SqliteVodDownloadStore` | `vod_favorites`, `vod_history`, `vod_progress`, `vod_hidden`, `vod_locked_categories`, `vod_metadata`, `vod_titles`, `vod_episodes`, `vod_downloads`, `vod_incoming_*`, `settings` | `favorites`, `watch_history`, `playback_progress`, `custom_category_members`, `content_order`, `metadata_cache`, `metadata_match`, `downloads`, `user_data_tombstones`, `series_sort_order`, `movies`, `series`, `episodes`, Windows-only hidden/locked only if no Mobile column exists | 3; read + write + query per flow; hidden/locked consumer-owned Windows-only if unmapped, moved together |
 | `SqliteTrendingStore` | `trending_snapshots`, `trending_items` | `trending_snapshots`, `trending_items` | 3 |
 | `SqliteEpgStore` | `epg_programmes` | `epg_channels`, `epg_programmes` | 4 |
 | `SqliteEpgSettings` | `settings` | Windows setting | 4 |

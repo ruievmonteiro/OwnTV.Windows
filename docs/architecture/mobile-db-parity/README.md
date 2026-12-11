@@ -35,15 +35,19 @@ Windows. Missing application features are **not** implemented as part of this wo
 1. **Wave 0 — foundation (complete).** Exact Room v57 schema, entities, converters, DAOs,
    FTS/triggers, initialization, bulk-insert/transactions, tests, parity/traceability docs.
    No consumer is refactored and no existing feature changes behaviour. Report: `wave-0-report.md`.
-2. **Wave 1 — catalog reads + profiles (current).** `SqliteSourceRepository`, `SqliteCategoryQuery`,
-   `CategoryVisibility`, `SqliteChannelQuery`, `SqliteCatalogStats`, `VodCategoryVisibility`,
-   `SqliteProfileRepository` (with `ProfileManager`).
-3. **Wave 2 — catalog/VOD writes.** `CatalogWriter`, `CatalogImportSession`,
-   `XtreamCatalogRollback`, `SqliteVodWriter`, `SqliteVodQuery` and their importers,
-   including the flat `vod_titles`/`vod_episodes` → `movies`/`series`/`seasons`/`episodes`
-   mapping. Read and write sides move together.
+2. **Wave 1 — profiles (complete; independently migrated).** `SqliteProfileRepository`,
+   `ProfileManager`, active profile; no catalog prerequisite; read + write + tests together.
+3. **Wave 2 — catalog (current; one complete unit).** Live + VOD; `SqliteSourceRepository`,
+   `SqliteCategoryQuery`, `CategoryVisibility`, `SqliteChannelQuery`, `SqliteCatalogStats`,
+   `VodCategoryVisibility`, `SqliteVodQuery`, `CatalogWriter`, `SqliteVodWriter`, `CatalogImportSession`,
+   `XtreamCatalogRollback`, `CatalogText`, `CatalogBackfillDao`, `profile_source`, FTS, ordering +
+   statistics + hidden visibility, **all** M3U/Xtream/Stalker importers, rollback, staging (incl.
+   `vod_incoming_*` replacement) and read paths. Flat `vod_titles`/`vod_episodes` →
+   `movies`/`series`/`seasons`/`episodes`. **Readers + writers + importers + rollback + staging +
+   query + stats move together**; no mixed reads/writes per functional flow.
 4. **Wave 3 — user data.** Favorites (today in `sync_facts`), watch history/progress, VOD
-   library (favorites/history/progress/hidden/locked/metadata), downloads, trending.
+   library (favorites/history/progress/hidden/locked/metadata), downloads, trending, content order,
+   custom categories, playback prefs, series order, tombstones.
 5. **Wave 4 — EPG.** `SqliteEpgStore`, `SqliteEpgSettings`, `SqliteEpgFeedStore`,
    `SqliteProgrammeQuery`; `epg_feeds` remains a Windows-only table.
 6. **Wave 5 — recordings/reminders.** `SqliteRecordingScheduleStore`, `SqliteRecordingStore`;
@@ -65,6 +69,7 @@ DAO inventory, automated tests and the tracking documents are validated.
 | `architecture.md` | Target architecture and architectural decisions (ADRs) |
 | `migration-plan.md` | Full plan, dependencies, per-wave completion criteria |
 | `traceability-matrix.md` | Mobile → Windows mapping for every table/entity/DAO/operation |
+| `flow-inventory.md` | All Room Flow methods, consumers, reactivity analysis, `MobileFlow` contract |
 | `consumer-inventory.md` | Legacy stores/repositories, tables and dependencies |
 | `validation.md` | Test strategy and validation criteria |
 | `progress.md` | Live status, migrated components, tests, issues, next steps |

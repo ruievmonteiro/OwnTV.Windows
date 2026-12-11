@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 
@@ -56,12 +57,32 @@ public sealed class MobileDatabase
 
     public string Path { get; }
 
+    /// <summary>
+    /// Table-invalidation stream, matching Room's invalidation tracker. Fired with the changed table
+    /// name when a transaction commits, and with <c>*</c> when a transaction rolls back. Flows created
+    /// with <see cref="Observe{T}"/> consume it; no polling. Changes inside a transaction are only
+    /// reported once it commits.
+    /// </summary>
+    public event Action<string>? TableChanged;
+
+    /// <summary>
+    /// Wraps any snapshot DAO query in a re-emitting observable (Room <c>Flow</c> equivalent): emits
+    /// the current value, then re-queries whenever a transaction touching <paramref name="tables"/>
+    /// commits (all tables when none are named). Source for streaming consumers; one-shot reads can
+    /// keep calling the DAO directly.
+    /// </summary>
+    public MobileFlow<T> Observe<T>(
+        Func<SqliteConnection, CancellationToken, Task<T>> query,
+        params string[] tables) =>
+        new(this, query, tables);
+
     public async Task<SqliteConnection> OpenAsync(CancellationToken ct = default)
     {
         var connection = new SqliteConnection(_connectionString);
         try
         {
             await connection.OpenAsync(ct).ConfigureAwait(false);
+            RegisterChangeHooks(connection);
 
             await using var pragmas = connection.CreateCommand();
             pragmas.CommandText = """
@@ -80,6 +101,56 @@ public sealed class MobileDatabase
             throw;
         }
     }
+
+    private void RegisterChangeHooks(SqliteConnection connection)
+    {
+        // SQLite's update/commit/rollback hooks are SQLitePCL raw extras Microsoft.Data.Sqlite does
+        // not wrap. Per connection, changes accumulate until the outermost transaction commits.
+        var pending = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
+        var handle = connection.Handle;
+
+        SQLitePCL.raw.sqlite3_update_hook(
+            handle,
+            (userData, updateType, database, table, rowid) =>
+            {
+                if (!string.IsNullOrEmpty(table))
+                {
+                    pending[table] = 0;
+                }
+            },
+            null);
+
+        SQLitePCL.raw.sqlite3_commit_hook(
+            handle,
+            userData =>
+            {
+                if (pending.IsEmpty)
+                {
+                    return 0;
+                }
+
+                var changed = pending.Keys.ToArray();
+                pending.Clear();
+                foreach (var table in changed)
+                {
+                    RaiseTableChanged(table);
+                }
+
+                return 0;
+            },
+            null);
+
+        SQLitePCL.raw.sqlite3_rollback_hook(
+            handle,
+            userData =>
+            {
+                pending.Clear();
+                RaiseTableChanged("*");
+            },
+            null);
+    }
+
+    private void RaiseTableChanged(string table) => TableChanged?.Invoke(table);
 
     /// <summary>
     /// Creates the schema on a fresh file and applies pending Windows migrations. It never drops or

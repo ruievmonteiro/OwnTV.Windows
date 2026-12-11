@@ -106,9 +106,9 @@ methods are snapshot reads (ADR-004).
 
 **Build:** `dotnet build OwnTV.Windows.sln` — 0 warnings, 0 errors (warnings-as-errors on).
 
-**Full test suite:** `dotnet test OwnTV.Windows.sln` — **521/521 passed** (repeat runs; see note).
+**Full test suite:** `dotnet test OwnTV.Windows.sln` - **526/526 passed** (repeat runs; see note).
 
-**Mobile-parity tests (`OwnTV.Infrastructure.Storage.Tests`, 238 total, incl. pre-existing):**
+**Mobile-parity tests (`OwnTV.Infrastructure.Storage.Tests`, 243 total, incl. pre-existing):**
 
 | Test file | Covers |
 |---|---|
@@ -149,8 +149,10 @@ reproducible; solution-wide build + tests.
 
 ## 7. Divergences, adaptations and known limitations
 
-- **Flow → snapshot.** No Room `Flow`/reactive invalidation; `Observe*Async` returns one snapshot;
-  consumers implement refresh (ADR-004).
+- **Flow (at Wave 0; superseded by revision on 2026-12-11).** Wave 0 shipped snapshot reads;
+  ADR-004 was revised before consumer migration. Reactive consumers now use `MobileFlow` +
+  `MobileDatabase.Observe`, invalidation-driven re-emission on committed watched-table changes, no
+  polling; snapshot reads remain. Full Flow inventory: `flow-inventory.md`.
 - **Paging.** `PagingSource` Mobile methods return bounded snapshots; ordering/`content_order`
   SQL preserved.
 - **Consumer wiring.** Nothing in `AppServices`/views uses `MobileDatabase` yet (Wave 0 hard line);
@@ -173,7 +175,7 @@ reproducible; solution-wide build + tests.
   (unrelated to this change) has, on some full-parallel runs, failed at `Directory.Delete` with
   `Filme.mp4` still in use, then passed on immediate re-run and in isolation. It stems from
   `VodDownloadService.DisposeAsync` not awaiting in-flight transfers; not changed in Wave 0. Final
-  recorded run: **521/521 passed.**
+  recorded run: **526/526 passed.**
 
 ## 8. Validation commands
 

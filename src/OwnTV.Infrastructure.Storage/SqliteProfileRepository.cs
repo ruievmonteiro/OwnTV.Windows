@@ -1,89 +1,88 @@
+using Microsoft.Data.Sqlite;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
+using OwnTV.Infrastructure.Storage.Mobile;
 
 namespace OwnTV.Infrastructure.Storage;
 
-public sealed class SqliteProfileRepository(StorageDatabase database) : IProfileRepository
+/// <summary>
+/// Profiles on the Mobile-parity database. Source links (<c>profile_source</c>) move with Catalog,
+/// not with this Wave-1 profile flow.
+/// </summary>
+public sealed class SqliteProfileRepository(MobileDatabase database) : IProfileRepository
 {
-    private readonly StorageDatabase _database = database;
+    private const string ActiveProfileKey = "active_profile_id";
+
+    private readonly MobileDatabase _database = database ?? throw new ArgumentNullException(nameof(database));
 
     public async Task<Profile?> CurrentAsync(CancellationToken ct)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        await using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT id, name, is_kids, pin_hash FROM profiles
-            ORDER BY is_current DESC, id
-            LIMIT 1;
-            """;
+        await EnsureSeedAsync(connection, ct).ConfigureAwait(false);
 
-        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        return await reader.ReadAsync(ct).ConfigureAwait(false) ? Read(reader) : null;
+        var preferredId = await ReadActiveProfileIdAsync(connection, ct).ConfigureAwait(false) ?? 0;
+        var resolvedId = await ProfileDao.ResolveExistingProfileIdAsync(connection, preferredId, ct).ConfigureAwait(false);
+        if (resolvedId is null)
+        {
+            return null;
+        }
+
+        if (resolvedId != preferredId)
+        {
+            await WriteActiveProfileIdAsync(connection, resolvedId.Value, ct).ConfigureAwait(false);
+        }
+
+        var entity = await ProfileDao.GetByIdAsync(connection, resolvedId.Value, ct).ConfigureAwait(false);
+        return entity is null ? null : Read(entity);
     }
 
     public async Task<Profile> GetAsync(long id, CancellationToken ct)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, is_kids, pin_hash FROM profiles WHERE id = $id;";
-        command.Parameters.AddWithValue("$id", id);
-
-        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        if (!await reader.ReadAsync(ct).ConfigureAwait(false))
-        {
-            throw new KeyNotFoundException($"Profile {id} does not exist.");
-        }
-
-        return Read(reader);
+        var entity = await ProfileDao.GetByIdAsync(connection, id, ct).ConfigureAwait(false);
+        return entity is null
+            ? throw new KeyNotFoundException($"Profile {id} does not exist.")
+            : Read(entity);
     }
 
     public async Task<IReadOnlyList<Profile>> ListAsync(CancellationToken ct)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT id, name, is_kids, pin_hash FROM profiles ORDER BY id;";
+        await EnsureSeedAsync(connection, ct).ConfigureAwait(false);
 
-        var profiles = new List<Profile>();
-        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        while (await reader.ReadAsync(ct).ConfigureAwait(false))
-        {
-            profiles.Add(Read(reader));
-        }
-
-        return profiles;
+        var profiles = await ProfileDao.GetAllOnceAsync(connection, ct).ConfigureAwait(false); // createdAt ordering (Room observeAll)
+        return profiles.Select(Read).ToList();
     }
 
     public async Task<Profile> CreateAsync(
         string name, bool isKids, string? pinHash, CancellationToken ct)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        await using var command = connection.CreateCommand();
-        command.CommandText = """
-            INSERT INTO profiles (name, is_kids, pin_hash, is_current)
-            VALUES ($name, $kids, $pin, 0);
-            SELECT last_insert_rowid();
-            """;
-        command.Parameters.AddWithValue("$name", name);
-        command.Parameters.AddWithValue("$kids", isKids ? 1 : 0);
-        command.Parameters.AddWithValue("$pin", (object?)pinHash ?? DBNull.Value);
-        var id = Convert.ToInt64(await command.ExecuteScalarAsync(ct).ConfigureAwait(false));
-        return await GetAsync(id, ct).ConfigureAwait(false);
+        var id = await ProfileDao.InsertAsync(
+            connection,
+            new ProfileEntity
+            {
+                Name = name,
+                IsKids = isKids,
+                PinHash = pinHash,
+                CreatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            },
+            ct).ConfigureAwait(false);
+
+        var created = await ProfileDao.GetByIdAsync(connection, id, ct).ConfigureAwait(false);
+        return created is null ? throw new InvalidOperationException("The created profile could not be read back.") : Read(created);
     }
 
     public async Task UpdateAsync(
         long id, string name, bool isKids, string? pinHash, CancellationToken ct)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        await using var command = connection.CreateCommand();
-        command.CommandText = """
-            UPDATE profiles
-            SET name = $name, is_kids = $kids, pin_hash = $pin
-            WHERE id = $id;
-            """;
-        command.Parameters.AddWithValue("$name", name);
-        command.Parameters.AddWithValue("$kids", isKids ? 1 : 0);
-        command.Parameters.AddWithValue("$pin", (object?)pinHash ?? DBNull.Value);
-        command.Parameters.AddWithValue("$id", id);
+        await using var command = connection
+            .Command("UPDATE profiles SET `name` = $name, `isKids` = $isKids, `pinHash` = $pinHash WHERE id = $id")
+            .Bind("$name", name)
+            .Bind("$isKids", isKids)
+            .Bind("$pinHash", pinHash)
+            .Bind("$id", id);
         if (await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 0)
         {
             throw new KeyNotFoundException($"Profile {id} does not exist.");
@@ -93,38 +92,75 @@ public sealed class SqliteProfileRepository(StorageDatabase database) : IProfile
     public async Task SetCurrentAsync(long id, CancellationToken ct)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        await using var transaction = (Microsoft.Data.Sqlite.SqliteTransaction)
-            await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
-        await using var clear = connection.CreateCommand();
-        clear.Transaction = transaction;
-        clear.CommandText = "UPDATE profiles SET is_current = 0;";
-        await clear.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-
-        await using var set = connection.CreateCommand();
-        set.Transaction = transaction;
-        set.CommandText = "UPDATE profiles SET is_current = 1 WHERE id = $id;";
-        set.Parameters.AddWithValue("$id", id);
-        if (await set.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 0)
+        var entity = await ProfileDao.GetByIdAsync(connection, id, ct).ConfigureAwait(false);
+        if (entity is null)
         {
             throw new KeyNotFoundException($"Profile {id} does not exist.");
         }
 
-        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        await WriteActiveProfileIdAsync(connection, id, ct).ConfigureAwait(false);
     }
 
     public async Task DeleteAsync(long id, CancellationToken ct)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
-        await using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM profiles WHERE id = $id;";
-        command.Parameters.AddWithValue("$id", id);
+        var entity = await ProfileDao.GetByIdAsync(connection, id, ct).ConfigureAwait(false);
+        if (entity is null)
+        {
+            throw new KeyNotFoundException($"Profile {id} does not exist.");
+        }
+
+        await ProfileDao.DeleteAsync(connection, entity, ct).ConfigureAwait(false);
+    }
+
+    private static async Task EnsureSeedAsync(SqliteConnection connection, CancellationToken ct)
+    {
+        var count = await ProfileDao.CountAsync(connection, ct).ConfigureAwait(false);
+        if (count > 0)
+        {
+            return;
+        }
+
+        var id = await ProfileDao.InsertAsync(
+            connection,
+            new ProfileEntity
+            {
+                Name = "Default",
+                IsKids = false,
+                CreatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            },
+            ct).ConfigureAwait(false);
+        await WriteActiveProfileIdAsync(connection, id, ct).ConfigureAwait(false);
+    }
+
+    private static async Task<long?> ReadActiveProfileIdAsync(SqliteConnection connection, CancellationToken ct)
+    {
+        await using var command = connection
+            .Command("SELECT `value` FROM windows_meta WHERE `key` = $key LIMIT 1")
+            .Bind("$key", ActiveProfileKey);
+        var value = await command.ExecuteScalarAsync(ct).ConfigureAwait(false);
+        if (value is null or DBNull)
+        {
+            return null;
+        }
+
+        return long.TryParse(value.ToString(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var id)
+            ? id
+            : null;
+    }
+
+    private static async Task WriteActiveProfileIdAsync(SqliteConnection connection, long id, CancellationToken ct)
+    {
+        await using var command = connection
+            .Command("""
+                INSERT INTO windows_meta (`key`, `value`) VALUES ($key, $value)
+                ON CONFLICT(`key`) DO UPDATE SET `value` = excluded.`value`
+                """)
+            .Bind("$key", ActiveProfileKey)
+            .Bind("$value", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
-    private static Profile Read(Microsoft.Data.Sqlite.SqliteDataReader reader) =>
-        new(
-            reader.GetInt64(0),
-            reader.GetString(1),
-            reader.GetInt64(2) != 0,
-            reader.IsDBNull(3) ? null : reader.GetString(3));
+    private static Profile Read(ProfileEntity entity) =>
+        new(entity.Id, entity.Name, entity.IsKids, entity.PinHash);
 }

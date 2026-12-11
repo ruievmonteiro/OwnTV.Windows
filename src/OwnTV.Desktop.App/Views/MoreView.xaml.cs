@@ -47,8 +47,7 @@ public partial class MoreView : UserControl
     {
         try
         {
-            var profile = await new SqliteProfileRepository(_services.Database)
-                .CurrentAsync(CancellationToken.None).ConfigureAwait(true);
+            var profile = await _services.Profiles.CurrentAsync(CancellationToken.None).ConfigureAwait(true);
             var name = profile?.Name?.Trim();
             ProfileName.Text = string.IsNullOrWhiteSpace(name) ? T.Get("Nav.Profile") : name!;
             ProfileInitial.Text = string.IsNullOrWhiteSpace(name)

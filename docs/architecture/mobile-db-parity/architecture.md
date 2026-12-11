@@ -71,14 +71,45 @@ separate avoids a future Room 58 port being blocked by Windows-local changes.
 application data. They are deliberately not recreated; the hash is recorded in `windows_meta` for
 traceability instead.
 
-### ADR-004 — Flow-returning DAO methods become snapshot reads
+### ADR-004 - Flow-returning DAO methods keep snapshot reads plus invalidation-driven reactivity
 
-Room DAOs return `Flow<T>` for observers. Windows has no Room `Flow`, so the C# DAO exposes the same
-SQL as an async snapshot read (`ObserveXAsync`). Consumers decide how to refresh.
+Room DAOs return `Flow<T>` for observers. Windows exposes the same SQL in two shapes:
 
-**Why:** the SQL, joins and projections are what must be faithful. Reimplementing a reactive layer in
-the storage project would add unused infrastructure. If a Windows screen later needs live updates it
-can add its own change notification on top of the DAO.
+1. **Snapshot read.** The C# DAO method (`ObserveXAsync`, `CountXAsync`, …) returns the current
+   result as `Task<T>`; one-shot consumers call it directly.
+2. **Reactive Flow.** `MobileDatabase.Observe(query, tables…)` returns `MobileFlow<T>`
+   (`IObservable<T>`). It emits the current value, then **re-runs the same query and re-emits whenever
+   a transaction touches a watched table and commits**. No polling. An empty table list watches all
+   tables.
+
+**Change tracking.** `MobileDatabase.OpenAsync` registers SQLite `update_hook`, `commit_hook` and
+`rollback_hook` (SQLitePCL raw; Microsoft.Data.Sqlite does not wrap them). Table invalidations are
+collected per connection and published on commit, matching Room's invalidation tracker which
+re-triggers Flows on committed changes. Rollback discards pending invalidation and re-emits `*` so
+observers re-read the unchanged state. Invalidation granularity is per table, as in Room; any watched
+table change re-runs the query, whether or not the query result changed. Changes inside a transaction
+are emitted only after commit. Tables not watched by a Flow cause no re-query.
+
+**Which Flows need it.** Room has **75 Flow-returning methods across 20 DAOs** (47 distinct query
+names; snapshot DAOs remain available); full inventory in `flow-inventory.md`. All can be wrapped;
+reactive consumers name the tables their query reads. Consumers that are already one-shot in Mobile
+(`.first()`, `.firstOrNull`, `async` reads, backup/restore, sync snapshots, launcher lookups) do not
+need an observable. Streaming consumers in Mobile (`combine`, `flatMapLatest`, `collect`,
+`collectLatest`, `stateIn`, `emitAll`, exposed streaming `Flow`s; e.g. `SourceRepository`,
+`ActiveSources`, `ReminderManager`, `DownloadManager`, `RecordingManager`, `EpgLogoStore`,
+`LibraryLoading`, `CategoryLockView`, `HomeFeed`, `LiveQueries`, `VodQueries`, `SearchReader`,
+`TvHomeRepository`, `PlaybackPrefsStore`, `ForceMpvStore`, `VodEngineStore`, `AudioOnlyStore`) map
+onto `MobileDatabase.Observe` wrappers when their Windows counterparts need live refresh. Full
+`MobileFlow` restoration of every Room Flow method is a mechanical consumer-time step; query
+SQL/projection equality is already guaranteed by the ported DAO snapshot methods.
+
+**Why revise ADR-004.** Wave-0 called Flow→snapshot acceptable; consumer re-evaluation shows many
+Mobile Flows *are* reactive (`combine`, `flatMapLatest`, `collect`, `collectLatest`, `stateIn`,
+`emitAll`, exposed streaming `Flow`s), and several are also used one-shot. Dropping invalidation would
+change observable behaviour. An invalidation-driven observable preserves both shapes without polling.
+
+**Why:** the SQL, joins and projections are what must be faithful. WPF/Windows consumers can render
+from `IObservable<T>` or re-invoke the snapshot on `MobileDatabase.TableChanged`.
 
 ### ADR-005 — DAOs take an explicit connection
 

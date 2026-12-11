@@ -22,6 +22,7 @@ using OwnTV.Infrastructure.Catalog;
 using OwnTV.Infrastructure.Network;
 using OwnTV.Infrastructure.Stalker;
 using OwnTV.Infrastructure.Storage;
+using OwnTV.Infrastructure.Storage.Mobile;
 using OwnTV.Infrastructure.Updates;
 using OwnTV.Sync.Local;
 using OwnTV.Sync.Local.Abstractions;
@@ -80,15 +81,21 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>Creates a fully initialized instance without blocking the caller thread.</summary>
     public static async Task<AppServices> CreateAsync(StorageDatabase database, CancellationToken ct = default)
     {
-        var services = new AppServices(database);
+        // Wave 1 (profiles): a separate Mobile-parity database; the legacy file remains untouched.
+        var dataRoot = Path.GetDirectoryName(database.Path) ?? Directory.GetCurrentDirectory();
+        var mobileDatabase = new MobileDatabase(Path.Combine(dataRoot, "owntv-core.db"));
+        await mobileDatabase.MigrateAsync(ct).ConfigureAwait(false);
+
+        var services = new AppServices(database, mobileDatabase);
         await services.InitializeAsync(ct).ConfigureAwait(false);
         return services;
     }
 
     /// <summary>Synchronous, side-effect-free object graph; all I/O happens in <see cref="InitializeAsync"/>.</summary>
-    private AppServices(StorageDatabase database)
+    private AppServices(StorageDatabase database, MobileDatabase mobileDatabase)
     {
         Database = database;
+        MobileDatabase = mobileDatabase;
         LanguageSettingsStore = new SqliteLanguageSettingsStore(database);
         UiSettingsStore = new SqliteUiSettings(database);
         GeneralSettingsStore = new SqliteGeneralSettings(database);
@@ -97,7 +104,7 @@ public sealed class AppServices : IAsyncDisposable
         WatchHistory = new SqliteWatchHistory(database);
         RecordingScheduleStore = new SqliteRecordingScheduleStore(database);
         Pins = new PinGate();
-        Profiles = new ProfileManager(new SqliteProfileRepository(database), Pins);
+        Profiles = new ProfileManager(new SqliteProfileRepository(mobileDatabase), Pins);
         Profiles.Changed += OnProfilesChanged;
         Categories = new SqliteCategoryQuery(database);
         Channels = new KidsChannelQuery(
@@ -378,6 +385,7 @@ public sealed class AppServices : IAsyncDisposable
     public event EventHandler<GeneralSettings>? GeneralSettingsChanged;
 
     public StorageDatabase Database { get; }
+    public MobileDatabase MobileDatabase { get; }
     public PinGate Pins { get; }
     public IChannelQuery Channels { get; }
     public ICategoryQuery Categories { get; }

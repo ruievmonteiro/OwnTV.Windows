@@ -24,12 +24,13 @@ public sealed class CatalogStorageTests
     {
         using var temp = await TempDatabase.CreateAsync();
 
-        var profiles = new SqliteProfileRepository(temp.Database);
-        var current = await profiles.CurrentAsync(CancellationToken.None);
         var counts = await new SqliteCatalogStats(temp.Database).GetCountsAsync(CancellationToken.None);
 
-        Assert.NotNull(current);
-        Assert.Equal("Default", current.Name);
+        await using var connection = await temp.Database.OpenAsync(CancellationToken.None);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT name FROM profiles WHERE is_current = 1 LIMIT 1;";
+        var currentName = await command.ExecuteScalarAsync(CancellationToken.None);
+        Assert.Equal("Default", currentName);
         Assert.Equal(new CatalogCounts(0, 0, 0), counts);
     }
 

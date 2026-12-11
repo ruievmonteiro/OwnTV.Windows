@@ -63,7 +63,8 @@ All tables are created by `MobileSchema57` from the generated DDL, with the exac
 ## 2. DAOs
 
 Method counts are from the Kotlin sources; every method must have a C# counterpart. Flow-returning
-methods become snapshot reads (ADR-004).
+methods keep snapshot reads plus invalidation-driven `MobileFlow` reactivity (ADR-004; full Flow
+inventory in `flow-inventory.md`).
 
 | Room DAO | Kotlin functions | `@Query` | insert/update/delete | `@Transaction` | C# file | Wave |
 |---|---:|---:|---:|---:|---|---|
@@ -120,14 +121,14 @@ that consumes them.
 |---|---|
 | `room_master_table` and the Room identity row | Room/Android bookkeeping, not application data. The identity hash is stored in `windows_meta` for traceability. |
 | Room-generated DAO implementation code | Windows DAOs execute the same SQL directly. |
-| Android `Flow` observer plumbing | Replaced by snapshot reads (ADR-004); persistence semantics are unchanged. |
+| Android `Flow` observer plumbing | Not recreated as Android Flow; replaced by snapshot reads + `MobileFlow` invalidation-driven observable on Windows (ADR-004); persistence semantics are unchanged. |
 | Android-specific seeding/`SystemClock`/`Log` behaviour in `BulkInsertHelper` | Windows implements the same bulk strategy (drop non-unique indexes/FTS trigger, insert, restore canonical indexes, rebuild FTS) without Android logging/clock APIs. |
 
 ## 5. Windows-only tables
 
 | Table | Owner | Justification | Wave |
 |---|---|---|---|
-| `windows_meta` | `MobileDatabase` | Database role, Room reference version/identity hash, Windows schema version. No Mobile counterpart and needed for traceability. | 0 |
+| `windows_meta` | `MobileDatabase`, `SqliteProfileRepository` | Database role, Room reference version/identity hash, Windows schema version; Wave 1 adds `active_profile_id`. No Mobile counterpart and needed for traceability / active profile selection. | 0 + Wave 1 key |
 | `settings` | settings stores | Mobile uses DataStore/SharedPreferences for device settings; Windows keeps a key/value table. Final shape defined in Wave 6. | 6 |
 | `paired_devices`, `auto_sync_agreements`, `sync_nonces`, `sync_facts` | local sync | Windows local-network sync has no Mobile counterpart. | 6 |
 | `epg_feeds` | EPG | Feed URL/refresh state; Mobile keeps EPG feeds in its own configuration, not Room. | 4 |

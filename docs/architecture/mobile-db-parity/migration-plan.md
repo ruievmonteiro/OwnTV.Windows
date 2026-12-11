@@ -1,11 +1,12 @@
 # Migration plan, waves and completion criteria
 
-> Status: Wave 0 (foundation) in progress. Last updated: 2026-12-11.
+> Status: Wave 0 complete; **Wave 1 (Profiles) next**. Wave boundaries revised 2026-12-11 at user
+> request; see "Plan change policy". Last updated: 2026-12-11.
 
 The port is split into waves so that each consumer migration is small enough to validate and revert.
 A wave is only complete when its completion criteria are met and `progress.md` is updated.
 
-## Wave 0 — Foundation (current, hard gate)
+## Wave 0 — Foundation (complete, hard gate)
 
 **Scope**
 
@@ -31,66 +32,126 @@ behaviour, removing `Migrations.cs`, switching `AppPaths.DatabasePath`.
   exclusion.
 - `traceability-matrix.md`, `consumer-inventory.md` and `progress.md` reflect the real code.
 
-## Wave 1 — Catalog reads and profiles
+## Wave 1 — Profiles (revised; independently migratable)
 
-**Consumers:** `SqliteSourceRepository`, `SqliteCategoryQuery`, `CategoryVisibility`,
-`SqliteChannelQuery`, `SqliteCatalogStats`, `VodCategoryVisibility`, `SqliteProfileRepository`
-(with `ProfileManager` and the active-profile resolution).
+**Consumers:** `SqliteProfileRepository`, `ProfileManager`, active-profile resolution
+(`ProfileManager.resolveExistingProfileId` equivalent = `ProfileDao.ResolveExistingProfileIdAsync`,
+with `windows_meta.active_profile_id` for the persisted choice).
 
-**Dependencies:** Wave 0; one active profile must be chosen during the switch so profile-scoped
-lookups keep working.
+**Scope:** profile CRUD; `name`, `isKids`, `pinHash`, avatar fields, created ordering; kids/PIN;
+current profile selection; profile creation/switching/deletion; preserving at least one profile;
+profile id resolution for later profile-scoped writes. Windows-only profile data not in Room v57
+(avatar ownership/rendering, product UI validation) stays consumer-side; `avatarId`,
+`avatarPath`, `avatarColor` remain Room fields.
 
-**Done when:** sources, categories, channels and profiles are read from `owntv-core.db`; the legacy
-tables are no longer read by these classes; regression tests cover each migrated query and the app's
-profile switching.
+**Dependencies:** Wave 0 only. **No catalog, source, EPG, user-data or settings consumer needs to
+move.** Sources are not implicitly migrated. Both read and write sides of profile persistence move
+together; no flow reads profiles from `owntv-core.db` while writing `owntv.db`. The existing legacy
+`profiles` table is no longer used by this flow once complete; `profile_source`, which needs source
+ids, is **not** part of Wave 1 unless sources have already moved; it is a Wave 2 link table.
 
-## Wave 2 — Catalog and VOD writes
+**Done when:** `SqliteProfileRepository` uses `MobileDatabase` + `ProfileDao`; `ProfileManager`
+keeps its current contract and emits `Changed`; `MobileFlow` re-emits on `profiles` changes;
+`windows_meta.active_profile_id` (Windows-only key in `windows_meta`, no new table) preserves the
+active profile with `ProfileDao.ResolveExistingProfileIdAsync` fallback; deleting the active profile
+selects a remaining profile; **regression tests** retain every existing `ProfileManagerTests` case
+plus full profile persistence (all profile columns), PIN/kids/avatar, create/rename/switch/delete,
+at-least-one-profile, stale id resolution, active-profile persistence, reactive `observeAll` /
+`observeById`, and **functional validation**: app profile menu + profile switch + kids/PIN + restart.
 
-**Consumers:** `CatalogWriter`, `CatalogImportSession`, `XtreamCatalogRollback`, `SqliteVodWriter`,
-`SqliteVodQuery`, the Xtream/M3U/Stalker importers and `CatalogText` where it feeds persisted fields.
+## Wave 2 — Catalog (revised: one complete functional unit; Live + VOD + sources + staging)
 
-**Dependencies:** Wave 1; the flat `vod_titles`/`vod_episodes` model must be mapped to
-`movies`/`series`/`seasons`/`episodes` (including the provider's series/season structure and
-`contentHash`/`nameKey`/`titleSignature` computation).
+**Consumers**
 
-**Done when:** a full import writes only the new schema, imports are idempotent (unique indexes),
-rollback leaves no partial source, and read paths (Wave 1) still return identical results.
+- *Sources + profile links:* `SqliteSourceRepository`, source-facing `CatalogWriter` entry points,
+  `SourceRepository`, `ActiveSources`, `profile_source`, `SourceDao`, `CatalogSource*` consumers.
+- *Reads:* `SqliteCategoryQuery`, `CategoryVisibility`, `SqliteChannelQuery`, `SqliteCatalogStats`,
+  `VodCategoryVisibility`, `SqliteVodQuery`, `SqliteSourceRepository`, `SqliteCategoryQuery`,
+  per-type catalog lists, search, paging, counts, category/source visibility, series + episode reads,
+  `CatalogText` output where persisted, `VodLibrary*`, `CatalogStats`, hidden/locked consumers where
+  they query catalog ids (user-data rows themselves migrate in Wave 3 but catalog ids must be
+  correct first).
+- *Writes:* `CatalogWriter`, `SqliteVodWriter`, `CatalogImportSession`, `XtreamCatalogRollback`,
+  `CatalogSource*`, source add/remove/rename/scope/provider config, `CategoryDao`, `ChannelDao`,
+  `MovieDao`, `SeriesDao`, `CatalogBackfillDao`, `ContentHash`, `nameKey`, `titleSignature`,
+  `sortOrder`, `remoteId`, `syncLive`/`syncMovies`/`syncSeries` handling.
+- *Importers:* `M3uPlaylistImporter`, `M3uVodImporter`, `XtreamCatalogImporter`, `XtreamCatalogRollback`,
+  `StalkerCatalogImporter`, `StalkerVodImporter`, M3U/Xtream/Stalker live + VOD + series importers,
+  provider backfill (`catalog_backfill`; Stalker paging), `CatalogImportSession`, rollback, and
+  **staging**: replace legacy `vod_incoming_titles` / `vod_incoming_episodes` (and any
+  `CatalogImportSession`/`XtreamCatalogRollback` staging) with staging feeding
+  `movies`/`series`/`seasons`/`episodes`, or a recorded Windows-only staging table only if atomic
+  replacement cannot be expressed otherwise; no importer may still write legacy `vod_titles` /
+  `vod_episodes` / `categories` / `channels` / `sources` in a migrated flow.
+- *Queries + statistics + ordering:* `SqliteCatalogStats`, `SqliteCategoryQuery`, `SqliteChannelQuery`,
+  `SqliteVodQuery`, `CategoryVisibility`, `VodCategoryVisibility`, `content_order` preservation hooks
+  that are read by catalog lists (row movement itself is Wave 3 unless catalog ordering requires it),
+  `CategoryItemCount`, `ChannelNumberProjection`, `ContentHashProjection`, `CatalogBackfillDao`
+  progress, `sortOrder`, `nameKey`, `addedAt`, `rating`, `titleSignature`, `parsedYear`, FTS
+  (`channels_fts`, `movies_fts`, `series_fts`, `episodes_fts`), `CatalogStats`.
 
-**Risk:** this is the largest wave. Split into 2a (movies) and 2b (series/episodes) if needed; both
-sides of each sub-flow move together.
+**Mapping:** legacy `vod_titles` / `vod_episodes` → `movies` / `series` / `seasons` / `episodes`;
+legacy source/category/channel columns → Room names (`sourceId`, `categoryId`, `remoteId`,
+`nameKey`, `streamUrl`, `httpHeaders`, `drmConfig`, `manifestType`, `contentHash`, `catchup*`,
+`providerName`, `catchupPreferHls`, `livePrerollSecs`, `httpReferer`, `serverTimeZone`, etc.);
+provider series/season structure, `contentHash`, `nameKey`, `titleSignature`, `canonicalTitle`,
+`parsedYear`, `qualityRank`, `advertisedCapabilities`, `episodesSyncedAt`, `sortOrder`,
+`providerLanguage`, `remoteId`. `CatalogWriter` + readers + all importers + rollback + staging +
+tests move **together**.
+
+**Dependencies:** Wave 1; **cannot** be split into readers-now/writers-later, nor per-importer
+partial read/write. A flow may not have importers writing `owntv.db` while readers read
+`owntv-core.db`, nor readers reading `owntv-core.db` while importers still write `owntv.db`.
+Splitting by live vs VOD, or by one importer, is allowed only if read + write + importer + rollback
++ staging + query + statistics sides for that flow all move together; simpler default: one Catalog
+wave. 
+
+**Done when:** full M3U/Xtream/Stalker Live + VOD + series imports write only `owntv-core.db`; reads
+and stats return results equivalent to legacy for seeded catalogs; inserts/updates are idempotent on
+unique indexes; `clear` + insert (or transactional replacement) is atomic; rollback leaves no
+partial source; no partial source; `CatalogImportSession` staging is committed or rolled back;
+`XtreamCatalogRollback` restores prior state; `catalog_backfill` progress is consistent; FTS indexes
+are maintained; source removal cascades; profile-source links work for Wave 1 profiles; user-data
+relink hooks for Wave 3 are documented; reactive `MobileFlow` tables are invalidated; regression +
+functional tests for Live, Movies, Series, Episodes, search, categories, paging, counts, hidden
+visibility, sort, EPG id linkage, restart, re-import, rollback.
 
 ## Wave 3 — User data
 
 **Consumers:** `SqliteChannelFavoriteStore` (today `sync_facts`), `SqliteWatchHistory`,
 `SqliteVodLibraryStore` (favorites, history, progress, hidden, locked categories, metadata),
-`SqliteVodDownloadStore`, `SqliteTrendingStore`.
+`SqliteVodDownloadStore`, `SqliteTrendingStore`, content ordering / custom categories / playback
+prefs / series order consumers where they are distinct Windows flows.
 
 **Dependencies:** Waves 1–2 (favorites/history reference catalog item ids). The Mobile `favorites`,
-`watch_history`, `playback_progress`, `content_order`, `custom_category_members`,
-`playback_prefs`, `playback_quirks`, `series_sort_order`, `user_data_tombstones`, `downloads`,
-`trending_snapshots` and `trending_items` tables hold the data.
+`watch_history`, `playback_progress`, `content_order`, `custom_category_members`, `playback_prefs`,
+`playback_quirks`, `series_sort_order`, `user_data_tombstones`, `downloads`, `trending_snapshots`,
+`trending_items`, `metadata_cache`, `metadata_match`, `subtitle_*` (subtitle only if its consumer is
+migrated) tables hold the data.
 
 **Done when:** one functional flow at a time is migrated (e.g. favorites first, then progress), each
-with regression tests; no flow writes the legacy store while reading the new tables.
+with regression tests; no flow writes the legacy store while reading the new tables; readers and
+writers of a functional flow move together; re-sync relink uses stable keys; `purgeOrphans*` runs;
+local-sync merge + tombstones are preserved for favorites.
 
 ## Wave 4 — EPG
 
-**Consumers:** `SqliteEpgStore`, `SqliteEpgSettings`, `SqliteEpgFeedStore`,
-`SqliteProgrammeQuery`.
+**Consumers:** `SqliteEpgStore`, `SqliteEpgSettings`, `SqliteEpgFeedStore`, `SqliteProgrammeQuery`.
 
-**Dependencies:** Wave 1 (sources/channels). `epg_channels`/`epg_programmes` replace the legacy
-`epg_programmes` shape; `epg_feeds` remains Windows-only (feed URLs and refresh state have no Mobile
-counterpart) and is documented as such.
+**Dependencies:** Wave 2 (sources/channels); profiles not required. `epg_channels`/`epg_programmes`
+replace the legacy `epg_programmes` shape; `epg_feeds` remains Windows-only (feed URLs and refresh
+state have no Mobile counterpart) and is documented as such.
 
 **Done when:** EPG import is transactional, the rolling window and indexes match Mobile, channel
-matching reads `epg_channels`, and reminders/recordings see the same programme identities.
+matching reads `epg_channels`, `GuidePriority`/`EpgDedupe` still work, and reminders/recordings see
+the same programme identities.
 
 ## Wave 5 — Recordings and reminders
 
 **Consumers:** `SqliteRecordingScheduleStore`, `SqliteRecordingStore`.
 
-**Dependencies:** Wave 4 (programme identities). Mobile tables: `recordings`, `recording_rules`,
-`programme_reminders`, `tv_provider_programs`.
+**Dependencies:** Wave 4 (programme identities); Wave 2 (channels); Wave 1 (profiles). Mobile
+tables: `recordings`, `recording_rules`, `programme_reminders`, `tv_provider_programs`.
 
 **Windows-only:** `reminder_fired` may stay as a local deduplication table if it cannot be expressed
 with Mobile rows.
@@ -103,7 +164,8 @@ restart recovery is covered by tests, and no legacy recording table is read.
 **Consumers:** `SqliteGeneralSettings`, `SqliteUiSettings`, `SqliteLanguageSettingsStore`,
 `SqliteOverlaySettings`, `SqliteNetworkSettingsStore`, `SqlitePlaylistPreferences`,
 `SqliteUpdateSettings`, `SqliteSourceConnectionTestStore`, `SqliteSourceFilterStore`,
-`SqliteDeviceIdentity`, `SqliteSyncPayloadStore`, `SqliteSyncSettings`, `SqliteSyncStateStore`.
+`SqliteDeviceIdentity`, `SqliteSyncPayloadStore`, `SqliteSyncSettings`, `SqliteSyncStateStore`, plus
+`windows_meta.active_profile_id` if not already added in Wave 1.
 
 **Nature:** Mobile has no equivalent (Android uses DataStore/SharedPreferences for these). They keep
 an explicitly Windows-owned schema in `owntv-core.db`: the `settings` key/value table and the local
@@ -126,3 +188,32 @@ with only `owntv-core.db` present.
 
 Any change to wave order, scope or a documented exclusion must be recorded here with its reason and
 reflected in `progress.md`. A task is only marked complete after it is validated.
+
+### Plan change — 2026-12-11 (user-approved revision before Wave 1)
+
+1. **Catalog as one functional unit.** The original Wave 1 (reads + profiles) + Wave 2 (writes +
+   VOD writes + query) split readers from writers for the same catalog flows, which could leave
+   importers writing `owntv.db` while readers read `owntv-core.db`, or vice versa. Revised:
+   - **Wave 1 — Profiles**, independently migratable, no catalog prerequisite.
+   - **Wave 2 — Catalog**, combining reads, writes, importers (M3U/Xtream/Stalker, Live + VOD +
+     series), rollback, staging (`vod_incoming_*`, `CatalogImportSession`, `XtreamCatalogRollback`),
+     query, visibility, ordering and statistics for each flow. `VodCategoryVisibility`,
+     `SqliteVodQuery`, `SqliteCatalogStats`, `CategoryVisibility`, `CatalogWriter`, `SqliteVodWriter`
+     move with their writers, not ahead of them.
+   - Later waves renumbered: EPG → Wave 4, Recordings → Wave 5, Windows-only → Wave 6, Cleanup →
+     Wave 7. User data stays Wave 3, now depending on Wave 2 for catalog ids.
+   - **Rule reaffirmed:** read + write sides of each functional flow migrate together; no new
+     dependency on `owntv.db` in a migrated flow; no importer writes one DB while its readers read
+     the other.
+   - **Reason:** avoid an inconsistent intermediate state in which reads or writes are only half
+     migrated. Releases happen only at consistent per-flow boundaries.
+2. **ADR-004 revised (Flow).** Original Wave-0 snapshot-only reading was insufficient: verified
+   **75 Flow-returning methods across 20 DAOs (47 query names)**; many consumers are streaming
+   (`combine`, `flatMapLatest`, `collect`, `collectLatest`, `stateIn`, `emitAll`), others are
+   one-shot (`.first()`, `.firstOrNull`, backup/restore, sync snapshots). Added `MobileFlow` +
+   `MobileDatabase.Observe`: invalidation-driven re-emitting observable backed by SQLite
+   update/commit/rollback hooks; per-table invalidation; committed changes; no polling; snapshot DAO
+   reads retained. Full inventory: `flow-inventory.md`. **Reason:** preserve Room Flow reactive
+   updates, both after committed DB changes and for consumers that also read once.
+3. **Consumer matrix** updated; no consumer migration is claimed in this revision; Wave 0 remains
+   complete.

@@ -257,7 +257,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var profile = await new SqliteProfileRepository(_services.Database).CurrentAsync(CancellationToken.None);
+            var profile = await _services.Profiles.CurrentAsync(CancellationToken.None);
             _favoriteKeys.Clear();
             foreach (var favorite in await _services.ChannelFavorites
                          .ListAsync(profile?.Id ?? 1, CancellationToken.None)

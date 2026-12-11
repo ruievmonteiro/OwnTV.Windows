@@ -63,7 +63,9 @@ Each DAO query with a non-trivial contract gets a seeded test:
 - export rows used by Backup & Restore/local sync.
 
 Tests assert values, not just "no exception". Flow-returning methods are tested through their
-snapshot equivalent (same SQL).
+snapshot equivalent (same SQL); reactive equivalence is tested in `MobileFlowTests` (initial +
+change emission, table filtering, commit-inside-transaction, rollback, unsubscribe). Reactive
+consumers are covered per flow in later waves.
 
 ## 5. Converter and text tests
 
