@@ -3,7 +3,7 @@
 > Live status of the Mobile database parity initiative. Updated at the end of every wave.
 > Last updated: 2026-12-11.
 
-## Current wave: 1 — Profiles — **complete**; Wave 2 — **in progress on `wave2-catalog`** (not integrated into `main`)
+## Current wave: 0–2 — **complete** (Wave 2 approved 2026-12-11 and integrated into `main`); Wave 3 — **next**. Legacy Catalog classes remain in-tree, unreachable from the app, until Wave 7; `owntv.db` remains for Waves 3–6 flows.
 
 ### Wave 0 recap
 
@@ -285,7 +285,19 @@ pushed `wave2-catalog`. No `main` merge.
 - Tests: `MobileFtsSyncTests` (2), `MobileVodLibraryStoreTests` (3). Full solution green (see
   run below); build 0 warnings/0 errors.
 
-### Remaining for Wave 2 completion
+### Wave 2 completion (approved 2026-12-11; integrated into `main`)
+
+All Wave 2 acceptance criteria met: Room v57 schema preserved (FTS4 included), Windows extensions
+versioned (migrations v2–v3), M3U/Xtream/Stalker importers + atomic per-source promotion, full
+read layer, `MobileFlow`, app consumers on `MobileDatabase`, zero Catalog dependencies on
+`StorageDatabase` in app execution paths, 635/635 tests. The anticipated Wave-3 slice
+(favorites/history/hidden/locked/watch-history/channel-favorites + string-keyed progress/metadata)
+is **complete and must not be re-counted as Wave 3 pending**; Wave 3 retains Room-native
+progress/metadata/downloads, content ordering/custom categories/playback prefs, legacy relink and
+orphan purge. Search distinction documented above stands (FTS4 DAO search vs folded-LIKE ports;
+no equivalence claimed). Legacy classes stay until Wave 7.
+
+### Remaining for Wave 2 completion (superseded by completion above; kept for history)
 
 **Implemented standalone + wired in `AppServices` (Wave 2 Catalog flows):** `MobileCatalogUnitOfWork`, `MobileCatalogSource`, `MobileCatalogImportSession`
 (source/category/channel), `MobileVodWriter` (movies/series/seasons/episodes, insert/update + prune +
@@ -310,19 +322,12 @@ above already keeps Catalog reads/writes on one DB); Wave 4 EPG store/programmes
 settings stores. **Catalog consumers in the app no longer depend on legacy `StorageDatabase`**;
 the old DB remains only for those later waves. No legacy fallback added.
 
-## Next steps - Wave 2 (Catalog, one complete unit)
+## Next steps - Wave 2 (Catalog, one complete unit) — **done (approved 2026-12-11)**
 
-1. Migrate `SqliteSourceRepository`, `SqliteCategoryQuery`, `CategoryVisibility`, `SqliteChannelQuery`,
-   `SqliteCatalogStats`, `VodCategoryVisibility`, `SqliteVodQuery`, `CatalogWriter`, `SqliteVodWriter`,
-   `CatalogImportSession`, `XtreamCatalogRollback`, `CatalogText`, `CatalogBackfillDao`, `profile_source`
-   and `CatalogImportSession`/staging **for each functional flow together**.
-2. Include all M3U/Xtream/Stalker Live + VOD + series importers; `movies`/`series`/`seasons`/`episodes`
-   mapping; `nameKey`/`titleSignature`/`contentHash`/`remoteId`/`sortOrder`; FTS; rollback; atomic
-   replacement; `vod_incoming_*`; query + ordering + statistics + hidden visibility + `MobileFlow`.
-3. No importer may write `owntv.db` while readers read `owntv-core.db`, nor vice versa; no
-   `owntv.db` fallback; no partial read-only or write-only migration.
-4. Regression + functional tests; retain read + write + importer + rollback + staging + query + stats
-   acceptance criteria in `migration-plan.md`; update this file.
+All four steps above were completed and verified before approval (see checkpoints). Next: **Wave 3**
+(Room-native progress/metadata/downloads, content ordering/custom categories/playback prefs/quirks,
+legacy-data relink, orphan purge) per `migration-plan.md`; favorites/history/hidden/locked/watch-history
+were already completed early in Wave 2 and are not Wave 3 pending.
 
 ## History
 
@@ -332,3 +337,4 @@ the old DB remains only for those later waves. No legacy fallback added.
 | 2026-12-11 | Wave 0 complete: schema, entities, converters, DAOs, bulk insert, tests, docs, report; full suite green. |
 | 2026-12-11 | Plan revised (Flow + catalog boundaries); Wave 1 Profiles migrated and validated; **530/530**. |
 | 2026-12-11 | Flow verified for WITHOUT ROWID, REPLACE, truncate, SAVEPOINT, rollback, commit, multi-connection, callbacks; after-commit WAL + invalidation triggers; **538/538**. |
+| 2026-12-11 | **Wave 2 (Catalog) complete and approved**: importers, read layer, wiring, FTS4 verification, coordinated user-data slice (migration v3), dependency audit; **635/635**; integrated into `main`. Wave 3 next. |

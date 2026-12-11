@@ -1,7 +1,8 @@
 # Migration plan, waves and completion criteria
 
-> Status: Wave 0 complete; **Wave 1 (Profiles) next**. Wave boundaries revised 2026-12-11 at user
-> request; see "Plan change policy". Last updated: 2026-12-11.
+> Status: Wave 0 complete; **Wave 1 (Profiles) complete**; **Wave 2 (Catalog) complete** (approved
+> 2026-12-11, integrated into `main`); **Wave 3 (User data) next**. Wave boundaries revised
+> 2026-12-11 at user request; see "Plan change policy". Last updated: 2026-12-11.
 
 The port is split into waves so that each consumer migration is small enough to validate and revert.
 A wave is only complete when its completion criteria are met and `progress.md` is updated.
@@ -32,7 +33,7 @@ behaviour, removing `Migrations.cs`, switching `AppPaths.DatabasePath`.
   exclusion.
 - `traceability-matrix.md`, `consumer-inventory.md` and `progress.md` reflect the real code.
 
-## Wave 1 — Profiles (revised; independently migratable)
+## Wave 1 — Profiles (revised; independently migratable) — **complete**
 
 **Consumers:** `SqliteProfileRepository`, `ProfileManager`, active-profile resolution
 (`ProfileManager.resolveExistingProfileId` equivalent = `ProfileDao.ResolveExistingProfileIdAsync`,
@@ -59,7 +60,7 @@ plus full profile persistence (all profile columns), PIN/kids/avatar, create/ren
 at-least-one-profile, stale id resolution, active-profile persistence, reactive `observeAll` /
 `observeById`, and **functional validation**: app profile menu + profile switch + kids/PIN + restart.
 
-## Wave 2 — Catalog (revised: one complete functional unit; Live + VOD + sources + staging)
+## Wave 2 — Catalog (revised: one complete functional unit; Live + VOD + sources + staging) — **complete (approved 2026-12-11, merged to `main`)**
 
 **Consumers**
 
@@ -116,12 +117,27 @@ relink hooks for Wave 3 are documented; reactive `MobileFlow` tables are invalid
 functional tests for Live, Movies, Series, Episodes, search, categories, paging, counts, hidden
 visibility, sort, EPG id linkage, restart, re-import, rollback.
 
-## Wave 3 — User data
+**Completion record (2026-12-11):** all criteria met and approved; integrated into `main`.
+`XtreamCatalogRollback` snapshot/restore is superseded on MobileDatabase by the single promotion
+transaction (proven by injected-failure/cancellation tests). Coordinated Wave-3 anticipation
+completed inside Wave 2 (do **not** re-count as Wave 3 pending): VOD/channel favorites, VOD
+history, hidden titles, locked categories, live watch-history snapshots, string-keyed progress/
+metadata/settings on `windows_vod_*` (migration v3) — writes and reads share `owntv-core.db`.
+Search distinction stands: Room **FTS4** tables/triggers serve Mobile DAO search; Windows ports keep
+their folded-LIKE semantics — no equivalence is claimed. Legacy Catalog classes remain in-tree,
+unreachable from the app, for Wave 7 removal; `owntv.db` remains for Waves 3–6 flows.
 
-**Consumers:** `SqliteChannelFavoriteStore` (today `sync_facts`), `SqliteWatchHistory`,
-`SqliteVodLibraryStore` (favorites, history, progress, hidden, locked categories, metadata),
-`SqliteVodDownloadStore`, `SqliteTrendingStore`, content ordering / custom categories / playback
-prefs / series order consumers where they are distinct Windows flows.
+## Wave 3 — User data (**next**)
+
+**Already completed in Wave 2 (coordinated anticipation — not pending here):** VOD + channel
+favorites, VOD history, hidden titles, locked categories, live watch-history snapshots and
+string-keyed progress/metadata/settings, all read/written on `owntv-core.db`
+(`MobileVodLibraryStore`, `MobileWatchHistoryStore`, `MobileChannelFavoriteStore`, migration v3).
+
+**Consumers:** `SqliteVodDownloadStore`, `SqliteTrendingStore`, content ordering / custom
+categories / playback prefs / series order consumers where they are distinct Windows flows;
+Room-native migration of progress (`playback_progress`), metadata (`metadata_cache`/`metadata_match`),
+downloads and profile-scoped `watch_history`; legacy-data relink by stable keys; `purgeOrphans*`.
 
 **Dependencies:** Waves 1–2 (favorites/history reference catalog item ids). The Mobile `favorites`,
 `watch_history`, `playback_progress`, `content_order`, `custom_category_members`, `playback_prefs`,

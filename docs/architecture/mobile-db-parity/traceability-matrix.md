@@ -135,6 +135,13 @@ that consumes them.
 | Table | Owner | Justification | Wave |
 |---|---|---|---|
 | `windows_meta` | `MobileDatabase`, `SqliteProfileRepository` | Database role, Room reference version/identity hash, Windows schema version; Wave 1 adds `active_profile_id`. No Mobile counterpart and needed for traceability / active profile selection. | 0 + Wave 1 key |
+| `windows_source_extensions` | `MobileCatalogSource`, `MobileSourceRepository` | Legacy source fields with no Room column (import origin, original kind, catchup days, original give-up ms, updated-at). | 2 (migration v2) |
+| `windows_source_epg_extensions` | `MobileSourceRepository` | Per-source EPG sync configuration/status (Room sources carry none). | 2 (migration v2) |
+| `windows_channel_extensions` | `MobileCatalogImportSession`, `MobileChannelQuery` | `nameSearch`, `sortKey`, radio/deleted flags, version stamp, DRM scheme. | 2 (migration v2) |
+| `windows_movie_extensions` / `windows_series_extensions` / `windows_episode_extensions` | `MobileVodWriter`, `MobileVodQuery` | `nameSearch`, `sortKey`, provider name, genres/original air-date with no Room equivalent. | 2 (migration v2) |
+| `windows_vod_hidden` / `windows_vod_locked_categories` | `MobileVodLibraryStore`, `MobileVodQuery` | Per-profile hidden titles and PIN-locked VOD categories (no Room column). | 2/3 coordination (migration v3) — **complete, not Wave 3 pending** |
+| `windows_vod_progress` / `windows_vod_metadata` | `MobileVodLibraryStore` | String item-key progress/metadata preserving legacy key semantics (episode composite keys have no Room row mapping yet). | 2/3 coordination (migration v3) — **complete, not Wave 3 pending**; Room-native tables remain Wave 3 |
+| `windows_watch_history` | `MobileWatchHistoryStore` | Denormalized live-TV recents (global, snapshot name/category/logo) vs Room profile-scoped joined history. | 2/3 coordination (migration v3) — **complete, not Wave 3 pending** |
 | `settings` | settings stores | Mobile uses DataStore/SharedPreferences for device settings; Windows keeps a key/value table. Final shape defined in Wave 6. | 6 |
 | `paired_devices`, `auto_sync_agreements`, `sync_nonces`, `sync_facts` | local sync | Windows local-network sync has no Mobile counterpart. | 6 |
 | `epg_feeds` | EPG | Feed URL/refresh state; Mobile keeps EPG feeds in its own configuration, not Room. | 4 |

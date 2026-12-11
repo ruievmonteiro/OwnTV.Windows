@@ -1,7 +1,10 @@
 # Legacy consumer inventory and dependencies
 
-> Status: Wave 1 complete (Profiles); original inventory plus migration status. The list began with
-> legacy `owntv.db` consumers at the start of the port. Last updated: 2026-12-11.
+> Status: Waves 0–2 complete (Wave 2 Catalog approved 2026-12-11, integrated into `main`); original
+> inventory plus migration status. The list began with legacy `owntv.db` consumers at the start of
+> the port. Last updated: 2026-12-11. Wave 3 next (remaining: Room-native progress/metadata/downloads,
+> content ordering/custom categories/playback prefs, legacy relink, orphan purge — favorites/history/
+> hidden/locked were already completed early in Wave 2 and are not pending).
 
 ## 1. Legacy schema
 
