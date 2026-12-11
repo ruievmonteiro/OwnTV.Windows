@@ -31,7 +31,7 @@
 
 | Port | Implementation | Semantics preserved |
 |---|---|---|
-| `IEpgStore.ApplyAsync(sourceId, batch)` | `MobileEpgStore` | One transaction: channels created, programmes upserted (natural key, ids preserved), catch-up extensions synced, 7-day prune, `epg.lastUpdatedMs` stamp in `windows_meta`. Legacy fetched-at conflict guard dropped (no Room column; batches are authoritative by construction) — documented difference |
+| `IEpgStore.ApplyAsync(sourceId, batch)` | `MobileEpgStore` | One transaction: channels created, programmes upserted (natural key, ids preserved), catch-up extensions synced, 7-day prune, `epg.lastUpdatedMs` stamp in `windows_meta`. Concurrency: per-source/feed gate + per-source fetched-at stamp (`epg.fetched.{sourceId}`) — a stale batch finishing late is a no-op returning 0 (legacy per-row guard expressed at batch granularity; no non-Room column added) |
 | `IEpgStore.LastUpdatedAsync` | `MobileEpgStore` | `windows_meta['epg.lastUpdatedMs']` |
 | `IProgrammeQuery.StreamAsync/ListAsync(GuideWindow)` | `MobileProgrammeQuery` | Overlap window, `(epgChannelId, startMs)` order, in-memory key filter, `EpgPriority.Resolve` feed priority in `ListAsync` |
 | `IEpgFeedStore` (all 14 methods) | `MobileEpgFeedStore` | Negative ids, sort-order priority, link/mark/move, JSON export/import with programme+channel source-id remap, linked-feed removal cascades |

@@ -352,6 +352,22 @@ pushed `wave2-catalog`. No `main` merge.
   **659/659**; build 0/0. Not merged pending approval. Remaining: none for the persistence
   layer; Wave 5 (recordings/reminders) next after approval.
 
+### Wave 4 final-verification checkpoint (branch `wave4-epg`; pending approval)
+
+- **Timezone (Europe/Lisbon):** storage is epoch-ms (UTC instants), so DST transitions are exact:
+  spring-forward chained programmes across the 01:00→02:00 gap, fall-back programme spanning both
+  occurrences of the repeated hour, midnight-crossing programme, and strict interval boundaries
+  (`start < to`, `stop > from`) all proven against `EpgDao` previous/upcoming + window queries.
+- **Concurrency:** promotions serialize per source/feed (process-local gate) and a per-source
+  fetched-at stamp in `windows_meta` makes a late-finishing stale batch a no-op (no overwrite, no
+  prune) — demonstrated with sequential stale-after-newer and parallel distinct-channel batches;
+  atomicity unchanged (single transaction).
+- **Feed integrity:** negative-id isolation across feeds/sources, delete isolation (programmes +
+  channels of the deleted feed only), restart persistence, and `contentHash=0` compatibility
+  (dedupe is by natural key; re-apply idempotent) all proven. Legacy audit re-run: zero legacy
+  EPG store constructions in `src` outside the legacy implementation files; every `EpgDao`
+  method is mapped in `epg-traceability-matrix.md`.
+
 ### Wave 2 completion (approved 2026-12-11; integrated into `main`)
 
 All Wave 2 acceptance criteria met: Room v57 schema preserved (FTS4 included), Windows extensions
