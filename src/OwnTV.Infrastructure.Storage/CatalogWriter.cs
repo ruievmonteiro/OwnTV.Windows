@@ -46,7 +46,9 @@ public sealed record CatalogChannelDraft(
     int? Number = null,
     int? SortOrder = null,
     long? VersionMs = null,
-    bool Deleted = false);
+    bool Deleted = false,
+    string? CategoryRemoteId = null,
+    int? CategorySortOrder = null);
 
 /// <summary>
 /// Write side of the catalog. The importer owns parsing; this type owns SQL,

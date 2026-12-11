@@ -180,7 +180,7 @@ public sealed class MobileVodWriter(MobileDatabase database)
         foreach (var title in titles)
         {
             var currentOrder = order++;
-            var categoryId = await EnsureCategoryAsync(connection, sourceId, title.Kind, title.CategoryName, currentOrder, ct).ConfigureAwait(false);
+            var categoryId = await EnsureCategoryAsync(connection, sourceId, title.Kind, title.CategoryName, currentOrder, title.CategoryRemoteId, title.CategorySortOrder, ct).ConfigureAwait(false);
             var remoteId = title.Key.NativeId;
             var nameKey = CatalogConversions.NameKey(title.Name);
             var nameSearch = CatalogConversions.NameSearch(title.Name);
@@ -555,27 +555,40 @@ public sealed class MobileVodWriter(MobileDatabase database)
         return value is null or DBNull ? null : Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    private static async Task<long?> EnsureCategoryAsync(SqliteConnection connection, long sourceId, VodKind kind, string name, int sortOrder, CancellationToken ct)
+    private static async Task<long?> EnsureCategoryAsync(
+        SqliteConnection connection,
+        long sourceId,
+        VodKind kind,
+        string name,
+        int sortOrder,
+        string? remoteId,
+        int? categorySortOrder,
+        CancellationToken ct)
     {
         var key = name ?? string.Empty;
+        var remoteKey = string.IsNullOrWhiteSpace(remoteId) ? key : remoteId.Trim();
         var mediaType = kind == VodKind.Movie ? "MOVIE" : "SERIES";
         await using (var find = connection.Command("""
-            SELECT id FROM categories WHERE sourceId = $source AND mediaType = $type AND (remoteId = $name OR name = $name) ORDER BY id LIMIT 1
-            """).Bind("$source", sourceId).Bind("$type", mediaType).Bind("$name", key))
+            SELECT id FROM categories
+            WHERE sourceId = $source AND mediaType = $type AND (remoteId = $remote OR name = $name OR remoteId = $name)
+            ORDER BY id LIMIT 1
+            """).Bind("$source", sourceId).Bind("$type", mediaType).Bind("$remote", remoteKey).Bind("$name", key))
         {
             var existing = await find.ExecuteScalarAsync(ct).ConfigureAwait(false);
             if (existing is not null and not DBNull) { return Convert.ToInt64(existing, System.Globalization.CultureInfo.InvariantCulture); }
         }
 
         await using (var insert = connection.Command("""
-            INSERT INTO categories (sourceId, mediaType, name, remoteId, sortOrder) VALUES ($source, $type, $name, $name, $sortOrder)
+            INSERT INTO categories (sourceId, mediaType, name, remoteId, sortOrder) VALUES ($source, $type, $name, $remote, $sortOrder)
             ON CONFLICT(sourceId, mediaType, remoteId) DO NOTHING;
-            """).Bind("$source", sourceId).Bind("$type", mediaType).Bind("$name", key).Bind("$sortOrder", sortOrder))
+            """).Bind("$source", sourceId).Bind("$type", mediaType).Bind("$name", key).Bind("$remote", remoteKey).Bind("$sortOrder", categorySortOrder ?? sortOrder))
         { await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false); }
 
         await using var select = connection.Command("""
-            SELECT id FROM categories WHERE sourceId = $source AND mediaType = $type AND (remoteId = $name OR name = $name) ORDER BY id LIMIT 1
-            """).Bind("$source", sourceId).Bind("$type", mediaType).Bind("$name", key);
+            SELECT id FROM categories
+            WHERE sourceId = $source AND mediaType = $type AND (remoteId = $remote OR name = $name OR remoteId = $name)
+            ORDER BY id LIMIT 1
+            """).Bind("$source", sourceId).Bind("$type", mediaType).Bind("$remote", remoteKey).Bind("$name", key);
         var id = await select.ExecuteScalarAsync(ct).ConfigureAwait(false);
         return id is null or DBNull ? null : Convert.ToInt64(id, System.Globalization.CultureInfo.InvariantCulture);
     }

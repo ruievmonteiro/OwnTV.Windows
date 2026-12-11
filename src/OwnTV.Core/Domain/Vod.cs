@@ -65,7 +65,9 @@ public sealed record VodTitle(
     string? ContainerExt = null,
     string? HttpHeaders = null,
     string? DrmConfig = null,
-    string? ManifestType = null);
+    string? ManifestType = null,
+    string? CategoryRemoteId = null,
+    int? CategorySortOrder = null);
 
 /// <summary>One episode of a series. <paramref name="NativeId"/> is unique inside the series.</summary>
 public sealed record VodEpisode(

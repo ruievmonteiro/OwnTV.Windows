@@ -36,7 +36,7 @@ public sealed class MobileCatalogImportSession(
             return false;
         }
 
-        var categoryId = await ResolveCategoryAsync(draft.CategoryName, ct).ConfigureAwait(false);
+        var categoryId = await ResolveCategoryAsync(draft.CategoryName, draft.CategoryRemoteId, draft.CategorySortOrder, ct).ConfigureAwait(false);
         var providerName = draft.Name; // raw provider name; `name` itself may be cleaned.
         var name = ChannelNameCleanup.Clean(draft.Name, _cleanup);
         var nameSearch = CatalogConversions.NameSearch(name);
@@ -243,56 +243,49 @@ public sealed class MobileCatalogImportSession(
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
-    private async Task<long> ResolveCategoryAsync(string name, CancellationToken ct)
+    private async Task<long> ResolveCategoryAsync(string name, string? remoteId, int? sortOrder, CancellationToken ct)
     {
         var key = string.IsNullOrWhiteSpace(name) ? "Sem categoria" : name.Trim();
-        if (_categoryIds.TryGetValue(key, out var cached))
+        var remoteKey = string.IsNullOrWhiteSpace(remoteId) ? key : remoteId.Trim();
+        var cacheKey = key + "\n" + remoteKey;
+        if (_categoryIds.TryGetValue(cacheKey, out var cached))
         {
             return cached;
         }
 
-        await using (var select = _connection.Command("""
-            SELECT id FROM categories
-            WHERE sourceId = $source AND mediaType = 'LIVE'
-              AND (remoteId = $name OR name = $name)
-            ORDER BY id
-            LIMIT 1;
-            """).Bind("$source", SourceId).Bind("$name", key))
+        async Task<long?> FindAsync()
         {
+            await using var select = _connection.Command("""
+                SELECT id FROM categories
+                WHERE sourceId = $source AND mediaType = 'LIVE'
+                  AND (remoteId = $remote OR name = $name OR remoteId = $name)
+                ORDER BY id
+                LIMIT 1;
+                """).Bind("$source", SourceId).Bind("$remote", remoteKey).Bind("$name", key);
             var existing = await select.ExecuteScalarAsync(ct).ConfigureAwait(false);
-            if (existing is not null and not DBNull)
-            {
-                var id = Convert.ToInt64(existing, System.Globalization.CultureInfo.InvariantCulture);
-                _categoryIds[key] = id;
-                return id;
-            }
+            return existing is null or DBNull ? null : Convert.ToInt64(existing, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        if (await FindAsync().ConfigureAwait(false) is { } existingId)
+        {
+            _categoryIds[cacheKey] = existingId;
+            return existingId;
         }
 
         await using (var insert = _connection.Command("""
             INSERT INTO categories (sourceId, mediaType, name, remoteId, sortOrder)
-            VALUES ($source, 'LIVE', $name, $name, $sortOrder)
+            VALUES ($source, 'LIVE', $name, $remote, $sortOrder)
             ON CONFLICT(sourceId, mediaType, remoteId) DO NOTHING;
             """)
             .Bind("$source", SourceId)
             .Bind("$name", key)
-            .Bind("$sortOrder", _categoryIds.Count))
-        {
-            await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-        }
+            .Bind("$remote", remoteKey)
+            .Bind("$sortOrder", sortOrder ?? _categoryIds.Count))
+        { await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false); }
 
-        await using (var select = _connection.Command("""
-            SELECT id FROM categories
-            WHERE sourceId = $source AND mediaType = 'LIVE'
-              AND (remoteId = $name OR name = $name)
-            ORDER BY id
-            LIMIT 1;
-            """).Bind("$source", SourceId).Bind("$name", key))
-        {
-            var id = Convert.ToInt64(
-                await select.ExecuteScalarAsync(ct).ConfigureAwait(false),
-                System.Globalization.CultureInfo.InvariantCulture);
-            _categoryIds[key] = id;
-            return id;
-        }
+        var id = await FindAsync().ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Unable to resolve category '{key}'.");
+        _categoryIds[cacheKey] = id;
+        return id;
     }
 }
