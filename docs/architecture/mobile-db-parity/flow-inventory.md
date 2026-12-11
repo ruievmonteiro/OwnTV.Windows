@@ -121,5 +121,7 @@ using var subscription = mobileDb.Observe(
 - `Dispose` unsubscribes.
 
 Acceptance tests: `MobileFlowTests` (initial + change emission, table filtering, commit-inside-
-transaction, rollback re-read, unsubscribe); `MobileDaoQueryTests` proves snapshot query correctness
-for the wrapped queries.
+transaction, rollback re-read, unsubscribe); `MobileFlowRoomSemanticsTests` (WITHOUT ROWID;
+`ON CONFLICT REPLACE`; truncate DELETE; `SAVEPOINT`; `RELEASE`; `ROLLBACK TO SAVEPOINT`; outer
+commit/rollback; no intermediate/reverted states; multiple connections; native callback rooting +
+disposal); `MobileDaoQueryTests` proves snapshot query correctness for the wrapped queries.

@@ -13,7 +13,7 @@
   no polling; `flow-inventory.md`); schema + CRUD + DAO + transaction + bulk + converter + Flow
   tests; `wave-0-report.md`. Validation at Wave-0 close: **526/526**.
 - Known intermittent unrelated `VodDownloadServiceTests.SessionLimitBacksOffThenRetries` file-lock
-  flake; passes on re-run; root cause not changed. Final recorded run: **530/530**.
+  flake; passes on re-run; root cause not changed. Final recorded run: **538/538**.
 
 ### Wave 1 implementation
 
@@ -37,7 +37,8 @@
   only for the unmigrated legacy DB.
 - `ProfileWave1Tests` (4): every profile column round-trip + preserve-on-update; active profile
   across reopen + stale recovery; reactive create/rename/delete; `ProfileManager.Changed`.
-- Full solution `dotnet test OwnTV.Windows.sln`: **530/530**; `dotnet build OwnTV.Windows.sln`:
+- Full solution `dotnet test OwnTV.Windows.sln`: **530/530** at Wave-1 close; current recorded run
+  **538/538** after the additional Flow verification; `dotnet build OwnTV.Windows.sln`:
   0 warnings / 0 errors.
 
 ## Migrated components
@@ -92,3 +93,4 @@ candidate, not a fallback.
 | 2026-12-11 | Initiative started; Mobile source pinned to `core-1.0.72`; architecture and waves approved. |
 | 2026-12-11 | Wave 0 complete: schema, entities, converters, DAOs, bulk insert, tests, docs, report; full suite green. |
 | 2026-12-11 | Plan revised (Flow + catalog boundaries); Wave 1 Profiles migrated and validated; **530/530**. |
+| 2026-12-11 | Flow verified for WITHOUT ROWID, REPLACE, truncate, SAVEPOINT, rollback, commit, multi-connection, callbacks; after-commit WAL + invalidation triggers; **538/538**. |

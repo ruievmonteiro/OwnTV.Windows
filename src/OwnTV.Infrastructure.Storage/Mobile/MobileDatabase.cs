@@ -1,5 +1,8 @@
 using System.Collections.Concurrent;
+using System.Data;
 using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Microsoft.Data.Sqlite;
 
 namespace OwnTV.Infrastructure.Storage.Mobile;
@@ -102,12 +105,86 @@ public sealed class MobileDatabase
         }
     }
 
+    /// <summary>
+    /// SQLite's update hook omits WITHOUT ROWID tables; lightweight triggers report those table
+    /// invalidations into the same per-connection set. Discovered rather than hard-coded so future
+    /// Windows-only WITHOUT ROWID tables are covered too.
+    /// </summary>
+    private static async Task EnsureWithoutRowidInvalidationTriggersAsync(SqliteConnection connection, CancellationToken ct)
+    {
+        var withoutRowidTables = new List<string>();
+        await using (var read = connection.Command("""
+            SELECT name, sql FROM sqlite_master
+            WHERE type = 'table' AND sql IS NOT NULL
+            """))
+        await using (var reader = await read.ExecuteReaderAsync(ct).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                var name = reader.GetString(0);
+                var sql = reader.GetString(1);
+                if (name.StartsWith("sqlite_", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (sql.Contains("WITHOUT ROWID", StringComparison.OrdinalIgnoreCase))
+                {
+                    withoutRowidTables.Add(name);
+                }
+            }
+        }
+
+        foreach (var table in withoutRowidTables)
+        {
+            var quotedTable = QuoteIdentifier(table);
+            var tableLiteral = table.Replace("'", "''", StringComparison.Ordinal);
+            var notify = $"SELECT mobile_invalidation_notify('{tableLiteral}');";
+
+            foreach (var (suffix, timing) in new[]
+                     {
+                         ("AFTER_INSERT", "AFTER INSERT"),
+                         ("AFTER_UPDATE", "AFTER UPDATE"),
+                         ("AFTER_DELETE", "AFTER DELETE"),
+                     })
+            {
+                var triggerName = QuoteIdentifier($"mobile_invalidation_{table}_{suffix}");
+                var sql =
+                    $"CREATE TRIGGER IF NOT EXISTS {triggerName} {timing} ON {quotedTable} BEGIN {notify} END";
+                await using var create = connection.Command(sql);
+                await create.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static string QuoteIdentifier(string identifier) =>
+        "`" + identifier.Replace("`", "``", StringComparison.Ordinal) + "`";
+
+    /// <summary>Roots native WAL-hook delegates for exactly as long as their connection lives.</summary>
+    private static readonly ConditionalWeakTable<SqliteConnection, NativeSqlite.WalHook> WalHooks = new();
+
     private void RegisterChangeHooks(SqliteConnection connection)
     {
-        // SQLite's update/commit/rollback hooks are SQLitePCL raw extras Microsoft.Data.Sqlite does
+        // SQLite's update/WAL/rollback hooks are SQLitePCL raw extras Microsoft.Data.Sqlite does
         // not wrap. Per connection, changes accumulate until the outermost transaction commits.
         var pending = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
-        var handle = connection.Handle;
+        var handle = connection.Handle ?? throw new InvalidOperationException("SQLite connection handle is not open.");
+        var nativeHandle = handle.DangerousGetHandle();
+
+        // SQLite's native update hook does not report changes to WITHOUT ROWID tables. Trigger
+        // fallbacks call this function instead; ConcurrentDictionary coalesces duplicate reports on
+        // tables covered by both mechanisms.
+        connection.CreateFunction(
+            "mobile_invalidation_notify",
+            (string? tableName) =>
+            {
+                if (!string.IsNullOrEmpty(tableName))
+                {
+                    pending[tableName] = 0;
+                }
+
+                return 0;
+            });
 
         SQLitePCL.raw.sqlite3_update_hook(
             handle,
@@ -120,9 +197,8 @@ public sealed class MobileDatabase
             },
             null);
 
-        SQLitePCL.raw.sqlite3_commit_hook(
-            handle,
-            userData =>
+        var walHook = new NativeSqlite.WalHook(
+            (userData, database, databaseName, pageCount) =>
             {
                 if (pending.IsEmpty)
                 {
@@ -137,8 +213,9 @@ public sealed class MobileDatabase
                 }
 
                 return 0;
-            },
-            null);
+            });
+        WalHooks.Add(connection, walHook);
+        NativeSqlite.sqlite3_wal_hook(nativeHandle, walHook, IntPtr.Zero);
 
         SQLitePCL.raw.sqlite3_rollback_hook(
             handle,
@@ -148,6 +225,30 @@ public sealed class MobileDatabase
                 RaiseTableChanged("*");
             },
             null);
+
+        void DetachChangeHooks(object? sender, StateChangeEventArgs e)
+        {
+            if (e.CurrentState != ConnectionState.Closed)
+            {
+                return;
+            }
+
+            try
+            {
+                SQLitePCL.raw.sqlite3_update_hook(handle, (SQLitePCL.delegate_update?)null, null);
+                SQLitePCL.raw.sqlite3_rollback_hook(handle, (SQLitePCL.delegate_rollback?)null, null);
+                NativeSqlite.sqlite3_wal_hook(nativeHandle, hook: null, IntPtr.Zero);
+            }
+            catch
+            {
+                // Connection teardown must never throw from hook cleanup; native state is discarded.
+            }
+
+            WalHooks.Remove(connection);
+            connection.StateChange -= DetachChangeHooks;
+        }
+
+        connection.StateChange += DetachChangeHooks;
     }
 
     private void RaiseTableChanged(string table) => TableChanged?.Invoke(table);
@@ -178,10 +279,12 @@ public sealed class MobileDatabase
         if (current == 0)
         {
             await CreateFreshAsync(connection, ct).ConfigureAwait(false);
+            await EnsureWithoutRowidInvalidationTriggersAsync(connection, ct).ConfigureAwait(false);
             return;
         }
 
         await EnsureMetaAsync(connection, null, ct).ConfigureAwait(false);
+        await EnsureWithoutRowidInvalidationTriggersAsync(connection, ct).ConfigureAwait(false);
 
         var pending = MobileMigrations.All
             .Where(m => m.Version > current)
@@ -296,3 +399,17 @@ public sealed class MobileDatabase
 
 /// <summary>One Windows migration of the Mobile-parity database.</summary>
 public sealed record MobileMigration(int Version, string Description, IReadOnlyList<string> Statements);
+
+
+internal static class NativeSqlite
+{
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate int WalHook(
+        IntPtr userData,
+        IntPtr database,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string? databaseName,
+        int pageCount);
+
+    [DllImport("e_sqlite3", CallingConvention = CallingConvention.Cdecl)]
+    public static extern IntPtr sqlite3_wal_hook(IntPtr database, WalHook? hook, IntPtr userData);
+}

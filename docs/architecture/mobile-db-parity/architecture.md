@@ -82,13 +82,41 @@ Room DAOs return `Flow<T>` for observers. Windows exposes the same SQL in two sh
    a transaction touches a watched table and commits**. No polling. An empty table list watches all
    tables.
 
-**Change tracking.** `MobileDatabase.OpenAsync` registers SQLite `update_hook`, `commit_hook` and
-`rollback_hook` (SQLitePCL raw; Microsoft.Data.Sqlite does not wrap them). Table invalidations are
-collected per connection and published on commit, matching Room's invalidation tracker which
-re-triggers Flows on committed changes. Rollback discards pending invalidation and re-emits `*` so
-observers re-read the unchanged state. Invalidation granularity is per table, as in Room; any watched
-table change re-runs the query, whether or not the query result changed. Changes inside a transaction
-are emitted only after commit. Tables not watched by a Flow cause no re-query.
+**Change tracking.** `MobileDatabase.OpenAsync` registers SQLite `sqlite3_update_hook`,
+`sqlite3_rollback_hook`, and a WAL `sqlite3_wal_hook`, plus a `mobile_invalidation_notify` SQL
+function. The application already requires `PRAGMA journal_mode=WAL` (and the schema test verifies
+it); `sqlite3_wal_hook`, unlike `sqlite3_commit_hook`, runs **after** a committed transaction.
+SQLitePCL raw does not wrap the hooks, so `NativeSqlite` uses a narrow `DllImport("e_sqlite3")`
+declaration for `sqlite3_wal_hook`. Table invalidations are collected per connection and published
+only when the **outermost transaction commits**, matching Room's invalidation tracker. Nothing is
+emitted for transient or in-transaction states. Rollback discards pending invalidation and re-emits
+`*` so observers re-read reverted state. Invalidation granularity is per table; any watched table
+change re-runs the query whether or not its result changed; unwatched tables cause no re-query.
+
+**WITHOUT ROWID.** SQLite's update hook does not report `WITHOUT ROWID` tables. On `MigrateAsync`,
+every discovered `WITHOUT ROWID` table receives `AFTER INSERT`, `AFTER UPDATE`, `AFTER DELETE`
+triggers named `mobile_invalidation_<table>_*`; each trigger calls `mobile_invalidation_notify`.
+Conditional-weak-table tracking does not rely on extra SQLite `Flow`s. Regular-row tables rely on
+native invalidation. Concrete verification tests in `MobileFlowRoomSemanticsTests` cover
+WITHOUT ROWID; `ON CONFLICT REPLACE`; truncate `DELETE FROM`; `SAVEPOINT`; `RELEASE`; `ROLLBACK TO
+SAVEPOINT`; outer commit/rollback; no intermediate/reverted states; multiple connections; native
+callback rooting and disposal.
+
+**Savepoint precision.** `RELEASE` of an inner savepoint does not publish; only outer commit does.
+`ROLLBACK TO SAVEPOINT` removes the named savepoint's uncommitted changes but keeps earlier outer
+changes; any pending table invalidation causes a re-query, and because it is a re-query (not a
+cached emission) no reverted content can leak. Inner rollback in `MobileTransactions` removes inner
+changes; outer can continue + commit; outer rollback restores original. Extra invalidation is harmless
+because final output is re-read from committed state; reverted changes are never emitted.
+
+**Connection pooling + lifecycle.** `MobileDatabase` uses pooled connections. `StateChange.Closed`
+unregisters update/rollback/WAL hooks, removes callback roots, and detaches itself; `OpenAsync`
+registers fresh callbacks per checkout. Native delegates are rooted per checkout and are not called
+after unregistration. `WITHOUT ROWID` triggers are persistent schema triggers and safely share
+per-checkout `mobile_invalidation_notify`. `MobileFlow` subscribers independently unsubscribe on
+`Dispose`. Callback registration does not require a single shared connection; multiple connections
+to one database share committed invalidation. `MobileDatabase` connections opened outside
+`MobileDatabase.OpenAsync` must register these hooks to participate.
 
 **Which Flows need it.** Room has **75 Flow-returning methods across 20 DAOs** (47 distinct query
 names; snapshot DAOs remain available); full inventory in `flow-inventory.md`. All can be wrapped;

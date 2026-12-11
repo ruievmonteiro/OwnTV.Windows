@@ -75,7 +75,7 @@ public sealed class MobileFlow<T> : IObservable<T>
                 return;
             }
 
-            // SQLite's commit hook runs immediately before committing; let sqlite3_step return first.
+            // Let sqlite3_step return after SQLite's after-commit callback; no polling delay.
             await Task.Yield();
 
             if (_disposed)

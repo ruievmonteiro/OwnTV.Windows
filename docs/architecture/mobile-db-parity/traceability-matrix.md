@@ -60,6 +60,12 @@ All tables are created by `MobileSchema57` from the generated DDL, with the exac
 | `episodes_fts` | FTS4, default tokenizer, `content=episodes` | `MobileSchema57.FtsTables` | No accent folding; pinned by a test. |
 | 16 `room_fts_content_sync_*` triggers | `BEFORE UPDATE/DELETE`, `AFTER UPDATE/INSERT` | `MobileSchema57.ContentSyncTriggers` | Kept with Room's original names so an imported database behaves identically. |
 
+**Non-Room invalidation triggers.** `MobileDatabase.MigrateAsync` adds Windows-only `AFTER INSERT`,
+`AFTER UPDATE`, `AFTER DELETE` triggers named `mobile_invalidation_<table>_*` for every
+`WITHOUT ROWID` table. They call `mobile_invalidation_notify`, supplementing SQLite's update hook
+(which omits WITHOUT ROWID); output invalidation merges with native invalidation. Currently this
+includes `windows_meta`. No Room table needs this fallback.
+
 ## 2. DAOs
 
 Method counts are from the Kotlin sources; every method must have a C# counterpart. Flow-returning
