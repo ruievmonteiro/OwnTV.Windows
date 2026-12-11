@@ -74,6 +74,7 @@ public sealed class AppServices : IAsyncDisposable
     private readonly Dictionary<string, string> _stalkerMacs = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _trendingGate = new(1, 1);
     private readonly MobileRecordingStore _recordingStore;
+    private readonly MobileGeneralSettingsStore _generalSettingsStore;
     private bool _syncStarted;
 
     private static TranslationSource T => TranslationSource.Instance;
@@ -96,11 +97,12 @@ public sealed class AppServices : IAsyncDisposable
     {
         Database = database;
         MobileDatabase = mobileDatabase;
-        LanguageSettingsStore = new SqliteLanguageSettingsStore(database);
-        UiSettingsStore = new SqliteUiSettings(database);
-        GeneralSettingsStore = new SqliteGeneralSettings(database);
-        NetworkSettings = new SqliteNetworkSettingsStore(GeneralSettingsStore);
-        PlaylistPreferencesStore = new SqlitePlaylistPreferences(database);
+        LanguageSettingsStore = new MobileLanguageSettingsStore(mobileDatabase);
+        UiSettingsStore = new MobileUiSettings(mobileDatabase);
+        _generalSettingsStore = new MobileGeneralSettingsStore(mobileDatabase);
+        GeneralSettingsStore = _generalSettingsStore;
+        NetworkSettings = new MobileNetworkSettingsStore(_generalSettingsStore);
+        PlaylistPreferencesStore = new MobilePlaylistPreferences(mobileDatabase);
         WatchHistory = new MobileWatchHistoryStore(mobileDatabase);
         RecordingScheduleStore = new MobileRecordingScheduleStore(mobileDatabase);
         Pins = new PinGate();
@@ -116,14 +118,14 @@ public sealed class AppServices : IAsyncDisposable
         PlaylistImporter = new MobileM3uPlaylistImporter(mobileDatabase);
         Importer = PlaylistImporter;
         EpgSettingsStore = new MobileEpgSettingsStore(mobileDatabase);
-        OverlaySettingsStore = new SqliteOverlaySettings(database);
+        OverlaySettingsStore = new MobileOverlaySettings(mobileDatabase);
         EpgStore = new MobileEpgStore(mobileDatabase);
         EpgFeeds = new MobileEpgFeedStore(mobileDatabase);
         Programmes = new MobileProgrammeQuery(mobileDatabase, EpgFeeds);
         _sportsConfigs = new FileSportsConfigStore(AppPaths.DataRoot);
-        UpdateSettingsStore = new SqliteUpdateSettings(database);
+        UpdateSettingsStore = new MobileUpdateSettings(mobileDatabase);
         Catchup = new CatchupResolver();
-        SourceConnectionTestStore = new SqliteSourceConnectionTestStore(database);
+        SourceConnectionTestStore = new MobileSourceConnectionTestStore(mobileDatabase);
         VodQuery = new MobileVodQuery(mobileDatabase);
         VodWriter = new MobileVodWriter(mobileDatabase);
         // Wave-2/3 coordination: favorites/history/hidden/locked/progress writes land in the same
@@ -135,10 +137,10 @@ public sealed class AppServices : IAsyncDisposable
         HomeLibrary = new HomeLibraryService(VodQuery, VodLibraryStore, TmdbVod);
         TrendingStore = new MobileTrendingStore(mobileDatabase);
         _recordingStore = new MobileRecordingStore(mobileDatabase);
-        SyncSettingsStore = new SqliteSyncSettings(database);
+        SyncSettingsStore = new MobileSyncSettings(mobileDatabase);
         SourceFilterStore = new MobileSourceFilterStore(mobileDatabase);
-        SyncState = new SqliteSyncStateStore(database);
-        SyncPayloads = new SqliteSyncPayloadStore(database);
+        SyncState = new MobileSyncStateStore(mobileDatabase);
+        SyncPayloads = new MobileSyncPayloadStore(mobileDatabase);
         Pairing = new PairingState();
         Discovery = new UdpDeviceDiscovery();
         DiscoveryForSync = new CompositeDeviceDiscovery([Discovery, _mdns]);
@@ -302,7 +304,7 @@ public sealed class AppServices : IAsyncDisposable
             OnError = ex => AppLogger.Log("Recording scheduler failed", ex)
         };
 
-        DeviceIdentity = await SqliteDeviceIdentity.CreateAsync(Database, ct: ct).ConfigureAwait(false);
+        DeviceIdentity = await MobileDeviceIdentity.CreateAsync(MobileDatabase, ct: ct).ConfigureAwait(false);
         ChannelFavorites = new MobileChannelFavoriteStore(MobileDatabase);
 
         // Core hosts its companion routes on 8089. This is what a Mobile peer records at pairing,
@@ -748,6 +750,7 @@ public sealed class AppServices : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(config);
         await NetworkSettings.SaveProxyAsync(config, ct).ConfigureAwait(false);
         Proxy = config;
+        GeneralSettings = await GeneralSettingsStore.LoadAsync(ct).ConfigureAwait(false);
         RebuildNetworkClients();
         GeneralSettingsChanged?.Invoke(this, GeneralSettings);
     }
@@ -757,6 +760,7 @@ public sealed class AppServices : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(config);
         await NetworkSettings.SaveDnsAsync(config, ct).ConfigureAwait(false);
         Dns = config;
+        GeneralSettings = await GeneralSettingsStore.LoadAsync(ct).ConfigureAwait(false);
         RebuildNetworkClients();
         GeneralSettingsChanged?.Invoke(this, GeneralSettings);
     }
@@ -1355,8 +1359,9 @@ public sealed class AppServices : IAsyncDisposable
 
     public async Task SaveGeneralSettingAsync(string key, string value, CancellationToken ct = default)
     {
-        GeneralSettings = GeneralSettings.With(key, value);
-        await GeneralSettingsStore.SaveAsync(GeneralSettings, ct).ConfigureAwait(false);
+        // Atomic read-modify-write through the store gate: concurrent network/general edits
+        // can no longer overwrite each other via a stale cached document.
+        GeneralSettings = await _generalSettingsStore.UpdateAsync(current => current.With(key, value), ct).ConfigureAwait(false);
         if (key == "metadata_source")
         {
             VodLibrary.MetadataSource = value;

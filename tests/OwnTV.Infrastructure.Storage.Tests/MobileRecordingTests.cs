@@ -387,7 +387,7 @@ public sealed class MobileRecordingTests
             await reopened.MigrateAsync();
 
             await using var verify = await reopened.OpenAsync();
-            Assert.Equal(6L, await ScalarAsync(verify, "PRAGMA user_version"));
+            Assert.Equal(MobileDatabase.SchemaVersion, await ScalarAsync(verify, "PRAGMA user_version"));
             Assert.Equal(1L, await ScalarAsync(verify, "SELECT COUNT(*) FROM sources"));
             Assert.Equal(1L, await ScalarAsync(verify, "SELECT COUNT(*) FROM channels"));
             Assert.Equal(1L, await ScalarAsync(verify, "SELECT COUNT(*) FROM movies"));

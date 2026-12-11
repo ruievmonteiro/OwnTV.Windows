@@ -219,5 +219,56 @@ public static class MobileMigrations
                 )
                 """,
             ]),
+        new MobileMigration(
+            Version: 7,
+            Description: "Wave 6: Windows-only local-sync protocol state (paired devices, auto-sync agreements, replay nonces, replicated facts) mirroring the legacy sync tables exactly.",
+            Statements:
+            [
+                """
+                CREATE TABLE IF NOT EXISTS `windows_sync_devices` (
+                    `deviceId` TEXT NOT NULL PRIMARY KEY,
+                    `name` TEXT NOT NULL,
+                    `secret` TEXT NOT NULL,
+                    `address` TEXT NOT NULL,
+                    `port` INTEGER NOT NULL,
+                    `pairedAtMs` INTEGER NOT NULL
+                ) WITHOUT ROWID
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `windows_sync_agreements` (
+                    `deviceId` TEXT NOT NULL PRIMARY KEY REFERENCES `windows_sync_devices`(`deviceId`) ON DELETE CASCADE,
+                    `sections` TEXT NOT NULL,
+                    `localProfileId` INTEGER NOT NULL,
+                    `theirProfileName` TEXT NOT NULL,
+                    `gapMs` INTEGER NOT NULL,
+                    `lastAttemptMs` INTEGER NOT NULL,
+                    `lastSuccessMs` INTEGER NOT NULL,
+                    `failures` INTEGER NOT NULL
+                ) WITHOUT ROWID
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `windows_sync_nonces` (
+                    `nonce` TEXT NOT NULL PRIMARY KEY,
+                    `receivedAtMs` INTEGER NOT NULL
+                ) WITHOUT ROWID
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS `ix_windows_sync_nonces_received` ON `windows_sync_nonces`(`receivedAtMs`)
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS `windows_sync_facts` (
+                    `section` TEXT NOT NULL,
+                    `entityKey` TEXT NOT NULL,
+                    `json` TEXT NOT NULL,
+                    `updatedAtMs` INTEGER NOT NULL,
+                    `deviceId` TEXT NOT NULL,
+                    `deleted` INTEGER NOT NULL,
+                    PRIMARY KEY (`section`, `entityKey`)
+                ) WITHOUT ROWID
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS `ix_windows_sync_facts_stamp` ON `windows_sync_facts`(`section`, `updatedAtMs`)
+                """,
+            ]),
     ];
 }
