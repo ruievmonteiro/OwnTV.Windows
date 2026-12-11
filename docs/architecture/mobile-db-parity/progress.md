@@ -3,7 +3,7 @@
 > Live status of the Mobile database parity initiative. Updated at the end of every wave.
 > Last updated: 2026-12-11.
 
-## Current wave: 1 — Profiles — **complete** (Wave 0 foundation complete; plan revised)
+## Current wave: 1 — Profiles — **complete**; Wave 2 — **in progress on `wave2-catalog`** (not integrated into `main`)
 
 ### Wave 0 recap
 
@@ -105,6 +105,43 @@ candidate, not a fallback.
   one functional flow.
 - **No new table for Wave 1.** `windows_meta.active_profile_id` stores the active profile; other
   Windows-only tables are defined by their wave (ADR-007).
+
+### Wave 2 checkpoint (branch `wave2-catalog`; not a completed wave)
+
+**Schema.** `MobileDatabase.SchemaVersion=2`; `MobileMigrations` version 2 adds **Windows-only**,
+FK-linked `ON DELETE CASCADE` tables/extensions, Room v57 untouched; version1→version2 test. Added
+`windows_source_extensions`, `windows_source_epg_extensions`, `windows_channel_extensions`,
+`windows_movie_extensions`, `windows_series_extensions`, `windows_episode_extensions`. Fields include
+source `originalKind`, `urlWasNull`, `importOrigin`, `updatedAtMs`, `catchupDays`, `originalGiveUpMs`,
+EPG caches/config, channel `nameSearch`, `sortKey`, `isRadio`, `versionMs`, `versionDevice`, `deleted`,
+`drmScheme`, movie `nameSearch`,`sortKey`,`providerName`,`genresJson`, series `nameSearch`,`sortKey`,
+`providerName`,`streamUrl`, episode `nameSearch`,`sortKey`,`airDateOriginal`. Details and explicitly
+proposed rather than proven mappings: `catalog-field-matrix.md`.
+
+**Conversions.** `CatalogConversions`, `MobileContentHash`, `KotlinJavaHash`; tested `nameKey`,
+`nameSearch`, `sortKey`, source kinds, `url`, `airDate→airDateMs`, invalid + original date handling,
+`give_up_ms→liveTuneTimeoutSecs` (+ original ms), content-hash construction; Java/Kotlin reference
+vectors. Conversion `AirDate` ISO→UTC midnight + original; integer; `GiveUpMs` `ceil` + no shortening;
+`sort_key→sortOrder` explicitly **not** silently converted; `drm_scheme→drmConfig` explicitly not
+assumed; `native_id→remoteId` + series scoping; `seriesNativeId→seriesId`; `name_search→nameKey` +
+FTS; source `kind→type`. 
+
+**Tests.** Full solution `dotnet test OwnTV.Windows.sln` **563/563**; recorded run was `563/563`
+after re-running one known unrelated intermittent test; `dotnet build` `0/0`. Branch commit `a191ac7`;
+pushed `wave2-catalog`. No `main` merge.
+
+### Remaining for Wave 2 completion
+
+**Not implemented yet:** Catalog source + categories + channels + movies + series + seasons + episodes
+persistence; query + statistics + ordering + visibility rewrites; FTS verification; `MobileFlow`
+wiring; source + profile links; M3U/Xtream/Stalker importers; staging; atomic source/Live/VOD/merge
+transaction; `CatalogWriter`, `CatalogImportSession`, `SqliteVodWriter`, `SqliteVodQuery`,
+`SqliteChannelQuery`, `SqliteCategoryQuery`, `SqliteCatalogStats`, `SqliteSourceRepository`,
+`CatalogWriter` + `XtreamCatalogRollback`, `CatalogImportSession`, `XtreamCatalogImporter`,
+`M3uPlaylistImporter`, `M3uVodImporter`, `Stalker*`, `LegacySourceMerge`, rollback + replacement +
+prune; consumer switch; legacy removal per flow. **Catalog consumers still depend on legacy `StorageDatabase`;
+no per-flow legacy dependency has been removed yet**; old DB remains for other waves. No legacy
+fallback added.
 
 ## Next steps - Wave 2 (Catalog, one complete unit)
 
