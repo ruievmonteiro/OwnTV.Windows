@@ -28,6 +28,18 @@ public partial class App : WpfApplication
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
+        // Opt-in isolated shell prototype (--adaptive-shell-preview). Intentionally before
+        // AppServices.CreateAsync so no database, storage or service is touched. Normal
+        // startup below is unchanged when the argument is absent.
+        if (e.Args.Any(arg => string.Equals(arg, "--adaptive-shell-preview", StringComparison.Ordinal)))
+        {
+            var preview = new AdaptiveShellPreviewWindow();
+            MainWindow = preview;
+            UiThemeService.Apply(new GeneralSettings());
+            preview.Show();
+            return;
+        }
+
         Directory.CreateDirectory(AppPaths.DataRoot);
 
         AppServices services;
