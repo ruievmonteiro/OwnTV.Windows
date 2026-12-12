@@ -270,6 +270,7 @@
                                  (1 px = 1/1920 width or 1/1080 height at fullscreen 1080p). -->
                             <Grid>
                                 <Button x:Name="BackButton" Style="{StaticResource PlayerHeaderIconButton}"
+                                        local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="60"
                                         HorizontalAlignment="Left" VerticalAlignment="Top"
                                         Content="{x:Static local:OwnTVIcons.ChevronLeft}" Click="OnBack"
                                         ToolTip="{Binding [Player.Back], Source={x:Static loc:TranslationSource.Instance}}"
@@ -672,6 +673,7 @@
                             </Grid.RowDefinitions>
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Style="{StaticResource PlayerPanelClose}"
+                                        local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="90"
                                         Content="{x:Static local:OwnTVIcons.WindowClose}" Click="OnClosePanels" />
                                 <TextBlock Style="{StaticResource PlayerPanelTitle}"
                                            Text="{Binding [Player.Aspect], Source={x:Static loc:TranslationSource.Instance}}" />
@@ -706,6 +708,7 @@
                             </Grid.RowDefinitions>
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Style="{StaticResource PlayerPanelClose}"
+                                        local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="90"
                                         Content="{x:Static local:OwnTVIcons.WindowClose}" Click="OnClosePanels" />
                                 <TextBlock Style="{StaticResource PlayerPanelTitle}"
                                            Text="{Binding [Player.Info], Source={x:Static loc:TranslationSource.Instance}}" />
@@ -783,6 +786,7 @@
                             </Grid.RowDefinitions>
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Style="{StaticResource PlayerPanelClose}"
+                                        local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="90"
                                         Content="{x:Static local:OwnTVIcons.WindowClose}" Click="OnClosePanels" />
                                 <TextBlock Style="{StaticResource PlayerPanelTitle}"
                                            Text="{Binding [Player.Sources], Source={x:Static loc:TranslationSource.Instance}}" />
@@ -814,6 +818,7 @@
                             </Grid.RowDefinitions>
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Style="{StaticResource PlayerPanelClose}"
+                                        local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="90"
                                         Content="{x:Static local:OwnTVIcons.WindowClose}" Click="OnClosePanels" />
                                 <TextBlock Style="{StaticResource PlayerPanelTitle}"
                                            Text="{Binding [Player.AudioTracks], Source={x:Static loc:TranslationSource.Instance}}" />
@@ -843,6 +848,7 @@
                             </Grid.RowDefinitions>
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Style="{StaticResource PlayerPanelClose}"
+                                        local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="90"
                                         Content="{x:Static local:OwnTVIcons.WindowClose}" Click="OnClosePanels" />
                                 <TextBlock Style="{StaticResource PlayerPanelTitle}"
                                            Text="{Binding [Player.SubtitleOptions], Source={x:Static loc:TranslationSource.Instance}}" />
@@ -877,6 +883,7 @@
                             <TextBlock x:Name="ErrorText" Grid.Row="1" Margin="0,12,0,0" Style="{StaticResource PlayerPanelText}" />
                             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
                                 <Button Content="{Binding [Player.Back], Source={x:Static loc:TranslationSource.Instance}}"
+                                        local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="60"
                                         Style="{StaticResource OverlayButton}" Margin="0,0,10,0" Click="OnBack" />
                                 <Button Content="{Binding [Player.Retry], Source={x:Static loc:TranslationSource.Instance}}"
                                         Style="{StaticResource BrandButton}" Click="OnRetry" />

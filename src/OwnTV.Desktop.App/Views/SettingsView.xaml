@@ -18,10 +18,12 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button x:Name="BackButton" Width="38" Height="38" Margin="0,0,14,0"
+                    local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="50"
                     Content="{x:Static local:OwnTVIcons.ChevronLeft}"
                     Style="{StaticResource GeometryButton}" Click="OnBack" Visibility="Collapsed" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <Button x:Name="MoreBackButton" HorizontalAlignment="Left" Padding="0" Margin="0,0,0,4"
+                        local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="10"
                         Background="Transparent" BorderThickness="0" Cursor="Hand" Click="OnBackToMore"
                         Foreground="{DynamicResource MutedTextBrush}">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -34,6 +36,7 @@
                 </Button>
                 <TextBlock x:Name="PageTitle" FontSize="30" FontWeight="ExtraBold" Foreground="#F1F1F1" />
                 <Button x:Name="SettingsBackButton" HorizontalAlignment="Left" Padding="0" Margin="0,4,0,0"
+                        local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="50"
                         Background="Transparent" BorderThickness="0" Cursor="Hand" Click="OnBack"
                         Foreground="{DynamicResource MutedTextBrush}" Visibility="Collapsed">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -449,6 +452,7 @@
                     <Border Grid.Row="3" Height="1" Margin="0,6,0,0"
                             Background="{DynamicResource SheetDividerBrush}" />
                     <Button Grid.Row="4" Margin="0,12,0,0" HorizontalAlignment="Stretch" Height="36"
+                            local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="100"
                             Style="{StaticResource SheetCloseButton}" Click="OnDismissSheet"
                             Content="{Binding [Settings.Playlists.MenuEyebrow], Source={x:Static loc:TranslationSource.Instance}}" />
                 </Grid>

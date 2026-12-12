@@ -4705,12 +4705,14 @@ public partial class SettingsView : UserControl
                 return;
             }
 
-            AddButton(ProfileSections, T.Get("Common.Back"), () =>
+            var profileBack = AddButton(ProfileSections, T.Get("Common.Back"), () =>
             {
                 selected = null;
                 adding = false;
                 Render();
             });
+            BackNavigation.SetIsBackButton(profileBack, true);
+            BackNavigation.SetPriority(profileBack, BackNavigation.PanelPriority);
             var name = AddField(ProfileSections, T.Get("Settings.Profile.Name"), selected?.Name ?? string.Empty);
             var kids = AddCheck(ProfileSections, T.Get("Settings.Profile.Kids"), selected?.IsKids ?? false);
             var pin = AddPasswordField(ProfileSections, T.Get("Settings.Profile.Pin"));

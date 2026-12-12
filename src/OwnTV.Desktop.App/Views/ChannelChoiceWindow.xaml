@@ -34,6 +34,7 @@
                         <TextBlock x:Name="SubtitleText" Margin="0,3,0,0" Style="{StaticResource SheetSubtitleText}" />
                     </StackPanel>
                     <Button x:Name="CloseButton" Grid.Column="1" VerticalAlignment="Top"
+                            local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="100"
                             HorizontalAlignment="Right" Style="{StaticResource SheetIconCloseButton}"
                             ToolTip="{Binding [Common.Close], Source={x:Static loc:TranslationSource.Instance}}"
                             Click="OnClose">

@@ -85,6 +85,7 @@
                 </Rectangle.Fill>
             </Rectangle>
             <Button x:Name="BackButton" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="18,14,0,0"
+                    local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="80"
                     Width="34" Height="28" Style="{StaticResource VodToolButton}" Click="OnBack"
                     ToolTip="{Binding [Common.Back], Source={x:Static loc:TranslationSource.Instance}}">
                 <Path Data="{x:Static local:OwnTVIcons.Back}" Width="13" Height="13" Stretch="Uniform"

@@ -21,6 +21,9 @@ public partial class App : WpfApplication
     {
         base.OnStartup(e);
 
+        // One class handler covers the main window, secondary windows, dialogs and Popup trees.
+        BackNavigation.Register();
+
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;

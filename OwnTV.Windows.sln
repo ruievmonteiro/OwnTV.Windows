@@ -43,6 +43,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OwnTV.Infrastructure.Update
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OwnTV.Infrastructure.Updates.Tests", "tests\OwnTV.Infrastructure.Updates.Tests\OwnTV.Infrastructure.Updates.Tests.csproj", "{A0AE77DE-A9BE-4B70-ADDE-527E0FDD2889}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OwnTV.Desktop.App.Tests", "tests\OwnTV.Desktop.App.Tests\OwnTV.Desktop.App.Tests.csproj", "{BC458F65-BED9-44A1-B0FF-8362A222A3B6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -257,6 +259,18 @@ Global
 		{A0AE77DE-A9BE-4B70-ADDE-527E0FDD2889}.Release|x64.Build.0 = Release|Any CPU
 		{A0AE77DE-A9BE-4B70-ADDE-527E0FDD2889}.Release|x86.ActiveCfg = Release|Any CPU
 		{A0AE77DE-A9BE-4B70-ADDE-527E0FDD2889}.Release|x86.Build.0 = Release|Any CPU
+		{BC458F65-BED9-44A1-B0FF-8362A222A3B6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BC458F65-BED9-44A1-B0FF-8362A222A3B6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BC458F65-BED9-44A1-B0FF-8362A222A3B6}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{BC458F65-BED9-44A1-B0FF-8362A222A3B6}.Debug|x64.Build.0 = Debug|Any CPU
+		{BC458F65-BED9-44A1-B0FF-8362A222A3B6}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{BC458F65-BED9-44A1-B0FF-8362A222A3B6}.Debug|x86.Build.0 = Debug|Any CPU
+		{BC458F65-BED9-44A1-B0FF-8362A222A3B6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BC458F65-BED9-44A1-B0FF-8362A222A3B6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BC458F65-BED9-44A1-B0FF-8362A222A3B6}.Release|x64.ActiveCfg = Release|Any CPU
+		{BC458F65-BED9-44A1-B0FF-8362A222A3B6}.Release|x64.Build.0 = Release|Any CPU
+		{BC458F65-BED9-44A1-B0FF-8362A222A3B6}.Release|x86.ActiveCfg = Release|Any CPU
+		{BC458F65-BED9-44A1-B0FF-8362A222A3B6}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -279,5 +293,6 @@ Global
 		{443182ED-A1A0-49A5-9329-4549E4D76E6C} = {AAAAAAAA-0000-4000-8000-000000000002}
 		{7304666D-DEFE-4436-833E-69F199DA5B0D} = {AAAAAAAA-0000-4000-8000-000000000001}
 		{A0AE77DE-A9BE-4B70-ADDE-527E0FDD2889} = {AAAAAAAA-0000-4000-8000-000000000002}
+		{BC458F65-BED9-44A1-B0FF-8362A222A3B6} = {AAAAAAAA-0000-4000-8000-000000000002}
 	EndGlobalSection
 EndGlobal
