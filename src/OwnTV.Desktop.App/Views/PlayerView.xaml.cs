@@ -1603,6 +1603,28 @@ public partial class PlayerView : UserControl
 
     private void OnBack(object sender, RoutedEventArgs e) => Back();
 
+    /// <summary>
+    /// Mouse Back press captured over the video surface, where PreviewMouseDown never
+    /// reaches the overlay (non-WPF airspace and transparent Popup pixels). With the
+    /// overlay open this is exactly a press on the overlay (panel first, then back);
+    /// with it hidden it executes the header back button, like Escape.
+    /// </summary>
+    public bool TryHandleMouseBackPress()
+    {
+        if (!_active)
+        {
+            return false;
+        }
+
+        if (PlayerOverlay.IsOpen && BackNavigation.TryHandleBack(OverlayRoot))
+        {
+            return true;
+        }
+
+        BackNavigation.ExecuteButton(BackButton);
+        return true;
+    }
+
     private void Back()
     {
         ReportVodProgress(force: true);

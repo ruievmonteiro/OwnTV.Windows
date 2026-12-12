@@ -1,10 +1,14 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using ButtonBase = System.Windows.Controls.Primitives.ButtonBase;
+using Visual3D = System.Windows.Media.Media3D.Visual3D;
 
 [assembly: InternalsVisibleTo("OwnTV.Desktop.App.Tests")]
 
@@ -37,6 +41,13 @@ namespace OwnTV.Desktop.App.Views;
 /// leaf shows both its section back at 50 and the root back at 10); priority picks the
 /// nearest simulated step back. Not marked, by design: Previous/Next, rewind, month
 /// navigation, operation Cancel buttons, app/window close, and forward tree rows.
+///
+/// Presses over non-WPF surfaces of this process (the Player video HWND, and transparent
+/// Popup pixels that fall through to it) never raise PreviewMouseDown, so a low-level
+/// mouse hook additionally offers XButton1 presses there to
+/// <see cref="NonVisualSurfacePressHandler"/> (registered by the shell for the Player).
+/// A handled press is swallowed so the WPF route cannot execute it a second time;
+/// anything else passes through untouched to the class handler above.
 /// </summary>
 public static class BackNavigation
 {
@@ -70,8 +81,22 @@ public static class BackNavigation
         typeof(BackNavigation),
         new PropertyMetadata(SectionPriority));
 
+    private const int WhMouseLl = 14;
+    private const int WmXButtonDown = 0x020B;
+    private const int WmXButtonUp = 0x020C;
+
     private static readonly object Gate = new();
+    private static readonly LowLevelMouseProc MouseProcInstance = MouseHookProc;
     private static bool _registered;
+    private static IntPtr _mouseHook;
+    private static bool _swallowedUpPending;
+
+    /// <summary>
+    /// Handles XButton1 presses over non-WPF surfaces of this process (Player video),
+    /// returning true when the press was consumed as a back navigation. Set by the shell;
+    /// null means such presses pass through to the normal WPF route.
+    /// </summary>
+    internal static Func<bool>? NonVisualSurfacePressHandler { get; set; }
 
     public static void SetIsBackButton(DependencyObject element, bool value) =>
         element.SetValue(IsBackButtonProperty, value);
@@ -106,7 +131,150 @@ public static class BackNavigation
                 new MouseButtonEventHandler(OnPreviewMouseDown),
                 handledEventsToo: true);
             _registered = true;
+
+            // The hook must be installed on a thread that keeps pumping messages for the
+            // process lifetime (the UI thread in the app) and only sees XButton1 downs
+            // over this process's surfaces; everything else passes through untouched.
+            _mouseHook = SetWindowsHookEx(WhMouseLl, MouseProcInstance, GetModuleHandle(null), 0);
+            if (_mouseHook == IntPtr.Zero)
+            {
+                Debug.WriteLine("BackNavigation: mouse hook failed; WPF route only.");
+            }
         }
+    }
+
+    /// <summary>Removes the low-level mouse hook installed by <see cref="Register"/>.</summary>
+    public static void Unregister()
+    {
+        lock (Gate)
+        {
+            if (_mouseHook != IntPtr.Zero)
+            {
+                UnhookWindowsHookEx(_mouseHook);
+                _mouseHook = IntPtr.Zero;
+            }
+
+            _registered = false;
+            _swallowedUpPending = false;
+        }
+    }
+
+    /// <summary>True when the hook should offer a press to the surface handler at all.</summary>
+    internal static bool ShouldInterceptSurfacePress(
+        bool isXButton1Down,
+        bool overOwnProcessWindow,
+        bool overSecondaryWindow) =>
+        isXButton1Down && overOwnProcessWindow && !overSecondaryWindow;
+
+    /// <summary>True when an X-button mouseData value identifies XButton1 (high word).</summary>
+    internal static bool IsXButton1(uint mouseData) => (mouseData >> 16) == 1;
+
+    private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HookPoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MsLlHookStruct
+    {
+        public HookPoint Pt;
+        public uint MouseData;
+        public uint Flags;
+        public uint Time;
+        public UIntPtr DwExtraInfo;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SetWindowsHookEx(
+        int idHook, LowLevelMouseProc lpfn, IntPtr hMod, uint dwThreadId);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(HookPoint pt);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr GetModuleHandle(string? lpModuleName);
+
+    private static IntPtr MouseHookProc(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        try
+        {
+            switch (wParam.ToInt32())
+            {
+                case WmXButtonDown when nCode >= 0:
+                    var down = Marshal.PtrToStructure<MsLlHookStruct>(lParam);
+                    if (TryHandleSurfacePress(down.Pt, IsXButton1(down.MouseData)))
+                    {
+                        _swallowedUpPending = true;
+                        return new IntPtr(1);
+                    }
+
+                    break;
+                case WmXButtonUp when nCode >= 0 && _swallowedUpPending:
+                    var up = Marshal.PtrToStructure<MsLlHookStruct>(lParam);
+                    if (IsXButton1(up.MouseData))
+                    {
+                        _swallowedUpPending = false;
+                        return new IntPtr(1);
+                    }
+
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            // A hook proc must never throw or block mouse input system-wide.
+            Debug.WriteLine("BackNavigation mouse hook: " + ex.Message);
+        }
+
+        // Pass through to the next hook and the target window. CallNextHookProc is no
+        // longer exported by user32 on current Windows, and for low-level hooks
+        // returning 0 is the pass-through signal.
+        return IntPtr.Zero;
+    }
+
+    private static bool TryHandleSurfacePress(HookPoint pt, bool isXButton1Down)
+    {
+        var hwnd = WindowFromPoint(pt);
+        var overOwn = hwnd != IntPtr.Zero;
+        if (overOwn)
+        {
+            GetWindowThreadProcessId(hwnd, out var pid);
+            overOwn = pid == (uint)Environment.ProcessId;
+        }
+
+        return ShouldInterceptSurfacePress(
+                isXButton1Down,
+                overOwn,
+                overOwn && IsSecondaryWindow(hwnd))
+            && NonVisualSurfacePressHandler?.Invoke() == true;
+    }
+
+    /// <summary>
+    /// True when the point is over a secondary (dialog/modeless) window of this app, whose
+    /// presses must keep flowing through the normal WPF route. Popup and video surfaces
+    /// have no Window ancestor and therefore return false here.
+    /// </summary>
+    private static bool IsSecondaryWindow(IntPtr hwnd)
+    {
+        var source = HwndSource.FromHwnd(hwnd);
+        if (source?.RootVisual is not DependencyObject rootVisual)
+        {
+            return false;
+        }
+
+        var window = Window.GetWindow(rootVisual);
+        return window is not null && !ReferenceEquals(window, System.Windows.Application.Current?.MainWindow);
     }
 
     private static void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
@@ -227,9 +395,12 @@ public static class BackNavigation
 
     private static bool IsEligible(ButtonBase button, DependencyObject root)
     {
-        // The button and every ancestor up to the searched root must be Visible and enabled.
+        // The button and every ancestor up to the searched root must be Visible and enabled,
+        // and the ancestor walk must actually reach that root (a candidate from a foreign
+        // visual tree, e.g. inside a Popup enumerated from the owner window, never does).
         // The whole chain is checked (not only IsVisible) so detached trees and collapsed
         // shell panels behave the same as presented trees.
+        var reachedRoot = false;
         for (DependencyObject? current = button; current is not null; current = GetParent(current))
         {
             if (current is UIElement element &&
@@ -240,11 +411,12 @@ public static class BackNavigation
 
             if (ReferenceEquals(current, root))
             {
+                reachedRoot = true;
                 break;
             }
         }
 
-        return true;
+        return reachedRoot;
     }
 
     private static DependencyObject? GetRoot(DependencyObject source)
@@ -290,6 +462,7 @@ public static class BackNavigation
     {
         var seen = new HashSet<DependencyObject>();
         var pending = new Stack<DependencyObject>();
+        var treeRoot = VisualRootOf(root);
         pending.Push(root);
         while (pending.Count > 0)
         {
@@ -302,32 +475,48 @@ public static class BackNavigation
             yield return current;
 
             var children = new List<DependencyObject>();
-            try
+            // VisualTreeHelper only accepts Visual/Visual3D and throws otherwise
+            // (InvalidOperationException, e.g. for a ColumnDefinition logical child of Grid).
+            if (current is Visual or Visual3D)
             {
-                var visualCount = VisualTreeHelper.GetChildrenCount(current);
-                for (var i = 0; i < visualCount; i++)
+                try
                 {
-                    children.Add(VisualTreeHelper.GetChild(current, i));
-                }
-            }
-            catch (ArgumentException)
-            {
-                // Not a Visual/Visual3D node (e.g. a ContentElement); logical children below still apply.
-            }
-
-            try
-            {
-                foreach (var child in LogicalTreeHelper.GetChildren(current).OfType<DependencyObject>())
-                {
-                    if (!children.Contains(child))
+                    var visualCount = VisualTreeHelper.GetChildrenCount(current);
+                    for (var i = 0; i < visualCount; i++)
                     {
-                        children.Add(child);
+                        children.Add(VisualTreeHelper.GetChild(current, i));
                     }
                 }
+                catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+                {
+                    // Exotic visual node; logical children below still apply.
+                }
             }
-            catch (InvalidOperationException)
+
+            if (current is FrameworkElement or FrameworkContentElement)
             {
-                // Element type has no logical tree (e.g. a plain Visual leaf).
+                try
+                {
+                    foreach (var child in LogicalTreeHelper.GetChildren(current).OfType<DependencyObject>())
+                    {
+                        // Prune logical-only leaves (ColumnDefinition, RowDefinition, ...)
+                        // that can never contain a button; every path to a button goes
+                        // through visuals or content elements. A logical Visual child whose
+                        // visual root is a different tree (e.g. Popup content linked from
+                        // its owner) is likewise pruned: enumeration never crosses a
+                        // visual-tree boundary into a Popup, window or dialog.
+                        var sameTree = child is not (Visual or Visual3D)
+                            || ReferenceEquals(VisualRootOf(child), treeRoot);
+                        if (child is Visual or Visual3D or ContentElement && sameTree && !children.Contains(child))
+                        {
+                            children.Add(child);
+                        }
+                    }
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+                {
+                    // Element type has no logical tree (e.g. a plain Visual leaf).
+                }
             }
 
             // Push reversed so enumeration follows document order deterministically.
@@ -338,12 +527,36 @@ public static class BackNavigation
         }
     }
 
+    /// <summary>Topmost visual ancestor of an element, or null for non-visual objects.</summary>
+    private static DependencyObject? VisualRootOf(DependencyObject element)
+    {
+        if (element is not (Visual or Visual3D))
+        {
+            return null;
+        }
+
+        var current = element;
+        DependencyObject? parent;
+        while ((parent = VisualTreeHelper.GetParent(current)) is not null)
+        {
+            current = parent;
+        }
+
+        return current;
+    }
+
     private static DependencyObject? GetParent(DependencyObject element)
     {
-        var visualParent = VisualTreeHelper.GetParent(element);
-        if (visualParent is not null)
+        // Visual parents are authoritative: a Visual with no visual parent is the root of
+        // its own tree (a Window, a PopupRoot, or a detached root) and the walk stops there.
+        // Falling back to the logical parent at that point would cross visual-tree
+        // boundaries (e.g. from Popup content into its owner window).
+        // VisualTreeHelper.GetParent only accepts Visual/Visual3D and throws
+        // InvalidOperationException for other DependencyObjects (e.g. ColumnDefinition,
+        // whose logical parent is its Grid).
+        if (element is Visual or Visual3D)
         {
-            return visualParent;
+            return VisualTreeHelper.GetParent(element);
         }
 
         try

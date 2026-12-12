@@ -341,6 +341,285 @@ public sealed class BackNavigationTests
             Assert.Equal(1, clicks);
         });
 
+    [Fact]
+    public void OverlappingContexts_UnwindStepwise_WhenTopContextCollapses() =>
+        RunSta(() =>
+        {
+            // Mirrors Settings sheet (100) over profile sub-view (90) over leaf (50) over root (10):
+            // each press executes the nearest active context, then the next one underneath.
+            var menuClicks = 0;
+            var sectionClicks = 0;
+            var panelClicks = 0;
+            var overlayClicks = 0;
+            var menu = BackButton(BackNavigation.MenuPriority, () => menuClicks++);
+            var section = BackButton(BackNavigation.SectionPriority, () => sectionClicks++);
+            var panel = BackButton(BackNavigation.PanelPriority, () => panelClicks++);
+            var panelHost = new StackPanel { Children = { panel } };
+            var overlay = BackButton(BackNavigation.OverlayPriority, () => overlayClicks++);
+            var overlayHost = new Grid { Children = { overlay } };
+            var source = new TextBlock { Text = "content" };
+            var root = RootWith(menu, section, panelHost, overlayHost, source);
+
+            Assert.True(BackNavigation.TryHandleBack(source));
+            Assert.Equal(1, overlayClicks);
+
+            overlayHost.Visibility = Visibility.Collapsed;
+            Assert.True(BackNavigation.TryHandleBack(source));
+            Assert.Equal(1, panelClicks);
+
+            panelHost.Visibility = Visibility.Collapsed;
+            Assert.True(BackNavigation.TryHandleBack(source));
+            Assert.Equal(1, sectionClicks);
+
+            section.Visibility = Visibility.Collapsed;
+            Assert.True(BackNavigation.TryHandleBack(source));
+            Assert.Equal(1, menuClicks);
+        });
+
+    [Fact]
+    public void EqualPriorityEqualDepth_FirstInDocumentOrderWins_AndExecutesOnce() =>
+        RunSta(() =>
+        {
+            // Fallback characterization: with priority and depth tied, deterministic document
+            // order decides. In the production inventory this situation is unreachable for
+            // buttons with different actions (see SportsPanels test below).
+            var firstClicks = 0;
+            var secondClicks = 0;
+            var first = BackButton(BackNavigation.SectionPriority, () => firstClicks++);
+            var second = BackButton(BackNavigation.SectionPriority, () => secondClicks++);
+            var root = RootWith(first, second);
+
+            Assert.Same(first, BackNavigation.ResolveBackButton(root));
+            Assert.True(BackNavigation.TryHandleBack(root));
+            Assert.Equal(1, firstClicks);
+            Assert.Equal(0, secondClicks);
+        });
+
+    [Fact]
+    public void SportsPanels_BothVisible_DocumentOrderFallback_UnreachableViaShowPanel() =>
+        RunSta(() =>
+        {
+            // Characterization of the one theoretical tie in the inventory: Game and
+            // Multiview backs share priority 90 and depth. ShowPanel keeps exactly one
+            // Sports panel visible, so this state is unreachable in production; if it ever
+            // occurred, document order (Game first) would decide. An explicit priority
+            // tier (e.g. Multiview 95 over Game 90) is the proposed production fix.
+            var gameClicks = 0;
+            var multiviewClicks = 0;
+            var gameBack = BackButton(BackNavigation.PanelPriority, () => gameClicks++);
+            var multiviewBack = BackButton(BackNavigation.PanelPriority, () => multiviewClicks++);
+            var root = RootWith(
+                new StackPanel { Children = { gameBack } },
+                new StackPanel { Children = { multiviewBack } });
+
+            Assert.Same(gameBack, BackNavigation.ResolveBackButton(root));
+            Assert.True(BackNavigation.TryHandleBack(root));
+            Assert.Equal(1, gameClicks);
+            Assert.Equal(0, multiviewClicks);
+        });
+
+    [Fact]
+    public void TwoPresses_ExecuteOncePerPress() =>
+        RunSta(() =>
+        {
+            var clicks = 0;
+            var button = BackButton(BackNavigation.SectionPriority, () => clicks++);
+            var source = new TextBlock { Text = "content" };
+            var root = RootWith(button, source);
+
+            Assert.True(BackNavigation.ProcessBackPress(
+                root, source, MouseButton.XButton1, MouseButtonState.Pressed));
+            Assert.True(BackNavigation.ProcessBackPress(
+                root, source, MouseButton.XButton1, MouseButtonState.Pressed));
+            Assert.Equal(2, clicks);
+        });
+
+    [Fact]
+    public void PlayerHeaderAndErrorBack_ShareHandler_ExecuteOncePerPress() =>
+        RunSta(() =>
+        {
+            // Header and error-panel back buttons are both priority 60 with the same
+            // OnBack handler; whichever wins resolution, the handler runs exactly once.
+            var clicks = 0;
+            var headerBack = BackButton(BackNavigation.PlayerPriority, () => clicks++);
+            var errorBack = BackButton(BackNavigation.PlayerPriority, () => clicks++);
+            var root = RootWith(
+                new StackPanel { Children = { new StackPanel { Children = { headerBack } } } },
+                errorBack);
+
+            Assert.True(BackNavigation.TryHandleBack(root));
+            Assert.Equal(1, clicks);
+        });
+
+    [Fact]
+    public void PopupScope_PanelBeatsHeader_MainWindowButtonNeverResolved() =>
+        RunSta(() =>
+        {
+            // Simulates the Player Popup tree (separate visual root) over the main window:
+            // the panel close (90) beats the header back (60) inside the Popup, and the
+            // main-window button (100) is never resolved from a Popup-sourced press.
+            var mainClicks = 0;
+            var mainButton = BackButton(BackNavigation.OverlayPriority, () => mainClicks++);
+            var mainRoot = RootWith(mainButton);
+
+            var headerClicks = 0;
+            var panelClicks = 0;
+            var headerBack = BackButton(BackNavigation.PlayerPriority, () => headerClicks++);
+            var panelClose = BackButton(BackNavigation.PanelPriority, () => panelClicks++);
+            var source = new TextBlock { Text = "overlay" };
+            var popupRoot = RootWith(headerBack, new StackPanel { Children = { panelClose } }, source);
+
+            Assert.Same(panelClose, BackNavigation.ResolveBackButton(source));
+            Assert.True(BackNavigation.TryHandleBack(source));
+            Assert.Equal(1, panelClicks);
+            Assert.Equal(0, headerClicks);
+            Assert.Equal(0, mainClicks);
+
+            Assert.Same(mainButton, BackNavigation.ResolveBackButton(mainRoot));
+        });
+
+    [Fact]
+    public void NoEligibleReturn_UnmarkedVisibleButtonNeverExecutes() =>
+        RunSta(() =>
+        {
+            var markedClicks = 0;
+            var unmarkedClicks = 0;
+            var marked = BackButton(BackNavigation.OverlayPriority, () => markedClicks++);
+            marked.Visibility = Visibility.Collapsed;
+            var unmarked = new Button();
+            unmarked.Click += (_, _) => unmarkedClicks++;
+            var source = new TextBlock { Text = "content" };
+            var root = RootWith(marked, unmarked, source);
+
+            Assert.False(BackNavigation.TryHandleBack(source));
+            Assert.False(BackNavigation.ProcessBackPress(
+                root, source, MouseButton.XButton1, MouseButtonState.Pressed));
+            Assert.Equal(0, markedClicks);
+            Assert.Equal(0, unmarkedClicks);
+        });
+
+    [Fact]
+    public void GridWithColumnDefinitions_ResolvesAndExecutesBackButton() =>
+        RunSta(() =>
+        {
+            // Regression: real XAML grids define ColumnDefinitions, which appear as
+            // logical children. Enumerating them must not call VisualTreeHelper APIs
+            // that require a Visual or Visual3D (ColumnDefinition is neither).
+            var clicks = 0;
+            var button = BackButton(BackNavigation.SectionPriority, () => clicks++);
+            var source = new TextBlock { Text = "content" };
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+            grid.RowDefinitions.Add(new RowDefinition());
+            grid.Children.Add(button);
+            Grid.SetColumn(button, 1);
+            grid.Children.Add(source);
+
+            Assert.Same(button, BackNavigation.ResolveBackButton(source));
+            Assert.True(BackNavigation.ProcessBackPress(
+                grid, source, MouseButton.XButton1, MouseButtonState.Pressed));
+            Assert.Equal(1, clicks);
+        });
+
+    [Fact]
+    public void ResolveFromNonVisualColumnDefinition_DoesNotThrow() =>
+        RunSta(() =>
+        {
+            // Ancestor resolution must accept non-visual DependencyObjects: a
+            // ColumnDefinition resolves through its logical parent (the Grid).
+            var button = BackButton(BackNavigation.SectionPriority);
+            var grid = new Grid();
+            var column = new ColumnDefinition();
+            var row = new RowDefinition();
+            grid.ColumnDefinitions.Add(column);
+            grid.RowDefinitions.Add(row);
+            grid.Children.Add(button);
+
+            Assert.Same(button, BackNavigation.ResolveBackButton(column));
+            Assert.Same(button, BackNavigation.ResolveBackButton(row));
+        });
+
+    [Fact]
+    public void ProcessBackPress_FromNonVisualSource_ExecutesGridButton() =>
+        RunSta(() =>
+        {
+            var clicks = 0;
+            var button = BackButton(BackNavigation.SectionPriority, () => clicks++);
+            var grid = new Grid();
+            var column = new ColumnDefinition();
+            grid.ColumnDefinitions.Add(column);
+            grid.Children.Add(button);
+
+            Assert.True(BackNavigation.ProcessBackPress(
+                grid, column, MouseButton.XButton1, MouseButtonState.Pressed));
+            Assert.Equal(1, clicks);
+        });
+
+    [Fact]
+    public void PopupBoundary_LogicalLinkAcrossVisualTrees_DoesNotCross() =>
+        RunSta(() =>
+        {
+            // Regression for the Player Popup: the popup content lives in a separate
+            // visual tree (rooted at PopupRoot) but is linked to its owner through the
+            // logical tree. Ancestor walks must stop at the visual root, so a press
+            // sourced in the popup resolves inside the popup, and an owner-tree press
+            // never resolves to a popup button.
+            var ownerClicks = 0;
+            var ownerBack = BackButton(BackNavigation.MenuPriority, () => ownerClicks++);
+            var ownerPanel = new StackPanel { Children = { ownerBack } };
+            var ownerRoot = RootWith(ownerPanel);
+            var logicalHost = new ContentControl();
+            ownerPanel.Children.Add(logicalHost);
+
+            var headerClicks = 0;
+            var panelClicks = 0;
+            var headerBack = BackButton(BackNavigation.PlayerPriority, () => headerClicks++);
+            var panelClose = BackButton(BackNavigation.PanelPriority, () => panelClicks++);
+            var source = new TextBlock { Text = "overlay" };
+            var popupRoot = RootWith(headerBack, new StackPanel { Children = { panelClose } }, source);
+
+            // Simulate the Popup logical link from owner to its separate visual tree:
+            // the popup root is a logical-only child of the owner tree (no visual parent).
+            logicalHost.Content = popupRoot;
+
+            Assert.Same(panelClose, BackNavigation.ResolveBackButton(source));
+            Assert.True(BackNavigation.ProcessBackPress(
+                popupRoot, source, MouseButton.XButton1, MouseButtonState.Pressed));
+            Assert.Equal(1, panelClicks);
+            Assert.Equal(0, headerClicks);
+            Assert.Equal(0, ownerClicks);
+
+            // From the owner side, the popup subtree is never enumerated as a candidate
+            // source, even though the popup panel button outranks the owner button.
+            Assert.Same(ownerBack, BackNavigation.ResolveBackButton(ownerPanel));
+            Assert.Equal(0, ownerClicks);
+        });
+
+    [Theory]
+    [InlineData(true, true, false, true)]
+    [InlineData(true, true, true, false)]
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, false, false)]
+    public void ShouldInterceptSurfacePress_GatesOnButtonOwnerAndSecondaryWindow(
+        bool isXButton1Down,
+        bool overOwnProcessWindow,
+        bool overSecondaryWindow,
+        bool expected) =>
+        // Pure predicates; no STA thread needed.
+        Assert.Equal(
+            expected,
+            BackNavigation.ShouldInterceptSurfacePress(
+                isXButton1Down, overOwnProcessWindow, overSecondaryWindow));
+
+    [Theory]
+    [InlineData(0x00010000u, true)]
+    [InlineData(0x00020000u, false)]
+    [InlineData(0u, false)]
+    [InlineData(0x0001u, false)]
+    public void IsXButton1_ReadsHighWord(uint mouseData, bool expected) =>
+        Assert.Equal(expected, BackNavigation.IsXButton1(mouseData));
+
     private static Button BackButton(
         int priority,
         Action? onClick = null,

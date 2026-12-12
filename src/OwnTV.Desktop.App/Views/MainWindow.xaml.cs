@@ -130,6 +130,7 @@ public partial class MainWindow : Window
             ShowHero();
         };
         _playerView.BackRequested += OnPlayerBack;
+        BackNavigation.NonVisualSurfacePressHandler = _playerView.TryHandleMouseBackPress;
         _guideView.CatchupRequested += OnGuideCatchup;
         _guideView.ChannelRequested += OnGuideChannelRequested;
 

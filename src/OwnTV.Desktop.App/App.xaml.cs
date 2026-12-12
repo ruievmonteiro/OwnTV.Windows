@@ -127,6 +127,7 @@ public partial class App : WpfApplication
 
     protected override void OnExit(ExitEventArgs e)
     {
+        BackNavigation.Unregister();
         if (_services is not null)
         {
             _services.GeneralSettingsChanged -= OnGeneralSettingsChanged;
