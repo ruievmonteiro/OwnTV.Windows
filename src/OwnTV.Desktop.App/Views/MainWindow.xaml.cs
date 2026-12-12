@@ -1286,7 +1286,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnHeroEmptyAction(object sender, RoutedEventArgs e) => Navigate(ShellView.Settings);
+    private void OnHeroEmptyAction(object sender, RoutedEventArgs e)
+    {
+        EnsureSettingsView().OpenTmdbApi();
+        Navigate(ShellView.Settings);
+    }
 
     private void OnHeroDot(object sender, RoutedEventArgs e)
     {

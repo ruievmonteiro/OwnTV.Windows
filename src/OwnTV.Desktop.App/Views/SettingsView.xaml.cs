@@ -1224,6 +1224,9 @@ public partial class SettingsView : UserControl
     /// <summary>Opens the local profile manager from the shell avatar.</summary>
     public void OpenProfiles() => OpenRoute("leaf:profiles");
 
+    /// <summary>Opens the TMDB API key page, also used by the Home trending empty state.</summary>
+    public void OpenTmdbApi() => OpenRoute("leaf:tmdb-api");
+
     private void OnBack(object sender, RoutedEventArgs e)
     {
         if (AddSourcePanel.Visibility == Visibility.Visible)
