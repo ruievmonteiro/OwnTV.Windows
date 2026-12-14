@@ -223,20 +223,168 @@
             </Setter>
         </Style>
 
+        <!-- V-04 hero actions (Android TrendingHero): primary Play is the accent pill with a soft
+             shadow/glow and dark OnAccent text (as in the reference); secondary actions are glass
+             pills (HeroOverlayButton) that take the accent on hover/focus. -->
+        <Style x:Key="HeroPrimaryButton" TargetType="{x:Type Button}">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="PrimaryBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="16"
+                                Padding="{TemplateBinding Padding}">
+                            <Border.Effect>
+                                <DropShadowEffect Color="#000000" Opacity="0.35" BlurRadius="16" ShadowDepth="0" Direction="270" />
+                            </Border.Effect>
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PrimaryBorder" Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="PrimaryBorder" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="PrimaryBorder" Property="Background" Value="{DynamicResource AccentPressedBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="HeroOverlayButton" TargetType="{x:Type Button}">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="OverlayBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="16"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="OverlayBorder" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="OverlayBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="OverlayBorder" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- V-04/V-15 pager (Android TrendingHero PagerDots): 22dp active / 12dp inactive, 4dp tall,
+             radius 2dp, spacing 5dp; active = accent, inactive = ink alpha 0.22. TextBrush (#F1F5F3
+             dark) is the near-white ink equivalent in the dark palette (no InkBrush resource exists).
+             Code-behind updates Width/Background/Opacity for the active item. -->
+        <Style x:Key="HeroPagerDot" TargetType="{x:Type Border}">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="Height" Value="4" />
+            <Setter Property="CornerRadius" Value="2" />
+            <Setter Property="Background" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Opacity" Value="0.22" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- V-09 content rows (Android HomeScreen RowHeading, StagePoster/StageStill,
+             StageRatingChip, WatchProgress): Home rows use RowHeading (17/800 text title +
+             13/800 dim count), not the settings-page StageSectionHead/StageLabel. Rating chip:
+             20dp high, radius 7dp, near-black @0.92, gold star, white 10.5/800 text.
+             WatchProgress: 4dp high, black @0.5 track with accent fill (fill width set per card). -->
+        <Style x:Key="HomeRowHeading" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="ExtraBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        </Style>
+
+        <Style x:Key="HomeRowCount" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="ExtraBold" />
+            <Setter Property="Foreground" Value="{DynamicResource DimTextBrush}" />
+        </Style>
+
+        <Style x:Key="PosterCardTitle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+        </Style>
+
+        <Style x:Key="StillCardTitle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        </Style>
+
+        <Style x:Key="StillCardCaption" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource DimTextBrush}" />
+        </Style>
+
+        <Style x:Key="StageRatingChip" TargetType="{x:Type Border}">
+            <Setter Property="Height" Value="20" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Background" Value="#EB080C0E" />
+            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+
+        <Style x:Key="WatchProgressTrack" TargetType="{x:Type Border}">
+            <Setter Property="Height" Value="4" />
+            <Setter Property="Background" Value="#80000000" />
+        </Style>
+
+        <Style x:Key="WatchProgressFill" TargetType="{x:Type Border}">
+            <Setter Property="Height" Value="4" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+        </Style>
+
         <Style x:Key="MockChip" TargetType="{x:Type Border}">
             <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="13" />
             <Setter Property="Padding" Value="10,4" />
-        </Style>
-
-        <Style x:Key="MockCard" TargetType="{x:Type Border}">
-            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Margin" Value="0,0,8,8" />
         </Style>
 
         <Style x:Key="SectionTitle" TargetType="{x:Type TextBlock}">
@@ -427,12 +575,13 @@
                     </Border>
                 </Grid>
 
-                <!-- Hero (V-01): Android HomeBackdrop composition - full-width backdrop 470dp tall
-                     (HomeScreen/StageChrome), dark mask opaque to 55% dissolving to the bottom plus the
-                     top wash; TrendingHero copy (eyebrow, title, meta, overview, actions) overlaid at the
-                     bottom with 18dp side padding. The former lateral UP NEXT panel is removed; no carousel
-                     data is invented for this mock preview. -->
-                <Grid Height="470" Margin="0,0,0,24">
+                <!-- Hero (V-01 backdrop + V-04 content): Android HomeBackdrop composition - full-width
+                     backdrop 470dp tall (HomeScreen/StageChrome), dark mask opaque to 55% dissolving to the
+                     bottom plus the top wash; TrendingHero copy (eyebrow, title, meta, synopsis, actions,
+                     pager) overlaid at the bottom with 18dp side padding. Mock preview items only. -->
+                <Grid x:Name="HeroGrid" Height="470" Margin="0,0,0,24"
+                      MouseLeave="OnHeroMouseLeave"
+                      LostMouseCapture="OnHeroLostMouseCapture">
                     <!-- Backdrop artwork: UniformToFill (ContentScale.Crop equivalent). The OpacityMask
                          reproduces HomeBackdrop's dark DstIn mask (black 0->0.55, transparent at 1).
                          The 62%/30% BiasAlignment focal point has no WPF equivalent and stays centered. -->
@@ -455,246 +604,249 @@
                             </LinearGradientBrush>
                         </Border.Background>
                     </Border>
-                    <!-- Hero copy overlaid at the bottom (TrendingHero column order), 18dp side padding. -->
+                    <!-- Hero copy overlaid at the bottom (TrendingHero order), 18dp side padding:
+                         trend eyebrow, title logo/text, meta + gold rating, synopsis, actions, pager.
+                         Mock preview items cycle via code-behind (auto-advance/swipe); the title logo
+                         slot (260x76, Fit, start) stays collapsed until artwork provides a logo. -->
                     <StackPanel VerticalAlignment="Bottom" Margin="18,0,18,18">
-                        <TextBlock Style="{StaticResource EyebrowText}" FontSize="12.5" Text="FEATURED · LIVE TV (MOCK)" />
-                        <TextBlock Margin="0,10,0,0" FontSize="40" FontWeight="ExtraBold" LineHeight="42"
+                        <!-- Eyebrow: 12.5dp trend glyph + "#N in Trending · Movies", 12.5/700 accent. -->
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="{x:Static local:OwnTVIcons.Trend}" Width="12.5" Height="12.5"
+                                  Stretch="Uniform" VerticalAlignment="Center"
+                                  Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
+                            <TextBlock x:Name="HeroEyebrowText" Margin="6,0,0,0" VerticalAlignment="Center"
+                                       FontSize="12.5" FontWeight="Bold"
+                                       Foreground="{DynamicResource AccentBrush}"
+                                       Text="#1 in Trending · Movies" />
+                        </StackPanel>
+                        <!-- Title: TMDB logo slot (260x76, Fit, start-center) with 40/800 text fallback. -->
+                        <Image x:Name="HeroTitleLogo" Width="260" Height="76" Margin="0,8,0,0"
+                               Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
+                               Visibility="Collapsed" />
+                        <TextBlock x:Name="HeroTitleText" Margin="0,8,0,0" FontSize="40" FontWeight="ExtraBold" LineHeight="42"
                                    Foreground="{DynamicResource TextBrush}" Text="Matchday Live"
                                    TextTrimming="CharacterEllipsis" />
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <Border Style="{StaticResource MockChip}" Margin="0,0,8,0">
-                                <TextBlock Text="4K · Mock" FontSize="11" Foreground="{DynamicResource SoftTextBrush}" />
-                            </Border>
-                            <Border Style="{StaticResource MockChip}" Margin="0,0,8,0">
-                                <TextBlock Text="Live · Mock" FontSize="11" Foreground="{DynamicResource SoftTextBrush}" />
-                            </Border>
-                            <Border Style="{StaticResource MockChip}">
-                                <TextBlock Text="90 min" FontSize="11" Foreground="{DynamicResource SoftTextBrush}" />
-                            </Border>
+                        <!-- Meta: single line "year · genres · duration" (13/600 muted) + gold star/rating. -->
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="HeroMetaText" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource MutedTextBrush}" Text="2026 · Drama · 90 min"
+                                       TextTrimming="CharacterEllipsis" />
+                            <Path Margin="8,0,0,0" Data="{x:Static local:OwnTVIcons.Star}" Width="13" Height="13"
+                                  Stretch="Uniform" VerticalAlignment="Center" Fill="#FFCC4D" />
+                            <TextBlock x:Name="HeroRatingText" Margin="3,0,0,0" VerticalAlignment="Center"
+                                       FontSize="13" FontWeight="SemiBold" Foreground="#FFCC4D" Text="7.7" />
                         </StackPanel>
-                        <TextBlock Margin="0,10,0,0" MaxWidth="560" HorizontalAlignment="Left" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource MutedTextBrush}"
-                                   Text="Live coverage, studio analysis and highlights — the big match, all in one place. (Mock content)" />
-                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                            <Button Style="{StaticResource BrandButton}" Padding="18,8" MinHeight="40" Content="Watch now (mock)" />
-                            <Button Style="{StaticResource PreviewGhostButton}" Margin="8,0,0,0" Content="More details (mock)" />
+                        <!-- Synopsis: 13/500, lineHeight 1.5, at most 3 lines (MaxHeight trims overflow). -->
+                        <TextBlock x:Name="HeroSynopsisText" Margin="0,8,0,0" MaxHeight="59" TextWrapping="Wrap"
+                                   TextTrimming="CharacterEllipsis" FontSize="13" FontWeight="Medium" LineHeight="19.5"
+                                   Foreground="{DynamicResource SoftTextBrush}"
+                                   Text="Live coverage, studio analysis and highlights — the big match, all in one place, with experts breaking down every key moment as it happens." />
+                        <!-- Actions: Play (primary), Trailer (shortens first), Versions (layers + trailing
+                             count), More details (info) and Favorite (heart) — the last three always fit. -->
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0" VerticalAlignment="Center">
+                            <Button Style="{StaticResource HeroPrimaryButton}" ToolTip="Play (mock)">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{x:Static local:OwnTVIcons.Play}" Width="14" Height="14"
+                                          Stretch="Uniform" VerticalAlignment="Center"
+                                          Fill="{DynamicResource OnAccentBrush}" />
+                                    <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Text="Play" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource HeroOverlayButton}" Margin="8,0,0,0" ToolTip="Trailer (mock)">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{x:Static local:OwnTVIcons.PlayCircle}" Width="16" Height="16"
+                                          Stretch="Uniform" VerticalAlignment="Center"
+                                          Stroke="{DynamicResource TextBrush}" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
+                                    <TextBlock x:Name="HeroTrailerLabel" Margin="6,0,0,0" VerticalAlignment="Center" Text="Watch trailer" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource HeroOverlayButton}" Margin="8,0,0,0" ToolTip="Versions (mock)">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{x:Static local:OwnTVIcons.Layers}" Width="16" Height="16"
+                                          Stretch="Uniform" VerticalAlignment="Center"
+                                          Stroke="{DynamicResource TextBrush}" StrokeThickness="1.8"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Fill="Transparent" />
+                                    <TextBlock x:Name="HeroVersionsCount" Margin="6,0,0,0" VerticalAlignment="Center" Text="3" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource HeroOverlayButton}" Margin="8,0,0,0" Width="44" Padding="0,8"
+                                    ToolTip="More details (mock)">
+                                <Path Data="{x:Static local:OwnTVIcons.Info}" Width="18" Height="18"
+                                      Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      Stroke="{DynamicResource TextBrush}" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
+                            </Button>
+                            <Button Style="{StaticResource HeroOverlayButton}" Margin="8,0,0,0" Width="44" Padding="0,8"
+                                    ToolTip="Favorite (mock)">
+                                <Path Data="{x:Static local:OwnTVIcons.FavoriteOutline}" Width="18" Height="18"
+                                      Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      Stroke="{DynamicResource TextBrush}" StrokeThickness="1.8"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Fill="Transparent" />
+                            </Button>
+                        </StackPanel>
+                        <!-- Pager dots below the actions: active dot is the 22-wide accent pill. -->
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0" VerticalAlignment="Center">
+                            <Border x:Name="HeroPagerDot1" Style="{StaticResource HeroPagerDot}"
+                                    Width="22" Background="{DynamicResource AccentBrush}" Opacity="1" />
+                            <Border x:Name="HeroPagerDot2" Style="{StaticResource HeroPagerDot}" Margin="5,0,0,0" />
+                            <Border x:Name="HeroPagerDot3" Style="{StaticResource HeroPagerDot}" Margin="5,0,0,0" />
                         </StackPanel>
                     </StackPanel>
-                    <!-- Preview-only backdrop/poster comparison toggle (unchanged affordance). -->
-                    <Button x:Name="HeroModeButton" Style="{StaticResource PreviewGhostButton}"
-                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12"
-                            Padding="10,4" MinHeight="32" Content="Poster view"
-                            ToolTip="Toggle backdrop/poster hero (preview only)"
-                            Click="OnHeroModeClick" />
                 </Grid>
 
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Style="{StaticResource SectionTitle}" Text="Continue watching (mock)" />
-                    <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="12"
-                               Foreground="{DynamicResource AccentBrush}" Text="See all" />
-                </Grid>
+                <!-- V-09 content rows (Android HomeScreen LazyColumn): each row is a RowHeading
+                     (17/800 text title + 13/800 dim count, 18dp sides, 10dp below; HomeScreen.kt
+                     RowHeading, not the settings StageSectionHead) over a horizontal LazyRow
+                     equivalent (10dp spacing, 18dp side content padding). The outer StackPanel
+                     already provides a 16dp margin, so headings/rows add 2dp to land on the
+                     Android 18dp. LazyColumn row spacing is 22dp. dp values are used as DIPs
+                     directly (1280dp viewport == 1280 DIP capture), as in V-01..V-04. Mock
+                     preview items only; counts match the number of mock cards shown per row. -->
 
-                <!-- Horizontally scrolling poster row: fixed poster width is semantic, the row itself scrolls. -->
-                <ScrollViewer x:Name="ContinueWatchingScrollViewer" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,0,24"
-                              Padding="0,0,0,4">
-                    <StackPanel Orientation="Horizontal">
-                        <Border Style="{StaticResource MockCard}" Width="232">
-                            <StackPanel>
-                                <Border Height="124" CornerRadius="12,12,0,0" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
-                                    <Grid>
-                                        <Image x:Name="ContinueArtwork1" Stretch="UniformToFill" />
-                                        <Path Data="{x:Static local:OwnTVIcons.Play}" Width="30" Height="30" Stretch="Uniform"
-                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                              Fill="{DynamicResource AccentBrush}" />
-                                    </Grid>
-                                </Border>
-                                <StackPanel Margin="12">
-                                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Harbour Nights" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Margin="0,2,0,8" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Movie · 2026 · Mock" />
-                                    <ProgressBar Value="40" Height="5" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource MockCard}" Width="232">
-                            <StackPanel>
-                                <Border Height="124" CornerRadius="12,12,0,0" ClipToBounds="True" Background="{DynamicResource SurfaceHoverBrush}">
-                                    <Grid>
-                                        <Image x:Name="ContinueArtwork2" Stretch="UniformToFill" />
-                                        <Path Data="{x:Static local:OwnTVIcons.Play}" Width="30" Height="30" Stretch="Uniform"
-                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                              Fill="{DynamicResource AccentBrush}" />
-                                    </Grid>
-                                </Border>
-                                <StackPanel Margin="12">
-                                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="City in Motion" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Margin="0,2,0,8" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Series S2 E4 · Mock" />
-                                    <ProgressBar Value="75" Height="5" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource MockCard}" Width="232">
-                            <StackPanel>
-                                <Border Height="124" CornerRadius="12,12,0,0" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
-                                    <Grid>
-                                        <Image x:Name="ContinueArtwork3" Stretch="UniformToFill" />
-                                        <Path Data="{x:Static local:OwnTVIcons.Play}" Width="30" Height="30" Stretch="Uniform"
-                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                              Fill="{DynamicResource AccentBrush}" />
-                                    </Grid>
-                                </Border>
-                                <StackPanel Margin="12">
-                                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Northern Signal" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Margin="0,2,0,8" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Movie · 2025 · Mock" />
-                                    <ProgressBar Value="15" Height="5" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource MockCard}" Width="232" Margin="0,0,0,16">
-                            <StackPanel>
-                                <Border Height="124" CornerRadius="12,12,0,0" ClipToBounds="True" Background="{DynamicResource SurfaceHoverBrush}">
-                                    <Grid>
-                                        <Image x:Name="ContinueArtwork4" Stretch="UniformToFill" />
-                                        <Path Data="{x:Static local:OwnTVIcons.Play}" Width="30" Height="30" Stretch="Uniform"
-                                              HorizontalAlignment="Center" VerticalAlignment="Center"
-                                              Fill="{DynamicResource AccentBrush}" />
-                                    </Grid>
-                                </Border>
-                                <StackPanel Margin="12">
-                                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="The Last Reel" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Margin="0,2,0,8" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Movie · 2024 · Mock" />
-                                    <ProgressBar Value="90" Height="5" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
+                <!-- Keep watching: StageStill 190dp-wide 16:9 stills, radius 12, with the 4dp
+                     WatchProgress (black @0.5 track + accent fill) along the bottom. -->
+                <StackPanel Margin="0,0,0,22">
+                    <StackPanel Orientation="Horizontal" Margin="2,0,2,10">
+                        <TextBlock Style="{StaticResource HomeRowHeading}" Text="Keep watching" />
+                        <TextBlock Style="{StaticResource HomeRowCount}" Margin="6,0,0,0" VerticalAlignment="Bottom" Text="4" />
                     </StackPanel>
-                </ScrollViewer>
+                    <ScrollViewer x:Name="KeepWatchingScrollViewer" HorizontalScrollBarVisibility="Hidden"
+                                  VerticalScrollBarVisibility="Disabled" Margin="2,0,2,0">
+                        <StackPanel Orientation="Horizontal">
+                            <StackPanel Width="190" Margin="0,0,10,0">
+                                <Border Width="190" Height="106.875" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceBrush}">
+                                    <Grid>
+                                        <Image x:Name="KeepArtwork1" Stretch="UniformToFill" />
+                                        <Border Style="{StaticResource WatchProgressTrack}" VerticalAlignment="Bottom">
+                                            <Border Style="{StaticResource WatchProgressFill}" Width="76" HorizontalAlignment="Left" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Style="{StaticResource StillCardTitle}" Margin="0,6,0,0" Text="Harbour Nights" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Style="{StaticResource StillCardCaption}" Margin="0,1,0,0" Text="54 min left" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <StackPanel Width="190" Margin="0,0,10,0">
+                                <Border Width="190" Height="106.875" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceBrush}">
+                                    <Grid>
+                                        <Image x:Name="KeepArtwork2" Stretch="UniformToFill" />
+                                        <Border Style="{StaticResource WatchProgressTrack}" VerticalAlignment="Bottom">
+                                            <Border Style="{StaticResource WatchProgressFill}" Width="142.5" HorizontalAlignment="Left" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Style="{StaticResource StillCardTitle}" Margin="0,6,0,0" Text="City in Motion" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Style="{StaticResource StillCardCaption}" Margin="0,1,0,0" Text="31 min left" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <StackPanel Width="190" Margin="0,0,10,0">
+                                <Border Width="190" Height="106.875" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceBrush}">
+                                    <Grid>
+                                        <Image x:Name="KeepArtwork3" Stretch="UniformToFill" />
+                                        <Border Style="{StaticResource WatchProgressTrack}" VerticalAlignment="Bottom">
+                                            <Border Style="{StaticResource WatchProgressFill}" Width="28.5" HorizontalAlignment="Left" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Style="{StaticResource StillCardTitle}" Margin="0,6,0,0" Text="Northern Signal" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Style="{StaticResource StillCardCaption}" Margin="0,1,0,0" Text="1 h 42 min left" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <StackPanel Width="190">
+                                <Border Width="190" Height="106.875" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceBrush}">
+                                    <Grid>
+                                        <Image x:Name="KeepArtwork4" Stretch="UniformToFill" />
+                                        <Border Style="{StaticResource WatchProgressTrack}" VerticalAlignment="Bottom">
+                                            <Border Style="{StaticResource WatchProgressFill}" Width="171" HorizontalAlignment="Left" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Style="{StaticResource StillCardTitle}" Margin="0,6,0,0" Text="The Last Reel" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Style="{StaticResource StillCardCaption}" Margin="0,1,0,0" Text="12 min left" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </StackPanel>
 
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Style="{StaticResource SectionTitle}" Text="Browse library (mock)" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Style="{StaticResource MockChip}" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,8,0">
-                            <TextBlock Text="All" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
-                        </Border>
-                        <Border Style="{StaticResource MockChip}" Margin="0,0,8,0">
-                            <TextBlock Text="Movies" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" />
-                        </Border>
-                        <Border Style="{StaticResource MockChip}">
-                            <TextBlock Text="Series" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" />
-                        </Border>
+                <!-- Favorite movies: StagePoster 104dp-wide 2:3 posters, radius 12, rating chip
+                     (near-black @0.92, gold star, white text) top-left when a rating is shown. -->
+                <StackPanel Margin="0,0,0,22">
+                    <StackPanel Orientation="Horizontal" Margin="2,0,2,10">
+                        <TextBlock Style="{StaticResource HomeRowHeading}" Text="Favorite movies" />
+                        <TextBlock Style="{StaticResource HomeRowCount}" Margin="6,0,0,0" VerticalAlignment="Bottom" Text="1" />
                     </StackPanel>
-                </Grid>
+                    <ScrollViewer x:Name="FavoriteMoviesScrollViewer" HorizontalScrollBarVisibility="Hidden"
+                                  VerticalScrollBarVisibility="Disabled" Margin="2,0,2,0">
+                        <StackPanel Orientation="Horizontal">
+                            <StackPanel Width="104">
+                                <Border Width="104" Height="156" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceBrush}">
+                                    <Grid>
+                                        <Image x:Name="FavoriteMovieArtwork1" Stretch="UniformToFill" />
+                                        <Border Style="{StaticResource StageRatingChip}" Margin="5,5,0,0">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Path Data="{x:Static local:OwnTVIcons.Star}" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" Fill="#FFCC4D" />
+                                                <TextBlock Margin="3,0,0,0" VerticalAlignment="Center" FontSize="10.5" FontWeight="ExtraBold" Foreground="White" Text="8.2" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Style="{StaticResource PosterCardTitle}" Margin="0,6,0,0" Text="Paper Moon Rivers" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </StackPanel>
 
-                <!-- Card grid: three star columns on wide windows, two below ~1100 DIP (third column collapses). -->
-                <Grid Margin="0,0,0,8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition x:Name="CardColumnThird" Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <!-- Favorite series: StagePoster 104dp-wide 2:3 posters, radius 12, gold-star
+                     rating chip top-left. -->
+                <StackPanel Margin="0,0,0,22">
+                    <StackPanel Orientation="Horizontal" Margin="2,0,2,10">
+                        <TextBlock Style="{StaticResource HomeRowHeading}" Text="Favorite series" />
+                        <TextBlock Style="{StaticResource HomeRowCount}" Margin="6,0,0,0" VerticalAlignment="Bottom" Text="1" />
+                    </StackPanel>
+                    <ScrollViewer x:Name="FavoriteSeriesScrollViewer" HorizontalScrollBarVisibility="Hidden"
+                                  VerticalScrollBarVisibility="Disabled" Margin="2,0,2,0">
+                        <StackPanel Orientation="Horizontal">
+                            <StackPanel Width="104">
+                                <Border Width="104" Height="156" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceBrush}">
+                                    <Grid>
+                                        <Image x:Name="FavoriteSeriesArtwork1" Stretch="UniformToFill" />
+                                        <Border Style="{StaticResource StageRatingChip}" Margin="5,5,0,0">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Path Data="{x:Static local:OwnTVIcons.Star}" Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" Fill="#FFCC4D" />
+                                                <TextBlock Margin="3,0,0,0" VerticalAlignment="Center" FontSize="10.5" FontWeight="ExtraBold" Foreground="White" Text="7.0" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Style="{StaticResource PosterCardTitle}" Margin="0,6,0,0" Text="Static Bloom" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </StackPanel>
 
-                    <Border Style="{StaticResource MockCard}" Grid.Row="0" Grid.Column="0">
-                        <Grid Margin="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="84" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Width="84" Height="126" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceHoverBrush}">
-                                <Image x:Name="PosterArtwork1" Stretch="UniformToFill" />
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Paper Moon Rivers" TextWrapping="Wrap" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Drama · 2026 · Mock" TextWrapping="Wrap" />
+                <!-- Continue watching movies: Android ContinueRow uses StagePoster (104dp-wide
+                     2:3 posters with the 4dp WatchProgress), not stills. -->
+                <StackPanel Margin="0,0,0,22">
+                    <StackPanel Orientation="Horizontal" Margin="2,0,2,10">
+                        <TextBlock Style="{StaticResource HomeRowHeading}" Text="Continue watching movies" />
+                        <TextBlock Style="{StaticResource HomeRowCount}" Margin="6,0,0,0" VerticalAlignment="Bottom" Text="1" />
+                    </StackPanel>
+                    <ScrollViewer x:Name="ContinueMoviesScrollViewer" HorizontalScrollBarVisibility="Hidden"
+                                  VerticalScrollBarVisibility="Disabled" Margin="2,0,2,0">
+                        <StackPanel Orientation="Horizontal">
+                            <StackPanel Width="104">
+                                <Border Width="104" Height="156" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceBrush}">
+                                    <Grid>
+                                        <Image x:Name="ContinueMovieArtwork1" Stretch="UniformToFill" />
+                                        <Border Style="{StaticResource WatchProgressTrack}" VerticalAlignment="Bottom">
+                                            <Border Style="{StaticResource WatchProgressFill}" Width="52" HorizontalAlignment="Left" />
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Style="{StaticResource PosterCardTitle}" Margin="0,6,0,0" Text="Ferrovia" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
-                        </Grid>
-                    </Border>
-                    <Border Style="{StaticResource MockCard}" Grid.Row="0" Grid.Column="1">
-                        <Grid Margin="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="84" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Width="84" Height="126" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
-                                <Image x:Name="PosterArtwork2" Stretch="UniformToFill" />
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Static Bloom" TextWrapping="Wrap" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Series · 2026 · Mock" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                    <Border x:Name="CardThirdTop" Style="{StaticResource MockCard}" Grid.Row="0" Grid.Column="2">
-                        <Grid Margin="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="84" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Width="84" Height="126" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceHoverBrush}">
-                                <Image x:Name="PosterArtwork3" Stretch="UniformToFill" />
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Glass Orchard" TextWrapping="Wrap" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Movie · 2025 · Mock" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                    <Border Style="{StaticResource MockCard}" Grid.Row="1" Grid.Column="0">
-                        <Grid Margin="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="84" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Width="84" Height="126" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
-                                <Image x:Name="PosterArtwork4" Stretch="UniformToFill" />
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Ferrovia" TextWrapping="Wrap" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Documentary · Mock" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                    <Border x:Name="CardBottomMiddle" Style="{StaticResource MockCard}" Grid.Row="1" Grid.Column="1">
-                        <Grid Margin="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="84" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Width="84" Height="126" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceHoverBrush}">
-                                <Image x:Name="PosterArtwork5" Stretch="UniformToFill" />
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Second Summer" TextWrapping="Wrap" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Series · 2025 · Mock" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                    <Border x:Name="CardThirdHidden" Style="{StaticResource MockCard}" Grid.Row="1" Grid.Column="2" Margin="0,0,0,16">
-                        <Grid Margin="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="84" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border Width="84" Height="126" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
-                                <Image x:Name="PosterArtwork6" Stretch="UniformToFill" />
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Low Tide Club" TextWrapping="Wrap" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Movie · 2024 · Mock" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </StackPanel>
 
                 <Grid Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>
@@ -815,7 +967,7 @@
 
                 <TextBlock Margin="0,20,0,8" TextWrapping="Wrap" FontSize="11"
                            Foreground="{DynamicResource DimTextBrush}"
-                           Text="Isolated preview: no services, playback, database or network are connected; local reference artwork (exported backdrops / cache) is read-only and shown under mock labels that do not correspond to the real titles. Resize between 900×600 and 1920×1080 — the rail stays fixed, the card grid drops to two columns below about 1100 DIP, and the detail pane collapses below about 1440 DIP." />
+                           Text="Isolated preview: no services, playback, database or network are connected; local reference artwork (exported backdrops / cache) is read-only and shown under mock labels that do not correspond to the real titles. Resize between 900×600 and 1920×1080 — the rail stays fixed, the content rows scroll horizontally, and the detail pane collapses below about 1440 DIP." />
             </StackPanel>
         </ScrollViewer>
     </Grid>

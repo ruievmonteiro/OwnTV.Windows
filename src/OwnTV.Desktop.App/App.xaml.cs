@@ -28,6 +28,23 @@ public partial class App : WpfApplication
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
+        // Opt-in off-screen screenshot of the isolated prototype (--adaptive-shell-capture /
+        // --capture-screenshot). Also before AppServices.CreateAsync: no database, storage,
+        // service, window activation or screen-pixel read is involved; the process renders the
+        // preview in-process and exits with a status code. Normal and preview startup unchanged.
+        if (AdaptiveShellCapture.TryParse(e.Args, out var captureOutput, out var captureWidthDip, out var captureHeightDip, out var captureHeroIndex, out var captureError))
+        {
+            if (captureError is not null)
+            {
+                Debug.WriteLine("adaptive-shell-capture: " + captureError);
+                Console.WriteLine("adaptive-shell-capture: " + captureError);
+                Shutdown(2);
+                return;
+            }
+
+            _ = CaptureAndShutdownAsync(captureOutput, captureWidthDip, captureHeightDip, captureHeroIndex);
+            return;
+        }
         // Opt-in isolated shell prototype (--adaptive-shell-preview). Intentionally before
         // AppServices.CreateAsync so no database, storage or service is touched. Normal
         // startup below is unchanged when the argument is absent.
@@ -83,6 +100,22 @@ public partial class App : WpfApplication
         _ = CheckUpdatesOnStartupAsync(services);
     }
 
+    private async Task CaptureAndShutdownAsync(string outputPath, int widthDip, int heightDip, int heroIndex)
+    {
+        var exitCode = 1;
+        try
+        {
+            exitCode = await AdaptiveShellCapture.CaptureAsync(outputPath, widthDip, heightDip, heroIndex).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"adaptive-shell-capture failed: {ex}");
+            Console.WriteLine($"adaptive-shell-capture failed: {ex.Message}");
+            try { File.AppendAllText(Path.GetFullPath(outputPath) + ".capture.txt", "FAIL exception: " + ex + Environment.NewLine); } catch (Exception) { }
+        }
+
+        Shutdown(exitCode);
+    }
     private static void OnGeneralSettingsChanged(object? sender, GeneralSettings settings) =>
         UiThemeService.Apply(settings);
 

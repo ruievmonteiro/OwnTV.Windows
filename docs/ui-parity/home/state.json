@@ -2,19 +2,19 @@
   "schemaVersion": 1,
   "screen": "home",
   "mode": "auto",
-  "iteration": 3,
-  "stage": "v03_fixed",
-  "lastCompletedStage": "v03_correction_verified",
+  "iteration": 8,
+  "stage": "v15_implemented",
+  "lastCompletedStage": "v15_implemented",
   "androidReference": "docs/ui-reference/android-tablet/home/home-initial.png",
-  "wpfScreenshot": "artifacts/screenshots/wpf-home-v03b.png",
-  "reviewVerdict": "PASS",
-  "selectedFinding": "V-04",
+  "wpfScreenshot": "artifacts/screenshots/wpf-home-v15-index0.png",
+  "reviewVerdict": null,
+  "selectedFinding": null,
   "buildStatus": "passed",
   "testStatus": "passed",
   "lastError": null,
   "checkpoint": {
-    "stage": "v03_correction_verified",
-    "timestamp": "2026-12-14T01:30:00Z",
+    "stage": "v09_consolidated_validated",
+    "timestamp": "2026-12-14T03:00:00Z",
     "filesCreated": [
       "docs/ui-parity/home/spec.md",
       "docs/ui-parity/home/findings.json",
@@ -43,7 +43,71 @@
       "reviewDate": "2026-12-14",
       "correction": "Top bar: removed search/Settings/profile; added right cluster StagePill (Wicker [PT]+Play), StageTool Cast/Notifications/More; padding 16/12 DIP"
     },
-    "currentWpfCapture": "artifacts/screenshots/wpf-home-v03b.png",
+    "v04Status": "FIXED",
+    "v04Evidence": {
+      "android": "docs/ui-reference/android-tablet/home/home-initial.png",
+      "wpf": "artifacts/screenshots/wpf-home-v04-fresh.png",
+      "reviewVerdict": "PASS",
+      "reviewDate": "2026-12-14",
+      "correction": "Hero StackPanel: EyebrowGroup (trend icon + '#1 in Trending'), HeroTitle (40/800) + HeroTitleLogo (260×76 Fit), HeroMetaRow (metadata + gold star + rating), HeroSynopsis (13/500 lineHeight 1.5), HeroActionsRow (5 buttons Play/Trailer/Versions/Info/Favorite), HeroPagerDots (5 ellipses 12/22dp). Removed MockChips, HeroModeButton."
+    },
+    "v05Status": "PASS",
+    "v05Evidence": {
+      "android": "docs/ui-reference/android-tablet/home/scroll-home-1.png",
+      "wpf": "artifacts/screenshots/wpf-home-v09-validation.png",
+      "reviewVerdict": "PASS",
+      "reviewDate": "2026-12-14",
+      "correction": "PosterCard Width=104 (104 dp direct as DIP), Height=156 (2:3), CornerRadius=12, RatingChip top-left gold #FFCC4D"
+    },
+    "v06Status": "PASS",
+    "v06Evidence": {
+      "android": "docs/ui-reference/android-tablet/home/scroll-home-1.png",
+      "wpf": "artifacts/screenshots/wpf-home-v09-validation.png",
+      "reviewVerdict": "PASS",
+      "reviewDate": "2026-12-14",
+      "correction": "WatchProgress: Border Height=4, black @0.5 track + accent fill"
+    },
+    "v07Status": "PASS",
+    "v07Evidence": {
+      "android": "docs/ui-reference/android-tablet/home/home-initial.png",
+      "wpf": "artifacts/screenshots/wpf-home-v09-validation.png",
+      "reviewVerdict": "PASS",
+      "reviewDate": "2026-12-14",
+      "correction": "RowHeading: FontSize=17, FontWeight=Bold, Foreground=TextBrush; Count: FontSize=13, FontWeight=Bold, Foreground=DimTextBrush; Padding=18 sides / 10 bottom; no 'See all'"
+    },
+    "v08Status": "FIXED",
+    "v08Evidence": {
+      "android": "docs/ui-reference/android-tablet/home/home-initial.png",
+      "wpf": "artifacts/screenshots/wpf-home-v04-fresh.png",
+      "reviewVerdict": "PASS",
+      "reviewDate": "2026-12-14",
+      "correction": "Resolved in V-04: Mock chips removed from hero; replaced with HeroMetaRow (metadata text + gold star + rating)."
+    },
+    "v09Status": "PASS",
+    "v09Evidence": {
+      "android": "docs/ui-reference/android-tablet/home/scroll-home-1.png",
+      "wpf": "artifacts/screenshots/wpf-home-v09-validation.png",
+      "reviewVerdict": "PASS",
+      "reviewDate": "2026-12-14",
+      "correction": "Content area StackPanel: 4 sections with RowHeading (17/800 + count 13/800 dim, padding 18/10) + horizontal ScrollViewer (padding 18 DIP sides, spacing 10 DIP). Keep watching: StageStill 16:9 radius 12 + WatchProgress 4 DIP. Favorite movies: StagePoster 104 DIP 2:3 radius 12 + RatingChip gold #FFCC4D top-left. Favorite series: same. Continue watching: StagePoster 104 DIP 2:3 radius 12 + WatchProgress. Removed Browse library grid, filter chips, 'See all'."
+    },
+    "v10Status": "PASS",
+    "v10Evidence": {
+      "android": "docs/ui-reference/android-tablet/home/scroll-home-1.png",
+      "wpf": "artifacts/screenshots/wpf-home-v09-validation.png",
+      "reviewVerdict": "PASS",
+      "reviewDate": "2026-12-14",
+      "correction": "RatingChip: Border Height=20 CornerRadius=7 Background=#FFCC4D Foreground=White Padding=6,0 (star + rating text)"
+    },
+    "v15Status": "PASS",
+    "v15Evidence": {
+      "android": "TrendingHero.kt:148-152,167-190,331-346,579-580; HomeScreen.kt:220,236-242,297",
+      "wpf": "artifacts/screenshots/wpf-home-v15-final-0.png; artifacts/screenshots/wpf-home-v15-final-1.png; artifacts/screenshots/wpf-home-v15-final-2.png",
+      "reviewVerdict": "PASS",
+      "reviewDate": "2026-12-14",
+      "correction": "HeroCarouselState (IntervalMilliseconds=10000, SwipeSlopDip=30, CanAutoAdvance=Count>=2 && !touching && !paused, Advance/Step/SetIndex modulo, BeginTouch/AddDragDelta/EndTouch one-step-on-release); DispatcherTimer restart-on-change, press pause (no Handled), _heroBackdrops per item, pager sync (inactive TextBrush @0.22), Closed cleanup; MouseLeave/LostMouseCapture handlers for outside-drag cleanup; capture --hero-index for deterministic states. 19 deterministic tests pass; Desktop.App.Tests 61/61; build 0 warnings/errors. Three distinct off-screen captures (hero-index 0/1/2). No regressions in V-01..V-10. Multimodal review confirmed PASS."
+    },
+    "currentWpfCapture": "artifacts/screenshots/wpf-home-v15-final-0.png",
     "androidReference": "docs/ui-reference/android-tablet/home/home-initial.png",
     "multimodalReviewOperational": true
   }
