@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "screen": "home",
+  "mode": "auto",
+  "iteration": 3,
+  "stage": "v03_fixed",
+  "lastCompletedStage": "v03_correction_verified",
+  "androidReference": "docs/ui-reference/android-tablet/home/home-initial.png",
+  "wpfScreenshot": "artifacts/screenshots/wpf-home-v03b.png",
+  "reviewVerdict": "PASS",
+  "selectedFinding": "V-04",
+  "buildStatus": "passed",
+  "testStatus": "passed",
+  "lastError": null,
+  "checkpoint": {
+    "stage": "v03_correction_verified",
+    "timestamp": "2026-12-14T01:30:00Z",
+    "filesCreated": [
+      "docs/ui-parity/home/spec.md",
+      "docs/ui-parity/home/findings.json",
+      "docs/ui-parity/home/state.json"
+    ],
+    "v01Status": "PASS",
+    "v01Evidence": {
+      "android": "docs/ui-reference/android-tablet/home/home-initial.png",
+      "wpf": "artifacts/screenshots/wpf-home-cycle1.png",
+      "reviewVerdict": "PASS",
+      "reviewDate": "2026-12-14"
+    },
+    "v02Status": "FIXED",
+    "v02Evidence": {
+      "android": "docs/ui-reference/android-tablet/home/home-initial.png",
+      "wpf": "artifacts/screenshots/wpf-home-v02.png",
+      "reviewVerdict": "PASS",
+      "reviewDate": "2026-12-14",
+      "correction": "RailColumn Width=70 (58dp+12dp margin), RailContainer CornerRadius=29 with RailBrush/RailBorderBrush/DropShadowEffect; BrandMarkPath 30x30; ItemsControl 9 items 40x40; Home selected; Profile avatar 32x32; compact mode removed"
+    },
+    "v03Status": "FIXED",
+    "v03Evidence": {
+      "android": "docs/ui-reference/android-tablet/home/home-initial.png",
+      "wpf": "artifacts/screenshots/wpf-home-v03b.png",
+      "reviewVerdict": "PASS",
+      "reviewDate": "2026-12-14",
+      "correction": "Top bar: removed search/Settings/profile; added right cluster StagePill (Wicker [PT]+Play), StageTool Cast/Notifications/More; padding 16/12 DIP"
+    },
+    "currentWpfCapture": "artifacts/screenshots/wpf-home-v03b.png",
+    "androidReference": "docs/ui-reference/android-tablet/home/home-initial.png",
+    "multimodalReviewOperational": true
+  }
+}

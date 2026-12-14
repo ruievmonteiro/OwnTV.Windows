@@ -16,7 +16,9 @@
         (Theming/StagePalette.cs): Poster 12, Pill 13, Row 16, Button 16, Video 20;
         GapSmall 8, ListRowPaddingH 12, ScreenPaddingH 16, GapMedium 16, GapLarge 24.
         Layout is Grid Auto/* only: no absolute positioning, global zoom or proportional converters.
-        Mock content only — no services, playback, storage or navigation are connected.
+        Mock labels and navigation only — no services, playback, database or network are connected.
+        Artwork images, when present, are read-only cached files (AdaptiveShellPreviewArtwork)
+        shown under neutral mock labels; associations to real catalog titles are not claimed.
     -->
     <Window.Resources>
         <Style x:Key="PreviewIconPath" TargetType="{x:Type Path}">
@@ -33,21 +35,87 @@
             <Setter Property="SnapsToDevicePixels" Value="True" />
         </Style>
 
-        <Style x:Key="PreviewNavButton" TargetType="{x:Type Button}">
+        <!-- Android tablet StageRail.Item: 40x40 dp, radius 14 dp, 19 dp icon. dp values are used
+             as DIPs directly (1280 dp Android viewport == 1280 DIP capture viewport), as in V-01. -->
+        <Style x:Key="PreviewRailIconPath" TargetType="{x:Type Path}" BasedOn="{StaticResource PreviewIconPath}">
+            <Setter Property="Width" Value="19" />
+            <Setter Property="Height" Value="19" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="PreviewRailButton" TargetType="{x:Type Button}">
             <Setter Property="OverridesDefaultStyle" Value="True" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="MinHeight" Value="44" />
-            <Setter Property="Padding" Value="12,9" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
-                        <Border x:Name="NavBorder"
+                        <Border x:Name="RailBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="14"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="RailBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="RailBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="RailBorder" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PreviewRailButtonActive" TargetType="{x:Type Button}" BasedOn="{StaticResource PreviewRailButton}">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        </Style>
+
+        <!-- V-03 top-right cluster (Android ShellCluster / StageChrome.kt, StageControls.kt):
+             StagePill is a 36 dp glass pill, radius 13 dp, horizontal padding 12 dp, spaced 6 dp,
+             leading icon 15 dp in accent with 13/700 text; the accent fill is only the pressed state.
+             The square pill is 36x36 with a 17 dp glyph in the text colour. StageTool is a 34 dp
+             control (radius 12 dp, controlFill, muted 14 dp icon). dp values are used as DIPs
+             directly (1280 dp Android viewport == 1280 DIP capture viewport), as in V-01/V-02.
+             The cast glyph has no WPF equivalent in OwnTVIcons, so it is defined locally here. -->
+        <StreamGeometry x:Key="PreviewCastIcon">M3.5 5 H20.5 V19 H3.5 Z M3.5 15 A4 4 0 0 1 7.5 19 M3.5 11.5 A7.5 7.5 0 0 1 11 19</StreamGeometry>
+
+        <Style x:Key="PreviewStagePill" TargetType="{x:Type Button}">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="PillBorder"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
@@ -58,13 +126,14 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="NavBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                                <Setter TargetName="PillBorder" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="NavBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="PillBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="NavBorder" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter TargetName="PillBorder" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -72,9 +141,51 @@
             </Setter>
         </Style>
 
-        <Style x:Key="PreviewNavButtonActive" TargetType="{x:Type Button}" BasedOn="{StaticResource PreviewNavButton}">
-            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        <Style x:Key="PreviewStagePillSquare" TargetType="{x:Type Button}" BasedOn="{StaticResource PreviewStagePill}">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+
+        <Style x:Key="PreviewStageTool" TargetType="{x:Type Button}">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Background" Value="{DynamicResource StageControlFillBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="ToolBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="12"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ToolBorder" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="ToolBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ToolBorder" Property="Background" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="PreviewGhostButton" TargetType="{x:Type Button}">
@@ -125,7 +236,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="12" />
-            <Setter Property="Margin" Value="0,0,16,16" />
+            <Setter Property="Margin" Value="0,0,8,8" />
         </Style>
 
         <Style x:Key="SectionTitle" TargetType="{x:Type TextBlock}">
@@ -147,16 +258,21 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="RailColumn" Width="232" />
+            <!-- Rail column: 12 dp left margin + 58 dp rail width (fixed on tablet, no compact mode). -->
+            <ColumnDefinition x:Name="RailColumn" Width="70" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Top bar: brand, mock search field and mock actions. -->
+        <!-- Top bar (V-03): Android StagePageHeader + ShellCluster: padding 16 dp sides, 12 dp top,
+             no search field (Search is the first rail item, V-02). The right-aligned cluster, spaced
+             6 dp, is Home's resume/playlist pill ("Wicker [PT]" + play), the cast tool, the playlist
+             layers pill, a notifications tool and the "R" avatar that opens More (ShellAvatar, 32 dp
+             circle on the warm #FFB35C to #FF5F7A gradient). BrandMark lives in the rail (V-02). -->
         <Border Grid.Row="0" Grid.ColumnSpan="2"
                 Background="{DynamicResource RailBrush}"
                 BorderBrush="{DynamicResource SubtleBorderBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="16,10">
+                Padding="16,12">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -165,11 +281,7 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Background="{DynamicResource LogoPlateBrush}"
-                            CornerRadius="9" Padding="10,5" VerticalAlignment="Center">
-                        <TextBlock Text="OwnTV" FontSize="15" FontWeight="ExtraBold" Foreground="#0B1416" />
-                    </Border>
-                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                    <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="ADAPTIVE SHELL PREVIEW" FontSize="12" FontWeight="Bold"
                                    Foreground="{DynamicResource TextBrush}" />
                         <TextBlock Text="Layout prototype · no services connected" FontSize="11"
@@ -177,180 +289,124 @@
                     </StackPanel>
                 </StackPanel>
 
-                <Border Grid.Column="1" HorizontalAlignment="Stretch" MaxWidth="560" Margin="24,0"
-                        Background="{DynamicResource SurfaceBrush}"
-                        BorderBrush="{DynamicResource SubtleBorderBrush}"
-                        BorderThickness="1" CornerRadius="14" Padding="12,8">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Path Grid.Column="0" Data="{x:Static local:OwnTVIcons.Search}"
-                              Style="{StaticResource PreviewIconPath}" Width="16" Height="16" />
-                        <TextBlock Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center"
-                                   Text="Search channels, movies, series…  (mock)"
-                                   Foreground="{DynamicResource DimTextBrush}"
-                                   TextTrimming="CharacterEllipsis" />
-                    </Grid>
-                </Border>
-
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource GeometryButton}" Content="{x:Static local:OwnTVIcons.Settings}"
-                            Width="40" Height="40" ToolTip="Settings (mock)" />
-                    <Border Width="40" Height="40" Margin="8,0,0,0" CornerRadius="20"
-                            Background="{DynamicResource AccentSoftBrush}"
-                            ToolTip="Profile (mock)">
-                        <Path Data="{x:Static local:OwnTVIcons.Person}" Width="20" Height="20"
-                              Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
-                              Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
-                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
+                    <!-- Resume/playlist pill: StagePill with text: 36 dp, radius 13, glass fill,
+                         15 dp play glyph in accent, 13/700 text. -->
+                    <Button Style="{StaticResource PreviewStagePill}" ToolTip="Wicker [PT] (mock)">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="{x:Static local:OwnTVIcons.Play}" Width="15" Height="15"
+                                  Stretch="Uniform" VerticalAlignment="Center"
+                                  Fill="{DynamicResource AccentBrush}" />
+                            <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" Text="Wicker [PT]"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </Button>
+                    <!-- Cast: StageTool (34 dp, radius 12) with the cast glyph; Disconnected state. -->
+                    <Button Style="{StaticResource PreviewStageTool}" Margin="6,0,0,0"
+                            ToolTip="Cast — Disconnected (mock)">
+                        <Path Data="{StaticResource PreviewCastIcon}" Style="{StaticResource PreviewIconPath}"
+                              Width="20" Height="20" Stroke="{DynamicResource TextBrush}" />
+                    </Button>
+                    <!-- Playlist picker: StagePill icon-only on Home: 36x36, radius 13, 17 dp glyph. -->
+                    <Button Style="{StaticResource PreviewStagePillSquare}" Margin="6,0,0,0"
+                            ToolTip="Playlists (mock)">
+                        <Path Data="{x:Static local:OwnTVIcons.Layers}" Style="{StaticResource PreviewIconPath}"
+                              Width="17" Height="17" Stroke="{DynamicResource TextBrush}" />
+                    </Button>
+                    <!-- Notifications: StageTool (34 dp, radius 12) with a 14 dp bell glyph. -->
+                    <Button Style="{StaticResource PreviewStageTool}" Margin="6,0,0,0"
+                            ToolTip="Notifications (mock)">
+                        <Path Data="{x:Static local:OwnTVIcons.Bell}" Style="{StaticResource PreviewIconPath}"
+                              Width="14" Height="14" />
+                    </Button>
+                    <!-- More: ShellAvatar: 32 dp circle, warm gradient, "R" initial in #2A0D12. -->
+                    <Border Width="32" Height="32" Margin="6,0,0,0" CornerRadius="16"
+                            ToolTip="More (mock)">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#FFB35C" Offset="0" />
+                                <GradientStop Color="#FF5F7A" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <TextBlock Text="R" FontSize="14" FontWeight="ExtraBold" Foreground="#2A0D12"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- Navigation rail: expanded (>= ~1100 DIP) or icon-only compact. Labels toggle in code-behind. -->
-        <Border Grid.Row="1" Grid.Column="0"
+        <!-- Navigation rail (V-02): Android tablet StageRail - floating glass pill, 58 dp wide,
+             radius 29 dp, 12 dp from the left edge, vertically centered; height wraps its content.
+             WPF has no backdrop blur for a Border (BlurEffect would blur the children), so the glass
+             is the semi-opaque RailBrush tint (glassTint RGB 18,26,30) with a 1 dp rim and the
+             stageShadow DropShadowEffect (0 16 40 @ 0.45). Fixed on tablet: no compact mode, no labels.
+             dp values are used as DIPs directly (1280 dp viewport == 1280 DIP capture), as in V-01. -->
+        <Border Grid.Row="1" Grid.Column="0" Margin="12,12,0,12"
+                VerticalAlignment="Center"
                 Background="{DynamicResource RailBrush}"
-                BorderBrush="{DynamicResource SubtleBorderBrush}"
-                BorderThickness="0,0,1,0">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
+                BorderBrush="{DynamicResource RailBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="29"
+                Padding="0,12">
+            <Border.Effect>
+                <DropShadowEffect Color="#000000" Opacity="0.45" BlurRadius="40" ShadowDepth="16" Direction="270" />
+            </Border.Effect>
+            <StackPanel>
+                <!-- BrandMark: 30 dp cream plate + accent play glyph, top of the rail. -->
+                <Border Width="30" Height="30" Margin="0,0,0,14" HorizontalAlignment="Center"
+                        CornerRadius="9" Background="{DynamicResource LogoPlateBrush}"
+                        ToolTip="OwnTV">
+                    <Path Data="{x:Static local:OwnTVIcons.BrandPlay}" Width="15" Height="15"
+                          Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                          Fill="{DynamicResource AccentBrush}" />
+                </Border>
 
-                <StackPanel Grid.Row="0" Margin="12,16,12,0">
-                    <TextBlock x:Name="NavSectionLabel" Text="BROWSE" Margin="4,0,0,8"
-                               FontSize="11" FontWeight="Bold"
-                               Foreground="{DynamicResource DimTextBrush}" />
-                    <Button Style="{StaticResource PreviewNavButtonActive}" Margin="0,0,0,4" ToolTip="Home">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Path Grid.Column="0" Data="{x:Static local:OwnTVIcons.Home}" Style="{StaticResource PreviewIconPath}"
-                                  Stroke="{DynamicResource AccentBrush}" />
-                            <TextBlock x:Name="NavHomeLabel" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
-                                       Text="Home" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
-                        </Grid>
-                    </Button>
-                    <Button Style="{StaticResource PreviewNavButton}" Margin="0,0,0,4" ToolTip="Live TV">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Path Grid.Column="0" Data="{x:Static local:OwnTVIcons.LiveTv}" Style="{StaticResource PreviewIconPath}" />
-                            <TextBlock x:Name="NavLiveLabel" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
-                                       Text="Live TV" Foreground="{DynamicResource MutedTextBrush}" />
-                        </Grid>
-                    </Button>
-                    <Button Style="{StaticResource PreviewNavButton}" Margin="0,0,0,4" ToolTip="Guide">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Path Grid.Column="0" Data="{x:Static local:OwnTVIcons.Guide}" Style="{StaticResource PreviewIconPath}" />
-                            <TextBlock x:Name="NavGuideLabel" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
-                                       Text="Guide" Foreground="{DynamicResource MutedTextBrush}" />
-                        </Grid>
-                    </Button>
-                    <Button Style="{StaticResource PreviewNavButton}" Margin="0,0,0,4" ToolTip="Movies">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Path Grid.Column="0" Data="{x:Static local:OwnTVIcons.Movies}" Style="{StaticResource PreviewIconPath}" />
-                            <TextBlock x:Name="NavMoviesLabel" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
-                                       Text="Movies" Foreground="{DynamicResource MutedTextBrush}" />
-                        </Grid>
-                    </Button>
-                    <Button Style="{StaticResource PreviewNavButton}" Margin="0,0,0,4" ToolTip="Series">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Path Grid.Column="0" Data="{x:Static local:OwnTVIcons.Series}" Style="{StaticResource PreviewIconPath}" />
-                            <TextBlock x:Name="NavSeriesLabel" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
-                                       Text="Series" Foreground="{DynamicResource MutedTextBrush}" />
-                        </Grid>
-                    </Button>
-                    <Button Style="{StaticResource PreviewNavButton}" Margin="0,0,0,4" ToolTip="Sports">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Path Grid.Column="0" Data="{x:Static local:OwnTVIcons.Sports}" Style="{StaticResource PreviewIconPath}" />
-                            <TextBlock x:Name="NavSportsLabel" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
-                                       Text="Sports" Foreground="{DynamicResource MutedTextBrush}" />
-                        </Grid>
-                    </Button>
-                    <Button Style="{StaticResource PreviewNavButton}" Margin="0,0,0,4" ToolTip="Downloads">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Path Grid.Column="0" Data="{x:Static local:OwnTVIcons.Downloads}" Style="{StaticResource PreviewIconPath}" />
-                            <TextBlock x:Name="NavDownloadsLabel" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
-                                       Text="Downloads" Foreground="{DynamicResource MutedTextBrush}" />
-                        </Grid>
-                    </Button>
-                    <Button Style="{StaticResource PreviewNavButton}" Margin="0,0,0,4" ToolTip="Settings">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Path Grid.Column="0" Data="{x:Static local:OwnTVIcons.Settings}" Style="{StaticResource PreviewIconPath}" />
-                            <TextBlock x:Name="NavSettingsLabel" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
-                                       Text="Settings" Foreground="{DynamicResource MutedTextBrush}" />
-                        </Grid>
-                    </Button>
-                </StackPanel>
+                <!-- 9 icon-only items (40x40 dp, radius 14 dp, 19 dp icons), spaced 3 dp. Home selected. -->
+                <Button Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Search">
+                    <Path Data="{x:Static local:OwnTVIcons.Search}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+                <Button Style="{StaticResource PreviewRailButtonActive}" Margin="0,0,0,3" ToolTip="Home">
+                    <Path Data="{x:Static local:OwnTVIcons.Home}" Style="{StaticResource PreviewRailIconPath}"
+                          Stroke="{DynamicResource AccentBrush}" />
+                </Button>
+                <Button Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Live TV">
+                    <Path Data="{x:Static local:OwnTVIcons.LiveTv}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+                <Button Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Sports">
+                    <Path Data="{x:Static local:OwnTVIcons.Sports}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+                <Button Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="TV Guide">
+                    <Path Data="{x:Static local:OwnTVIcons.Guide}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+                <Button Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Movies">
+                    <Path Data="{x:Static local:OwnTVIcons.Movies}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+                <Button Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Series">
+                    <Path Data="{x:Static local:OwnTVIcons.Series}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+                <Button Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Downloads">
+                    <Path Data="{x:Static local:OwnTVIcons.Downloads}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+                <Button Style="{StaticResource PreviewRailButton}" ToolTip="More">
+                    <Path Data="{x:Static local:OwnTVIcons.Tiles}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
 
-                <StackPanel Grid.Row="1" Margin="12,16,12,12">
-                    <Border x:Name="RailProfileBorder" Background="{DynamicResource SurfaceBrush}"
-                            BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
-                            CornerRadius="16" Padding="12">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Border x:Name="RailAvatar" Grid.Column="0" Width="40" Height="40" CornerRadius="20"
-                                    Background="{DynamicResource AccentSoftBrush}">
-                                <Path Data="{x:Static local:OwnTVIcons.Person}" Width="20" Height="20"
-                                      Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                      Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
-                            </Border>
-                            <StackPanel x:Name="RailProfileText" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="Mock profile" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="No account connected" FontSize="11"
-                                           Foreground="{DynamicResource DimTextBrush}" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                    <TextBlock x:Name="RailFooterText" Margin="4,10,4,0" TextWrapping="Wrap"
-                               FontSize="11" Foreground="{DynamicResource DimTextBrush}"
-                               Text="Preview only — navigation does not open real views." />
-                </StackPanel>
-            </Grid>
+                <!-- Profile avatar: 32 dp circle at the bottom of the rail, no text (mock). -->
+                <Border Width="32" Height="32" Margin="0,14,0,0" HorizontalAlignment="Center"
+                        CornerRadius="16" Background="{DynamicResource AccentSoftBrush}"
+                        ToolTip="Profile (mock)">
+                    <Path Data="{x:Static local:OwnTVIcons.Person}" Width="18" Height="18"
+                          Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                          Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
+                </Border>
+            </StackPanel>
         </Border>
 
         <!-- Content region: scrollable mock page on a star column. -->
         <ScrollViewer Grid.Row="1" Grid.Column="1"
                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="24,24,24,16">
+            <StackPanel Margin="16,16,16,16">
 
                 <Grid Margin="0,0,0,16">
                     <Grid.ColumnDefinitions>
@@ -371,67 +427,66 @@
                     </Border>
                 </Grid>
 
-                <!-- Hero: main cell is star; the side detail column collapses below ~1100 DIP. -->
-                <Border Background="{DynamicResource SurfaceBrush}"
-                        BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
-                        CornerRadius="20" Margin="0,0,0,24">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition x:Name="HeroSideColumn" Width="280" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" Margin="24">
-                            <!-- Visual placeholder (mock): a star-sized Grid cell, so the area reflows with the hero instead of scaling. -->
-                            <Border Height="120" Margin="0,0,0,16" CornerRadius="12"
-                                    Background="{DynamicResource AccentSoftBrush}"
-                                    BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1">
-                                <Grid>
-                                    <Path Data="{x:Static local:OwnTVIcons.Play}" Width="36" Height="36" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Fill="{DynamicResource AccentBrush}" />
-                                    <TextBlock Margin="12" VerticalAlignment="Bottom" FontSize="11"
-                                               Foreground="{DynamicResource MutedTextBrush}"
-                                               Text="Matchday Live — visual placeholder (mock)" />
-                                </Grid>
+                <!-- Hero (V-01): Android HomeBackdrop composition - full-width backdrop 470dp tall
+                     (HomeScreen/StageChrome), dark mask opaque to 55% dissolving to the bottom plus the
+                     top wash; TrendingHero copy (eyebrow, title, meta, overview, actions) overlaid at the
+                     bottom with 18dp side padding. The former lateral UP NEXT panel is removed; no carousel
+                     data is invented for this mock preview. -->
+                <Grid Height="470" Margin="0,0,0,24">
+                    <!-- Backdrop artwork: UniformToFill (ContentScale.Crop equivalent). The OpacityMask
+                         reproduces HomeBackdrop's dark DstIn mask (black 0->0.55, transparent at 1).
+                         The 62%/30% BiasAlignment focal point has no WPF equivalent and stays centered. -->
+                    <Image x:Name="HeroArtworkImage" Stretch="UniformToFill"
+                           HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                        <Image.OpacityMask>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#FF000000" Offset="0" />
+                                <GradientStop Color="#FF000000" Offset="0.55" />
+                                <GradientStop Color="#00000000" Offset="1" />
+                            </LinearGradientBrush>
+                        </Image.OpacityMask>
+                    </Image>
+                    <!-- Top wash: StagePalette.Wash (5,8,10) at 55% dissolving by 30% (HomeBackdrop). -->
+                    <Border IsHitTestVisible="False">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#8C05080A" Offset="0" />
+                                <GradientStop Color="#0005080A" Offset="0.3" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <!-- Hero copy overlaid at the bottom (TrendingHero column order), 18dp side padding. -->
+                    <StackPanel VerticalAlignment="Bottom" Margin="18,0,18,18">
+                        <TextBlock Style="{StaticResource EyebrowText}" FontSize="12.5" Text="FEATURED · LIVE TV (MOCK)" />
+                        <TextBlock Margin="0,10,0,0" FontSize="40" FontWeight="ExtraBold" LineHeight="42"
+                                   Foreground="{DynamicResource TextBrush}" Text="Matchday Live"
+                                   TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Border Style="{StaticResource MockChip}" Margin="0,0,8,0">
+                                <TextBlock Text="4K · Mock" FontSize="11" Foreground="{DynamicResource SoftTextBrush}" />
                             </Border>
-                            <TextBlock Style="{StaticResource EyebrowText}" Text="FEATURED · LIVE TV (MOCK)" />
-                            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="28" FontWeight="ExtraBold"
-                                       Foreground="{DynamicResource TextBrush}" Text="Matchday Live" />
-                            <TextBlock Margin="0,8,0,0" MaxWidth="560" HorizontalAlignment="Left" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource MutedTextBrush}"
-                                       Text="Live coverage, studio analysis and highlights — the big match, all in one place. (Mock content)" />
-                            <StackPanel Orientation="Horizontal" Margin="0,16,0,16">
-                                <Border Style="{StaticResource MockChip}" Margin="0,0,8,0">
-                                    <TextBlock Text="4K · Mock" FontSize="11" Foreground="{DynamicResource SoftTextBrush}" />
-                                </Border>
-                                <Border Style="{StaticResource MockChip}" Margin="0,0,8,0">
-                                    <TextBlock Text="Live · Mock" FontSize="11" Foreground="{DynamicResource SoftTextBrush}" />
-                                </Border>
-                                <Border Style="{StaticResource MockChip}">
-                                    <TextBlock Text="90 min" FontSize="11" Foreground="{DynamicResource SoftTextBrush}" />
-                                </Border>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <Button Style="{StaticResource BrandButton}" Padding="18,8" MinHeight="40" Content="Watch now (mock)" />
-                                <Button Style="{StaticResource PreviewGhostButton}" Margin="12,0,0,0" Content="More details (mock)" />
-                            </StackPanel>
+                            <Border Style="{StaticResource MockChip}" Margin="0,0,8,0">
+                                <TextBlock Text="Live · Mock" FontSize="11" Foreground="{DynamicResource SoftTextBrush}" />
+                            </Border>
+                            <Border Style="{StaticResource MockChip}">
+                                <TextBlock Text="90 min" FontSize="11" Foreground="{DynamicResource SoftTextBrush}" />
+                            </Border>
                         </StackPanel>
-                        <Border x:Name="HeroSidePanel" Grid.Column="1"
-                                Background="{DynamicResource SurfaceHoverBrush}"
-                                BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1,0,0,0"
-                                Padding="20">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource EyebrowText}" Text="UP NEXT (MOCK)" />
-                                <TextBlock Margin="0,10,0,2" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Text="Studio analysis" />
-                                <TextBlock Foreground="{DynamicResource DimTextBrush}" FontSize="12" Text="20:45 · 30 min" />
-                                <TextBlock Margin="0,14,0,2" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" Text="Second screen title" />
-                                <TextBlock Foreground="{DynamicResource DimTextBrush}" FontSize="12" Text="21:15 · 55 min" />
-                                <TextBlock Margin="0,18,0,6" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Text="Watch progress (mock)" />
-                                <ProgressBar Value="65" Height="6" />
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-                </Border>
+                        <TextBlock Margin="0,10,0,0" MaxWidth="560" HorizontalAlignment="Left" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource MutedTextBrush}"
+                                   Text="Live coverage, studio analysis and highlights — the big match, all in one place. (Mock content)" />
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <Button Style="{StaticResource BrandButton}" Padding="18,8" MinHeight="40" Content="Watch now (mock)" />
+                            <Button Style="{StaticResource PreviewGhostButton}" Margin="8,0,0,0" Content="More details (mock)" />
+                        </StackPanel>
+                    </StackPanel>
+                    <!-- Preview-only backdrop/poster comparison toggle (unchanged affordance). -->
+                    <Button x:Name="HeroModeButton" Style="{StaticResource PreviewGhostButton}"
+                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12"
+                            Padding="10,4" MinHeight="32" Content="Poster view"
+                            ToolTip="Toggle backdrop/poster hero (preview only)"
+                            Click="OnHeroModeClick" />
+                </Grid>
 
                 <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
@@ -444,15 +499,18 @@
                 </Grid>
 
                 <!-- Horizontally scrolling poster row: fixed poster width is semantic, the row itself scrolls. -->
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,0,24"
+                <ScrollViewer x:Name="ContinueWatchingScrollViewer" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,0,24"
                               Padding="0,0,0,4">
                     <StackPanel Orientation="Horizontal">
                         <Border Style="{StaticResource MockCard}" Width="232">
                             <StackPanel>
-                                <Border Height="124" CornerRadius="12,12,0,0" Background="{DynamicResource AccentSoftBrush}">
-                                    <Path Data="{x:Static local:OwnTVIcons.Play}" Width="30" Height="30" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Fill="{DynamicResource AccentBrush}" />
+                                <Border Height="124" CornerRadius="12,12,0,0" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
+                                    <Grid>
+                                        <Image x:Name="ContinueArtwork1" Stretch="UniformToFill" />
+                                        <Path Data="{x:Static local:OwnTVIcons.Play}" Width="30" Height="30" Stretch="Uniform"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Fill="{DynamicResource AccentBrush}" />
+                                    </Grid>
                                 </Border>
                                 <StackPanel Margin="12">
                                     <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Harbour Nights" TextTrimming="CharacterEllipsis" />
@@ -463,10 +521,13 @@
                         </Border>
                         <Border Style="{StaticResource MockCard}" Width="232">
                             <StackPanel>
-                                <Border Height="124" CornerRadius="12,12,0,0" Background="{DynamicResource SurfaceHoverBrush}">
-                                    <Path Data="{x:Static local:OwnTVIcons.Play}" Width="30" Height="30" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Fill="{DynamicResource AccentBrush}" />
+                                <Border Height="124" CornerRadius="12,12,0,0" ClipToBounds="True" Background="{DynamicResource SurfaceHoverBrush}">
+                                    <Grid>
+                                        <Image x:Name="ContinueArtwork2" Stretch="UniformToFill" />
+                                        <Path Data="{x:Static local:OwnTVIcons.Play}" Width="30" Height="30" Stretch="Uniform"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Fill="{DynamicResource AccentBrush}" />
+                                    </Grid>
                                 </Border>
                                 <StackPanel Margin="12">
                                     <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="City in Motion" TextTrimming="CharacterEllipsis" />
@@ -477,10 +538,13 @@
                         </Border>
                         <Border Style="{StaticResource MockCard}" Width="232">
                             <StackPanel>
-                                <Border Height="124" CornerRadius="12,12,0,0" Background="{DynamicResource AccentSoftBrush}">
-                                    <Path Data="{x:Static local:OwnTVIcons.Play}" Width="30" Height="30" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Fill="{DynamicResource AccentBrush}" />
+                                <Border Height="124" CornerRadius="12,12,0,0" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
+                                    <Grid>
+                                        <Image x:Name="ContinueArtwork3" Stretch="UniformToFill" />
+                                        <Path Data="{x:Static local:OwnTVIcons.Play}" Width="30" Height="30" Stretch="Uniform"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Fill="{DynamicResource AccentBrush}" />
+                                    </Grid>
                                 </Border>
                                 <StackPanel Margin="12">
                                     <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Northern Signal" TextTrimming="CharacterEllipsis" />
@@ -491,10 +555,13 @@
                         </Border>
                         <Border Style="{StaticResource MockCard}" Width="232" Margin="0,0,0,16">
                             <StackPanel>
-                                <Border Height="124" CornerRadius="12,12,0,0" Background="{DynamicResource SurfaceHoverBrush}">
-                                    <Path Data="{x:Static local:OwnTVIcons.Play}" Width="30" Height="30" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Fill="{DynamicResource AccentBrush}" />
+                                <Border Height="124" CornerRadius="12,12,0,0" ClipToBounds="True" Background="{DynamicResource SurfaceHoverBrush}">
+                                    <Grid>
+                                        <Image x:Name="ContinueArtwork4" Stretch="UniformToFill" />
+                                        <Path Data="{x:Static local:OwnTVIcons.Play}" Width="30" Height="30" Stretch="Uniform"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Fill="{DynamicResource AccentBrush}" />
+                                    </Grid>
                                 </Border>
                                 <StackPanel Margin="12">
                                     <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="The Last Reel" TextTrimming="CharacterEllipsis" />
@@ -538,58 +605,94 @@
                     </Grid.RowDefinitions>
 
                     <Border Style="{StaticResource MockCard}" Grid.Row="0" Grid.Column="0">
-                        <StackPanel>
-                            <Border Height="108" CornerRadius="12,12,0,0" Background="{DynamicResource SurfaceHoverBrush}" />
-                            <StackPanel Margin="12">
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Paper Moon Rivers" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Drama · 2026 · Mock" />
+                        <Grid Margin="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="84" Height="126" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceHoverBrush}">
+                                <Image x:Name="PosterArtwork1" Stretch="UniformToFill" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Paper Moon Rivers" TextWrapping="Wrap" />
+                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Drama · 2026 · Mock" TextWrapping="Wrap" />
                             </StackPanel>
-                        </StackPanel>
+                        </Grid>
                     </Border>
                     <Border Style="{StaticResource MockCard}" Grid.Row="0" Grid.Column="1">
-                        <StackPanel>
-                            <Border Height="108" CornerRadius="12,12,0,0" Background="{DynamicResource AccentSoftBrush}" />
-                            <StackPanel Margin="12">
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Static Bloom" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Series · 2026 · Mock" />
+                        <Grid Margin="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="84" Height="126" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
+                                <Image x:Name="PosterArtwork2" Stretch="UniformToFill" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Static Bloom" TextWrapping="Wrap" />
+                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Series · 2026 · Mock" TextWrapping="Wrap" />
                             </StackPanel>
-                        </StackPanel>
+                        </Grid>
                     </Border>
                     <Border x:Name="CardThirdTop" Style="{StaticResource MockCard}" Grid.Row="0" Grid.Column="2">
-                        <StackPanel>
-                            <Border Height="108" CornerRadius="12,12,0,0" Background="{DynamicResource SurfaceHoverBrush}" />
-                            <StackPanel Margin="12">
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Glass Orchard" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Movie · 2025 · Mock" />
+                        <Grid Margin="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="84" Height="126" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceHoverBrush}">
+                                <Image x:Name="PosterArtwork3" Stretch="UniformToFill" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Glass Orchard" TextWrapping="Wrap" />
+                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Movie · 2025 · Mock" TextWrapping="Wrap" />
                             </StackPanel>
-                        </StackPanel>
+                        </Grid>
                     </Border>
                     <Border Style="{StaticResource MockCard}" Grid.Row="1" Grid.Column="0">
-                        <StackPanel>
-                            <Border Height="108" CornerRadius="12,12,0,0" Background="{DynamicResource AccentSoftBrush}" />
-                            <StackPanel Margin="12">
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Ferrovia" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Documentary · Mock" />
+                        <Grid Margin="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="84" Height="126" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
+                                <Image x:Name="PosterArtwork4" Stretch="UniformToFill" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Ferrovia" TextWrapping="Wrap" />
+                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Documentary · Mock" TextWrapping="Wrap" />
                             </StackPanel>
-                        </StackPanel>
+                        </Grid>
                     </Border>
                     <Border x:Name="CardBottomMiddle" Style="{StaticResource MockCard}" Grid.Row="1" Grid.Column="1">
-                        <StackPanel>
-                            <Border Height="108" CornerRadius="12,12,0,0" Background="{DynamicResource SurfaceHoverBrush}" />
-                            <StackPanel Margin="12">
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Second Summer" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Series · 2025 · Mock" />
+                        <Grid Margin="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="84" Height="126" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceHoverBrush}">
+                                <Image x:Name="PosterArtwork5" Stretch="UniformToFill" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Second Summer" TextWrapping="Wrap" />
+                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Series · 2025 · Mock" TextWrapping="Wrap" />
                             </StackPanel>
-                        </StackPanel>
+                        </Grid>
                     </Border>
                     <Border x:Name="CardThirdHidden" Style="{StaticResource MockCard}" Grid.Row="1" Grid.Column="2" Margin="0,0,0,16">
-                        <StackPanel>
-                            <Border Height="108" CornerRadius="12,12,0,0" Background="{DynamicResource AccentSoftBrush}" />
-                            <StackPanel Margin="12">
-                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Low Tide Club" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Movie · 2024 · Mock" />
+                        <Grid Margin="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="84" Height="126" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
+                                <Image x:Name="PosterArtwork6" Stretch="UniformToFill" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Low Tide Club" TextWrapping="Wrap" />
+                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource DimTextBrush}" Text="Movie · 2024 · Mock" TextWrapping="Wrap" />
                             </StackPanel>
-                        </StackPanel>
+                        </Grid>
                     </Border>
                 </Grid>
 
@@ -612,11 +715,14 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Width="56" Height="36" CornerRadius="9" Background="{DynamicResource AccentSoftBrush}">
-                                    <Path Data="{x:Static local:OwnTVIcons.LiveTv}" Width="20" Height="20" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
+                                <Border Grid.Column="0" Width="56" Height="36" CornerRadius="9" ClipToBounds="True" Background="{DynamicResource AccentSoftBrush}">
+                                    <Grid>
+                                        <Path Data="{x:Static local:OwnTVIcons.LiveTv}" Width="20" Height="20" Stretch="Uniform"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
+                                        <Image x:Name="LiveArtwork1" Stretch="UniformToFill" />
+                                    </Grid>
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
                                     <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Channel One (mock)" TextTrimming="CharacterEllipsis" />
@@ -638,11 +744,14 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Width="56" Height="36" CornerRadius="9" Background="{DynamicResource SurfaceHoverBrush}">
-                                    <Path Data="{x:Static local:OwnTVIcons.Movies}" Width="20" Height="20" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
+                                <Border Grid.Column="0" Width="56" Height="36" CornerRadius="9" ClipToBounds="True" Background="{DynamicResource SurfaceHoverBrush}">
+                                    <Grid>
+                                        <Path Data="{x:Static local:OwnTVIcons.Movies}" Width="20" Height="20" Stretch="Uniform"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
+                                        <Image x:Name="LiveArtwork2" Stretch="UniformToFill" />
+                                    </Grid>
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
                                     <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Cinema Two (mock)" TextTrimming="CharacterEllipsis" />
@@ -662,11 +771,14 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Width="56" Height="36" CornerRadius="9" Background="{DynamicResource SurfaceHoverBrush}">
-                                    <Path Data="{x:Static local:OwnTVIcons.Series}" Width="20" Height="20" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
+                                <Border Grid.Column="0" Width="56" Height="36" CornerRadius="9" ClipToBounds="True" Background="{DynamicResource SurfaceHoverBrush}">
+                                    <Grid>
+                                        <Path Data="{x:Static local:OwnTVIcons.Series}" Width="20" Height="20" Stretch="Uniform"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
+                                        <Image x:Name="LiveArtwork3" Stretch="UniformToFill" />
+                                    </Grid>
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
                                     <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Text="Drama Channel (mock)" TextTrimming="CharacterEllipsis" />
@@ -703,8 +815,12 @@
 
                 <TextBlock Margin="0,20,0,8" TextWrapping="Wrap" FontSize="11"
                            Foreground="{DynamicResource DimTextBrush}"
-                           Text="Isolated preview: no services, playback or storage are connected. Resize between 900×600 and 1920×1080 — the rail compacts below about 1100 DIP, the card grid drops to two columns, and the detail pane collapses below about 1440 DIP." />
+                           Text="Isolated preview: no services, playback, database or network are connected; local reference artwork (exported backdrops / cache) is read-only and shown under mock labels that do not correspond to the real titles. Resize between 900×600 and 1920×1080 — the rail stays fixed, the card grid drops to two columns below about 1100 DIP, and the detail pane collapses below about 1440 DIP." />
             </StackPanel>
         </ScrollViewer>
     </Grid>
 </Window>
+
+
+
+
