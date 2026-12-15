@@ -1,0 +1,259 @@
+<UserControl x:Class="OwnTV.Desktop.App.Views.TopBar"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OwnTV.Desktop.App.Views">
+    <!--
+        Extracted verbatim from AdaptiveShellPreviewWindow (approved Top Bar V-03):
+        Android StagePageHeader + ShellCluster: padding 16 dp sides, 12 dp top,
+        no search field (Search is the first rail item, V-02). The right-aligned
+        cluster, spaced 6 dp, is Home's resume/playlist pill ("Wicker [PT]" + play),
+        the cast tool, the playlist layers pill, a notifications tool and the "R"
+        avatar that opens More (ShellAvatar, 32 dp circle on the warm #FFB35C to
+        #FF5F7A gradient). BrandMark lives in the rail (V-02).
+        dp values are used as DIPs directly (1280 dp Android viewport == 1280 DIP
+        capture viewport), as in V-01/V-02. All brushes are DynamicResource so
+        UiThemeService replacements keep working. Layout is Grid Auto/* only:
+        no Canvas/Viewbox zoom. This control holds no services; the host shell sets
+        the dependency properties and handles the click events.
+        The left header text is optional mock content (preview-only by default):
+        the host preview sets HeaderTitle/HeaderSubtitle explicitly; clearing both
+        collapses the header panel.
+    -->
+    <UserControl.Resources>
+        <Style x:Key="PreviewIconPath" TargetType="{x:Type Path}">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
+            <Setter Property="StrokeThickness" Value="1.8" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="StrokeLineJoin" Value="Round" />
+            <Setter Property="Fill" Value="Transparent" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+        </Style>
+
+        <!-- V-03 top-right cluster (Android ShellCluster / StageChrome.kt, StageControls.kt):
+             StagePill is a 36 dp glass pill, radius 13 dp, horizontal padding 12 dp, spaced 6 dp,
+             leading icon 15 dp in accent with 13/700 text; the accent fill is only the pressed state.
+             The square pill is 36x36 with a 17 dp glyph in the text colour. StageTool is a 34 dp
+             control (radius 12 dp, controlFill, muted 14 dp icon). The cast glyph has no WPF
+             equivalent in OwnTVIcons, so it is defined locally here. -->
+        <StreamGeometry x:Key="PreviewCastIcon">M3.5 5 H20.5 V19 H3.5 Z M3.5 15 A4 4 0 0 1 7.5 19 M3.5 11.5 A7.5 7.5 0 0 1 11 19</StreamGeometry>
+
+        <Style x:Key="PreviewStagePill" TargetType="{x:Type Button}">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="PillBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="13"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="PillBorder" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="PillBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="PillBorder" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PreviewStagePillSquare" TargetType="{x:Type Button}" BasedOn="{StaticResource PreviewStagePill}">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+
+        <Style x:Key="PreviewStageTool" TargetType="{x:Type Button}">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Background" Value="{DynamicResource StageControlFillBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="ToolBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="12"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ToolBorder" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="ToolBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ToolBorder" Property="Background" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- More avatar (ShellAvatar): 32 dp circle on the warm gradient. Only the button
+             chrome is new (the extracted markup was a non-interactive Border); the default
+             render is the same gradient circle with the initial centred. -->
+        <Style x:Key="PreviewAvatarButton" TargetType="{x:Type Button}">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="AvatarBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="16"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="AvatarBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="AvatarBorder" Property="BorderThickness" Value="1" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="AvatarBorder" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Border Background="{DynamicResource RailBrush}"
+            BorderBrush="{DynamicResource SubtleBorderBrush}"
+            BorderThickness="0,0,0,1"
+            Padding="16,12">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel x:Name="HeaderPanel" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="HeaderTitleText" Text="ADAPTIVE SHELL PREVIEW" FontSize="12" FontWeight="Bold"
+                               Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock x:Name="HeaderSubtitleText" Text="Layout prototype · no services connected" FontSize="11"
+                               Foreground="{DynamicResource DimTextBrush}" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- Resume/playlist pill: StagePill with text: 36 dp, radius 13, glass fill,
+                     15 dp play glyph in accent, 13/700 text. -->
+                <Button x:Name="PlaylistButton" Style="{StaticResource PreviewStagePill}" ToolTip="Wicker [PT] (mock)"
+                        Click="OnPlaylistButtonClick">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Path Data="{x:Static local:OwnTVIcons.Play}" Width="15" Height="15"
+                              Stretch="Uniform" VerticalAlignment="Center"
+                              Fill="{DynamicResource AccentBrush}" />
+                        <TextBlock x:Name="PlaylistTitleText" Margin="6,0,0,0" VerticalAlignment="Center" Text="Wicker [PT]"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Button>
+                <!-- Cast: StageTool (34 dp, radius 12) with the cast glyph; Disconnected state. -->
+                <Button x:Name="CastButton" Style="{StaticResource PreviewStageTool}" Margin="6,0,0,0"
+                        ToolTip="Cast — Disconnected (mock)" Click="OnCastButtonClick">
+                    <Path x:Name="CastIcon" Data="{StaticResource PreviewCastIcon}" Style="{StaticResource PreviewIconPath}"
+                          Width="20" Height="20" Stroke="{DynamicResource TextBrush}" />
+                </Button>
+                <!-- Playlist picker: StagePill icon-only on Home: 36x36, radius 13, 17 dp glyph. -->
+                <Button x:Name="PlaylistPickerButton" Style="{StaticResource PreviewStagePillSquare}" Margin="6,0,0,0"
+                        ToolTip="Playlists (mock)" Click="OnPlaylistPickerButtonClick">
+                    <Path Data="{x:Static local:OwnTVIcons.Layers}" Style="{StaticResource PreviewIconPath}"
+                          Width="17" Height="17" Stroke="{DynamicResource TextBrush}" />
+                </Button>
+                <!-- Notifications: StageTool (34 dp, radius 12) with a 14 dp bell glyph. The count
+                     badge is collapsed at zero, so the default render is the bare bell. -->
+                <Button x:Name="NotificationsButton" Style="{StaticResource PreviewStageTool}" Margin="6,0,0,0"
+                        ToolTip="Notifications (mock)" Click="OnNotificationsButtonClick">
+                    <Grid Width="34" Height="34">
+                        <Path Data="{x:Static local:OwnTVIcons.Bell}" Style="{StaticResource PreviewIconPath}"
+                              Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Border x:Name="NotificationBadge" MinWidth="16" Height="16" Padding="4,0"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,1,0"
+                                CornerRadius="8" Background="{DynamicResource AccentBrush}"
+                                Visibility="Collapsed">
+                            <TextBlock x:Name="NotificationBadgeText" FontSize="10" FontWeight="Bold"
+                                       Foreground="{DynamicResource OnAccentBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Grid>
+                </Button>
+                <!-- More: ShellAvatar: 32 dp circle, warm gradient, "R" initial in #2A0D12. -->
+                <Button x:Name="MoreButton" Style="{StaticResource PreviewAvatarButton}" Margin="6,0,0,0"
+                        ToolTip="More (mock)" Click="OnMoreButtonClick">
+                    <Button.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#FFB35C" Offset="0" />
+                            <GradientStop Color="#FF5F7A" Offset="1" />
+                        </LinearGradientBrush>
+                    </Button.Background>
+                    <Grid Width="32" Height="32">
+                        <Image x:Name="ProfileImage" Width="32" Height="32" Stretch="UniformToFill"
+                               Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Image.Clip>
+                                <EllipseGeometry Center="16,16" RadiusX="16" RadiusY="16" />
+                            </Image.Clip>
+                        </Image>
+                        <TextBlock x:Name="ProfileInitialText" Text="R" FontSize="14" FontWeight="ExtraBold" Foreground="#2A0D12"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

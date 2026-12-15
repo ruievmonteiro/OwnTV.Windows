@@ -1,0 +1,840 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using OwnTV.Desktop.App.Presentation;
+using Image = System.Windows.Controls.Image;
+using UserControl = System.Windows.Controls.UserControl;
+
+namespace OwnTV.Desktop.App.Views;
+
+/// <summary>
+/// Extracted approved Home page from <see cref="AdaptiveShellPreviewWindow"/> (V-01..V-15):
+/// greeting header, hero carousel, content rows and mock lower panels. Mock labels only:
+/// this control holds no services, subscriptions or playback. Artwork, when shown, is
+/// read-only cached imagery under neutral mock labels (see
+/// <see cref="AdaptiveShellPreviewArtwork"/>); no database or network is used.
+/// The host window owns the rail/top bar and forwards its DIP width to
+/// <see cref="UpdateResponsiveLayout"/> (hero Trailer label + wide-only detail pane);
+/// <see cref="PrepareForOffScreenCapture"/> is the off-screen capture hook for tests.
+/// </summary>
+public partial class HomeView : UserControl
+{
+    // Provisional breakpoints, in WPF DIPs (not physical pixels), measured against the
+    // host window width as before extraction. Tune after manual checks at 900x600,
+    // 1280x720, 1600x900, 1920x1080 and 100/125/150% scaling. The rail itself is fixed
+    // (Android tablet StageRail has no compact mode) and the content rows scroll
+    // horizontally at every width, so only the hero Trailer label (V-04: it shortens
+    // when space is tight) and the wide-only detail pane react.
+    internal const double ShowsFullTrailerLabelAtDip = 1100;
+    private const double ShowsDetailPaneAtDip = 1440;
+
+    private static readonly GridLength HiddenColumn = new(0, GridUnitType.Star);
+
+    // V-04/V-15 hero pager: mirrors Android TrendingHero.kt — auto-advance every 10s, paused
+    // only while the hero is pressed (touching) or a sheet/menu is open (paused); hovering the
+    // hero does not pause. The backdrop follows the shown item through binding: the hero copy and
+    // backdrop bind to Heroes[ActiveHeroIndex], so ShowHeroItem only updates carousel state and
+    // the ActiveHeroIndex DP (plus pager dots), never element text/artwork directly.
+
+    /// <summary>Hero carousel items from the presentation layer (the preview injects mock items).</summary>
+    public static readonly DependencyProperty HeroesProperty = DependencyProperty.Register(
+        nameof(Heroes), typeof(IReadOnlyList<HomeHeroItem>), typeof(HomeView),
+        new FrameworkPropertyMetadata(Array.Empty<HomeHeroItem>(), OnHeroesChanged));
+
+    /// <summary>Content rows from the presentation layer (the preview injects mock rows).</summary>
+    public static readonly DependencyProperty ContentRowsProperty = DependencyProperty.Register(
+        nameof(ContentRows), typeof(HomeContentRows), typeof(HomeView),
+        new FrameworkPropertyMetadata(null, OnContentRowsChanged));
+
+    /// <summary>Index of the shown hero item; two-way so the carousel and bindings stay in sync.</summary>
+    public static readonly DependencyProperty ActiveHeroIndexProperty = DependencyProperty.Register(
+        nameof(ActiveHeroIndex), typeof(int), typeof(HomeView),
+        new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnActiveHeroIndexChanged));
+
+    /// <summary>
+    /// The hero item at <see cref="ActiveHeroIndex"/>, kept in sync by code-behind. WPF binding
+    /// paths cannot evaluate a dynamic indexer (Heroes[ActiveHeroIndex] resolves the literal
+    /// name, leaving the hero blank — verified by off-screen capture), so the hero copy/backdrop
+    /// bind to this property, which always equals Heroes[ActiveHeroIndex].
+    /// </summary>
+    public static readonly DependencyProperty ActiveHeroProperty = DependencyProperty.Register(
+        nameof(ActiveHero), typeof(HomeHeroItem), typeof(HomeView),
+        new FrameworkPropertyMetadata(null));
+
+    /// <summary>Loading lifecycle of the hero section (empty/loading/error visuals bind to it).</summary>
+    public static readonly DependencyProperty HeroLoadingStateProperty = DependencyProperty.Register(
+        nameof(HeroLoadingState), typeof(HomeLoadingState), typeof(HomeView),
+        new FrameworkPropertyMetadata(HomeLoadingState.Idle));
+
+    /// <summary>Loading lifecycle of the content rows (loading/error visuals bind to it).</summary>
+    public static readonly DependencyProperty RowsLoadingStateProperty = DependencyProperty.Register(
+        nameof(RowsLoadingState), typeof(HomeLoadingState), typeof(HomeView),
+        new FrameworkPropertyMetadata(HomeLoadingState.Idle));
+
+    /// <summary>Error message shown above the content rows; null/empty hides the error banner.</summary>
+    public static readonly DependencyProperty ErrorMessageProperty = DependencyProperty.Register(
+        nameof(ErrorMessage), typeof(string), typeof(HomeView),
+        new FrameworkPropertyMetadata(null));
+
+    /// <summary>
+    /// Host width in DIPs forwarded by <see cref="UpdateResponsiveLayout(double)"/>; the hero
+    /// Trailer label binds to it (with the active hero's HasTrailer) via TrailerLabelConverter.
+    /// </summary>
+    public static readonly DependencyProperty AvailableWidthDipProperty = DependencyProperty.Register(
+        nameof(AvailableWidthDip), typeof(double), typeof(HomeView),
+        new FrameworkPropertyMetadata(0d));
+
+    /// <summary>Preview-only mock heroes: setting this forwards the items to <see cref="Heroes"/>.</summary>
+    public static readonly DependencyProperty MockHeroesProperty = DependencyProperty.Register(
+        nameof(MockHeroes), typeof(IReadOnlyList<HomeHeroItem>), typeof(HomeView),
+        new FrameworkPropertyMetadata(null, OnMockHeroesChanged));
+
+    /// <summary>Preview-only mock rows: setting this forwards the rows to <see cref="ContentRows"/>.</summary>
+    public static readonly DependencyProperty MockContentRowsProperty = DependencyProperty.Register(
+        nameof(MockContentRows), typeof(HomeContentRows), typeof(HomeView),
+        new FrameworkPropertyMetadata(null, OnMockContentRowsChanged));
+
+    /// <summary>Hero carousel items bound by the hero section.</summary>
+    public IReadOnlyList<HomeHeroItem> Heroes
+    {
+        get => (IReadOnlyList<HomeHeroItem>)GetValue(HeroesProperty);
+        set => SetValue(HeroesProperty, value);
+    }
+
+    /// <summary>Content rows bound by the ItemsControls below the hero.</summary>
+    public HomeContentRows? ContentRows
+    {
+        get => (HomeContentRows?)GetValue(ContentRowsProperty);
+        set => SetValue(ContentRowsProperty, value);
+    }
+
+    /// <summary>Index of the shown hero item (two-way; drives the ActiveHero binding source).</summary>
+    public int ActiveHeroIndex
+    {
+        get => (int)GetValue(ActiveHeroIndexProperty);
+        set => SetValue(ActiveHeroIndexProperty, value);
+    }
+
+    /// <summary>Heroes[ActiveHeroIndex], synced whenever the index or the collection changes.</summary>
+    internal HomeHeroItem? ActiveHero
+    {
+        get => (HomeHeroItem?)GetValue(ActiveHeroProperty);
+        set => SetValue(ActiveHeroProperty, value);
+    }
+
+    /// <summary>Loading lifecycle of the hero section.</summary>
+    public HomeLoadingState HeroLoadingState
+    {
+        get => (HomeLoadingState)GetValue(HeroLoadingStateProperty);
+        set => SetValue(HeroLoadingStateProperty, value);
+    }
+
+    /// <summary>Loading lifecycle of the content rows.</summary>
+    public HomeLoadingState RowsLoadingState
+    {
+        get => (HomeLoadingState)GetValue(RowsLoadingStateProperty);
+        set => SetValue(RowsLoadingStateProperty, value);
+    }
+
+    /// <summary>Error message for the rows error banner; null/empty hides it.</summary>
+    public string? ErrorMessage
+    {
+        get => (string?)GetValue(ErrorMessageProperty);
+        set => SetValue(ErrorMessageProperty, value);
+    }
+
+    /// <summary>Host width in DIPs last forwarded by <see cref="UpdateResponsiveLayout(double)"/>.</summary>
+    public double AvailableWidthDip
+    {
+        get => (double)GetValue(AvailableWidthDipProperty);
+        set => SetValue(AvailableWidthDipProperty, value);
+    }
+
+    // Preview-only injection point (AdaptiveShellPreviewWindow): mock items are forwarded to the
+    // bindable Heroes/ContentRows properties above, so the XAML has a single binding path whether
+    // the data comes from the mock preview or a future presentation layer.
+    internal IReadOnlyList<HomeHeroItem>? MockHeroes
+    {
+        get => (IReadOnlyList<HomeHeroItem>?)GetValue(MockHeroesProperty);
+        set => SetValue(MockHeroesProperty, value);
+    }
+
+    internal HomeContentRows? MockContentRows
+    {
+        get => (HomeContentRows?)GetValue(MockContentRowsProperty);
+        set => SetValue(MockContentRowsProperty, value);
+    }
+
+    /// <summary>
+    /// Raised when a hero action button (Play, Trailer, Versions, More details, Favorite) is
+    /// clicked, with the currently shown hero. This control holds no services: the host owns
+    /// the resulting behaviour.
+    /// </summary>
+    public event EventHandler<HomeHeroActionEventArgs>? HeroActionRequested;
+
+    /// <summary>
+    /// Raised when a content-row card is clicked, with the clicked item. Play/FavoriteToggle
+    /// remain reserved for future card affordances; only Select is raised today.
+    /// </summary>
+    public event EventHandler<HomeContentActionEventArgs>? ContentActionRequested;
+
+    /// <summary>Raised when the shown hero index actually changes via <see cref="ActiveHeroIndex"/>.</summary>
+    public event EventHandler<HomeHeroIndexChangedEventArgs>? HeroIndexChanged;
+
+    private static void OnHeroesChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is HomeView view)
+        {
+            view._carousel = new HeroCarouselState(view.EffectiveHeroes.Count);
+            view.ShowHeroItem(0);
+        }
+    }
+
+    // No code-behind state mirrors the rows: the ItemsControls update from the DP change alone.
+    private static void OnContentRowsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+    }
+
+    private static void OnActiveHeroIndexChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not HomeView view)
+        {
+            return;
+        }
+
+        var normalized = view._carousel.SetIndex(view.ActiveHeroIndex);
+        if (normalized != view.ActiveHeroIndex)
+        {
+            // Re-setting the DP re-enters this callback with the normalized value (depth 1 only).
+            view.ActiveHeroIndex = normalized;
+            return;
+        }
+
+        view.SyncActiveHero();
+        view.RestartHeroAutoAdvance();
+
+        // Notify hosts/tests after ActiveHero has been synced so subscribers observe the new
+        // hero. The normalized re-entry above returns early, so an out-of-range set raises
+        // exactly once (with the DP's previous value); an unchanged index never reaches here
+        // because WPF does not fire this callback for an equal value.
+        if ((int)e.OldValue != normalized)
+        {
+            view.HeroIndexChanged?.Invoke(
+                view, new HomeHeroIndexChangedEventArgs((int)e.OldValue, normalized));
+        }
+    }
+
+    private static void OnMockHeroesChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is HomeView view && e.NewValue is IReadOnlyList<HomeHeroItem> heroes)
+        {
+            view.Heroes = heroes;
+        }
+    }
+
+    private static void OnMockContentRowsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is HomeView view && e.NewValue is HomeContentRows rows)
+        {
+            view.ContentRows = rows;
+        }
+    }
+
+    private IReadOnlyList<HomeHeroItem> EffectiveHeroes => Heroes ?? Array.Empty<HomeHeroItem>();
+
+    private Border[]? _heroPagerDots;
+    private HeroCarouselState _carousel = new(0);
+    private readonly DispatcherTimer _heroAutoAdvanceTimer = new()
+    {
+        Interval = TimeSpan.FromMilliseconds(HeroCarouselState.IntervalMilliseconds),
+    };
+    private double _heroLastX;
+    private bool _heroAutoAdvanceEnabled;
+
+    public HomeView()
+    {
+        InitializeComponent();
+        _heroPagerDots = [HeroPagerDot1, HeroPagerDot2, HeroPagerDot3];
+        // LaunchedEffect(activeIndex, touching, paused, items.size) guard: tick advances only when
+        // CanAutoAdvance (Count >= 2, not touching, not paused); ShowHeroItem restarts the timer.
+        _heroAutoAdvanceTimer.Tick += (_, _) =>
+        {
+            if (_carousel.CanAutoAdvance)
+            {
+                ShowHeroItem(_carousel.Advance());
+            }
+        };
+        HeroGrid.MouseDown += OnHeroMouseDown;
+        HeroGrid.MouseMove += OnHeroMouseMove;
+        HeroGrid.MouseUp += OnHeroMouseUp;
+        HeroGrid.MouseLeave += OnHeroMouseLeave;
+        HeroGrid.LostMouseCapture += OnHeroLostMouseCapture;
+        // Forward plain vertical wheel events from the nested horizontal rows (see handler below).
+        foreach (var row in new[] { KeepWatchingScrollViewer, FavoriteMoviesScrollViewer, FavoriteSeriesScrollViewer, ContinueMoviesScrollViewer, ContinueSeriesScrollViewer })
+        {
+            row.AddHandler(
+                UIElement.MouseWheelEvent,
+                new MouseWheelEventHandler(OnHorizontalRowMouseWheel),
+                handledEventsToo: true);
+        }
+        Loaded += (_, _) =>
+        {
+            LoadArtwork();
+            ShowHeroItem(_carousel.Index);
+            _heroAutoAdvanceEnabled = true;
+            RestartHeroAutoAdvance();
+        };
+        Unloaded += (_, _) => StopHeroAutoAdvance();
+    }
+
+    /// <summary>Diagnostic for tests/capture: the currently shown hero item.</summary>
+    internal int HeroIndex => _carousel.Index;
+
+    /// <summary>The hero carousel state, exposed for external (host/test) control.</summary>
+    internal HeroCarouselState Carousel => _carousel;
+
+    // Mirrors HomeScreen's `paused = trendingMenu != null || infoFor != null || menuFor != null`
+    // (a sheet/menu is open). The preview has no sheets, so this is exposed as an internal flag only.
+    internal bool HeroAutoAdvancePaused
+    {
+        get => _carousel.IsPaused;
+        set
+        {
+            _carousel.IsPaused = value;
+            if (value)
+            {
+                _heroAutoAdvanceTimer.Stop();
+            }
+            else
+            {
+                RestartHeroAutoAdvance();
+            }
+        }
+    }
+
+    /// <summary>Stops the hero auto-advance timer (host closed/unloaded cleanup).</summary>
+    internal void StopHeroAutoAdvance()
+    {
+        _heroAutoAdvanceEnabled = false;
+        _heroAutoAdvanceTimer.Stop();
+    }
+
+    /// <summary>
+    /// Off-screen capture hook (see AdaptiveShellCapture): loads artwork and applies the
+    /// responsive layout for an explicit DIP width, without showing the host window.
+    /// Preview-only; normal display uses Loaded plus the host's size forwarding as before.
+    /// </summary>
+    internal void PrepareForOffScreenCapture(double widthDip) => PrepareForOffScreenCapture(widthDip, 0);
+
+    internal void PrepareForOffScreenCapture(double widthDip, int heroIndex)
+    {
+        LoadArtwork();
+        UpdateResponsiveLayout(widthDip);
+        ShowHeroItem(heroIndex);
+        // The timer stays disabled in capture: _heroAutoAdvanceEnabled is false and BeginTouch
+        // is never called, so no auto-advance can fire while rendering off-screen.
+    }
+
+    /// <summary>
+    /// Applies the width-dependent layout for the given host-window width in DIPs
+    /// (the AdaptiveShellPreviewWindow forwards its ActualWidth here, as before extraction).
+    /// </summary>
+    internal void UpdateResponsiveLayout(double availableWidthDip)
+    {
+        if (availableWidthDip <= 0)
+        {
+            return;
+        }
+
+        // V-04 hero actions: Trailer is the only label that shortens when space is tight;
+        // Play, Versions (trailing count), info and favorite always stay visible. The label text
+        // itself is produced by TrailerLabelConverter from HasTrailer + this width (see
+        // ShowsFullTrailerLabelAtDip), so forwarding the width is all that is needed here.
+        AvailableWidthDip = availableWidthDip;
+
+        // V-09 content rows scroll horizontally at every width (Android LazyRow), so no card
+        // column collapsing is needed here.
+
+        // V-01: the hero spans the full content width at every breakpoint (no side column).
+        // The lower detail pane only exists in the wide layout; below its breakpoint the
+        // star content spans the full width instead.
+        var showDetailPane = availableWidthDip >= ShowsDetailPaneAtDip;
+        LowerDetailPanel.Visibility = showDetailPane ? Visibility.Visible : Visibility.Collapsed;
+        LowerDetailColumn.Width = showDetailPane ? new GridLength(316) : HiddenColumn;
+        Grid.SetColumnSpan(LowerListPanel, showDetailPane ? 1 : 2);
+    }
+
+    private void OnHorizontalRowMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        // Root cause of dead vertical scrolling over the horizontal content rows: the nested
+        // horizontal-only ScrollViewer marks plain vertical wheel events as handled even
+        // though it cannot scroll vertically, so the outer vertical ScrollViewer never
+        // receives them while the pointer is over a card in the row.
+        // Clearing Handled here (this handler also runs for already-handled events) lets the
+        // event keep bubbling to the outer ScrollViewer. Shift+wheel is left handled so the
+        // intentional horizontal scrolling of the nested row is preserved.
+        if (Keyboard.Modifiers == ModifierKeys.Shift)
+        {
+            return;
+        }
+
+        e.Handled = false;
+    }
+
+    private void LoadArtwork()
+    {
+        // Hero and card artwork is no longer assigned here: it resolves through binding
+        // (HeroBackdropConverter serves the preview's local mock:// pools synchronously, in the
+        // same order/files as the former manual assignments; remote URLs load through the
+        // VodArtwork attached property layered above it). The backdrop follows the shown item
+        // (HomeScreen: homeChrome.backdropUrl = trendingBackdrop(shownTrending)).
+        // Only the static mock LiveNow panel below is outside the presentation-model rows, so it
+        // keeps its direct assignment from the same wide pool (exported local reference
+        // backdrops first, then cached landscape banners), warming the pool for the converters.
+        var wide = HeroBackdropConverter.WideArtwork;
+        Assign(LiveArtwork1, wide, 5);
+        Assign(LiveArtwork2, wide, 6);
+        Assign(LiveArtwork3, wide, 7);
+    }
+
+    private void ShowHeroItem(int index)
+    {
+        _carousel.SetIndex(index);
+        // Setting ActiveHeroIndex drives the Heroes[ActiveHeroIndex] bindings (hero copy and
+        // backdrop artwork load through binding, never by manual element assignment) and, via
+        // OnActiveHeroIndexChanged, the pager dots. When the index is unchanged the callback
+        // does not fire, so the dots are refreshed directly.
+        if (ActiveHeroIndex != _carousel.Index)
+        {
+            ActiveHeroIndex = _carousel.Index;
+        }
+        else
+        {
+            SyncActiveHero();
+        }
+
+        // Explicit restart on every index change = LaunchedEffect(activeIndex) semantics: a
+        // manual swipe also resets the full 10s interval.
+        RestartHeroAutoAdvance();
+    }
+
+    // ActiveHero = Heroes[ActiveHeroIndex] (null when the collection is empty). Every hero
+    // binding (copy DataContext, backdrop layers, empty-state trigger) hangs off this DP, so
+    // index/collection changes update the whole hero through binding alone.
+    private void SyncActiveHero()
+    {
+        var heroes = EffectiveHeroes;
+        ActiveHero = heroes.Count == 0 ? null : heroes[_carousel.Index];
+        UpdatePagerDots();
+    }
+
+    private void UpdatePagerDots()
+    {
+        if (_heroPagerDots is null)
+        {
+            return;
+        }
+
+        // PagerDots (TrendingHero.kt): 22dp active / 12dp inactive, 4dp tall, radius 2dp,
+        // spacing 5dp; active = accent, inactive = ink alpha 0.22. There is no InkBrush resource,
+        // so TextBrush (#F1F5F3 dark) at opacity 0.22 is the closest theme-aware equivalent.
+        // Dots beyond the item count are collapsed (the mock preview always supplies three).
+        var accent = TryFindResource("AccentBrush") as System.Windows.Media.Brush;
+        var inactive = TryFindResource("TextBrush") as System.Windows.Media.Brush;
+        var count = EffectiveHeroes.Count;
+        for (var i = 0; i < _heroPagerDots.Length; i++)
+        {
+            var dot = _heroPagerDots[i];
+            dot.Visibility = i < count ? Visibility.Visible : Visibility.Collapsed;
+            var active = i == _carousel.Index;
+            dot.Width = active ? 22 : 12;
+            dot.Opacity = active ? 1 : 0.22;
+            if ((active ? accent : inactive) is { } brush)
+            {
+                dot.Background = brush;
+            }
+        }
+    }
+
+    private void RestartHeroAutoAdvance()
+    {
+        _heroAutoAdvanceTimer.Stop();
+        if (_heroAutoAdvanceEnabled && _carousel.CanAutoAdvance)
+        {
+            _heroAutoAdvanceTimer.Start();
+        }
+    }
+
+    private void OnHeroMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.Left)
+        {
+            // Android: `touching` is any pointer down while pressed, nothing consumed so
+            // buttons still work — therefore Handled is deliberately not set here.
+            _carousel.BeginTouch();
+            _heroLastX = e.GetPosition(HeroGrid).X;
+            _heroAutoAdvanceTimer.Stop();
+        }
+    }
+
+    private void OnHeroMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_carousel.IsTouching || e.LeftButton != MouseButtonState.Pressed)
+        {
+            return;
+        }
+
+        // Android detectHorizontalDragGestures accumulates the total horizontal drag; the
+        // single step is applied only on drag end (see OnHeroMouseUp), never during the move.
+        var x = e.GetPosition(HeroGrid).X;
+        _carousel.AddDragDelta(x - _heroLastX);
+        _heroLastX = x;
+    }
+
+    private void OnHeroMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.Left)
+        {
+            if (_carousel.EndTouch())
+            {
+                ShowHeroItem(_carousel.Index);
+            }
+            else
+            {
+                RestartHeroAutoAdvance();
+            }
+        }
+    }
+
+    // A drag released outside the hero never raises MouseUp over HeroGrid, and a lost mouse
+    // capture likewise skips it: without this cleanup `touching` would stay set forever and
+    // the auto-advance timer would never restart. The IsTouching guard makes this a no-op
+    // when MouseUp (or an earlier leave/capture-loss) already ended the touch.
+    private void OnHeroMouseLeave(object sender, System.Windows.Input.MouseEventArgs e) => EndHeroTouchFromOutside();
+
+    private void OnHeroLostMouseCapture(object sender, System.Windows.Input.MouseEventArgs e) => EndHeroTouchFromOutside();
+
+    private void EndHeroTouchFromOutside()
+    {
+        if (!_carousel.IsTouching)
+        {
+            return;
+        }
+
+        if (_carousel.EndTouch())
+        {
+            ShowHeroItem(_carousel.Index);
+        }
+        else
+        {
+            RestartHeroAutoAdvance();
+        }
+    }
+
+    private void OnHeroPlayClicked(object sender, RoutedEventArgs e) =>
+        RaiseHeroAction(HeroAction.Play);
+
+    private void OnHeroTrailerClicked(object sender, RoutedEventArgs e) =>
+        RaiseHeroAction(HeroAction.Trailer);
+
+    private void OnHeroVersionsClicked(object sender, RoutedEventArgs e) =>
+        RaiseHeroAction(HeroAction.Versions);
+
+    private void OnHeroDetailsClicked(object sender, RoutedEventArgs e) =>
+        RaiseHeroAction(HeroAction.Details);
+
+    private void OnHeroFavoriteClicked(object sender, RoutedEventArgs e) =>
+        RaiseHeroAction(HeroAction.FavoriteToggle);
+
+    // Internal seam (same pattern as ActiveHero/HeroIndex): hosts/tests can raise an action
+    // without synthesizing a click. A no-op when there is no active hero.
+    internal void RaiseHeroAction(HeroAction action)
+    {
+        if (ActiveHero is { } hero)
+        {
+            HeroActionRequested?.Invoke(this, new HomeHeroActionEventArgs(hero, action));
+        }
+    }
+
+    // Card templates tag their outer StackPanel with the bound item and route its
+    // MouseLeftButtonUp here; untagged senders (or a non-item Tag) raise nothing.
+    private void OnContentItemClicked(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: HomeContentItem item })
+        {
+            RaiseContentAction(item, ContentAction.Select);
+        }
+    }
+
+    // Internal seam for hosts/tests; a no-op for a null item.
+    internal void RaiseContentAction(HomeContentItem? item, ContentAction action)
+    {
+        if (item is not null)
+        {
+            ContentActionRequested?.Invoke(this, new HomeContentActionEventArgs(item, action));
+        }
+    }
+
+    private static void Assign(Image image, IReadOnlyList<BitmapImage> images, int index)
+    {
+        if (index < images.Count)
+        {
+            image.Source = images[index];
+        }
+    }
+}
+
+/// <summary>Arguments for <see cref="HomeView.HeroActionRequested"/>: the shown hero and the requested action.</summary>
+public sealed record HomeHeroActionEventArgs(HomeHeroItem Hero, HeroAction Action);
+
+/// <summary>Hero action-button actions exposed by <see cref="HomeView"/>.</summary>
+public enum HeroAction
+{
+    Play,
+    Trailer,
+    Versions,
+    Details,
+    FavoriteToggle,
+}
+
+/// <summary>Arguments for <see cref="HomeView.ContentActionRequested"/>: the clicked item and the action.</summary>
+public sealed record HomeContentActionEventArgs(HomeContentItem Item, ContentAction Action);
+
+/// <summary>Content-row card actions exposed by <see cref="HomeView"/> (only Select is wired today).</summary>
+public enum ContentAction
+{
+    Select,
+    Play,
+    FavoriteToggle,
+}
+
+/// <summary>Arguments for <see cref="HomeView.HeroIndexChanged"/>: the previous and new normalized indices.</summary>
+public sealed record HomeHeroIndexChangedEventArgs(int PreviousIndex, int NewIndex);
+
+/// <summary>
+/// Pure, WPF-free Trending Hero carousel state mirroring Android TrendingHero.kt:
+/// a 10s LaunchedEffect timer that restarts on index/touching/paused change, and a horizontal
+/// drag that accumulates its total delta and applies exactly one step on release when the
+/// accumulated magnitude is strictly greater than the swipe slop.
+/// </summary>
+internal sealed class HeroCarouselState
+{
+    /// <summary>TrendingHero.kt INTERVAL_MS: the auto-advance interval.</summary>
+    public const int IntervalMilliseconds = 10_000;
+
+    // TrendingHero.kt SWIPE_SLOP_PX = 60 physical px. At the tablet's density 2.0 (320dpi)
+    // that is 30dp; the preview maps a 1280dp viewport to 1280 DIPs (1dp = 1 DIP), so the
+    // equivalent WPF slop is 30 DIPs.
+    public const double SwipeSlopDip = 30;
+
+    public HeroCarouselState(int count)
+    {
+        Count = Math.Max(0, count);
+    }
+
+    public int Count { get; }
+
+    public int Index { get; private set; }
+
+    /// <summary>True while the hero is pressed (Android `touching`).</summary>
+    public bool IsTouching { get; private set; }
+
+    /// <summary>Mirrors the HomeScreen `paused` parameter (sheet/menu open) gating the timer.</summary>
+    public bool IsPaused { get; set; }
+
+    /// <summary>Total accumulated horizontal drag for the current touch, in DIPs.</summary>
+    public double DraggedDip { get; private set; }
+
+    /// <summary>Mirrors the LaunchedEffect guard: touching || paused || items.size &lt; 2 returns.</summary>
+    public bool CanAutoAdvance => Count >= 2 && !IsTouching && !IsPaused;
+
+    public int SetIndex(int index)
+    {
+        Index = Count == 0 ? 0 : ((index % Count) + Count) % Count;
+        return Index;
+    }
+
+    public int Advance() => SetIndex(Index + 1);
+
+    public int Step(int direction) => SetIndex(Index + direction);
+
+    public void BeginTouch()
+    {
+        IsTouching = true;
+        DraggedDip = 0;
+    }
+
+    public void AddDragDelta(double dxDip)
+    {
+        DraggedDip += dxDip;
+    }
+
+    /// <summary>
+    /// Ends the touch: applies exactly one step when the accumulated drag is strictly beyond
+    /// the slop (drag left advances, drag right goes back), then clears the drag state.
+    /// Returns true when the index changed.
+    /// </summary>
+    public bool EndTouch()
+    {
+        var changed = Count >= 2 && Math.Abs(DraggedDip) > SwipeSlopDip;
+        if (changed)
+        {
+            Step(DraggedDip < 0 ? 1 : -1);
+        }
+
+        DraggedDip = 0;
+        IsTouching = false;
+        return changed;
+    }
+}
+
+/// <summary>
+/// Hero Trailer button label (V-04): "Watch trailer" for a title with a trailer, shortening to
+/// "Trailer" below <see cref="HomeView.ShowsFullTrailerLabelAtDip"/> DIP host width and whenever
+/// there is no trailer. Usable as a single-value converter (HasTrailer) or a MultiBinding with
+/// (HasTrailer, AvailableWidthDip); an unknown width (0, before the host forwards it) keeps the
+/// full label, matching the preview's previous static default.
+/// </summary>
+internal sealed class TrailerLabelConverter : IValueConverter, IMultiValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        Label(value is true, null);
+
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
+        Label(values.Length > 0 && values[0] is true, values.Length > 1 ? values[1] as double? : null);
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+
+    private static string Label(bool hasTrailer, double? widthDip) =>
+        hasTrailer && (widthDip is null or <= 0 or >= HomeView.ShowsFullTrailerLabelAtDip)
+            ? "Watch trailer"
+            : "Trailer";
+}
+
+/// <summary>
+/// Watch-progress fill width: item progress (0-100) scaled to the card width passed as the
+/// converter parameter (e.g. "190" for a still card, "104" for a poster card).
+/// </summary>
+internal sealed class ProgressWidthConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var progress = value is double d ? d : 0d;
+        var width = parameter is string text &&
+                    double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var w)
+            ? w
+            : 0d;
+        return Math.Clamp(progress, 0d, 100d) / 100d * width;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
+/// Resolves preview-local artwork tokens ("mock://wide/&lt;index&gt;", "mock://tall/&lt;index&gt;")
+/// to the read-only local pools of <see cref="AdaptiveShellPreviewArtwork"/> (wide backdrops
+/// preferred at 1280px decode, tall posters at 320px), loaded once and in the same order the
+/// preview previously assigned them manually. Any other URL returns null: remote hero backdrops
+/// (full resolution, no decode width) and card artwork load asynchronously through the
+/// <see cref="VodArtwork"/> attached property layered above this converter's image — a synchronous
+/// IValueConverter cannot await <see cref="HeroImageLoader"/> and refresh the binding afterwards.
+/// </summary>
+internal sealed class HeroBackdropConverter : IValueConverter
+{
+    private const string WidePrefix = "mock://wide/";
+    private const string TallPrefix = "mock://tall/";
+
+    private static readonly Lazy<IReadOnlyList<BitmapImage>> Wide =
+        new(() => AdaptiveShellPreviewArtwork.LoadWide(8, 1280));
+
+    private static readonly Lazy<IReadOnlyList<BitmapImage>> Tall =
+        new(() => AdaptiveShellPreviewArtwork.LoadTall(7, 320));
+
+    /// <summary>The wide preview pool (also used directly by the mock LiveNow panel).</summary>
+    internal static IReadOnlyList<BitmapImage> WideArtwork => Wide.Value;
+
+    /// <summary>The tall preview pool.</summary>
+    internal static IReadOnlyList<BitmapImage> TallArtwork => Tall.Value;
+
+    public object? Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        if (value is not string url || string.IsNullOrWhiteSpace(url))
+        {
+            return null;
+        }
+
+        if (url.StartsWith(WidePrefix, StringComparison.Ordinal) &&
+            int.TryParse(url[WidePrefix.Length..], out var wideIndex) &&
+            wideIndex >= 0 && wideIndex < Wide.Value.Count)
+        {
+            return Wide.Value[wideIndex];
+        }
+
+        if (url.StartsWith(TallPrefix, StringComparison.Ordinal) &&
+            int.TryParse(url[TallPrefix.Length..], out var tallIndex) &&
+            tallIndex >= 0 && tallIndex < Tall.Value.Count)
+        {
+            return Tall.Value[tallIndex];
+        }
+
+        return null;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
+/// Passes remote artwork URLs through to the <see cref="VodArtwork"/> attached property. Preview
+/// "mock://" tokens return null so VodArtwork never attempts a network fetch for local artwork
+/// (the HeroBackdropConverter layer underneath already shows it).
+/// </summary>
+internal sealed class RemoteArtworkUrlConverter : IValueConverter
+{
+    public object? Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is string url && !url.StartsWith("mock://", StringComparison.Ordinal) ? url : null;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
+/// Non-empty string to Visible (used for the hero rating/logo slots and the rows error banner);
+/// pass ConverterParameter="Invert" for the inverse (title text fallback when no logo exists).
+/// </summary>
+internal sealed class StringToVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var visible = value is string text && !string.IsNullOrWhiteSpace(text);
+        if (parameter is string p && string.Equals(p, "Invert", StringComparison.OrdinalIgnoreCase))
+        {
+            visible = !visible;
+        }
+
+        return visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>Boolean to Visibility for card decorations (rating chip, progress fill).</summary>
+internal sealed class BoolToVisibilityConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is true ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
