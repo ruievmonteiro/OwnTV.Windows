@@ -45,15 +45,44 @@ public partial class App : WpfApplication
             _ = CaptureAndShutdownAsync(captureOutput, captureWidthDip, captureHeightDip, captureHeroIndex);
             return;
         }
+
+        // Opt-in off-screen screenshot of the REAL HOME integration host (--real-home-capture / --capture-real-home).
+        // This window loads REAL data via AppServices, so it requires a database and may take longer.
+        if (AdaptiveShellCapture.TryParseRealHomeCapture(e.Args, out var realHomeOutput, out var realHomeWidthDip, out var realHomeHeightDip, out var realHomeHeroIndex, out var realHomeMode, out var realHomeError))
+        {
+            if (realHomeError is not null)
+            {
+                Debug.WriteLine("real-home-capture: " + realHomeError);
+                Console.WriteLine("real-home-capture: " + realHomeError);
+                Shutdown(2);
+                return;
+            }
+
+            _ = CaptureRealHomeAndShutdownAsync(realHomeOutput, realHomeWidthDip, realHomeHeightDip, realHomeHeroIndex, realHomeMode);
+            return;
+        }
         // Opt-in isolated shell prototype (--adaptive-shell-preview). Intentionally before
         // AppServices.CreateAsync so no database, storage or service is touched. Normal
-        // startup below is unchanged when the argument is absent.
+        // preview startup unchanged when the argument is absent.
         if (e.Args.Any(arg => string.Equals(arg, "--adaptive-shell-preview", StringComparison.Ordinal)))
         {
             var preview = new AdaptiveShellPreviewWindow();
             MainWindow = preview;
             UiThemeService.Apply(new GeneralSettings());
             preview.Show();
+            return;
+        }
+
+        // Opt-in isolated real-data integration host (--real-home-integration). Unlike the mock
+        // preview above, the window itself creates and owns its AppServices instance (and applies
+        // the real settings theme after creation), so no services are created here. Normal
+        // startup below is unchanged when the argument is absent.
+        if (e.Args.Any(arg => string.Equals(arg, "--real-home-integration", StringComparison.Ordinal)))
+        {
+            Directory.CreateDirectory(AppPaths.DataRoot);
+            var realHomeWindow = new RealHomeIntegrationWindow();
+            MainWindow = realHomeWindow;
+            realHomeWindow.Show();
             return;
         }
 
@@ -111,6 +140,23 @@ public partial class App : WpfApplication
         {
             Debug.WriteLine($"adaptive-shell-capture failed: {ex}");
             Console.WriteLine($"adaptive-shell-capture failed: {ex.Message}");
+            try { File.AppendAllText(Path.GetFullPath(outputPath) + ".capture.txt", "FAIL exception: " + ex + Environment.NewLine); } catch (Exception) { }
+        }
+
+        Shutdown(exitCode);
+    }
+
+    private async Task CaptureRealHomeAndShutdownAsync(string outputPath, int widthDip, int heightDip, int heroIndex, AdaptiveShellCapture.RealHomeCaptureMode mode)
+    {
+        var exitCode = 1;
+        try
+        {
+            exitCode = await AdaptiveShellCapture.CaptureRealHomeAsync(outputPath, widthDip, heightDip, heroIndex, mode).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"real-home-capture failed: {ex}");
+            Console.WriteLine($"real-home-capture failed: {ex.Message}");
             try { File.AppendAllText(Path.GetFullPath(outputPath) + ".capture.txt", "FAIL exception: " + ex + Environment.NewLine); } catch (Exception) { }
         }
 

@@ -2,20 +2,26 @@
   "schemaVersion": 1,
   "screen": "home",
   "mode": "auto",
-  "iteration": 8,
-  "stage": "v15_implemented",
-  "lastCompletedStage": "v15_implemented",
+  "iteration": 12,
+  "stage": "vh01_vh07_validated",
+  "lastCompletedStage": "vh01_vh07_validated",
   "androidReference": "docs/ui-reference/android-tablet/home/home-initial.png",
-  "wpfScreenshot": "artifacts/screenshots/wpf-home-v15-index0.png",
-  "reviewVerdict": null,
+  "wpfScreenshot": "artifacts/screenshots/real-home-populated-wide-tall-fixed.png",
+  "reviewVerdict": "PASS",
   "selectedFinding": null,
   "buildStatus": "passed",
   "testStatus": "passed",
   "lastError": null,
   "checkpoint": {
-    "stage": "v09_consolidated_validated",
-    "timestamp": "2026-12-14T03:00:00Z",
+    "stage": "vh01_vh07_validated",
+    "timestamp": "2026-12-15T22:29:21Z",
     "filesCreated": [
+      "src/OwnTV.Desktop.App/Views/NavigationRail.xaml",
+      "src/OwnTV.Desktop.App/Views/NavigationRail.xaml.cs",
+      "src/OwnTV.Desktop.App/Views/TopBar.xaml",
+      "src/OwnTV.Desktop.App/Views/TopBar.xaml.cs",
+      "src/OwnTV.Desktop.App/Views/HomeView.xaml",
+      "src/OwnTV.Desktop.App/Views/HomeView.xaml.cs",
       "docs/ui-parity/home/spec.md",
       "docs/ui-parity/home/findings.json",
       "docs/ui-parity/home/state.json"
@@ -23,57 +29,58 @@
     "v01Status": "PASS",
     "v01Evidence": {
       "android": "docs/ui-reference/android-tablet/home/home-initial.png",
-      "wpf": "artifacts/screenshots/wpf-home-cycle1.png",
+      "wpf": "artifacts/screenshots/real-home-populated-fixed.png; artifacts/screenshots/real-home-populated-wide-tall-fixed.png",
       "reviewVerdict": "PASS",
-      "reviewDate": "2026-12-14"
+      "reviewDate": "2026-12-15",
+      "reviewNotes": "Full-width 470dp backdrop, vertical mask 55%→0 top 30%, wash @0.55, bottom-aligned content, no UP NEXT panel, centered crop acceptable."
     },
-    "v02Status": "FIXED",
+    "v02Status": "PASS",
     "v02Evidence": {
       "android": "docs/ui-reference/android-tablet/home/home-initial.png",
-      "wpf": "artifacts/screenshots/wpf-home-v02.png",
+      "wpf": "artifacts/screenshots/rail-extracted-after.png; artifacts/screenshots/rail-extracted-after-full.png",
       "reviewVerdict": "PASS",
-      "reviewDate": "2026-12-14",
-      "correction": "RailColumn Width=70 (58dp+12dp margin), RailContainer CornerRadius=29 with RailBrush/RailBorderBrush/DropShadowEffect; BrandMarkPath 30x30; ItemsControl 9 items 40x40; Home selected; Profile avatar 32x32; compact mode removed"
+      "reviewDate": "2026-12-15",
+      "reviewNotes": "Floating glass ~70 DIP, radius 29, BrandMark 30x30, 9 icon-only items 40x40 radius 14, Home selected accent, avatar 32x32 bottom. No BROWSE/Settings/labels/compact."
     },
-    "v03Status": "FIXED",
+    "v03Status": "PASS",
     "v03Evidence": {
       "android": "docs/ui-reference/android-tablet/home/home-initial.png",
-      "wpf": "artifacts/screenshots/wpf-home-v03b.png",
+      "wpf": "artifacts/screenshots/topbar-extracted-after.png; artifacts/screenshots/topbar-extracted-after-full.png",
       "reviewVerdict": "PASS",
-      "reviewDate": "2026-12-14",
-      "correction": "Top bar: removed search/Settings/profile; added right cluster StagePill (Wicker [PT]+Play), StageTool Cast/Notifications/More; padding 16/12 DIP"
+      "reviewDate": "2026-12-15",
+      "reviewNotes": "RailBrush/SubtleBorderBrush, StagePill 'Wicker [PT]'+Play, Cast/Notifications, Layers, More avatar 32dp 'R'. No search field."
     },
-    "v04Status": "FIXED",
+    "v04Status": "PASS",
     "v04Evidence": {
       "android": "docs/ui-reference/android-tablet/home/home-initial.png",
-      "wpf": "artifacts/screenshots/wpf-home-v04-fresh.png",
+      "wpf": "artifacts/screenshots/real-home-populated-fixed.png",
       "reviewVerdict": "PASS",
-      "reviewDate": "2026-12-14",
-      "correction": "Hero StackPanel: EyebrowGroup (trend icon + '#1 in Trending'), HeroTitle (40/800) + HeroTitleLogo (260×76 Fit), HeroMetaRow (metadata + gold star + rating), HeroSynopsis (13/500 lineHeight 1.5), HeroActionsRow (5 buttons Play/Trailer/Versions/Info/Favorite), HeroPagerDots (5 ellipses 12/22dp). Removed MockChips, HeroModeButton."
+      "reviewDate": "2026-12-15",
+      "reviewNotes": "Eyebrow trend icon + '#1 In Trending · Movies', title 40/800, meta ★7.7 gold, synopsis 3 lines, 5 buttons (Play teal, Trailer, Versions 3, More Details, Favorite), pager dots 12/22dp. No mock chips/HeroModeButton."
     },
     "v05Status": "PASS",
     "v05Evidence": {
       "android": "docs/ui-reference/android-tablet/home/scroll-home-1.png",
-      "wpf": "artifacts/screenshots/wpf-home-v09-validation.png",
+      "wpf": "artifacts/screenshots/real-home-populated-wide-tall-fixed.png",
       "reviewVerdict": "PASS",
-      "reviewDate": "2026-12-14",
-      "correction": "PosterCard Width=104 (104 dp direct as DIP), Height=156 (2:3), CornerRadius=12, RatingChip top-left gold #FFCC4D"
+      "reviewDate": "2026-12-15",
+      "reviewNotes": "104 DIP width, 2:3 aspect (~156 DIP height), radius 12, RatingChip #FFCC4D top-left on Favorite movies/series."
     },
     "v06Status": "PASS",
     "v06Evidence": {
       "android": "docs/ui-reference/android-tablet/home/scroll-home-1.png",
-      "wpf": "artifacts/screenshots/wpf-home-v09-validation.png",
+      "wpf": "artifacts/screenshots/real-home-populated-wide-tall-fixed.png",
       "reviewVerdict": "PASS",
-      "reviewDate": "2026-12-14",
-      "correction": "WatchProgress: Border Height=4, black @0.5 track + accent fill"
+      "reviewDate": "2026-12-15",
+      "reviewNotes": "4 DIP height, black @0.5 track + accent fill. Visible on StageStill (Keep watching) and StagePoster (Continue watching)."
     },
     "v07Status": "PASS",
     "v07Evidence": {
       "android": "docs/ui-reference/android-tablet/home/home-initial.png",
-      "wpf": "artifacts/screenshots/wpf-home-v09-validation.png",
+      "wpf": "artifacts/screenshots/real-home-populated-wide-tall-fixed.png",
       "reviewVerdict": "PASS",
-      "reviewDate": "2026-12-14",
-      "correction": "RowHeading: FontSize=17, FontWeight=Bold, Foreground=TextBrush; Count: FontSize=13, FontWeight=Bold, Foreground=DimTextBrush; Padding=18 sides / 10 bottom; no 'See all'"
+      "reviewDate": "2026-12-15",
+      "reviewNotes": "RowHeading 17/800 Bold + count 13/800 dim (e.g. 'Keep watching 4', 'Favorite movies 1'), no 'See all', padding 18/10."
     },
     "v08Status": "FIXED",
     "v08Evidence": {
@@ -107,8 +114,10 @@
       "reviewDate": "2026-12-14",
       "correction": "HeroCarouselState (IntervalMilliseconds=10000, SwipeSlopDip=30, CanAutoAdvance=Count>=2 && !touching && !paused, Advance/Step/SetIndex modulo, BeginTouch/AddDragDelta/EndTouch one-step-on-release); DispatcherTimer restart-on-change, press pause (no Handled), _heroBackdrops per item, pager sync (inactive TextBrush @0.22), Closed cleanup; MouseLeave/LostMouseCapture handlers for outside-drag cleanup; capture --hero-index for deterministic states. 19 deterministic tests pass; Desktop.App.Tests 61/61; build 0 warnings/errors. Three distinct off-screen captures (hero-index 0/1/2). No regressions in V-01..V-10. Multimodal review confirmed PASS."
     },
-    "currentWpfCapture": "artifacts/screenshots/wpf-home-v15-final-0.png",
+    "currentWpfCapture": "artifacts/screenshots/real-home-populated-wide-tall-fixed.png",
     "androidReference": "docs/ui-reference/android-tablet/home/home-initial.png",
-    "multimodalReviewOperational": true
+    "multimodalReviewOperational": true,
+    "vh01_vh07ReviewDate": "2026-12-15",
+    "vh01_vh07ReviewNotes": "All VH-01 through VH-07 validated PASS via independent multimodal review of latest fixed screenshots (real-home-populated-wide-tall-fixed.png, real-home-populated-fixed.png, real-home-empty-fixed.png, mock-preview-after-fix.png, rail/topbar extracted views). Synthetic test data differences accepted as expected."
   }
 }

@@ -268,7 +268,7 @@
                                    Text="Your channels, movies and series — gathered in one place."
                                    Foreground="{DynamicResource MutedTextBrush}" />
                     </StackPanel>
-                    <Border Grid.Column="1" Style="{StaticResource MockChip}" VerticalAlignment="Top"
+                    <Border x:Name="MockDataChip" Grid.Column="1" Style="{StaticResource MockChip}" VerticalAlignment="Top"
                             Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBrush}">
                         <TextBlock Text="MOCK DATA" FontSize="11" FontWeight="Bold"
                                    Foreground="{DynamicResource AccentBrush}" />
@@ -635,7 +635,7 @@
                     </ScrollViewer>
                 </StackPanel>
 
-                <Grid Margin="0,8,0,0">
+                <Grid x:Name="LowerMockGrid" Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition x:Name="LowerDetailColumn" Width="316" />
@@ -736,23 +736,26 @@
                             Background="{DynamicResource SurfaceBrush}"
                             BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
                             CornerRadius="16" Padding="16">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource EyebrowText}" Text="DETAIL PANE (WIDE ONLY)" />
+                        <!-- VH-06: the wide-only detail pane binds to the currently shown hero
+                             (ActiveHero) instead of static placeholder text; RefreshLowerPanels
+                             collapses it when there is no selection or below the wide breakpoint. -->
+                        <StackPanel DataContext="{Binding ActiveHero, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}">
+                            <TextBlock Style="{StaticResource EyebrowText}" Text="{Binding Eyebrow}" />
                             <TextBlock Margin="0,8,0,0" FontSize="17" FontWeight="ExtraBold"
                                        Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"
-                                       Text="Selected item summary" />
+                                       Text="{Binding Title}" />
                             <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"
                                        Foreground="{DynamicResource MutedTextBrush}"
-                                       Text="This pane is part of the wide layout. Below roughly 1440 DIP it collapses and the list spans the full content width." />
-                            <TextBlock Margin="0,16,0,2" Foreground="{DynamicResource SoftTextBrush}" FontWeight="SemiBold" Text="Mock rating" />
-                            <TextBlock Foreground="{DynamicResource DimTextBrush}" FontSize="12" Text="8.4 / 10 · Mock" />
-                            <TextBlock Margin="0,12,0,2" Foreground="{DynamicResource SoftTextBrush}" FontWeight="SemiBold" Text="Mock duration" />
-                            <TextBlock Foreground="{DynamicResource DimTextBrush}" FontSize="12" Text="1 h 48 min · Mock" />
+                                       Text="{Binding Synopsis}" />
+                            <TextBlock Margin="0,16,0,2" Foreground="{DynamicResource SoftTextBrush}" FontWeight="SemiBold" Text="Rating" />
+                            <TextBlock Foreground="{DynamicResource DimTextBrush}" FontSize="12" Text="{Binding RatingText}" />
+                            <TextBlock Margin="0,12,0,2" Foreground="{DynamicResource SoftTextBrush}" FontWeight="SemiBold" Text="Details" />
+                            <TextBlock Foreground="{DynamicResource DimTextBrush}" FontSize="12" TextWrapping="Wrap" Text="{Binding Metadata}" />
                         </StackPanel>
                     </Border>
                 </Grid>
 
-                <TextBlock Margin="0,20,0,8" TextWrapping="Wrap" FontSize="11"
+                <TextBlock x:Name="PreviewFooterText" Margin="0,20,0,8" TextWrapping="Wrap" FontSize="11"
                            Foreground="{DynamicResource DimTextBrush}"
                            Text="Isolated preview: no services, playback, database or network are connected; local reference artwork (exported backdrops / cache) is read-only and shown under mock labels that do not correspond to the real titles. Resize between 900×600 and 1920×1080 — the rail stays fixed, the content rows scroll horizontally, and the detail pane collapses below about 1440 DIP." />
             </StackPanel>

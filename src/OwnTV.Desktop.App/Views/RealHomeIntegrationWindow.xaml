@@ -39,7 +39,10 @@
             NotificationsClicked="OnTopBarNotificationsClicked"
             MoreClicked="OnTopBarMoreClicked">
         <local:AdaptiveShell.Content>
-            <local:HomeView />
+            <!-- Real-data mode: hide every mock-only HomeView chrome (MOCK DATA chip, static
+                 Live-now mock panel, preview footer). HomeView has no live-channel model yet,
+                 so the Live-now section is omitted entirely rather than showing mock rows. -->
+            <local:HomeView ShowMockChrome="False" />
         </local:AdaptiveShell.Content>
     </local:AdaptiveShell>
 </Window>

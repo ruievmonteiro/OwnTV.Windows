@@ -13,5 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\OwnTV.Desktop.App\OwnTV.Desktop.App.csproj" />
+    <ProjectReference Include="..\..\src\OwnTV.Infrastructure.Storage\OwnTV.Infrastructure.Storage.csproj" />
   </ItemGroup>
 </Project>

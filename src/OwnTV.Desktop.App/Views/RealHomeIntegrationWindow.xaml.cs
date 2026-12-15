@@ -58,6 +58,7 @@ public partial class RealHomeIntegrationWindow : Window
     private bool _loadStarted;
     private bool _disposed;
     private bool _servicesDisposeStarted;
+    private string? _databasePath;
 
     public RealHomeIntegrationWindow()
     {
@@ -75,9 +76,37 @@ public partial class RealHomeIntegrationWindow : Window
         SizeChanged += (_, _) => HomeViewHost.UpdateResponsiveLayout(ActualWidth);
     }
 
+    /// <summary>
+    /// Creates a RealHomeIntegrationWindow that uses the specified database file.
+    /// For off-screen capture with a test database, use this factory method.
+    /// </summary>
+    public static async Task<RealHomeIntegrationWindow> CreateAsync(string databasePath, double widthDip, double heightDip, CancellationToken ct = default)
+    {
+        var window = new RealHomeIntegrationWindow
+        {
+            Width = widthDip,
+            Height = heightDip,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -32000,
+            Top = -32000,
+            ShowInTaskbar = false,
+        };
+        
+        window._databasePath = databasePath;
+        
+        // Initialize services with the test database
+        await window.InitializeAsync(ct).ConfigureAwait(true);
+        
+        return window;
+    }
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        EnsureLoadStarted();
+        // For normal interactive use (--real-home-integration), load starts here
+        if (string.IsNullOrEmpty(_databasePath))
+        {
+            EnsureLoadStarted();
+        }
         HomeViewHost.UpdateResponsiveLayout(ActualWidth);
     }
 
@@ -97,17 +126,19 @@ public partial class RealHomeIntegrationWindow : Window
     /// changes and starts the first Home load. Runs on the UI thread (WPF dispatcher context is
     /// preserved across awaits) so HomeView dependency properties are only set on their owner thread.
     /// </summary>
-    private async Task InitializeAsync()
+    private async Task InitializeAsync(CancellationToken ct = default)
     {
         SetLoading();
 
-        var cts = new CancellationTokenSource();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _loadCts = cts;
         var generation = ++_loadGeneration;
 
         try
         {
-            var services = await AppServices.CreateAsync(cts.Token);
+            var services = string.IsNullOrEmpty(_databasePath)
+                ? await AppServices.CreateAsync(cts.Token).ConfigureAwait(true)
+                : await AppServices.CreateAsync(_databasePath, cts.Token).ConfigureAwait(true);
             _services = services;
 
             if (_disposed || cts.IsCancellationRequested)

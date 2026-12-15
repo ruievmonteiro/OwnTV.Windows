@@ -90,6 +90,17 @@ public sealed class AppServices : IAsyncDisposable
         return services;
     }
 
+    /// <summary>Creates a fully initialized instance using the specified database file.</summary>
+    public static async Task<AppServices> CreateAsync(string databasePath, CancellationToken ct = default)
+    {
+        var mobileDatabase = new MobileDatabase(databasePath);
+        await mobileDatabase.MigrateAsync(ct).ConfigureAwait(false);
+
+        var services = new AppServices(mobileDatabase);
+        await services.InitializeAsync(ct).ConfigureAwait(false);
+        return services;
+    }
+
     /// <summary>Synchronous, side-effect-free object graph; all I/O happens in <see cref="InitializeAsync"/>.</summary>
     private AppServices(MobileDatabase mobileDatabase)
     {

@@ -49,7 +49,20 @@ public partial class HomeView : UserControl
     /// <summary>Content rows from the presentation layer (the preview injects mock rows).</summary>
     public static readonly DependencyProperty ContentRowsProperty = DependencyProperty.Register(
         nameof(ContentRows), typeof(HomeContentRows), typeof(HomeView),
-        new FrameworkPropertyMetadata(null, OnContentRowsChanged));
+        new FrameworkPropertyMetadata(
+            new HomeContentRows(Array.Empty<HomeContentItem>(), Array.Empty<HomeContentItem>(), Array.Empty<HomeContentItem>(), Array.Empty<HomeContentItem>(), Array.Empty<HomeContentItem>()),
+            OnContentRowsChanged));
+
+    /// <summary>
+    /// Whether the mock-only preview chrome is shown (the "MOCK DATA" chip, the static
+    /// Live-now mock panel and the isolated-preview footer). Defaults to true so the
+    /// deterministic <see cref="AdaptiveShellPreviewWindow"/> mock preview is unchanged;
+    /// real-data hosts (<see cref="RealHomeIntegrationWindow"/>) set it to false because
+    /// this control has no live-channel presentation model to show instead.
+    /// </summary>
+    public static readonly DependencyProperty ShowMockChromeProperty = DependencyProperty.Register(
+        nameof(ShowMockChrome), typeof(bool), typeof(HomeView),
+        new FrameworkPropertyMetadata(true, OnShowMockChromeChanged));
 
     /// <summary>Index of the shown hero item; two-way so the carousel and bindings stay in sync.</summary>
     public static readonly DependencyProperty ActiveHeroIndexProperty = DependencyProperty.Register(
@@ -111,6 +124,13 @@ public partial class HomeView : UserControl
     {
         get => (HomeContentRows?)GetValue(ContentRowsProperty);
         set => SetValue(ContentRowsProperty, value);
+    }
+
+    /// <summary>True in the mock preview; false hides all mock-only chrome (see <see cref="ShowMockChromeProperty"/>).</summary>
+    public bool ShowMockChrome
+    {
+        get => (bool)GetValue(ShowMockChromeProperty);
+        set => SetValue(ShowMockChromeProperty, value);
     }
 
     /// <summary>Index of the shown hero item (two-way; drives the ActiveHero binding source).</summary>
@@ -200,6 +220,14 @@ public partial class HomeView : UserControl
     {
     }
 
+    private static void OnShowMockChromeChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is HomeView view)
+        {
+            view.RefreshLowerPanels();
+        }
+    }
+
     private static void OnActiveHeroIndexChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not HomeView view)
@@ -233,6 +261,8 @@ public partial class HomeView : UserControl
     {
         if (d is HomeView view && e.NewValue is IReadOnlyList<HomeHeroItem> heroes)
         {
+            // Mock injection only happens in the preview host, so it implies preview chrome.
+            view.ShowMockChrome = true;
             view.Heroes = heroes;
         }
     }
@@ -241,6 +271,7 @@ public partial class HomeView : UserControl
     {
         if (d is HomeView view && e.NewValue is HomeContentRows rows)
         {
+            view.ShowMockChrome = true;
             view.ContentRows = rows;
         }
     }
@@ -363,10 +394,36 @@ public partial class HomeView : UserControl
         // V-01: the hero spans the full content width at every breakpoint (no side column).
         // The lower detail pane only exists in the wide layout; below its breakpoint the
         // star content spans the full width instead.
-        var showDetailPane = availableWidthDip >= ShowsDetailPaneAtDip;
+        RefreshLowerPanels();
+    }
+
+    // Visibility of the mock-only lower panels: the static Live-now mock list, the preview
+    // footer and the MOCK DATA chip only exist in the mock preview (ShowMockChrome); the
+    // detail pane additionally requires a selected hero (ActiveHero) and the wide
+    // breakpoint, and binds to that hero in the XAML. In real-data mode with no selection
+    // (or below the wide breakpoint) the whole lower grid collapses, so no mock panel or
+    // empty placeholder leaks into the real Home.
+    private void RefreshLowerPanels()
+    {
+        if (LowerDetailPanel is null || LowerListPanel is null || LowerDetailColumn is null ||
+            LowerMockGrid is null || MockDataChip is null || PreviewFooterText is null)
+        {
+            return;
+        }
+
+        var showMockChrome = ShowMockChrome;
+        MockDataChip.Visibility = showMockChrome ? Visibility.Visible : Visibility.Collapsed;
+        PreviewFooterText.Visibility = showMockChrome ? Visibility.Visible : Visibility.Collapsed;
+        LowerListPanel.Visibility = showMockChrome ? Visibility.Visible : Visibility.Collapsed;
+
+        // The detail pane is preview scaffolding paired with the mock list: in real-data
+        // mode it would float alone without the list, so the whole lower grid stays hidden
+        // there; in the mock preview it binds to the shown mock hero (see HomeView.xaml).
+        var showDetailPane = showMockChrome && AvailableWidthDip >= ShowsDetailPaneAtDip && ActiveHero is not null;
         LowerDetailPanel.Visibility = showDetailPane ? Visibility.Visible : Visibility.Collapsed;
         LowerDetailColumn.Width = showDetailPane ? new GridLength(316) : HiddenColumn;
-        Grid.SetColumnSpan(LowerListPanel, showDetailPane ? 1 : 2);
+        Grid.SetColumnSpan(LowerListPanel, showDetailPane && showMockChrome ? 1 : 2);
+        LowerMockGrid.Visibility = showMockChrome || showDetailPane ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnHorizontalRowMouseWheel(object sender, MouseWheelEventArgs e)
@@ -431,6 +488,7 @@ public partial class HomeView : UserControl
         var heroes = EffectiveHeroes;
         ActiveHero = heroes.Count == 0 ? null : heroes[_carousel.Index];
         UpdatePagerDots();
+        RefreshLowerPanels();
     }
 
     private void UpdatePagerDots()
