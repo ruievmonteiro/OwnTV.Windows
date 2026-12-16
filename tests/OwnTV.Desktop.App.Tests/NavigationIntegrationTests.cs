@@ -240,11 +240,38 @@ public sealed class NavigationIntegrationTests
     {
         var source = MainWindowSource();
         Assert.Equal(1, CountOccurrences(source, "AdaptiveShellHost.NavigationRequested += OnAdaptiveNavigationRequested;"));
-        Assert.Equal(1, CountOccurrences(source, "AdaptiveShellHost.PlaylistClicked += OnAdaptiveTopBarPlaceholder;"));
-        Assert.Equal(1, CountOccurrences(source, "AdaptiveShellHost.CastClicked += OnAdaptiveTopBarPlaceholder;"));
-        Assert.Equal(1, CountOccurrences(source, "AdaptiveShellHost.PlaylistPickerClicked += OnAdaptiveTopBarPlaceholder;"));
-        Assert.Equal(1, CountOccurrences(source, "AdaptiveShellHost.NotificationsClicked += OnAdaptiveTopBarPlaceholder;"));
-        Assert.Equal(1, CountOccurrences(source, "AdaptiveShellHost.MoreClicked += OnAdaptiveTopBarPlaceholder;"));
+        Assert.Equal(1, CountOccurrences(source, "AdaptiveShellHost.PlaylistClicked += OnAdaptivePlaylistClicked;"));
+        Assert.Equal(1, CountOccurrences(source, "AdaptiveShellHost.CastClicked += OnAdaptiveTopBarUnsupported;"));
+        Assert.Equal(1, CountOccurrences(source, "AdaptiveShellHost.PlaylistPickerClicked += OnAdaptivePlaylistPickerClicked;"));
+        Assert.Equal(1, CountOccurrences(source, "AdaptiveShellHost.NotificationsClicked += OnAdaptiveTopBarUnsupported;"));
+        Assert.Equal(1, CountOccurrences(source, "AdaptiveShellHost.MoreClicked += OnAdaptiveMoreClicked;"));
+    }
+
+    [Fact]
+    public void TopBarHandlers_DelegateToLegacyShellHandlers()
+    {
+        // Supported TopBar actions must reuse the legacy handlers, not duplicate them:
+        // playlist pill/picker -> legacy playlist pill click, avatar -> legacy profile click.
+        var playlist = ExtractBetween(
+            "private void OnAdaptivePlaylistClicked",
+            "private void OnAdaptivePlaylistPickerClicked");
+        Assert.Contains("OnPlaylistPillClick(this, new RoutedEventArgs())", playlist);
+
+        var picker = ExtractBetween(
+            "private void OnAdaptivePlaylistPickerClicked",
+            "private void OnAdaptiveMoreClicked");
+        Assert.Contains("OnPlaylistPillClick(this, new RoutedEventArgs())", picker);
+
+        var more = ExtractBetween(
+            "private void OnAdaptiveMoreClicked",
+            "private void OnAdaptiveTopBarUnsupported");
+        Assert.Contains("OnProfileClick(this, new RoutedEventArgs())", more);
+
+        // Cast/notifications have no production equivalent yet: deliberate no-op.
+        var unsupported = ExtractBetween(
+            "private void OnAdaptiveTopBarUnsupported",
+            "private void Navigate(ShellView view)");
+        Assert.Contains("private void OnAdaptiveTopBarUnsupported(object? sender, EventArgs e) { }", unsupported);
     }
 
     [Fact]
@@ -252,11 +279,11 @@ public sealed class NavigationIntegrationTests
     {
         var onClosed = ExtractFrom("private void OnClosed");
         Assert.Contains("AdaptiveShellHost.NavigationRequested -= OnAdaptiveNavigationRequested;", onClosed);
-        Assert.Contains("AdaptiveShellHost.PlaylistClicked -= OnAdaptiveTopBarPlaceholder;", onClosed);
-        Assert.Contains("AdaptiveShellHost.CastClicked -= OnAdaptiveTopBarPlaceholder;", onClosed);
-        Assert.Contains("AdaptiveShellHost.PlaylistPickerClicked -= OnAdaptiveTopBarPlaceholder;", onClosed);
-        Assert.Contains("AdaptiveShellHost.NotificationsClicked -= OnAdaptiveTopBarPlaceholder;", onClosed);
-        Assert.Contains("AdaptiveShellHost.MoreClicked -= OnAdaptiveTopBarPlaceholder;", onClosed);
+        Assert.Contains("AdaptiveShellHost.PlaylistClicked -= OnAdaptivePlaylistClicked;", onClosed);
+        Assert.Contains("AdaptiveShellHost.CastClicked -= OnAdaptiveTopBarUnsupported;", onClosed);
+        Assert.Contains("AdaptiveShellHost.PlaylistPickerClicked -= OnAdaptivePlaylistPickerClicked;", onClosed);
+        Assert.Contains("AdaptiveShellHost.NotificationsClicked -= OnAdaptiveTopBarUnsupported;", onClosed);
+        Assert.Contains("AdaptiveShellHost.MoreClicked -= OnAdaptiveMoreClicked;", onClosed);
     }
 
     [Fact]
@@ -264,7 +291,7 @@ public sealed class NavigationIntegrationTests
     {
         var handler = ExtractBetween(
             "private void OnAdaptiveNavigationRequested",
-            "private void OnAdaptiveTopBarPlaceholder");
+            "private void OnAdaptivePlaylistClicked");
         foreach (var item in Enum.GetValues<NavigationItem>())
         {
             Assert.Contains($"case NavigationItem.{item}:", handler);
@@ -281,7 +308,7 @@ public sealed class NavigationIntegrationTests
             "Expected the live_opens_in guide check in both the legacy and adaptive LiveTV paths.");
         var handler = ExtractBetween(
             "private void OnAdaptiveNavigationRequested",
-            "private void OnAdaptiveTopBarPlaceholder");
+            "private void OnAdaptivePlaylistClicked");
         Assert.Contains("ShellView.Guide", handler);
         Assert.Contains("ShellView.Live", handler);
     }
@@ -291,7 +318,7 @@ public sealed class NavigationIntegrationTests
     {
         var handler = ExtractBetween(
             "private void OnAdaptiveNavigationRequested",
-            "private void OnAdaptiveTopBarPlaceholder");
+            "private void OnAdaptivePlaylistClicked");
         var downloadsCase = handler.IndexOf("case NavigationItem.Downloads:", StringComparison.Ordinal);
         Assert.True(downloadsCase >= 0);
         var caseBody = handler[downloadsCase..];
