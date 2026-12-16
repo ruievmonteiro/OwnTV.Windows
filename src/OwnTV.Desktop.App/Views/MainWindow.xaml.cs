@@ -80,11 +80,15 @@ public partial class MainWindow : Window
         // AdaptiveShell integration preparation (opt-in --adaptive-shell-integration):
         // wire its events and show the correct shell. Legacy startup is unaffected.
         AdaptiveShellHost.NavigationRequested += OnAdaptiveNavigationRequested;
-        AdaptiveShellHost.PlaylistClicked += OnAdaptiveTopBarPlaceholder;
-        AdaptiveShellHost.CastClicked += OnAdaptiveTopBarPlaceholder;
-        AdaptiveShellHost.PlaylistPickerClicked += OnAdaptiveTopBarPlaceholder;
-        AdaptiveShellHost.NotificationsClicked += OnAdaptiveTopBarPlaceholder;
-        AdaptiveShellHost.MoreClicked += OnAdaptiveTopBarPlaceholder;
+        AdaptiveShellHost.PlaylistClicked += OnAdaptivePlaylistClicked;
+        AdaptiveShellHost.CastClicked += OnAdaptiveTopBarUnsupported;
+        AdaptiveShellHost.PlaylistPickerClicked += OnAdaptivePlaylistPickerClicked;
+        AdaptiveShellHost.NotificationsClicked += OnAdaptiveTopBarUnsupported;
+        AdaptiveShellHost.MoreClicked += OnAdaptiveMoreClicked;
+        // Mirror the legacy shell's startup state until the first profile/catalog
+        // load replaces it (LoadProfileAsync / RefreshHomeAsync keep both in sync).
+        AdaptiveShellHost.PlaylistTitle = PlaylistPillText.Text;
+        SetAvatarInitial(null);
         RefreshShellVisibility();
 
         _guideView = new GuideView(services);
@@ -329,6 +333,7 @@ public partial class MainWindow : Window
         SetAvatarInitial(ProfileButton, initial);
         SetAvatarInitial(HomeAvatar, initial);
         AdaptiveShellHost.ProfileInitial = initial;
+        // Profile image source not exposed via IProfileRepository. Falls back to ProfileInitial.
         AdaptiveShellHost.ProfileImageSource = null;
         _settingsView?.SetProfileInitial(initial);
     }
@@ -532,9 +537,53 @@ public partial class MainWindow : Window
         }
     }
 
-    // Phase 1-3 preparation: TopBar actions have no behaviour in the adaptive shell yet
-    // (no production views are hosted there); these handlers only prove the wiring.
-    private void OnAdaptiveTopBarPlaceholder(object? sender, EventArgs e) { }
+    // TopBar actions reuse the legacy shell handlers so the adaptive shell behaves
+    // exactly like the Canvas/Viewbox shell: the playlist pill and picker open the
+    // same destination as the legacy playlist pill, and the avatar opens the same
+    // PIN-gated profile settings as the legacy profile buttons.
+    /// <summary>
+    /// Playlist pill click from AdaptiveShell TopBar.
+    /// Reuses the legacy playlist pill handler which navigates to More (the legacy
+    /// playlist pill destination). This matches legacy shell behavior.
+    /// </summary>
+    private void OnAdaptivePlaylistClicked(object? sender, EventArgs e) =>
+        OnPlaylistPillClick(this, new RoutedEventArgs());
+
+    /// <summary>
+    /// Playlist picker click from AdaptiveShell TopBar.
+    /// <para>
+    /// Playlist picker UI not implemented in production. Current behavior matches
+    /// playlist pill (navigate to More) for consistency with legacy shell.
+    /// </para>
+    /// <para>
+    /// No production playlist picker view exists - <c>MoreLeafKind</c> enum has no
+    /// <c>Playlists</c> value. Legacy behavior: both pill and picker navigate to More.
+    /// </para>
+    /// </summary>
+    private void OnAdaptivePlaylistPickerClicked(object? sender, EventArgs e) =>
+        OnPlaylistPillClick(this, new RoutedEventArgs());
+
+    /// <summary>
+    /// More button click from AdaptiveShell TopBar.
+    /// Reuses the legacy profile click handler which opens the PIN-gated profile
+    /// settings (same as the legacy profile buttons in the rail and Home header).
+    /// </summary>
+    private void OnAdaptiveMoreClicked(object? sender, EventArgs e) =>
+        OnProfileClick(this, new RoutedEventArgs());
+
+    /// <summary>
+    /// Cast and Notifications buttons from AdaptiveShell TopBar.
+    /// <para>
+    /// No production cast service or notification center exists. TopBar DPs remain
+    /// Disconnected/0.
+    /// </para>
+    /// <para>
+    /// The legacy shell has no cast service/device picker and no notification centre
+    /// (alerts only ever surface as transient status toasts), so these stay deliberate
+    /// no-ops.
+    /// </para>
+    /// </summary>
+    private void OnAdaptiveTopBarUnsupported(object? sender, EventArgs e) { }
 
     private void Navigate(ShellView view)
     {
@@ -2136,11 +2185,11 @@ public partial class MainWindow : Window
         // AdaptiveShell subscriptions made in the constructor must be released here,
         // otherwise the shell (and this window through the delegates) stays reachable.
         AdaptiveShellHost.NavigationRequested -= OnAdaptiveNavigationRequested;
-        AdaptiveShellHost.PlaylistClicked -= OnAdaptiveTopBarPlaceholder;
-        AdaptiveShellHost.CastClicked -= OnAdaptiveTopBarPlaceholder;
-        AdaptiveShellHost.PlaylistPickerClicked -= OnAdaptiveTopBarPlaceholder;
-        AdaptiveShellHost.NotificationsClicked -= OnAdaptiveTopBarPlaceholder;
-        AdaptiveShellHost.MoreClicked -= OnAdaptiveTopBarPlaceholder;
+        AdaptiveShellHost.PlaylistClicked -= OnAdaptivePlaylistClicked;
+        AdaptiveShellHost.CastClicked -= OnAdaptiveTopBarUnsupported;
+        AdaptiveShellHost.PlaylistPickerClicked -= OnAdaptivePlaylistPickerClicked;
+        AdaptiveShellHost.NotificationsClicked -= OnAdaptiveTopBarUnsupported;
+        AdaptiveShellHost.MoreClicked -= OnAdaptiveMoreClicked;
         T.LanguageChanged -= OnLanguageChanged;
         _services.CatalogChanged -= OnCatalogChanged;
         _services.ProgressChanged -= OnProgressChanged;
