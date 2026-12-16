@@ -16,6 +16,7 @@ using OwnTV.Core.Ports;
 using OwnTV.Core.Sports;
 using OwnTV.Desktop.App.Localization;
 using OwnTV.Desktop.App.Interop;
+using OwnTV.Desktop.App.Presentation;
 using OwnTV.Infrastructure.Storage;
 using EpgGuideRequest = OwnTV.Core.Ports.GuideWindow;
 using Button = System.Windows.Controls.Button;
@@ -41,6 +42,14 @@ public partial class MainWindow : Window
     private readonly LocalSyncView _localSyncView;
     private readonly PlayerView _playerView;
     private readonly List<HomeHero> _heroes = [];
+
+    // AdaptiveShell Home integration
+    private HomeView? _adaptiveHomeView;
+    private HomeDataLoader? _homeDataLoader;
+    private CancellationTokenSource? _homeLoadCts;
+    private Task? _homeLoadTask;
+    private int _homeLoadGeneration;
+
     private List<ChannelNode> _channels = [];
     private Dictionary<string, ChannelNode> _channelsByKey = new(StringComparer.Ordinal);
     private IReadOnlyList<ProviderNode> _providers = [];
@@ -132,6 +141,12 @@ public partial class MainWindow : Window
         _localSyncView.BackRequested += OnLocalSyncBackRequested;
         _playerView = new PlayerView(services);
         WindowRoot.Children.Add(_playerView);
+
+        // AdaptiveShell Home integration: initialize HomeDataLoader with existing services
+        if (UseAdaptiveShell)
+        {
+            _homeDataLoader = new HomeDataLoader(_services);
+        }
         _playerView.ChannelNeighbour = FindChannelNeighbour;
         _playerView.ChannelRequested = channel => _ = OpenChannelAsync(channel, GetCategory(channel));
         _playerView.IsFavorite = channel => _favoriteKeys.Contains(WatchKey(channel));
@@ -325,6 +340,12 @@ public partial class MainWindow : Window
         else if (_view == ShellView.MoreLeaf)
         {
             _ = _moreLeafView.RefreshAsync();
+        }
+
+        // AdaptiveShell Home integration: refresh home data when profile changes
+        if (UseAdaptiveShell && _view == ShellView.Home)
+        {
+            BeginHomeLoad();
         }
     }
 
@@ -638,6 +659,14 @@ public partial class MainWindow : Window
             Dispatcher.BeginInvoke(new Action(() => SearchBox.Focus()));
         }
 
+        // AdaptiveShell Home integration: host HomeView and load real data
+        if (UseAdaptiveShell && view == ShellView.Home)
+        {
+            EnsureAdaptiveHomeView();
+            AdaptiveShellHost.Content = _adaptiveHomeView;
+            BeginHomeLoad();
+        }
+
         if (view == ShellView.Sports)
         {
             _ = _sportsView.RefreshAsync();
@@ -671,6 +700,116 @@ public partial class MainWindow : Window
         if (view == ShellView.LocalSync)
         {
             _ = _localSyncView.RefreshAsync();
+        }
+    }
+
+    /// <summary>
+    /// Ensures the adaptive HomeView exists, configured for production use (no mock chrome).
+    /// </summary>
+    private void EnsureAdaptiveHomeView()
+    {
+        if (_adaptiveHomeView is not null)
+        {
+            return;
+        }
+
+        _adaptiveHomeView = new HomeView
+        {
+            ShowMockChrome = false
+        };
+
+        // Subscribe to HomeView events (interaction integration is a separate task;
+        // these are no-op placeholders per requirements)
+        _adaptiveHomeView.HeroActionRequested += OnAdaptiveHomeHeroActionRequested;
+        _adaptiveHomeView.ContentActionRequested += OnAdaptiveHomeContentActionRequested;
+    }
+
+    /// <summary>
+    /// No-op handler for HomeView hero actions (Play, Trailer, Versions, Details, FavoriteToggle).
+    /// Production playback/favorite integration is a separate task.
+    /// </summary>
+    private void OnAdaptiveHomeHeroActionRequested(object? sender, HomeHeroActionEventArgs e) { }
+
+    /// <summary>
+    /// No-op handler for HomeView content row actions (Select, Play, FavoriteToggle).
+    /// Production playback/favorite integration is a separate task.
+    /// </summary>
+    private void OnAdaptiveHomeContentActionRequested(object? sender, HomeContentActionEventArgs e) { }
+
+    /// <summary>
+    /// Starts or restarts a Home data load using HomeDataLoader with generation-based
+    /// stale-result prevention (mirrors RealHomeIntegrationWindow pattern).
+    /// </summary>
+    private void BeginHomeLoad()
+    {
+        if (_homeDataLoader is null || _adaptiveHomeView is null)
+        {
+            return;
+        }
+
+        _homeLoadCts?.Cancel();
+        _homeLoadCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _homeLoadCts = cts;
+        var generation = ++_homeLoadGeneration;
+        _homeLoadTask = LoadHomeDataAsync(cts.Token, generation);
+    }
+
+    /// <summary>
+    /// Loads trending heroes and content rows via HomeDataLoader, applies results to HomeView
+    /// if the generation is still current. Handles loading/error states.
+    /// </summary>
+    private async Task LoadHomeDataAsync(CancellationToken ct, int generation)
+    {
+        var loader = _homeDataLoader;
+        var homeView = _adaptiveHomeView;
+        if (loader is null || homeView is null)
+        {
+            return;
+        }
+
+        // Set loading states
+        homeView.HeroLoadingState = HomeLoadingState.Loading;
+        homeView.RowsLoadingState = HomeLoadingState.Loading;
+        homeView.ErrorMessage = null;
+
+        try
+        {
+            var (heroes, contentRows) = await loader.LoadAsync(ct, generation).ConfigureAwait(true);
+
+            // Stale-result guard: discard if generation changed or cancelled
+            if (ct.IsCancellationRequested || generation != _homeLoadGeneration)
+            {
+                return;
+            }
+
+            // Apply results to HomeView
+            homeView.Heroes = heroes;
+            homeView.ContentRows = contentRows;
+            homeView.ErrorMessage = null;
+            homeView.HeroLoadingState = HomeLoadingState.Loaded;
+            homeView.RowsLoadingState = HomeLoadingState.Loaded;
+
+            // Reset carousel to first hero on successful load (mirrors production Home behavior)
+            if (heroes.Count > 0)
+            {
+                homeView.ActiveHeroIndex = 0;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected on close/reload; the superseding load (or Closed) owns the UI state now.
+        }
+        catch (Exception ex)
+        {
+            if (ct.IsCancellationRequested || generation != _homeLoadGeneration)
+            {
+                return;
+            }
+
+            homeView.ErrorMessage = ex.Message;
+            homeView.HeroLoadingState = HomeLoadingState.Error;
+            homeView.RowsLoadingState = HomeLoadingState.Error;
         }
     }
 
@@ -876,7 +1015,16 @@ public partial class MainWindow : Window
         _shellMetrics.Height = ShellSurface.Height;
     }
 
-    private void OnShellSized(object? sender, SizeChangedEventArgs e) => ApplyScale(_services.UiPreferences);
+    private void OnShellSized(object? sender, SizeChangedEventArgs e)
+    {
+        ApplyScale(_services.UiPreferences);
+
+        // AdaptiveShell Home integration: forward actual content host width for responsive layout
+        if (UseAdaptiveShell && _adaptiveHomeView is not null && AdaptiveShellHost.ContentHost is not null)
+        {
+            _adaptiveHomeView.UpdateResponsiveLayout(AdaptiveShellHost.ContentHost.ActualWidth);
+        }
+    }
 
     private void OnShellStateChanged(object? sender, EventArgs e)
     {
@@ -2208,5 +2356,35 @@ public partial class MainWindow : Window
         _reload?.Cancel();
         _reload?.Dispose();
         _reload = null;
+
+        // AdaptiveShell Home integration: cancel and dispose home load resources
+        _homeLoadCts?.Cancel();
+        _homeLoadCts?.Dispose();
+        _homeLoadCts = null;
+
+        // Fire-and-forget async cleanup (mirrors RealHomeIntegrationWindow.DisposeServicesAsync pattern)
+        _ = CleanupHomeLoadAsync(_homeLoadTask);
+        _homeLoadTask = null;
+    }
+
+    /// <summary>
+    /// Waits for the in-flight home load to observe cancellation, avoiding unobserved exceptions.
+    /// Called from OnClosed as fire-and-forget since event handlers cannot be async.
+    /// </summary>
+    private async Task CleanupHomeLoadAsync(Task? loadTask)
+    {
+        if (loadTask is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await loadTask.ConfigureAwait(false);
+        }
+        catch
+        {
+            // Ignore exceptions during shutdown - the load task routes its own errors
+        }
     }
 }
