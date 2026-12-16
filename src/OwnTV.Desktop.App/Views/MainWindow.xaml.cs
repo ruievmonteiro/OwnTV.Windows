@@ -61,11 +61,31 @@ public partial class MainWindow : Window
 
     private static TranslationSource T => TranslationSource.Instance;
 
+    /// <summary>Development-only opt-in flag that shows the adaptive shell instead of the legacy shell.</summary>
+    private const string AdaptiveShellIntegrationFlag = "--adaptive-shell-integration";
+
+    /// <summary>
+    /// True only when <c>--adaptive-shell-integration</c> was passed at startup (opt-in,
+    /// development only). Normal startup keeps the legacy Canvas/Viewbox shell unchanged.
+    /// </summary>
+    public bool UseAdaptiveShell { get; } = Environment.GetCommandLineArgs()
+        .Any(arg => string.Equals(arg, AdaptiveShellIntegrationFlag, StringComparison.Ordinal));
+
     public MainWindow(AppServices services)
     {
         _services = services;
         InitializeComponent();
         _shellMetrics = (ShellMetrics)FindResource("ShellMetrics");
+
+        // AdaptiveShell integration preparation (opt-in --adaptive-shell-integration):
+        // wire its events and show the correct shell. Legacy startup is unaffected.
+        AdaptiveShellHost.NavigationRequested += OnAdaptiveNavigationRequested;
+        AdaptiveShellHost.PlaylistClicked += OnAdaptiveTopBarPlaceholder;
+        AdaptiveShellHost.CastClicked += OnAdaptiveTopBarPlaceholder;
+        AdaptiveShellHost.PlaylistPickerClicked += OnAdaptiveTopBarPlaceholder;
+        AdaptiveShellHost.NotificationsClicked += OnAdaptiveTopBarPlaceholder;
+        AdaptiveShellHost.MoreClicked += OnAdaptiveTopBarPlaceholder;
+        RefreshShellVisibility();
 
         _guideView = new GuideView(services);
         GuidePanel.Children.Add(_guideView);
@@ -308,6 +328,8 @@ public partial class MainWindow : Window
     {
         SetAvatarInitial(ProfileButton, initial);
         SetAvatarInitial(HomeAvatar, initial);
+        AdaptiveShellHost.ProfileInitial = initial;
+        AdaptiveShellHost.ProfileImageSource = null;
         _settingsView?.SetProfileInitial(initial);
     }
 
@@ -435,6 +457,85 @@ public partial class MainWindow : Window
         MoreLeaf
     }
 
+    /// <summary>
+    /// Shows exactly one shell (or none while the player owns the window). The legacy
+    /// Canvas/Viewbox shell stays the default; the adaptive shell only appears with the
+    /// opt-in <c>--adaptive-shell-integration</c> flag. Null-safe for the constructor,
+    /// where the player view does not exist yet.
+    /// </summary>
+    private void RefreshShellVisibility() => ApplyShellVisibility(_playerView?.IsActive == true);
+
+    private void ApplyShellVisibility(bool playerActive)
+    {
+        var showAdaptive = UseAdaptiveShell && !playerActive;
+        ShellViewbox.Visibility = playerActive || UseAdaptiveShell
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+        AdaptiveShellHost.Visibility = showAdaptive ? Visibility.Visible : Visibility.Collapsed;
+        // Keep the TopBar below the adaptive window-chrome strip while it is shown.
+        AdaptiveShellHost.Margin = showAdaptive ? new Thickness(0, 36, 0, 0) : new Thickness(0);
+        AdaptiveChromeBar.Visibility = showAdaptive ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static NavigationItem ToNavigationItem(ShellView view) => view switch
+    {
+        ShellView.Search => NavigationItem.Search,
+        ShellView.Live => NavigationItem.LiveTV,
+        ShellView.Sports => NavigationItem.Sports,
+        ShellView.Guide => NavigationItem.TVGuide,
+        ShellView.Movies => NavigationItem.Movies,
+        ShellView.Series => NavigationItem.Series,
+        // Settings is a More destination in the legacy shell (no rail item of its own).
+        ShellView.More or ShellView.LocalSync or ShellView.MoreLeaf or ShellView.Settings
+            => NavigationItem.More,
+        _ => NavigationItem.Home,
+    };
+
+    private void OnAdaptiveNavigationRequested(object? sender, NavigationItem item)
+    {
+        switch (item)
+        {
+            case NavigationItem.Search:
+                Navigate(ShellView.Search);
+                break;
+            case NavigationItem.Home:
+                Navigate(ShellView.Home);
+                break;
+            case NavigationItem.LiveTV:
+                // Same destination choice as the legacy Live rail button.
+                Navigate(_services.GeneralSettings.Get("live_opens_in") == "guide"
+                    ? ShellView.Guide
+                    : ShellView.Live);
+                break;
+            case NavigationItem.Sports:
+                Navigate(ShellView.Sports);
+                break;
+            case NavigationItem.TVGuide:
+                Navigate(ShellView.Guide);
+                break;
+            case NavigationItem.Movies:
+                Navigate(ShellView.Movies);
+                break;
+            case NavigationItem.Series:
+                Navigate(ShellView.Series);
+                break;
+            case NavigationItem.Downloads:
+                Navigate(ShellView.Movies);
+                _moviesView.ShowDownloads();
+                // Navigate syncs the rail to Movies; Downloads is a Movies state, so
+                // restore its own rail highlight afterwards (as the legacy button does).
+                AdaptiveShellHost.ActiveNavigationItem = NavigationItem.Downloads;
+                break;
+            case NavigationItem.More:
+                Navigate(ShellView.More);
+                break;
+        }
+    }
+
+    // Phase 1-3 preparation: TopBar actions have no behaviour in the adaptive shell yet
+    // (no production views are hosted there); these handlers only prove the wiring.
+    private void OnAdaptiveTopBarPlaceholder(object? sender, EventArgs e) { }
+
     private void Navigate(ShellView view)
     {
         if (view == ShellView.Sports && !FeatureVisibility.Enabled(RolloutFeature.F7, _services.GeneralSettings))
@@ -456,7 +557,7 @@ public partial class MainWindow : Window
         }
 
         _view = view;
-        ShellViewbox.Visibility = Visibility.Visible;
+        RefreshShellVisibility();
         HomePanel.Visibility = view == ShellView.Home ? Visibility.Visible : Visibility.Collapsed;
         CatalogPanel.Visibility = view == ShellView.Search ? Visibility.Visible : Visibility.Collapsed;
         LivePanel.Visibility = view == ShellView.Live ? Visibility.Visible : Visibility.Collapsed;
@@ -478,6 +579,10 @@ public partial class MainWindow : Window
         SetActive(NavSeries, view == ShellView.Series);
         SetActive(NavDownloads, view == ShellView.Movies && _moviesView.HasDownloads);
         SetActive(NavMore, view is ShellView.More or ShellView.LocalSync or ShellView.MoreLeaf);
+        if (UseAdaptiveShell)
+        {
+            AdaptiveShellHost.ActiveNavigationItem = ToNavigationItem(view);
+        }
 
         if (view == ShellView.Search)
         {
@@ -522,6 +627,13 @@ public partial class MainWindow : Window
 
     private void SetActive(Button button, bool active)
     {
+        // Legacy rail buttons are hidden in adaptive mode; their highlight is driven by
+        // AdaptiveShell.ActiveNavigationItem instead (synced in Navigate).
+        if (UseAdaptiveShell)
+        {
+            return;
+        }
+
         button.Style = (Style)FindResource(active ? "NavButtonActive" : "NavButton");
     }
 
@@ -656,7 +768,7 @@ public partial class MainWindow : Window
                 _returnView = _view;
             }
 
-            ShellViewbox.Visibility = Visibility.Collapsed;
+            ApplyShellVisibility(playerActive: true);
             ProgressToast.Visibility = Visibility.Collapsed;
             await _playerView.PlayVodAsync(
                 request.Playback,
@@ -670,11 +782,11 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException)
         {
-            ShellViewbox.Visibility = Visibility.Visible;
+            RefreshShellVisibility();
         }
         catch (Exception ex)
         {
-            ShellViewbox.Visibility = Visibility.Visible;
+            RefreshShellVisibility();
             _status.Text = T.Get("Common.Error", ex.Message);
         }
     }
@@ -724,6 +836,9 @@ public partial class MainWindow : Window
         var label = T.Get(maximized ? "Common.Restore" : "Common.Maximize");
         MaximizeButton.ToolTip = label;
         AutomationProperties.SetName(MaximizeButton, label);
+        AdaptiveMaximizeButton.Content = maximized ? OwnTVIcons.WindowRestore : OwnTVIcons.WindowMaximize;
+        AdaptiveMaximizeButton.ToolTip = label;
+        AutomationProperties.SetName(AdaptiveMaximizeButton, label);
     }
 
     private void OnUiPreferencesChanged(object? sender, UiPreferences preferences) =>
@@ -909,6 +1024,7 @@ public partial class MainWindow : Window
         PlaylistPillText.Text = _providers.Count > 0
             ? _providers[0].Name
             : T.Get("Settings.Tab.Sources");
+        AdaptiveShellHost.PlaylistTitle = PlaylistPillText.Text;
 
         var sports = FeatureVisibility.Enabled(RolloutFeature.F7, _services.GeneralSettings)
             ? _services.Sports.HomeRow().Select(match => new HomeSportsCard(
@@ -1759,7 +1875,7 @@ public partial class MainWindow : Window
             _returnView = _view;
         }
 
-        ShellViewbox.Visibility = Visibility.Collapsed;
+        ApplyShellVisibility(playerActive: true);
         ProgressToast.Visibility = Visibility.Collapsed;
         await _playerView.PlayAsync(playback, title, logoUrl, channel, refresh);
     }
@@ -2017,6 +2133,14 @@ public partial class MainWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        // AdaptiveShell subscriptions made in the constructor must be released here,
+        // otherwise the shell (and this window through the delegates) stays reachable.
+        AdaptiveShellHost.NavigationRequested -= OnAdaptiveNavigationRequested;
+        AdaptiveShellHost.PlaylistClicked -= OnAdaptiveTopBarPlaceholder;
+        AdaptiveShellHost.CastClicked -= OnAdaptiveTopBarPlaceholder;
+        AdaptiveShellHost.PlaylistPickerClicked -= OnAdaptiveTopBarPlaceholder;
+        AdaptiveShellHost.NotificationsClicked -= OnAdaptiveTopBarPlaceholder;
+        AdaptiveShellHost.MoreClicked -= OnAdaptiveTopBarPlaceholder;
         T.LanguageChanged -= OnLanguageChanged;
         _services.CatalogChanged -= OnCatalogChanged;
         _services.ProgressChanged -= OnProgressChanged;

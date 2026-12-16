@@ -305,21 +305,28 @@ public sealed class BackNavigationTests
         RunSta(() =>
         {
             BackNavigation.Register();
-            var clicks = 0;
-            var button = BackButton(BackNavigation.SectionPriority, () => clicks++);
-            var source = new TextBlock { Text = "content" };
-            _ = RootWith(button, source);
-
-            // ButtonState reads the physical OS state (Released here), so the real class
-            // handler must ignore this synthetic press and not mark it handled.
-            var args = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.XButton1)
+            try
             {
-                RoutedEvent = Mouse.PreviewMouseDownEvent,
-            };
-            source.RaiseEvent(args);
+                var clicks = 0;
+                var button = BackButton(BackNavigation.SectionPriority, () => clicks++);
+                var source = new TextBlock { Text = "content" };
+                _ = RootWith(button, source);
 
-            Assert.Equal(0, clicks);
-            Assert.False(args.Handled);
+                // ButtonState reads the physical OS state (Released here), so the real class
+                // handler must ignore this synthetic press and not mark it handled.
+                var args = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.XButton1)
+                {
+                    RoutedEvent = Mouse.PreviewMouseDownEvent,
+                };
+                source.RaiseEvent(args);
+
+                Assert.Equal(0, clicks);
+                Assert.False(args.Handled);
+            }
+            finally
+            {
+                BackNavigation.Unregister();
+            }
         });
 
     [Fact]

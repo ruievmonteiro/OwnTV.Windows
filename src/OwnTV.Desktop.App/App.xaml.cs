@@ -108,7 +108,11 @@ public partial class App : WpfApplication
         _services = services;
         services.GeneralSettingsChanged += OnGeneralSettingsChanged;
 
-        if (e.Args.Length > 0 && e.Args[0].StartsWith("--", StringComparison.Ordinal))
+        // --adaptive-shell-integration is a MainWindow opt-in flag, not a headless CLI
+        // switch: exempt it so startup reaches MainWindow, which reads the flag itself.
+        if (e.Args.Length > 0
+            && e.Args[0].StartsWith("--", StringComparison.Ordinal)
+            && !string.Equals(e.Args[0], "--adaptive-shell-integration", StringComparison.Ordinal))
         {
             Shutdown(await RunCliAsync(services, e.Args).ConfigureAwait(true));
             return;

@@ -1686,40 +1686,82 @@
                       Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}"
                       Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}" />
 
-                <!-- Transient status toast: replaces the former title-bar StatusText. -->
-                <Border x:Name="StatusToast" Visibility="Collapsed" IsHitTestVisible="False"
-                        Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.20}"
-                        Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.86}"
-                        Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.60}"
-                        Padding="18,12" CornerRadius="18"
-                        Background="{DynamicResource SurfaceHoverBrush}"
-                        BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1">
-                    <TextBlock x:Name="StatusToastText" TextAlignment="Center" TextWrapping="Wrap"
-                               FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0129629}"
-                               Foreground="{DynamicResource SoftTextBrush}" />
-                </Border>
-
-                <!-- Progress toast: 729.6,988.2 460.8x59.4. -->
-                <Border x:Name="ProgressToast" Visibility="Collapsed" IsHitTestVisible="False"
-                        Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.38}"
-                        Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.915}"
-                        Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.24}"
-                        Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.055}"
-                        Padding="14,8" CornerRadius="20"
-                        Background="{DynamicResource SurfaceHoverBrush}"
-                        BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
-                    <StackPanel Orientation="Horizontal">
-                        <ProgressBar IsIndeterminate="True" Width="18" Height="18" Margin="0,0,12,0"
-                                     Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource SurfaceBrush}" />
-                        <StackPanel>
-                            <TextBlock x:Name="ProgressTitle" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextBrush}" />
-                            <TextBlock x:Name="ProgressDetail" FontSize="11"
-                                       Foreground="{DynamicResource MutedTextBrush}" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
+                <!-- StatusToast and ProgressToast moved out of the Canvas to WindowRoot
+                     children (below the Viewbox) so they work in both shells. -->
             </Canvas>
         </Viewbox>
+
+        <!-- Adaptive shell (opt-in adaptive-shell-integration flag only): collapsed during
+             normal startup so the legacy Canvas/Viewbox shell above is unchanged.
+             Phase 1-3 preparation: no production views are hosted in it yet. -->
+        <local:AdaptiveShell x:Name="AdaptiveShellHost" Visibility="Collapsed"
+                             HeaderTitle="" HeaderSubtitle="" />
+
+        <!-- Window chrome for adaptive mode: TopBar has no min/max/close or drag surface,
+             so a thin strip reusing the legacy handlers sits above it; AdaptiveShellHost
+             is pushed down by the same 36 DIP while the strip is visible. -->
+        <Border x:Name="AdaptiveChromeBar" Visibility="Collapsed" Height="36"
+                VerticalAlignment="Top" MouseLeftButtonDown="OnTitleBarMouseDown">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button x:Name="AdaptiveMinimizeButton" Style="{StaticResource WindowButton}"
+                        Content="{x:Static local:OwnTVIcons.WindowMinimize}" Click="OnMinimize"
+                        ToolTip="{Binding [Common.Minimize], Source={x:Static loc:TranslationSource.Instance}}"
+                        AutomationProperties.Name="{Binding [Common.Minimize], Source={x:Static loc:TranslationSource.Instance}}" />
+                <Button x:Name="AdaptiveMaximizeButton" Style="{StaticResource WindowButton}"
+                        Content="{x:Static local:OwnTVIcons.WindowMaximize}" Click="OnToggleMaximize"
+                        ToolTip="{Binding [Common.Maximize], Source={x:Static loc:TranslationSource.Instance}}"
+                        AutomationProperties.Name="{Binding [Common.Maximize], Source={x:Static loc:TranslationSource.Instance}}" />
+                <Button x:Name="AdaptiveCloseButton" Style="{StaticResource WindowButton}"
+                        Content="{x:Static local:OwnTVIcons.WindowClose}" Click="OnCloseWindow"
+                        ToolTip="{Binding [Common.Close], Source={x:Static loc:TranslationSource.Instance}}"
+                        AutomationProperties.Name="{Binding [Common.Close], Source={x:Static loc:TranslationSource.Instance}}" />
+            </StackPanel>
+        </Border>
+
+        <!-- Transient status toast: replaces the former title-bar StatusText. Fractions of
+             the actual window size reproduce the former Canvas position at the design size
+             and keep working when the adaptive shell (no Viewbox zoom) is shown. -->
+        <Border x:Name="StatusToast" Visibility="Collapsed" IsHitTestVisible="False"
+                Panel.ZIndex="20" HorizontalAlignment="Left" VerticalAlignment="Top"
+                Width="{Binding Path=ActualWidth, ElementName=WindowRoot, Converter={StaticResource FractionConverter}, ConverterParameter=0.60}"
+                Padding="18,12" CornerRadius="18"
+                Background="{DynamicResource SurfaceHoverBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1">
+            <Border.Margin>
+                <MultiBinding Converter="{StaticResource RatioMarginConverter}" ConverterParameter="left:0.20,top:0.86">
+                    <Binding Path="ActualWidth" ElementName="WindowRoot" />
+                    <Binding Path="ActualHeight" ElementName="WindowRoot" />
+                </MultiBinding>
+            </Border.Margin>
+            <TextBlock x:Name="StatusToastText" TextAlignment="Center" TextWrapping="Wrap"
+                       FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0129629}"
+                       Foreground="{DynamicResource SoftTextBrush}" />
+        </Border>
+
+        <!-- Progress toast. -->
+        <Border x:Name="ProgressToast" Visibility="Collapsed" IsHitTestVisible="False"
+                Panel.ZIndex="20" HorizontalAlignment="Left" VerticalAlignment="Top"
+                Width="{Binding Path=ActualWidth, ElementName=WindowRoot, Converter={StaticResource FractionConverter}, ConverterParameter=0.24}"
+                Height="{Binding Path=ActualHeight, ElementName=WindowRoot, Converter={StaticResource FractionConverter}, ConverterParameter=0.055}"
+                Padding="14,8" CornerRadius="20"
+                Background="{DynamicResource SurfaceHoverBrush}"
+                BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
+            <Border.Margin>
+                <MultiBinding Converter="{StaticResource RatioMarginConverter}" ConverterParameter="left:0.38,top:0.915">
+                    <Binding Path="ActualWidth" ElementName="WindowRoot" />
+                    <Binding Path="ActualHeight" ElementName="WindowRoot" />
+                </MultiBinding>
+            </Border.Margin>
+            <StackPanel Orientation="Horizontal">
+                <ProgressBar IsIndeterminate="True" Width="18" Height="18" Margin="0,0,12,0"
+                             Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource SurfaceBrush}" />
+                <StackPanel>
+                    <TextBlock x:Name="ProgressTitle" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock x:Name="ProgressDetail" FontSize="11"
+                               Foreground="{DynamicResource MutedTextBrush}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

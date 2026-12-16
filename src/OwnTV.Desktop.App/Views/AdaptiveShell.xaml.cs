@@ -89,6 +89,31 @@ public partial class AdaptiveShell : UserControl
         TopBarHost.PlaylistPickerClicked += OnPlaylistPickerClicked;
         TopBarHost.NotificationsClicked += OnNotificationsClicked;
         TopBarHost.MoreClicked += OnMoreClicked;
+
+        // Ensure event subscriptions are cleaned up when the shell is unloaded
+        Unloaded += OnUnloaded;
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        CleanupEventSubscriptions();
+        Unloaded -= OnUnloaded;
+    }
+
+    /// <summary>
+    /// Explicitly cleans up event subscriptions (for test scenarios where Unloaded may not fire).
+    /// </summary>
+    public void CleanupEventSubscriptions()
+    {
+        // Unsubscribe from NavigationRail events
+        NavigationRailHost.NavigationRequested -= OnNavigationRailNavigationRequested;
+
+        // Unsubscribe from TopBar events
+        TopBarHost.PlaylistClicked -= OnPlaylistClicked;
+        TopBarHost.CastClicked -= OnCastClicked;
+        TopBarHost.PlaylistPickerClicked -= OnPlaylistPickerClicked;
+        TopBarHost.NotificationsClicked -= OnNotificationsClicked;
+        TopBarHost.MoreClicked -= OnMoreClicked;
     }
 
     /// <summary>The currently selected destination; drives the rail active button style and icon stroke.</summary>

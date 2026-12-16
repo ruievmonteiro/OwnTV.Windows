@@ -349,7 +349,7 @@ public partial class HomeView : UserControl
     }
 
     /// <summary>Stops the hero auto-advance timer (host closed/unloaded cleanup).</summary>
-    internal void StopHeroAutoAdvance()
+    public void StopHeroAutoAdvance()
     {
         _heroAutoAdvanceEnabled = false;
         _heroAutoAdvanceTimer.Stop();
