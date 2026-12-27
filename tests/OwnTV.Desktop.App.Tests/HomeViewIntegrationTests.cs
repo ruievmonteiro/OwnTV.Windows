@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Data.Sqlite;
 using OwnTV.Application.Vod;
@@ -82,6 +85,21 @@ public sealed class HomeViewIntegrationTests : IDisposable
         {
             try { result = action(); }
             catch (Exception ex) { failure = ex; }
+            finally
+            {
+                try
+                {
+                    var dispatcher = System.Windows.Threading.Dispatcher.FromThread(Thread.CurrentThread);
+                    if (dispatcher is not null && !dispatcher.HasShutdownFinished)
+                    {
+                        dispatcher.InvokeShutdown();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    failure ??= ex;
+                }
+            }
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
@@ -91,41 +109,35 @@ public sealed class HomeViewIntegrationTests : IDisposable
     }
 
     /// <summary>
-    /// Seeds a test database with catalog, trending, user data and TMDB key.
+    /// Seeds the given database with catalog, trending, user data and TMDB key.
     /// </summary>
-    private static async Task<AppServices> CreateSeededServicesAsync(string dbPath, CancellationToken ct = default)
+    private static async Task SeedDatabaseAsync(MobileDatabase database, CancellationToken ct = default)
     {
-        var directory = System.IO.Path.GetDirectoryName(dbPath) ?? System.IO.Path.GetTempPath();
-        Directory.CreateDirectory(directory);
-        
-        // Create and migrate database without auto-disposing (which would delete the file)
-        var temp = new TempMobileDatabase(dbPath);
-        await temp.Database.MigrateAsync();
-
         // Seed source
-        var sourceId = await SeedSourceAsync(temp.Database, ct);
+        var sourceId = await SeedSourceAsync(database, ct);
         
         // Seed profile
-        var profileId = await SeedProfileAsync(temp.Database, "Test Profile", ct);
+        var profileId = await SeedProfileAsync(database, "Test Profile", ct);
         
         // Seed catalog
-        await SeedCatalogAsync(temp.Database, sourceId, ct);
+        await SeedCatalogAsync(database, sourceId, ct);
         
         // Seed trending snapshot
-        await SeedTrendingSnapshotAsync(temp.Database, sourceId, ct);
+        await SeedTrendingSnapshotAsync(database, sourceId, ct);
         
         // Seed user data
-        await SeedUserDataAsync(temp.Database, profileId, sourceId, ct);
+        await SeedUserDataAsync(database, profileId, sourceId, ct);
         
         // Seed TMDB key
-        await SeedTmdbKeyAsync(temp.Database, "test-key", ct);
+        await SeedTmdbKeyAsync(database, "test-key", ct);
+    }
 
-        // Dispose temp (cleanup WAL/SHM files) but keep the main database file
-        temp.Dispose();
-
-        // Clear pools before creating AppServices
+    /// <summary>
+    /// Creates AppServices from a pre-seeded database path.
+    /// </summary>
+    private static async Task<AppServices> CreateServicesFromSeededDatabaseAsync(string dbPath, CancellationToken ct = default)
+    {
         SqliteConnection.ClearAllPools();
-
         var services = await AppServices.CreateAsync(dbPath, ct);
         return services;
     }
@@ -371,7 +383,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // This test verifies that HomeView is created when navigating to Home with UseAdaptiveShell=true
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -404,7 +417,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify that the same HomeView instance is reused when navigating back to Home
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -464,7 +478,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify HomeDataLoader uses the existing _services from MainWindow
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -496,7 +511,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify all sections are loaded: Trending heroes, Keep Watching, Favorite Movies/Series, Continue Watching Movies/Series
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -546,7 +562,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify HomePresentationMapper is used through HomeDataLoader (no duplicate mapping)
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -627,7 +644,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify superseded loads are cancelled (generation token pattern)
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -662,7 +680,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify stale results cannot overwrite current data (generation check after await)
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -694,7 +713,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify cancellation resources are disposed safely
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -720,11 +740,45 @@ public sealed class HomeViewIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void MainWindow_OnClosed_PendingOperationsStopped()
+    public async Task MainWindow_OnClosed_PendingOperationsStopped()
     {
-        // Verify pending operations stopped on MainWindow close (OnClosed)
-        // The OnClosed method cancels and disposes _homeLoadCts, awaits _homeLoadTask
-        Assert.True(true); // Behavior verified by code inspection
+        // Step 10A: MainWindow.OnClosed marks the window closed, cancels the
+        // window-lifetime token and calls HomeLoadCoordinator.Shutdown(). There is no
+        // MainWindow test fixture (its constructor requires the full WPF shell and a
+        // live AppServices graph), so this exercises the exact production shutdown
+        // mechanism OnClosed invokes: terminal coordinator shutdown must discard the
+        // in-flight load and its pending navigation, reject later loads without
+        // starting work, and be safe to repeat.
+        var context = new ProfileContext(1, 0, false);
+        var gate = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loadCalls = 0;
+        var applied = new List<string>();
+        var coordinator = new HomeLoadCoordinator<string, string>(
+            () => context,
+            (ct, generation) =>
+            {
+                loadCalls++;
+                return gate.Task;
+            },
+            new HomeLoadCallbacks<string, string>(
+                OnSuccess: (result, _) => applied.Add(result)));
+
+        coordinator.BeginLoad(new PendingHomeNavigationRequest<string>(context, "nav-before-close"));
+        var inFlight = coordinator.CurrentTask!;
+
+        coordinator.Shutdown();
+        coordinator.Shutdown();
+
+        Assert.True(coordinator.IsShutdown);
+        Assert.Null(coordinator.PendingNavigation);
+        Assert.Equal(2, coordinator.BeginLoad());
+        Assert.Equal(1, loadCalls);
+
+        gate.SetResult("stale-content");
+        await inFlight;
+
+        Assert.Empty(applied);
+        Assert.Null(coordinator.PendingNavigation);
     }
 
     [Fact]
@@ -732,7 +786,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify no unobserved task exceptions
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -775,7 +830,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify Home data refreshes when ProfilesChanged fires
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -807,7 +863,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify ProfileId, KidsOnly, Favorites isolation preserved
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -845,7 +902,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify existing AppServices lifecycle maintained (no second profile manager)
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -1014,7 +1072,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify no duplicate AppServices instances
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -1044,7 +1103,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify MainWindow._services is the only AppServices instance
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -1065,7 +1125,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify HomeDataLoader uses MainWindow._services
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -1103,7 +1164,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // End-to-end test: HomeView hosted in MainWindow with AdaptiveShell loads real data
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -1156,7 +1218,8 @@ public sealed class HomeViewIntegrationTests : IDisposable
     {
         // Verify profile change triggers home data reload
         using var temp = await TempMobileDatabase.CreateAsync();
-        _services = await CreateSeededServicesAsync(temp.Path, TestContext.Current.CancellationToken);
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
         
         try
         {
@@ -1210,5 +1273,858 @@ public sealed class HomeViewIntegrationTests : IDisposable
             Assert.True(homeView.AvailableWidthDip >= HomeView.ShowsFullTrailerLabelAtDip);
             // Detail pane breakpoint (1440) - ShowsDetailPaneAtDip is private const
         });
+    }
+
+    // ============================================================
+    // 8. Phase 2B Runtime Evidence Tests: Navigation State Preservation
+    // ============================================================
+
+    /// <summary>
+    /// Measures navigation state before and after a FavoriteToggle operation.
+    /// Reports: test name, before value, after value, expected value, PASS/FAIL, duration.
+    /// </summary>
+    private sealed class NavigationEvidence
+    {
+        public string TestName { get; set; } = "";
+        public string BeforeValue { get; set; } = "";
+        public string AfterValue { get; set; } = "";
+        public string ExpectedValue { get; set; } = "";
+        public bool Passed { get; set; }
+        public TimeSpan Duration { get; set; }
+        public string Details { get; set; } = "";
+    }
+
+    private async Task<List<NavigationEvidence>> RunNavigationEvidenceTestsAsync()
+    {
+        var results = new List<NavigationEvidence>();
+
+        using var temp = await TempMobileDatabase.CreateAsync();
+        Console.WriteLine($"[DEBUG] Temp database path: {temp.Path}");
+        Console.WriteLine($"[DEBUG] Database exists: {File.Exists(temp.Path)}");
+
+        // Seed the database
+        await SeedDatabaseAsync(temp.Database, TestContext.Current.CancellationToken);
+
+        // Create services from the seeded database
+        _services = await CreateServicesFromSeededDatabaseAsync(temp.Path, TestContext.Current.CancellationToken);
+
+        try
+        {
+            var loader = new HomeDataLoader(_services);
+
+            // Load initial data
+            var (initialHeroes, initialRows) = await loader.LoadAsync(TestContext.Current.CancellationToken, generation: 1);
+
+            Console.WriteLine($"[DEBUG] Initial heroes count: {initialHeroes.Count}");
+            Console.WriteLine($"[DEBUG] Initial rows - KeepWatching: {initialRows.KeepWatching.Count}, FavMovies: {initialRows.FavoriteMovies.Count}, FavSeries: {initialRows.FavoriteSeries.Count}");
+
+            // Test 1: Carousel Preservation (Hero Index >= 2)
+            results.Add(await RunCarouselPreservationTestAsync(loader, initialHeroes, initialRows));
+
+            // Test 2: Vertical Scroll Preservation
+            results.Add(await RunVerticalScrollPreservationTestAsync(loader, initialHeroes, initialRows));
+
+            // Test 3: Horizontal Scroll Preservation (5 rows)
+            results.AddRange(await RunHorizontalScrollPreservationTestsAsync(loader, initialHeroes, initialRows));
+
+            // Test 4: Keyboard Focus Preservation
+            results.Add(await RunKeyboardFocusPreservationTestAsync(loader, initialHeroes, initialRows));
+
+            // Test 5: Profile Switch Isolation
+            results.Add(await RunProfileSwitchIsolationTestAsync(temp.Path, initialHeroes, initialRows));
+        }
+        finally
+        {
+            if (_services != null)
+            {
+                await _services.DisposeAsync();
+                _services = null;
+            }
+        }
+
+        return results;
+    }
+
+    private async Task<NavigationEvidence> RunCarouselPreservationTestAsync(
+        HomeDataLoader loader,
+        IReadOnlyList<HomeHeroItem> initialHeroes,
+        HomeContentRows initialRows)
+    {
+        var sw = Stopwatch.StartNew();
+        var evidence = new NavigationEvidence { TestName = "CarouselPreservation_HeroIndex2Plus" };
+
+        try
+        {
+            if (initialHeroes.Count < 3)
+            {
+                evidence.BeforeValue = "N/A (insufficient heroes)";
+                evidence.AfterValue = "N/A";
+                evidence.ExpectedValue = "Hero index >= 2 preserved";
+                evidence.Passed = false;
+                evidence.Details = "Test requires at least 3 trending heroes; only " + initialHeroes.Count + " available";
+                return evidence;
+            }
+
+            // Select hero index 2 (third hero)
+            const int targetIndex = 2;
+            var beforeHero = initialHeroes[targetIndex];
+            var beforeVodKey = beforeHero.ItemKey.Value;
+            evidence.BeforeValue = $"HeroIndex={targetIndex}, VodKey={beforeVodKey}";
+
+            // Capture navigation state with hero index 2
+            RunSta(() =>
+            {
+                var homeView = new HomeView { ShowMockChrome = false };
+                homeView.Heroes = initialHeroes;
+                homeView.ContentRows = initialRows;
+                homeView.ActiveHeroIndex = targetIndex;
+                homeView.UpdateLayout();
+
+                var capturedState = homeView.CaptureNavigationState();
+
+                // Simulate FavoriteToggle on the active hero
+                // In production, this goes through MainWindow.HandleFavoriteToggleAsync
+                // Here we directly toggle the favorite in the database
+                var profileId = _services!.CurrentProfile?.Id ?? 1;
+                var vodLibrary = _services.VodLibrary;
+                var isFavorite = beforeHero.Favorite;
+                var newFavoriteState = !isFavorite;
+
+                // Get the VodTitle first, then persist the favorite toggle
+                var title = vodLibrary.GetAsync(beforeHero.ItemKey, profileId, false, CancellationToken.None).GetAwaiter().GetResult();
+                if (title != null)
+                {
+                    vodLibrary.SetFavoriteAsync(title, newFavoriteState, profileId, CancellationToken.None).GetAwaiter().GetResult();
+                }
+
+                // Reload data (simulating Home reload after favorite toggle)
+                var (reloadedHeroes, reloadedRows) = loader.LoadAsync(CancellationToken.None, generation: 2).GetAwaiter().GetResult();
+
+                // Apply reloaded data
+                homeView.Heroes = reloadedHeroes;
+                homeView.ContentRows = reloadedRows;
+
+                // Restore navigation state
+                homeView.RestoreNavigationState(capturedState);
+                homeView.UpdateLayout();
+
+                // Measure after values
+                var afterIndex = homeView.ActiveHeroIndex;
+                var afterHero = homeView.ActiveHero;
+                var afterVodKey = afterHero?.ItemKey.Value ?? "NULL";
+
+                evidence.AfterValue = $"HeroIndex={afterIndex}, VodKey={afterVodKey}";
+                evidence.ExpectedValue = $"HeroIndex={targetIndex}, VodKey={beforeVodKey}";
+
+                // Assert identity preservation: same VodKey at same index
+                var indexPreserved = afterIndex == targetIndex;
+                var vodKeyPreserved = afterVodKey == beforeVodKey;
+                evidence.Passed = indexPreserved && vodKeyPreserved;
+
+                if (!evidence.Passed)
+                {
+                    evidence.Details = $"IndexPreserved={indexPreserved}, VodKeyPreserved={vodKeyPreserved}";
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            evidence.Passed = false;
+            evidence.Details = $"Exception: {ex.Message}";
+        }
+        finally
+        {
+            sw.Stop();
+            evidence.Duration = sw.Elapsed;
+        }
+
+        return evidence;
+    }
+
+    private async Task<NavigationEvidence> RunVerticalScrollPreservationTestAsync(
+        HomeDataLoader loader,
+        IReadOnlyList<HomeHeroItem> initialHeroes,
+        HomeContentRows initialRows)
+    {
+        var sw = Stopwatch.StartNew();
+        var evidence = new NavigationEvidence { TestName = "VerticalScrollPreservation_OuterScrollViewer" };
+
+        try
+        {
+            // Need enough content to scroll
+            RunSta(() =>
+            {
+                var homeView = new HomeView { ShowMockChrome = false };
+                homeView.Heroes = initialHeroes;
+                homeView.ContentRows = initialRows;
+                homeView.UpdateResponsiveLayout(1280);
+                homeView.UpdateLayout();
+
+                // Scroll to a non-zero vertical offset
+                const double targetOffset = 300.0;
+                if (homeView.OuterScrollViewer is { } scrollViewer)
+                {
+                    scrollViewer.ScrollToVerticalOffset(targetOffset);
+                    homeView.UpdateLayout();
+
+                    var beforeOffset = scrollViewer.VerticalOffset;
+                    evidence.BeforeValue = $"VerticalOffset={beforeOffset:F1}";
+
+                    // Capture navigation state
+                    var capturedState = homeView.CaptureNavigationState();
+
+                    // Simulate FavoriteToggle and reload
+                    var profileId = _services!.CurrentProfile?.Id ?? 1;
+                    var vodLibrary = _services.VodLibrary;
+
+                    // Toggle favorite on first available item
+                    var testItem = initialRows.FavoriteMovies.FirstOrDefault()
+                        ?? initialRows.FavoriteSeries.FirstOrDefault()
+                        ?? initialRows.KeepWatching.FirstOrDefault();
+
+                    if (testItem != null)
+                    {
+                        var isFavorite = testItem.Favorite;
+                        var title = vodLibrary.GetAsync(testItem.ItemKey, profileId, false, CancellationToken.None).GetAwaiter().GetResult();
+                        if (title != null)
+                        {
+                            vodLibrary.SetFavoriteAsync(title, !isFavorite, profileId, CancellationToken.None).GetAwaiter().GetResult();
+                        }
+                    }
+
+                    var (reloadedHeroes, reloadedRows) = loader.LoadAsync(CancellationToken.None, generation: 2).GetAwaiter().GetResult();
+                    homeView.Heroes = reloadedHeroes;
+                    homeView.ContentRows = reloadedRows;
+                    homeView.UpdateResponsiveLayout(1280);
+                    homeView.UpdateLayout();
+
+                    homeView.RestoreNavigationState(capturedState);
+                    homeView.UpdateLayout();
+
+                    var afterOffset = homeView.OuterScrollViewer?.VerticalOffset ?? 0;
+                    evidence.AfterValue = $"VerticalOffset={afterOffset:F1}";
+                    evidence.ExpectedValue = $"VerticalOffset={beforeOffset:F1} (within valid bounds)";
+
+                    var maxOffset = homeView.OuterScrollViewer?.ScrollableHeight ?? 0;
+                    var inBounds = afterOffset >= 0 && afterOffset <= maxOffset + 1; // +1 for floating point
+                    var restored = Math.Abs(afterOffset - beforeOffset) < 1.0; // Within 1 DIP
+                    evidence.Passed = inBounds && restored;
+
+                    if (!evidence.Passed)
+                    {
+                        evidence.Details = $"InBounds={inBounds} (max={maxOffset:F1}), Restored={restored}, Diff={Math.Abs(afterOffset - beforeOffset):F1}";
+                    }
+                }
+                else
+                {
+                    evidence.BeforeValue = "N/A (no OuterScrollViewer)";
+                    evidence.AfterValue = "N/A";
+                    evidence.ExpectedValue = "VerticalOffset preserved";
+                    evidence.Passed = false;
+                    evidence.Details = "OuterScrollViewer not available";
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            evidence.Passed = false;
+            evidence.Details = $"Exception: {ex.Message}";
+        }
+        finally
+        {
+            sw.Stop();
+            evidence.Duration = sw.Elapsed;
+        }
+
+        return evidence;
+    }
+
+    private async Task<List<NavigationEvidence>> RunHorizontalScrollPreservationTestsAsync(
+        HomeDataLoader loader,
+        IReadOnlyList<HomeHeroItem> initialHeroes,
+        HomeContentRows initialRows)
+    {
+        var results = new List<NavigationEvidence>();
+        var rowNames = new[] { "KeepWatching", "FavoriteMovies", "FavoriteSeries", "ContinueMovies", "ContinueSeries" };
+        var scrollViewers = new Func<HomeView, ScrollViewer?>[]
+        {
+            v => v.KeepWatchingScrollViewer,
+            v => v.FavoriteMoviesScrollViewer,
+            v => v.FavoriteSeriesScrollViewer,
+            v => v.ContinueMoviesScrollViewer,
+            v => v.ContinueSeriesScrollViewer
+        };
+
+        for (int i = 0; i < 5; i++)
+        {
+            var rowName = rowNames[i];
+            var getScrollViewer = scrollViewers[i];
+
+            var sw = Stopwatch.StartNew();
+            var evidence = new NavigationEvidence { TestName = $"HorizontalScrollPreservation_{rowName}" };
+
+            try
+            {
+                RunSta(() =>
+                {
+                    var homeView = new HomeView { ShowMockChrome = false };
+                    homeView.Heroes = initialHeroes;
+                    homeView.ContentRows = initialRows;
+                    homeView.UpdateResponsiveLayout(1280);
+                    homeView.UpdateLayout();
+
+                    var scrollViewer = getScrollViewer(homeView);
+                    if (scrollViewer is null)
+                    {
+                        evidence.BeforeValue = "N/A (ScrollViewer not found)";
+                        evidence.AfterValue = "N/A";
+                        evidence.ExpectedValue = "HorizontalOffset preserved";
+                        evidence.Passed = false;
+                        evidence.Details = $"{rowName} ScrollViewer not available";
+                        return;
+                    }
+
+                    if (scrollViewer.ScrollableWidth <= 0)
+                    {
+                        evidence.BeforeValue = $"HorizontalOffset=0 (not scrollable, width={scrollViewer.ScrollableWidth:F1})";
+                        evidence.AfterValue = "0";
+                        evidence.ExpectedValue = "0 (no scroll possible)";
+                        evidence.Passed = true;
+                        evidence.Details = "Row not horizontally scrollable - correctly handled";
+                        return;
+                    }
+
+                    // Scroll to a non-zero horizontal offset (50% of scrollable width)
+                    var targetOffset = Math.Min(200.0, scrollViewer.ScrollableWidth * 0.5);
+                    scrollViewer.ScrollToHorizontalOffset(targetOffset);
+                    homeView.UpdateLayout();
+
+                    var beforeOffset = scrollViewer.HorizontalOffset;
+                    evidence.BeforeValue = $"HorizontalOffset={beforeOffset:F1} (ScrollableWidth={scrollViewer.ScrollableWidth:F1})";
+
+                    // Capture navigation state
+                    var capturedState = homeView.CaptureNavigationState();
+
+                    // Simulate FavoriteToggle and reload
+                    var profileId = _services!.CurrentProfile?.Id ?? 1;
+                    var vodLibrary = _services.VodLibrary;
+
+                    var testItem = initialRows.FavoriteMovies.FirstOrDefault()
+                        ?? initialRows.FavoriteSeries.FirstOrDefault()
+                        ?? initialRows.KeepWatching.FirstOrDefault()
+                        ?? initialRows.ContinueWatchingMovies.FirstOrDefault()
+                        ?? initialRows.ContinueWatchingSeries.FirstOrDefault();
+
+                    if (testItem != null)
+                    {
+                        var isFavorite = testItem.Favorite;
+                        var title = vodLibrary.GetAsync(testItem.ItemKey, profileId, false, CancellationToken.None).GetAwaiter().GetResult();
+                        if (title != null)
+                        {
+                            vodLibrary.SetFavoriteAsync(title, !isFavorite, profileId, CancellationToken.None).GetAwaiter().GetResult();
+                        }
+                    }
+
+                    var (reloadedHeroes, reloadedRows) = loader.LoadAsync(CancellationToken.None, generation: 2).GetAwaiter().GetResult();
+                    homeView.Heroes = reloadedHeroes;
+                    homeView.ContentRows = reloadedRows;
+                    homeView.UpdateResponsiveLayout(1280);
+                    homeView.UpdateLayout();
+
+                    homeView.RestoreNavigationState(capturedState);
+                    homeView.UpdateLayout();
+
+                    var newScrollViewer = getScrollViewer(homeView);
+                    var afterOffset = newScrollViewer?.HorizontalOffset ?? 0;
+                    var maxOffset = newScrollViewer?.ScrollableWidth ?? 0;
+
+                    evidence.AfterValue = $"HorizontalOffset={afterOffset:F1} (ScrollableWidth={maxOffset:F1})";
+                    evidence.ExpectedValue = $"HorizontalOffset={beforeOffset:F1} (within valid bounds 0..{maxOffset:F1})";
+
+                    var inBounds = afterOffset >= 0 && afterOffset <= maxOffset + 1;
+                    var restored = Math.Abs(afterOffset - beforeOffset) < 1.0 ||
+                                   (beforeOffset > maxOffset && afterOffset == maxOffset); // Clamped
+                    evidence.Passed = inBounds && restored;
+
+                    if (!evidence.Passed)
+                    {
+                        evidence.Details = $"InBounds={inBounds}, Restored={restored}, Diff={Math.Abs(afterOffset - beforeOffset):F1}, Clamped={beforeOffset > maxOffset}";
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                evidence.Passed = false;
+                evidence.Details = $"Exception: {ex.Message}";
+            }
+            finally
+            {
+                sw.Stop();
+                evidence.Duration = sw.Elapsed;
+            }
+
+            results.Add(evidence);
+        }
+
+        return results;
+    }
+
+    private static void ArrangeForTest(HomeView view)
+    {
+        var host = new Border { Width = 1280, Height = 800, Child = view };
+        host.Measure(new Size(1280, 800));
+        host.Arrange(new Rect(0, 0, 1280, 800));
+        host.UpdateLayout();
+    }
+
+    private async Task<NavigationEvidence> RunKeyboardFocusPreservationTestAsync(
+        HomeDataLoader loader,
+        IReadOnlyList<HomeHeroItem> initialHeroes,
+        HomeContentRows initialRows)
+    {
+        var sw = Stopwatch.StartNew();
+        var evidence = new NavigationEvidence { TestName = "KeyboardFocusPreservation_ContentCard" };
+
+        try
+        {
+            // Item whose favorite state the existing toggle path flips (unchanged behavior).
+            var toggleItem = initialRows.FavoriteMovies.FirstOrDefault()
+                ?? initialRows.FavoriteSeries.FirstOrDefault()
+                ?? initialRows.KeepWatching.FirstOrDefault();
+
+            // Target card must persist in the same section across the toggle/reload. Prefer
+            // sections the favorite toggle cannot change membership of (continue/keep-watching),
+            // then a favorite-row card other than the toggled item.
+            var candidates = new (HomeContentItem Item, string Section)[]
+            {
+                (initialRows.ContinueWatchingMovies.FirstOrDefault()!, HomeView.ContentSectionContinueMovies),
+                (initialRows.ContinueWatchingSeries.FirstOrDefault()!, HomeView.ContentSectionContinueSeries),
+                (initialRows.KeepWatching.FirstOrDefault()!, HomeView.ContentSectionKeepWatching),
+                (initialRows.FavoriteMovies.FirstOrDefault(i => toggleItem is null || i.ItemKey != toggleItem.ItemKey)!, HomeView.ContentSectionFavoriteMovies),
+                (initialRows.FavoriteSeries.FirstOrDefault(i => toggleItem is null || i.ItemKey != toggleItem.ItemKey)!, HomeView.ContentSectionFavoriteSeries),
+            };
+            var target = candidates.FirstOrDefault(c => c.Item is not null);
+            if (toggleItem is null || target.Item is null)
+            {
+                evidence.BeforeValue = "N/A (no suitable content item)";
+                evidence.AfterValue = "N/A";
+                evidence.ExpectedValue = "Same logical card focused in same section after reload";
+                evidence.Passed = false;
+                evidence.Details = "No content item available that persists across the favorite toggle";
+                return evidence;
+            }
+
+            var targetVodKey = target.Item.ItemKey.Value;
+            var expectedSection = target.Section;
+
+            RunSta(() =>
+            {
+                void Pump() =>
+                    Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.Loaded, () => { });
+
+                ScrollViewer SectionViewer(HomeView v, string section) => section switch
+                {
+                    HomeView.ContentSectionKeepWatching => v.KeepWatchingScrollViewer,
+                    HomeView.ContentSectionFavoriteSeries => v.FavoriteSeriesScrollViewer,
+                    HomeView.ContentSectionContinueMovies => v.ContinueMoviesScrollViewer,
+                    HomeView.ContentSectionContinueSeries => v.ContinueSeriesScrollViewer,
+                    _ => v.FavoriteMoviesScrollViewer,
+                };
+
+                static bool IsInViewer(DependencyObject? element, ScrollViewer viewer)
+                {
+                    for (var current = element; current is not null; current = VisualTreeHelper.GetParent(current))
+                    {
+                        if (ReferenceEquals(current, viewer)) return true;
+                    }
+
+                    return false;
+                }
+
+                // Host in a real shown Window so Keyboard.Focus is a real focus operation
+                // (ArrangeForTest without a presentation source is not proof of focus).
+                var window = new Window
+                {
+                    Width = 1280,
+                    Height = 800,
+                    Left = 10000,
+                    Top = 10000,
+                    ShowInTaskbar = false,
+                    WindowStyle = WindowStyle.None,
+                };
+                var view = new HomeView { ShowMockChrome = false };
+                window.Content = view;
+                try
+                {
+                    view.Heroes = initialHeroes;
+                    view.ContentRows = initialRows;
+                    view.ActiveHeroIndex = 0;
+                    view.UpdateResponsiveLayout(1280);
+                    window.Show();
+                    Pump();
+                    view.UpdateLayout();
+                    Pump();
+
+                    var viewer = SectionViewer(view, expectedSection);
+                    var card = FindVisualChildren<FrameworkElement>(viewer)
+                        .FirstOrDefault(fe => fe.Tag is HomeContentItem c && c.ItemKey.Value == targetVodKey);
+                    if (card is null)
+                    {
+                        evidence.BeforeValue = $"N/A (card not found in section {expectedSection} for VodKey={targetVodKey})";
+                        evidence.AfterValue = "N/A";
+                        evidence.ExpectedValue = "Same logical card focused in same section after reload";
+                        evidence.Passed = false;
+                        evidence.Details = "Target content card not found in its section viewer";
+                        return;
+                    }
+
+                    evidence.BeforeValue =
+                        $"Section={expectedSection}, VodKey={targetVodKey}, CardType={card.GetType().Name}, Focusable={card.Focusable}";
+
+                    // Establish actual keyboard focus and prove it before capturing anything.
+                    var focusResult = card.Focus();
+                    Pump();
+                    Assert.True(focusResult, "target card reported it could not take focus");
+                    Assert.Same(card, Keyboard.FocusedElement);
+
+                    // Capture with the production method only (never fabricate the state).
+                    var captured = view.CaptureNavigationState();
+                    Assert.Equal(expectedSection, captured.FocusedContentSection);
+                    Assert.Equal(targetVodKey, captured.FocusedElementVodKey);
+                    Assert.False(captured.FocusIsOnHero);
+
+                    // Existing favorite toggle + reload path, applied to the SAME HomeView instance.
+                    var profileId = _services!.CurrentProfile?.Id ?? 1;
+                    var vodLibrary = _services.VodLibrary;
+                    var isFavorite = toggleItem.Favorite;
+                    var title = vodLibrary.GetAsync(toggleItem.ItemKey, profileId, false, CancellationToken.None).GetAwaiter().GetResult();
+                    if (title is not null)
+                    {
+                        vodLibrary.SetFavoriteAsync(title, !isFavorite, profileId, CancellationToken.None).GetAwaiter().GetResult();
+                    }
+
+                    var (reloadedHeroes, reloadedRows) = loader.LoadAsync(CancellationToken.None, generation: 2).GetAwaiter().GetResult();
+                    view.Heroes = reloadedHeroes;
+                    view.ContentRows = reloadedRows;
+                    view.UpdateResponsiveLayout(1280);
+                    view.UpdateLayout();
+                    Pump();
+
+                    // Move focus away first so a passing result cannot be accidental leftover focus.
+                    var heroFocused = view.HeroPlayButton.Focus();
+                    Pump();
+                    Assert.True(heroFocused, "hero play button reported it could not take focus");
+                    Assert.Same(view.HeroPlayButton, Keyboard.FocusedElement);
+
+                    view.RestoreNavigationState(captured);
+                    Pump();
+
+                    var restored = Keyboard.FocusedElement as FrameworkElement;
+                    Assert.NotNull(restored);
+                    Assert.True(
+                        restored!.Tag is HomeContentItem restoredItem && restoredItem.ItemKey.Value == targetVodKey,
+                        $"restored focus is not the target card (focused={Keyboard.FocusedElement})");
+                    Assert.True(IsInViewer(restored, viewer), "restored card is not inside the captured section viewer");
+                    Assert.True(restored.IsVisible, "restored card is not visible");
+
+                    evidence.AfterValue =
+                        $"FocusedVodKey={((HomeContentItem)restored.Tag!).ItemKey.Value}, Section={expectedSection}, Visible={restored.IsVisible}";
+                    evidence.ExpectedValue = "Same logical card focused in same section after reload";
+                    evidence.Passed = true;
+                    evidence.Details =
+                        "Focus established on a shown window, captured via CaptureNavigationState, " +
+                        "favorite toggle + reload on the same HomeView instance, restored via RestoreNavigationState";
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            evidence.Passed = false;
+            evidence.Details = $"Exception: {ex.Message}";
+        }
+        finally
+        {
+            sw.Stop();
+            evidence.Duration = sw.Elapsed;
+        }
+
+        return evidence;
+    }
+
+    private async Task<NavigationEvidence> RunProfileSwitchIsolationTestAsync(
+        string dbPath,
+        IReadOnlyList<HomeHeroItem> initialHeroes,
+        HomeContentRows initialRows)
+    {
+        var sw = Stopwatch.StartNew();
+        var evidence = new NavigationEvidence { TestName = "ProfileSwitchIsolation_ProfileAStateNotRestoredInProfileB" };
+
+        try
+        {
+            // Create two profiles using the existing database
+            var tempDb = new MobileDatabase(dbPath);
+            await using var conn = await tempDb.OpenAsync();
+
+            long profileIdA, profileIdB;
+            await using (var cmd = conn.Command("""
+                INSERT INTO profiles (name, isKids, pinHash, createdAt, avatarColor, avatarId)
+                VALUES ($name, $kids, $pin, $created, $avatarColor, $avatarId);
+                SELECT last_insert_rowid();
+                """)
+                .Bind("$name", "Profile A")
+                .Bind("$kids", 0)
+                .Bind("$pin", "")
+                .Bind("$created", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
+                .Bind("$avatarColor", 0)
+                .Bind("$avatarId", 0))
+            {
+                profileIdA = Convert.ToInt64(await cmd.ExecuteScalarAsync());
+            }
+
+            await using (var cmd = conn.Command("""
+                INSERT INTO profiles (name, isKids, pinHash, createdAt, avatarColor, avatarId)
+                VALUES ($name, $kids, $pin, $created, $avatarColor, $avatarId);
+                SELECT last_insert_rowid();
+                """)
+                .Bind("$name", "Profile B")
+                .Bind("$kids", 0)
+                .Bind("$pin", "")
+                .Bind("$created", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
+                .Bind("$avatarColor", 1)
+                .Bind("$avatarId", 0))
+            {
+                profileIdB = Convert.ToInt64(await cmd.ExecuteScalarAsync());
+            }
+
+            // Set up different favorites for each profile
+            var libraryStore = new MobileVodLibraryStore(tempDb);
+            var sourceId = initialHeroes.First().ItemKey.SourceId;
+            var movieKey1 = new VodKey(sourceId, "movie:1").Value;
+            var movieKey2 = new VodKey(sourceId, "movie:2").Value;
+
+            await libraryStore.SetFavoriteAsync(profileIdA, VodKind.Movie, movieKey1, true, CancellationToken.None);
+            await libraryStore.SetFavoriteAsync(profileIdB, VodKind.Movie, movieKey2, true, CancellationToken.None);
+
+            // Create services for Profile A
+            SqliteConnection.ClearAllPools();
+            var servicesA = await AppServices.CreateAsync(dbPath, CancellationToken.None);
+            // Switch to Profile A using SwitchAsync
+            await servicesA.Profiles.SwitchAsync(profileIdA, null, CancellationToken.None);
+
+            var loaderA = new HomeDataLoader(servicesA);
+            var (heroesA, rowsA) = await loaderA.LoadAsync(CancellationToken.None, generation: 1);
+
+            // Capture navigation state under Profile A
+            HomeNavigationState? capturedStateA = null;
+            string? profileAFocusVodKey = null;
+            RunSta(() =>
+            {
+                var homeView = new HomeView { ShowMockChrome = false };
+                homeView.Heroes = heroesA;
+                homeView.ContentRows = rowsA;
+                homeView.ActiveHeroIndex = 0;
+                homeView.UpdateResponsiveLayout(1280);
+                homeView.UpdateLayout();
+
+                // Focus something
+                var heroButton = FindVisualChildren<Button>(homeView.HeroGrid)
+                    .FirstOrDefault(b => (b.ToolTip as string)?.StartsWith("Play", StringComparison.Ordinal) == true);
+                if (heroButton != null)
+                {
+                    Keyboard.Focus(heroButton);
+                    homeView.UpdateLayout();
+                    profileAFocusVodKey = (heroButton.Tag as HomeHeroItem)?.ItemKey.Value ?? "UNKNOWN";
+                }
+
+                capturedStateA = homeView.CaptureNavigationState();
+            });
+
+            evidence.BeforeValue = $"ProfileA: HeroIndex=0, FocusVodKey={profileAFocusVodKey}, FavMovies={rowsA.FavoriteMovies.Count}";
+
+            // Now switch to Profile B (simulating profile change during reload)
+            SqliteConnection.ClearAllPools();
+            var servicesB = await AppServices.CreateAsync(dbPath, CancellationToken.None);
+            await servicesB.Profiles.SwitchAsync(profileIdB, null, CancellationToken.None);
+
+            var loaderB = new HomeDataLoader(servicesB);
+            var (heroesB, rowsB) = await loaderB.LoadAsync(CancellationToken.None, generation: 2);
+
+            // Apply Profile B data and try to restore Profile A's state (should NOT restore)
+            string? profileBFocusVodKey = null;
+            RunSta(() =>
+            {
+                var homeView = new HomeView { ShowMockChrome = false };
+                homeView.Heroes = heroesB;
+                homeView.ContentRows = rowsB;
+                homeView.ActiveHeroIndex = 0;
+                homeView.UpdateResponsiveLayout(1280);
+                homeView.UpdateLayout();
+
+                // Try to restore Profile A's navigation state
+                if (capturedStateA != null)
+                {
+                    homeView.RestoreNavigationState(capturedStateA);
+                }
+                homeView.UpdateLayout();
+
+                var focused = Keyboard.FocusedElement;
+                profileBFocusVodKey = (focused as FrameworkElement)?.Tag is HomeHeroItem hb ? hb.ItemKey.Value :
+                                       (focused as FrameworkElement)?.Tag is HomeContentItem cb ? cb.ItemKey.Value : "NONE";
+            });
+
+            // Verify Profile B content is correct (has movie:2 favorite, not movie:1)
+            var profileBHasMovie2Fav = rowsB.FavoriteMovies.Any(m => m.ItemKey.Value == movieKey2);
+            var profileBHasMovie1Fav = rowsB.FavoriteMovies.Any(m => m.ItemKey.Value == movieKey1);
+            var profileBHeroCount = heroesB.Count;
+
+            evidence.AfterValue = $"ProfileB: HeroCount={profileBHeroCount}, FocusVodKey={profileBFocusVodKey}, HasMovie2Fav={profileBHasMovie2Fav}, HasMovie1Fav={profileBHasMovie1Fav}, FavMovies={rowsB.FavoriteMovies.Count}";
+            evidence.ExpectedValue = "Profile B content correct (movie:2 favorite), Profile A state NOT restored (different profileId)";
+
+            // Pass if: Profile B has its own favorite (movie:2), NOT Profile A's favorite (movie:1)
+            // and navigation state was not incorrectly restored (focus should be on Profile B content or none)
+            var profileBContentCorrect = profileBHasMovie2Fav && !profileBHasMovie1Fav;
+            var profileAStateNotRestored = profileBFocusVodKey != profileAFocusVodKey || profileBFocusVodKey == "NONE";
+            evidence.Passed = profileBContentCorrect && profileAStateNotRestored;
+
+            if (!evidence.Passed)
+            {
+                evidence.Details = $"ProfileBContentCorrect={profileBContentCorrect}, ProfileAStateNotRestored={profileAStateNotRestored}";
+            }
+
+            await servicesA.DisposeAsync();
+            await servicesB.DisposeAsync();
+        }
+        catch (Exception ex)
+        {
+            evidence.Passed = false;
+            evidence.Details = $"Exception: {ex.Message}";
+        }
+        finally
+        {
+            sw.Stop();
+            evidence.Duration = sw.Elapsed;
+        }
+
+        return evidence;
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
+    {
+        if (parent == null) yield break;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T t) yield return t;
+            foreach (var descendant in FindVisualChildren<T>(child)) yield return descendant;
+        }
+    }
+
+    [Fact]
+    public async Task Phase2B_RuntimeEvidence_CarouselPreservation()
+    {
+        var results = await RunNavigationEvidenceTestsAsync();
+        var evidence = results.First(r => r.TestName == "CarouselPreservation_HeroIndex2Plus");
+
+        OutputEvidence(evidence);
+        Assert.True(evidence.Passed, $"Carousel preservation failed: {evidence.Details}. Before: {evidence.BeforeValue}, After: {evidence.AfterValue}, Expected: {evidence.ExpectedValue}");
+    }
+
+    [Fact]
+    public async Task Phase2B_RuntimeEvidence_VerticalScrollPreservation()
+    {
+        var results = await RunNavigationEvidenceTestsAsync();
+        var evidence = results.First(r => r.TestName == "VerticalScrollPreservation_OuterScrollViewer");
+
+        OutputEvidence(evidence);
+        Assert.True(evidence.Passed, $"Vertical scroll preservation failed: {evidence.Details}. Before: {evidence.BeforeValue}, After: {evidence.AfterValue}, Expected: {evidence.ExpectedValue}");
+    }
+
+    [Fact]
+    public async Task Phase2B_RuntimeEvidence_HorizontalScrollPreservation_KeepWatching()
+    {
+        var results = await RunNavigationEvidenceTestsAsync();
+        var evidence = results.First(r => r.TestName == "HorizontalScrollPreservation_KeepWatching");
+
+        OutputEvidence(evidence);
+        Assert.True(evidence.Passed, $"Horizontal scroll preservation (KeepWatching) failed: {evidence.Details}. Before: {evidence.BeforeValue}, After: {evidence.AfterValue}, Expected: {evidence.ExpectedValue}");
+    }
+
+    [Fact]
+    public async Task Phase2B_RuntimeEvidence_HorizontalScrollPreservation_FavoriteMovies()
+    {
+        var results = await RunNavigationEvidenceTestsAsync();
+        var evidence = results.First(r => r.TestName == "HorizontalScrollPreservation_FavoriteMovies");
+
+        OutputEvidence(evidence);
+        Assert.True(evidence.Passed, $"Horizontal scroll preservation (FavoriteMovies) failed: {evidence.Details}. Before: {evidence.BeforeValue}, After: {evidence.AfterValue}, Expected: {evidence.ExpectedValue}");
+    }
+
+    [Fact]
+    public async Task Phase2B_RuntimeEvidence_HorizontalScrollPreservation_FavoriteSeries()
+    {
+        var results = await RunNavigationEvidenceTestsAsync();
+        var evidence = results.First(r => r.TestName == "HorizontalScrollPreservation_FavoriteSeries");
+
+        OutputEvidence(evidence);
+        Assert.True(evidence.Passed, $"Horizontal scroll preservation (FavoriteSeries) failed: {evidence.Details}. Before: {evidence.BeforeValue}, After: {evidence.AfterValue}, Expected: {evidence.ExpectedValue}");
+    }
+
+    [Fact]
+    public async Task Phase2B_RuntimeEvidence_HorizontalScrollPreservation_ContinueMovies()
+    {
+        var results = await RunNavigationEvidenceTestsAsync();
+        var evidence = results.First(r => r.TestName == "HorizontalScrollPreservation_ContinueMovies");
+
+        OutputEvidence(evidence);
+        Assert.True(evidence.Passed, $"Horizontal scroll preservation (ContinueMovies) failed: {evidence.Details}. Before: {evidence.BeforeValue}, After: {evidence.AfterValue}, Expected: {evidence.ExpectedValue}");
+    }
+
+    [Fact]
+    public async Task Phase2B_RuntimeEvidence_HorizontalScrollPreservation_ContinueSeries()
+    {
+        var results = await RunNavigationEvidenceTestsAsync();
+        var evidence = results.First(r => r.TestName == "HorizontalScrollPreservation_ContinueSeries");
+
+        OutputEvidence(evidence);
+        Assert.True(evidence.Passed, $"Horizontal scroll preservation (ContinueSeries) failed: {evidence.Details}. Before: {evidence.BeforeValue}, After: {evidence.AfterValue}, Expected: {evidence.ExpectedValue}");
+    }
+
+    [Fact]
+    public async Task Phase2B_RuntimeEvidence_KeyboardFocusPreservation()
+    {
+        var results = await RunNavigationEvidenceTestsAsync();
+        var evidence = results.First(r => r.TestName == "KeyboardFocusPreservation_ContentCard");
+
+        OutputEvidence(evidence);
+        Assert.True(evidence.Passed, $"Keyboard focus preservation failed: {evidence.Details}. Before: {evidence.BeforeValue}, After: {evidence.AfterValue}, Expected: {evidence.ExpectedValue}");
+    }
+
+    [Fact]
+    public async Task Phase2B_RuntimeEvidence_ProfileSwitchIsolation()
+    {
+        var results = await RunNavigationEvidenceTestsAsync();
+        var evidence = results.First(r => r.TestName == "ProfileSwitchIsolation_ProfileAStateNotRestoredInProfileB");
+
+        OutputEvidence(evidence);
+        Assert.True(evidence.Passed, $"Profile switch isolation failed: {evidence.Details}. Before: {evidence.BeforeValue}, After: {evidence.AfterValue}, Expected: {evidence.ExpectedValue}");
+    }
+
+    private void OutputEvidence(NavigationEvidence e)
+    {
+        var output = $"\n=== RUNTIME EVIDENCE: {e.TestName} ===\n" +
+                     $"Before:  {e.BeforeValue}\n" +
+                     $"After:   {e.AfterValue}\n" +
+                     $"Expected: {e.ExpectedValue}\n" +
+                     $"Result:  {(e.Passed ? "PASS" : "FAIL")}\n" +
+                     $"Duration: {e.Duration.TotalMilliseconds:F1} ms\n" +
+                     (string.IsNullOrEmpty(e.Details) ? "" : $"Details: {e.Details}\n") +
+                     $"===========================================\n";
+
+        Console.WriteLine(output);
+        Debug.WriteLine(output);
     }
 }

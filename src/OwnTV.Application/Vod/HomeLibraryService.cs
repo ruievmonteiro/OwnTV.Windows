@@ -45,6 +45,7 @@ public sealed record HomeVodRows(
 public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store, ITmdbVodClient? tmdb = null)
 {
     private readonly ITmdbVodClient? _tmdb = tmdb;
+    private readonly VodTargetResolver _targetResolver = new(query);
 
     /// <summary>Mirrors <c>metadata_source</c>; only <c>tmdb</c> enables API lookups.</summary>
     public string MetadataSource { get; set; } = "provider";
@@ -59,7 +60,6 @@ public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store, 
         var progress = await store.ListProgressAsync(profileId, ct).ConfigureAwait(false);
         var movieFavorites = await store.ListFavoritesAsync(profileId, VodKind.Movie, ct).ConfigureAwait(false);
         var seriesFavorites = await store.ListFavoritesAsync(profileId, VodKind.Series, ct).ConfigureAwait(false);
-        var favorites = movieFavorites.Concat(seriesFavorites).ToHashSet(StringComparer.Ordinal);
         var movieHistory = await store.ListHistoryAsync(profileId, VodKind.Movie, size, ct).ConfigureAwait(false);
         var seriesHistory = await store.ListHistoryAsync(profileId, VodKind.Series, size, ct).ConfigureAwait(false);
 
@@ -93,12 +93,14 @@ public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store, 
 
         // Posters fetched during this build, keyed by title, so the same series is not queried twice.
         var fetched = new Dictionary<string, VodMetadata>(StringComparer.Ordinal);
+        // Resolution results memoized for this build so repeated rows reuse the same target.
+        var resolvedTargets = new Dictionary<string, VodTarget>(StringComparer.Ordinal);
 
         var continueMovies = new List<HomeVodTile>();
         var continueSeries = new List<HomeVodTile>();
         foreach (var item in inProgress)
         {
-            var tile = await BuildTileAsync(item.ItemKey, favorites, metadata, fetched, progress, kidsOnly, ct).ConfigureAwait(false);
+            var tile = await BuildTileAsync(item.ItemKey, movieFavorites, seriesFavorites, metadata, resolvedTargets, fetched, progress, kidsOnly, ct).ConfigureAwait(false);
             if (tile is null)
             {
                 continue;
@@ -122,16 +124,18 @@ public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store, 
         }
 
         var favoriteMovies = await BuildTilesAsync(
-            favoriteMovieKeys, VodKind.Movie, favorites, metadata, fetched, progress, kidsOnly, size, ct).ConfigureAwait(false);
+            favoriteMovieKeys, VodKind.Movie, movieFavorites, seriesFavorites, metadata, resolvedTargets, fetched, progress, kidsOnly, size, ct).ConfigureAwait(false);
         var favoriteSeries = await BuildTilesAsync(
-            favoriteSeriesKeys, VodKind.Series, favorites, metadata, fetched, progress, kidsOnly, size, ct).ConfigureAwait(false);
+            favoriteSeriesKeys, VodKind.Series, movieFavorites, seriesFavorites, metadata, resolvedTargets, fetched, progress, kidsOnly, size, ct).ConfigureAwait(false);
 
         // Keep watching: recently played VOD (movies + series), newest first per kind; channels are merged by the caller.
         var keepWatching = await BuildTilesAsync(
             movieHistory.Concat(seriesHistory).Take(size).ToArray(),
             kind: null,
-            favorites,
+            movieFavorites,
+            seriesFavorites,
             metadata,
+            resolvedTargets,
             fetched,
             progress,
             kidsOnly,
@@ -144,8 +148,10 @@ public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store, 
     private async Task<List<HomeVodTile>> BuildTilesAsync(
         IReadOnlyList<string> keys,
         VodKind? kind,
-        IReadOnlySet<string> favorites,
+        IReadOnlySet<string> movieFavorites,
+        IReadOnlySet<string> seriesFavorites,
         IReadOnlyDictionary<string, VodMetadata> metadata,
+        Dictionary<string, VodTarget> resolvedTargets,
         Dictionary<string, VodMetadata> fetched,
         IReadOnlyDictionary<string, VodProgress> progress,
         bool kidsOnly,
@@ -155,7 +161,7 @@ public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store, 
         var tiles = new List<HomeVodTile>();
         foreach (var key in keys)
         {
-            var tile = await BuildTileAsync(key, favorites, metadata, fetched, progress, kidsOnly, ct).ConfigureAwait(false);
+            var tile = await BuildTileAsync(key, movieFavorites, seriesFavorites, metadata, resolvedTargets, fetched, progress, kidsOnly, ct).ConfigureAwait(false);
             if (tile is null || (kind is not null && tile.Title.Kind != kind))
             {
                 continue;
@@ -171,71 +177,46 @@ public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store, 
         return tiles;
     }
 
-    private async Task<(VodTitle? Title, VodEpisode? Episode)> ResolveEpisodeAsync(
+    private async Task<VodTarget> ResolveTargetAsync(
         string itemKey,
+        Dictionary<string, VodTarget> resolvedTargets,
         CancellationToken ct)
     {
-        var first = itemKey.IndexOf(':');
-        if (first <= 0)
+        if (resolvedTargets.TryGetValue(itemKey, out var cached))
         {
-            return (null, null);
+            return cached;
         }
 
-        for (var split = first + 1; split < itemKey.Length - 1; split++)
-        {
-            if (itemKey[split] != ':' ||
-                !VodKey.TryParse(itemKey[..split], out var seriesKey))
-            {
-                continue;
-            }
-
-            var series = await query.GetAsync(seriesKey, ct).ConfigureAwait(false);
-            if (series is null || series.Kind != VodKind.Series)
-            {
-                continue;
-            }
-
-            var episodeId = itemKey[(split + 1)..];
-            var episodes = await query.ListEpisodesAsync(seriesKey, ct).ConfigureAwait(false);
-            var episode = episodes.FirstOrDefault(item =>
-                string.Equals(item.NativeId, episodeId, StringComparison.Ordinal));
-            return (series, episode);
-        }
-
-        return (null, null);
+        var target = await _targetResolver.ResolveAsync(itemKey, ct).ConfigureAwait(false);
+        resolvedTargets[itemKey] = target;
+        return target;
     }
 
     private async Task<HomeVodTile?> BuildTileAsync(
         string itemKey,
-        IReadOnlySet<string> favorites,
+        IReadOnlySet<string> movieFavorites,
+        IReadOnlySet<string> seriesFavorites,
         IReadOnlyDictionary<string, VodMetadata> metadata,
+        Dictionary<string, VodTarget> resolvedTargets,
         Dictionary<string, VodMetadata> fetched,
         IReadOnlyDictionary<string, VodProgress> progress,
         bool kidsOnly,
         CancellationToken ct)
     {
-        VodTitle? title;
-        VodEpisode? episode = null;
-        var resolvedKey = itemKey;
-        if (!VodKey.TryParse(itemKey, out var key))
+        var target = await ResolveTargetAsync(itemKey, resolvedTargets, ct).ConfigureAwait(false);
+        if (!target.IsResolved || target.Title is null)
         {
             return null;
         }
 
-        title = await query.GetAsync(key, ct).ConfigureAwait(false);
-        if (title is null)
-        {
-            // Series native ids can themselves contain ':' (e.g. `6:s:35:35`).
-            // Only split off the episode when no catalog title exists for the whole key.
-            (title, episode) = await ResolveEpisodeAsync(itemKey, ct).ConfigureAwait(false);
-        }
-
-        if (title is null || !AdultCategoryClassifier.Allows(kidsOnly, title.CategoryName))
+        var title = target.Title;
+        var episode = target.Episode;
+        if (!AdultCategoryClassifier.Allows(kidsOnly, title.CategoryName))
         {
             return null;
         }
 
-        metadata.TryGetValue(resolvedKey, out var info);
+        metadata.TryGetValue(itemKey, out var info);
         metadata.TryGetValue(title.Key.Value, out var seriesInfo);
         info ??= seriesInfo;
         var image = info?.TitleArtUrl ?? info?.BackdropUrl ?? title.PosterUrl ?? title.BackdropUrl;
@@ -279,7 +260,7 @@ public sealed class HomeLibraryService(IVodQuery query, IVodLibraryStore store, 
             0,
             image,
             info?.TrailerKey,
-            favorites.Contains(itemKey) || favorites.Contains(title.Key.Value),
+            (title.Kind == VodKind.Series ? seriesFavorites : movieFavorites).Contains(title.Key.Value),
             resumeSeconds);
     }
 }

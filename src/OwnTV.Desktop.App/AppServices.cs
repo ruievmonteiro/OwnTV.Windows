@@ -18,6 +18,7 @@ using OwnTV.Core.F2;
 using OwnTV.Core.Sports;
 using OwnTV.Core.Updates;
 using OwnTV.Desktop.App.Localization;
+using OwnTV.Desktop.App.Presentation;
 using OwnTV.Infrastructure.Catalog;
 using OwnTV.Infrastructure.Network;
 using OwnTV.Infrastructure.Stalker;
@@ -76,6 +77,8 @@ public sealed class AppServices : IAsyncDisposable
     private readonly MobileRecordingStore _recordingStore;
     private readonly MobileGeneralSettingsStore _generalSettingsStore;
     private bool _syncStarted;
+    private long _profileVersion;
+    private readonly ProfileContextApplier _profileApplier = new();
 
     private static TranslationSource T => TranslationSource.Instance;
 
@@ -114,7 +117,8 @@ public sealed class AppServices : IAsyncDisposable
         WatchHistory = new MobileWatchHistoryStore(mobileDatabase);
         RecordingScheduleStore = new MobileRecordingScheduleStore(mobileDatabase);
         Pins = new PinGate();
-        Profiles = new ProfileManager(new SqliteProfileRepository(mobileDatabase), Pins);
+        Profiles = new ProfileManager(
+            ProfileSwitchTestGate.WrapRepository(new SqliteProfileRepository(mobileDatabase)), Pins);
         Profiles.Changed += OnProfilesChanged;
         // All persistence runs on MobileDatabase end-to-end (owntv-core.db).
         Categories = new MobileCategoryQuery(mobileDatabase);
@@ -420,6 +424,14 @@ public sealed class AppServices : IAsyncDisposable
     public IRecordingScheduleStore RecordingScheduleStore { get; }
     public ProfileManager Profiles { get; }
     public Profile? CurrentProfile { get; private set; }
+
+    /// <summary>
+    /// Captures the effective profile context (id, monotonic version, kids flag) atomically
+    /// enough for race validation: the version changes only when the effective context applied
+    /// in <see cref="OnProfilesChanged"/> actually changes, including A → B → A transitions.
+    /// </summary>
+    public ProfileContext CaptureProfileContext() =>
+        new(CurrentProfile?.Id ?? 1, Volatile.Read(ref _profileVersion), CurrentProfile?.IsKids == true);
 
     /// <summary>Profile link applied to newly imported sources (Room <c>profile_source</c>).</summary>
     private long[] CurrentProfileIds => [CurrentProfile?.Id ?? 1];
@@ -1442,12 +1454,42 @@ public sealed class AppServices : IAsyncDisposable
 
     private async void OnProfilesChanged(object? sender, EventArgs e)
     {
-        CurrentProfile = await Profiles.CurrentAsync().ConfigureAwait(true);
-        VodLibrary.ProfileId = CurrentProfile?.Id ?? 1;
-        VodLibrary.KidsOnly = CurrentProfile?.IsKids == true;
+        // Overlapping raises are sequenced: a handler whose repository read finishes after a
+        // newer change began must not apply its (now possibly obsolete) profile over the
+        // newer context. The apply segment itself is synchronous, and the previous-context
+        // comparison is against the last applied context at that moment.
+        var sequence = await _profileApplier.ApplyAsync(
+            () => Profiles.CurrentAsync(),
+            profile =>
+            {
+                var previousProfileId = CurrentProfile?.Id ?? 1;
+                var previousKidsOnly = CurrentProfile?.IsKids == true;
+                CurrentProfile = profile;
+                VodLibrary.ProfileId = CurrentProfile?.Id ?? 1;
+                VodLibrary.KidsOnly = CurrentProfile?.IsKids == true;
+                // Lifecycle boundary: the version moves only when the effective context just
+                // applied (together with the VodLibrary context above) differs from the
+                // previously applied one, so unrelated list notifications (create/rename of
+                // a non-active profile) do not invalidate in-flight operations, while
+                // A → B → A always does.
+                if (VodLibrary.ProfileId != previousProfileId || VodLibrary.KidsOnly != previousKidsOnly)
+                {
+                    Interlocked.Increment(ref _profileVersion);
+                }
+            }).ConfigureAwait(true);
+        if (sequence < 0)
+        {
+            return; // Superseded by a newer profile change; its handler owns the event.
+        }
+
         VodLibrary.Relock();
         Sports.SetContext((int)(CurrentProfile?.Id ?? 1), Language.Culture);
         await Sports.InitializeAsync().ConfigureAwait(true);
+        if (!_profileApplier.IsLatest(sequence))
+        {
+            return; // A newer change applied meanwhile; it will raise the event.
+        }
+
         foreach (var door in Enum.GetValues<PinDoor>())
         {
             Pins.Reset(door);

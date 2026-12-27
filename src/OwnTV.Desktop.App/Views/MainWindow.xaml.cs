@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using System.Windows.Automation;
 using System.Globalization;
 using System.Windows;
@@ -46,9 +47,7 @@ public partial class MainWindow : Window
     // AdaptiveShell Home integration
     private HomeView? _adaptiveHomeView;
     private HomeDataLoader? _homeDataLoader;
-    private CancellationTokenSource? _homeLoadCts;
-    private Task? _homeLoadTask;
-    private int _homeLoadGeneration;
+    private HomeLoadCoordinator<HomeNavigationState, HomeLoadData>? _homeLoadCoordinator;
 
     private List<ChannelNode> _channels = [];
     private Dictionary<string, ChannelNode> _channelsByKey = new(StringComparer.Ordinal);
@@ -58,6 +57,19 @@ public partial class MainWindow : Window
     private bool _loadedOnce;
     private int _heroIndex;
     private readonly HashSet<string> _favoriteKeys = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _activePlaybackKeys = new(StringComparer.Ordinal);
+    private readonly ProfileUiLoadGuard _profileUiLoadGuard = new();
+    private readonly ProfileUiLoadGuard _legacyHomeRefreshGuard = new();
+    private FavoriteToggleWorkflow? _favoriteToggleWorkflow;
+
+    // Window-lifetime shutdown state (Step 10A): set in OnClosed before any cancellation,
+    // so asynchronous continuations resuming afterwards never touch UI or start a Home load.
+    private bool _isClosed;
+    private CancellationTokenSource? _lifetimeCts = new();
+
+    // AdaptiveShell Home integration: pending navigation (viewport captured right before the
+    // reload that follows a favorite toggle) is owned by _homeLoadCoordinator, bound to
+    // exactly one load generation and profile context.
     private ShellView _view = ShellView.Home;
     private ShellView _returnView = ShellView.Home;
     private Channel? _currentChannel;
@@ -209,7 +221,7 @@ public partial class MainWindow : Window
     /// <summary>Shows a transient status message (replaces the former title-bar StatusText).</summary>
     private void ShowStatus(string message)
     {
-        if (string.IsNullOrWhiteSpace(message))
+        if (_isClosed || string.IsNullOrWhiteSpace(message))
         {
             return;
         }
@@ -295,58 +307,88 @@ public partial class MainWindow : Window
 
     private async Task LoadProfileAsync()
     {
-        try
-        {
-            var profile = await _services.Profiles.CurrentAsync(CancellationToken.None);
-            _favoriteKeys.Clear();
-            foreach (var favorite in await _services.ChannelFavorites
-                         .ListAsync(profile?.Id ?? 1, CancellationToken.None)
-                         .ConfigureAwait(true))
+        var cancellationToken = _lifetimeCts?.Token ?? CancellationToken.None;
+        await _profileUiLoadGuard.RunAsync(
+            _services.CaptureProfileContext,
+            async (context, token) =>
             {
-                _favoriteKeys.Add(favorite.Key);
-            }
+                var profile = await _services.Profiles.CurrentAsync(token).ConfigureAwait(true);
+                if (profile is not null &&
+                    (profile.Id != context.ProfileId || profile.IsKids != context.KidsOnly))
+                {
+                    return ProfileUiLoadResult.Inconsistent;
+                }
 
-            var first = profile?.Name?.TrimStart().FirstOrDefault();
-            if (first is { } initial)
-            {
-                SetAvatarInitial(char.ToUpperInvariant(initial).ToString());
-            }
-            else
-            {
-                SetAvatarInitial(null);
-            }
-        }
-        catch (Exception ex)
-        {
-            // The avatar is decorative: keep the silhouette when the profile cannot be read.
-            Debug.WriteLine($"Could not load the shell avatar profile: {ex.Message}");
-            SetAvatarInitial(null);
-        }
+                var favoriteKeys = new List<string>();
+                foreach (var favorite in await _services.ChannelFavorites
+                             .ListAsync(profile?.Id ?? 1, token)
+                             .ConfigureAwait(true))
+                {
+                    favoriteKeys.Add(favorite.Key);
+                }
+
+                var first = profile?.Name?.TrimStart().FirstOrDefault();
+                var avatarInitial = first is { } initial
+                    ? char.ToUpperInvariant(initial).ToString()
+                    : null;
+                return new ProfileUiLoadResult(true, favoriteKeys, avatarInitial);
+            },
+            result => result.IsConsistent,
+            PublishProfileUi,
+            PublishProfileUiFallback,
+            () => _isClosed,
+            cancellationToken);
     }
 
     private void OnProfilesChanged(object? sender, EventArgs e)
     {
-        _ = LoadProfileAsync();
-        _ = ReloadAsync();
-        _ = RefreshHomeAsync(CancellationToken.None);
-        if (_view == ShellView.Movies)
+        if (_isClosed)
         {
-            _ = _moviesView.RefreshAsync();
-        }
-        else if (_view == ShellView.Series)
-        {
-            _ = _seriesView.RefreshAsync();
-        }
-        else if (_view == ShellView.MoreLeaf)
-        {
-            _ = _moreLeafView.RefreshAsync();
+            return;
         }
 
-        // AdaptiveShell Home integration: refresh home data when profile changes
-        if (UseAdaptiveShell && _view == ShellView.Home)
+        OnUiThread(() =>
         {
-            BeginHomeLoad();
-        }
+            if (_isClosed)
+            {
+                return;
+            }
+
+            _ = LoadProfileAsync();
+            _ = ReloadAsync();
+            _ = RefreshHomeAsync(CancellationToken.None);
+            if (_view == ShellView.Movies)
+            {
+                _ = _moviesView.RefreshAsync();
+            }
+            else if (_view == ShellView.Series)
+            {
+                _ = _seriesView.RefreshAsync();
+            }
+            else if (_view == ShellView.MoreLeaf)
+            {
+                _ = _moreLeafView.RefreshAsync();
+            }
+
+            // AppServices raises ProfilesChanged only after ProfileContextApplier has applied the
+            // new effective context (and Latest-check passed), so CaptureProfileContext() here
+            // already reflects the applied context. A notification whose effective context
+            // (ProfileId, Version, KidsOnly) did not change — rename of the active profile or
+            // create/update/delete of a non-active one — must not cancel the current Home load,
+            // discard pending navigation restoration, or start a new load. An effective change
+            // invalidates the current load and any pending restoration (the previous profile's
+            // viewport must never be restored into this profile's Home), even when Home is
+            // hidden; a fresh load starts only when Home is active. With no coordinator yet
+            // there is no load to preserve, so the first-load behaviour is kept.
+            var contextChanged = _homeLoadCoordinator is null
+                                 || _homeLoadCoordinator.InvalidateForProfileChangeIfContextChanged();
+
+            // AdaptiveShell Home integration: refresh home data only on an effective change
+            if (contextChanged && UseAdaptiveShell && _view == ShellView.Home)
+            {
+                BeginHomeLoad();
+            }
+        });
     }
 
     private void SetAvatarInitial(string? initial)
@@ -381,6 +423,33 @@ public partial class MainWindow : Window
             text.Visibility = Visibility.Visible;
             fallback.Visibility = Visibility.Collapsed;
         }
+    }
+
+    private void PublishProfileUi(ProfileUiLoadResult result)
+    {
+        _favoriteKeys.Clear();
+        foreach (var key in result.FavoriteKeys)
+        {
+            _favoriteKeys.Add(key);
+        }
+
+        SetAvatarInitial(result.AvatarInitial);
+    }
+
+    private void PublishProfileUiFallback()
+    {
+        // The avatar is decorative: keep the silhouette and leave no partial keys behind.
+        Debug.WriteLine("Could not load the shell avatar profile: keeping fallback state.");
+        _favoriteKeys.Clear();
+        SetAvatarInitial(null);
+    }
+
+    private sealed record ProfileUiLoadResult(
+        bool IsConsistent,
+        IReadOnlyList<string> FavoriteKeys,
+        string? AvatarInitial)
+    {
+        public static ProfileUiLoadResult Inconsistent { get; } = new(false, [], null);
     }
 
     private void OnVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -666,6 +735,12 @@ public partial class MainWindow : Window
             AdaptiveShellHost.Content = _adaptiveHomeView;
             BeginHomeLoad();
         }
+        else if (UseAdaptiveShell && view != ShellView.Settings)
+        {
+            // Other destinations have no adaptive page yet (their legacy panels stay
+            // collapsed); do not retain a Home/Settings page as if it were current.
+            AdaptiveShellHost.Content = null;
+        }
 
         if (view == ShellView.Sports)
         {
@@ -689,7 +764,9 @@ public partial class MainWindow : Window
 
         if (view == ShellView.Settings)
         {
-            _ = EnsureSettingsView().RefreshAsync();
+            var settingsView = EnsureSettingsView();
+            AttachSettingsView();
+            _ = settingsView.RefreshAsync();
         }
 
         if (view == ShellView.More)
@@ -725,92 +802,430 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// No-op handler for HomeView hero actions (Play, Trailer, Versions, Details, FavoriteToggle).
-    /// Production playback/favorite integration is a separate task.
+    /// Handles HomeView hero actions (Play, Trailer, Versions, Details, FavoriteToggle).
+    /// Maps Play/Trailer to existing playback logic; Versions/Details/FavoriteToggle are no-ops (reserved for future).
     /// </summary>
-    private void OnAdaptiveHomeHeroActionRequested(object? sender, HomeHeroActionEventArgs e) { }
-
-    /// <summary>
-    /// No-op handler for HomeView content row actions (Select, Play, FavoriteToggle).
-    /// Production playback/favorite integration is a separate task.
-    /// </summary>
-    private void OnAdaptiveHomeContentActionRequested(object? sender, HomeContentActionEventArgs e) { }
-
-    /// <summary>
-    /// Starts or restarts a Home data load using HomeDataLoader with generation-based
-    /// stale-result prevention (mirrors RealHomeIntegrationWindow pattern).
-    /// </summary>
-    private void BeginHomeLoad()
+    private async void OnAdaptiveHomeHeroActionRequested(object? sender, HomeHeroActionEventArgs e)
     {
-        if (_homeDataLoader is null || _adaptiveHomeView is null)
+        if (e?.Hero is null)
         {
             return;
         }
 
-        _homeLoadCts?.Cancel();
-        _homeLoadCts?.Dispose();
-        var cts = new CancellationTokenSource();
-        _homeLoadCts = cts;
-        var generation = ++_homeLoadGeneration;
-        _homeLoadTask = LoadHomeDataAsync(cts.Token, generation);
-    }
-
-    /// <summary>
-    /// Loads trending heroes and content rows via HomeDataLoader, applies results to HomeView
-    /// if the generation is still current. Handles loading/error states.
-    /// </summary>
-    private async Task LoadHomeDataAsync(CancellationToken ct, int generation)
-    {
-        var loader = _homeDataLoader;
-        var homeView = _adaptiveHomeView;
-        if (loader is null || homeView is null)
-        {
-            return;
-        }
-
-        // Set loading states
-        homeView.HeroLoadingState = HomeLoadingState.Loading;
-        homeView.RowsLoadingState = HomeLoadingState.Loading;
-        homeView.ErrorMessage = null;
+        var hero = e.Hero;
+        var itemKey = hero.ItemKey.Value;
 
         try
         {
-            var (heroes, contentRows) = await loader.LoadAsync(ct, generation).ConfigureAwait(true);
-
-            // Stale-result guard: discard if generation changed or cancelled
-            if (ct.IsCancellationRequested || generation != _homeLoadGeneration)
+            switch (e.Action)
             {
-                return;
-            }
+                case HeroAction.Play:
+                case HeroAction.Trailer:
+                    // Guard against duplicate playback requests for the same item (Play/Trailer only)
+                    if (!_activePlaybackKeys.Add(itemKey))
+                    {
+                        return; // Already in-flight for this item
+                    }
+                    try
+                    {
+                        if (e.Action == HeroAction.Play)
+                        {
+                            await HandleHeroPlayAsync(hero, itemKey);
+                        }
+                        else
+                        {
+                            await HandleHeroTrailerAsync(hero, itemKey);
+                        }
+                    }
+                    finally
+                    {
+                        _activePlaybackKeys.Remove(itemKey);
+                    }
+                    break;
 
-            // Apply results to HomeView
-            homeView.Heroes = heroes;
-            homeView.ContentRows = contentRows;
-            homeView.ErrorMessage = null;
-            homeView.HeroLoadingState = HomeLoadingState.Loaded;
-            homeView.RowsLoadingState = HomeLoadingState.Loaded;
+                case HeroAction.Versions:
+                    // Not implemented - reserved for future
+                    break;
 
-            // Reset carousel to first hero on successful load (mirrors production Home behavior)
-            if (heroes.Count > 0)
-            {
-                homeView.ActiveHeroIndex = 0;
+                case HeroAction.Details:
+                    // Not implemented - reserved for future
+                    break;
+
+                case HeroAction.FavoriteToggle:
+                    {
+                        // Status reported inside helper
+                        _ = await HandleFavoriteToggleAsync(hero.ItemKey).ConfigureAwait(true);
+                    }
+                    break;
             }
-        }
-        catch (OperationCanceledException)
-        {
-            // Expected on close/reload; the superseding load (or Closed) owns the UI state now.
         }
         catch (Exception ex)
         {
-            if (ct.IsCancellationRequested || generation != _homeLoadGeneration)
+            _status.Text = T.Get("Common.Error", ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Handles HomeView content row actions (Select, Play, FavoriteToggle).
+    /// Maps Play to existing playback logic; Select/FavoriteToggle are no-ops (reserved for future).
+    /// </summary>
+    private async void OnAdaptiveHomeContentActionRequested(object? sender, HomeContentActionEventArgs e)
+    {
+        if (e?.Item is null)
+        {
+            return;
+        }
+
+        var item = e.Item;
+        var itemKey = item.ItemKey.Value;
+
+        // Guard against duplicate playback requests for the same item
+        if (e.Action == ContentAction.Play && !_activePlaybackKeys.Add(itemKey))
+        {
+            return; // Already in-flight for this item
+        }
+
+        try
+        {
+            switch (e.Action)
             {
+                case ContentAction.Select:
+                    // Selection event fires correctly - no additional handling needed
+                    // Reserved for future navigation/details integration
+                    break;
+
+                case ContentAction.Play:
+                    await HandleContentPlayAsync(item, itemKey);
+                    break;
+
+                case ContentAction.FavoriteToggle:
+                    {
+                        // Status reported inside helper; episode → parent resolution is
+                        // owned by FavoriteToggleWorkflow/VodTargetResolver.
+                        _ = await HandleFavoriteToggleAsync(item.ItemKey).ConfigureAwait(true);
+                    }
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            _status.Text = T.Get("Common.Error", ex.Message);
+        }
+        finally
+        {
+            if (e.Action == ContentAction.Play)
+            {
+                _activePlaybackKeys.Remove(itemKey);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Handles favorite toggle persistence for both Hero and Content items via
+    /// <see cref="FavoriteToggleWorkflow"/>: the workflow owns profile-context capture,
+    /// episode→parent resolution, the per-title guard, persistence and confirmation.
+    /// Navigation capture and Home reload happen here only on confirmed success in the
+    /// still-current context; the coordinator binds the captured navigation to the reload
+    /// generation it creates.
+    /// </summary>
+    private async Task<bool> HandleFavoriteToggleAsync(VodKey itemKey, CancellationToken ct = default)
+    {
+        if (_isClosed)
+        {
+            return false;
+        }
+
+        _favoriteToggleWorkflow ??= new FavoriteToggleWorkflow(
+            _services.VodLibrary, _services.VodQuery, _services.CaptureProfileContext);
+
+        // Default to the window-lifetime token so OnClosed cancels an in-flight toggle where
+        // possible. Cancellation is best-effort: a write already in progress may still land on
+        // the captured profile (never redirected); the guard below then suppresses all UI and
+        // reload side effects.
+        if (ct == default)
+        {
+            ct = _lifetimeCts?.Token ?? CancellationToken.None;
+        }
+
+        var result = await _favoriteToggleWorkflow.ToggleAsync(itemKey.Value, ct).ConfigureAwait(true);
+
+        if (_isClosed)
+        {
+            // Window closed while the toggle was in flight: no status update, no navigation
+            // capture, no Home reload — regardless of the outcome (success, failure, cancel).
+            return result.Status is FavoriteToggleStatus.Succeeded
+                   or FavoriteToggleStatus.PersistedStaleContext;
+        }
+
+        switch (result.Status)
+        {
+            case FavoriteToggleStatus.Succeeded:
+                if (_services.CaptureProfileContext() != result.Context)
+                {
+                    return true; // Persisted + confirmed, but stale now: silent, no navigation/reload.
+                }
+
+                PendingHomeNavigationRequest<HomeNavigationState>? pendingRequest = null;
+                if (_adaptiveHomeView is not null && UseAdaptiveShell)
+                {
+                    pendingRequest = new PendingHomeNavigationRequest<HomeNavigationState>(
+                        result.Context,
+                        _adaptiveHomeView.CaptureNavigationState());
+                }
+
+                _status.Text = T.Get(result.NewFavoriteState == true ? "Home.FavoriteOn" : "Home.FavoriteOff");
+                BeginHomeLoad(pendingRequest);
+                return true;
+            case FavoriteToggleStatus.TargetNotFound:
+                _status.Text = T.Get("Common.Error", "Content not available");
+                return false;
+            case FavoriteToggleStatus.VerificationFailed:
+                _status.Text = T.Get("Common.Error", "Favorite persistence verification failed");
+                return false;
+            case FavoriteToggleStatus.Failed:
+                _status.Text = T.Get("Common.Error", result.ErrorMessage ?? string.Empty);
+                return false;
+            case FavoriteToggleStatus.PersistedStaleContext:
+                return true; // Write landed on the captured profile; no toast/navigation for the new profile.
+            default: // AlreadyInProgress, AbortedStaleContext, Cancelled: silent.
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Handles Hero Play action by resolving the VodTitle and playing it (movie or series).
+    /// Mirrors existing <see cref="PlayVodAsync"/> logic for hero items.
+    /// <para>
+    /// Note: <see cref="HomeHeroItem"/> does not carry specific episode information (season/episode numbers).
+    /// For series, this plays from the resume position of the series title. The legacy <see cref="OnHeroPlay"/>
+    /// uses <c>HomeVodTile.Episode</c> for precise episode playback; if series-specific hero episodes
+    /// become a requirement, extend <see cref="HomeHeroItem"/> with optional <c>SeasonNumber</c>/<c>EpisodeNumber</c> fields.
+    /// </para>
+    /// </summary>
+    private async Task HandleHeroPlayAsync(HomeHeroItem hero, string itemKey)
+    {
+        var title = await _services.VodLibrary.GetAsync(hero.ItemKey).ConfigureAwait(true);
+        if (title is null)
+        {
+            _status.Text = T.Get("Common.Error", "Content not available");
+            return;
+        }
+
+        // Check if hero has an associated episode (series with specific episode)
+        var streamUrl = title.StreamUrl;
+        var resume = Math.Max(0, await _services.VodLibrary.GetResumeSecondsAsync(itemKey).ConfigureAwait(true) - 10);
+        var playback = await _services.VodPlaybackResolver.ResolveAsync(streamUrl).ConfigureAwait(true);
+        await _services.VodLibrary.RecordHistoryAsync(title).ConfigureAwait(true);
+
+        await OpenVodPlaybackAsync(new VodPlaybackRequest(
+            playback,
+            title.Name,
+            itemKey,
+            resume,
+            snapshot => SaveVodProgress(itemKey, snapshot),
+            ct => _services.VodPlaybackResolver.ResolveAsync(streamUrl, ct)));
+    }
+
+    /// <summary>
+    /// Handles Hero Trailer action by playing the trailer URL if available.
+    /// Mirrors existing <see cref="OnHeroTrailer"/> logic.
+    /// </summary>
+    private async Task HandleHeroTrailerAsync(HomeHeroItem hero, string itemKey)
+    {
+        if (!hero.HasTrailer || string.IsNullOrWhiteSpace(hero.TrailerUrl))
+        {
+            _status.Text = T.Get("Movies.NoTrailer");
+            return;
+        }
+
+        try
+        {
+            await OpenVodPlaybackAsync(new VodPlaybackRequest(
+                new ResolvedPlayback(hero.TrailerUrl, null, null),
+                (hero.Title ?? hero.ItemKey.Value) + " · " + T.Get("Movies.Trailer"),
+                itemKey + ":trailer",
+                0,
+                _ => { },
+                null,
+                ForceInternalPlayer: true));
+        }
+        catch (OperationCanceledException)
+        {
+            // Ignored
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to launch trailer", ex);
+            _status.Text = T.Get("Common.Error", ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Handles Content Play action by resolving the VodTitle and playing it (movie, series, or episode).
+    /// Mirrors existing <see cref="PlayVodTileAsync"/> logic for content row items.
+    /// </summary>
+    private async Task HandleContentPlayAsync(HomeContentItem item, string itemKey)
+    {
+        var title = await _services.VodLibrary.GetAsync(item.ItemKey).ConfigureAwait(true);
+        if (title is null)
+        {
+            _status.Text = T.Get("Common.Error", "Content not available");
+            return;
+        }
+
+        // If it's an episode with season/episode numbers, find and play that specific episode
+        if (item.IsEpisode && item.SeasonNumber.HasValue && item.EpisodeNumber.HasValue)
+        {
+            var episodes = await _services.VodLibrary.ListEpisodesAsync(title.Key).ConfigureAwait(true);
+            var episode = episodes.FirstOrDefault(e =>
+                e.SeasonNumber == item.SeasonNumber.Value &&
+                e.EpisodeNumber == item.EpisodeNumber.Value);
+
+            if (episode is not null)
+            {
+                var episodeItemKey = title.Key.Value + ":" + episode.NativeId;
+                var episodePlayback = await _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl).ConfigureAwait(true);
+                await _services.VodLibrary.RecordHistoryAsync(title).ConfigureAwait(true);
+
+                await OpenVodPlaybackAsync(new VodPlaybackRequest(
+                    episodePlayback,
+                    title.Name + " · " + episode.Name,
+                    episodeItemKey,
+                    0, // Episodes start from beginning
+                    snapshot => SaveVodProgress(episodeItemKey, snapshot),
+                    ct => _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl, ct)));
                 return;
             }
-
-            homeView.ErrorMessage = ex.Message;
-            homeView.HeroLoadingState = HomeLoadingState.Error;
-            homeView.RowsLoadingState = HomeLoadingState.Error;
         }
+
+        // Otherwise play the title from resume position (ResumeSeconds already adjusted in presentation model)
+        var resume = item.ResumeSeconds;
+        var streamUrl = title.StreamUrl;
+        var titlePlayback = await _services.VodPlaybackResolver.ResolveAsync(streamUrl).ConfigureAwait(true);
+        await _services.VodLibrary.RecordHistoryAsync(title).ConfigureAwait(true);
+
+        await OpenVodPlaybackAsync(new VodPlaybackRequest(
+            titlePlayback,
+            title.Name,
+            itemKey,
+            resume,
+            snapshot => SaveVodProgress(itemKey, snapshot),
+            ct => _services.VodPlaybackResolver.ResolveAsync(streamUrl, ct)));
+    }
+
+    /// <summary>
+    /// Starts or restarts a Home data load through the <see cref="HomeLoadCoordinator{HomeNavigationState, HomeLoadData}"/>:
+    /// the coordinator owns the generation, cancellation token lifecycle, pending navigation
+    /// and profile-context validation previously tracked by independent fields here.
+    /// </summary>
+    private void BeginHomeLoad(PendingHomeNavigationRequest<HomeNavigationState>? pendingRequest = null)
+    {
+        if (_isClosed || _homeDataLoader is null || _adaptiveHomeView is null)
+        {
+            return;
+        }
+
+        _homeLoadCoordinator ??= new HomeLoadCoordinator<HomeNavigationState, HomeLoadData>(
+            _services.CaptureProfileContext,
+            LoadHomeDataAsync,
+            new HomeLoadCallbacks<HomeNavigationState, HomeLoadData>(
+                OnStarted: OnHomeLoadStarted,
+                OnSuccess: ApplyHomeLoadResult,
+                OnError: OnHomeLoadError));
+        _homeLoadCoordinator.BeginLoad(pendingRequest);
+    }
+
+    private void OnHomeLoadStarted()
+    {
+        if (_adaptiveHomeView is null)
+        {
+            return;
+        }
+
+        _adaptiveHomeView.HeroLoadingState = HomeLoadingState.Loading;
+        _adaptiveHomeView.RowsLoadingState = HomeLoadingState.Loading;
+        _adaptiveHomeView.ErrorMessage = null;
+    }
+
+    private async Task<HomeLoadData> LoadHomeDataAsync(CancellationToken ct, int generation)
+    {
+        // Step 11B.6E-B opt-in test gate: capture the context bound to THIS generation by
+        // the coordinator (never substitute a newer one). Disabled unless the harness sets
+        // OWNTV_HOME_LOAD_GATE_DIR on this process; then strict no-op (see HomeLoadTestGate).
+        var coordinator = _homeLoadCoordinator
+            ?? throw new InvalidOperationException("Home load started without a coordinator.");
+        if (coordinator.CurrentGeneration != generation)
+        {
+            throw new InvalidOperationException(
+                $"Home load generation mismatch: coordinator={coordinator.CurrentGeneration}, requested={generation}.");
+        }
+
+        var capturedContext = coordinator.CurrentContext;
+        await HomeLoadTestGate.RecordStartedAsync(generation, capturedContext, ct).ConfigureAwait(true);
+        (IReadOnlyList<HomeHeroItem> Heroes, HomeContentRows ContentRows) loaded;
+        try
+        {
+            loaded = await _homeDataLoader!.LoadAsync(ct, generation).ConfigureAwait(true);
+        }
+        catch
+        {
+            HomeLoadTestGate.AbandonOperation(generation, capturedContext);
+            throw;
+        }
+
+        var (heroes, contentRows) = loaded;
+        await HomeLoadTestGate.WaitBeforeReturnAsync(
+            generation,
+            capturedContext,
+            () => _homeLoadCoordinator is not null && _homeLoadCoordinator.IsCurrent(generation, capturedContext),
+            ct).ConfigureAwait(true);
+        return new HomeLoadData(heroes, contentRows);
+    }
+
+    private void ApplyHomeLoadResult(HomeLoadData data, PendingHomeNavigation<HomeNavigationState>? pending)
+    {
+        var homeView = _adaptiveHomeView;
+        if (homeView is null)
+        {
+            return;
+        }
+
+        homeView.Heroes = data.Heroes;
+        homeView.ContentRows = data.ContentRows;
+        homeView.ErrorMessage = null;
+        homeView.HeroLoadingState = HomeLoadingState.Loaded;
+        homeView.RowsLoadingState = HomeLoadingState.Loaded;
+
+        // Hero index selection is owned solely by HomeView.RestoreNavigationState
+        // (VodKey precedence over the captured numeric index); no competing assignment here.
+        // Restoration is deferred until after layout: the pending state is captured locally
+        // (generation/context/view identity) because the coordinator clears its ownership
+        // right after this callback, and the callback revalidates at execution time.
+        if (pending is not null)
+        {
+            var pendingGeneration = pending.Generation;
+            var pendingContext = pending.Context;
+            var scheduledView = homeView;
+            homeView.RestoreNavigationStateAfterLayout(
+                pending.Navigation,
+                canRestore: () => _homeLoadCoordinator is not null &&
+                                   _homeLoadCoordinator.IsCurrent(pendingGeneration, pendingContext) &&
+                                   ReferenceEquals(_adaptiveHomeView, scheduledView) &&
+                                   _view == ShellView.Home,
+                canRestoreFocus: () => IsActive && WindowState != WindowState.Minimized);
+        }
+    }
+
+    private void OnHomeLoadError(Exception ex)
+    {
+        if (_adaptiveHomeView is null)
+        {
+            return;
+        }
+
+        _adaptiveHomeView.ErrorMessage = ex.Message;
+        _adaptiveHomeView.HeroLoadingState = HomeLoadingState.Error;
+        _adaptiveHomeView.RowsLoadingState = HomeLoadingState.Error;
     }
 
     private void SetActive(Button button, bool active)
@@ -896,16 +1311,55 @@ public partial class MainWindow : Window
         {
             _settingsView = new SettingsView(_services);
             _settingsView.BackToMoreRequested += OnSettingsBackToMoreRequested;
-            SettingsPanel.Children.Add(_settingsView);
             ProfileButton.ApplyTemplate();
             _settingsView.SetProfileInitial(
                 (ProfileButton.Template?.FindName("ProfileInitial", ProfileButton) as TextBlock)?.Text);
         }
 
+        AttachSettingsView();
         return _settingsView;
     }
 
-    private void OnSettingsBackToMoreRequested(object? sender, EventArgs e) => Navigate(ShellView.More);
+    /// <summary>
+    /// Parents the single SettingsView in the active shell: <c>AdaptiveShellHost.Content</c>
+    /// in adaptive mode, otherwise the legacy <c>SettingsPanel</c>. Detaches from the other
+    /// host first; a WPF element has exactly one parent at any time.
+    /// </summary>
+    private void AttachSettingsView()
+    {
+        if (_settingsView is null)
+        {
+            return;
+        }
+
+        if (UseAdaptiveShell)
+        {
+            if (SettingsPanel.Children.Contains(_settingsView))
+            {
+                SettingsPanel.Children.Remove(_settingsView);
+            }
+
+            if (!ReferenceEquals(AdaptiveShellHost.Content, _settingsView))
+            {
+                AdaptiveShellHost.Content = _settingsView;
+            }
+        }
+        else
+        {
+            if (ReferenceEquals(AdaptiveShellHost.Content, _settingsView))
+            {
+                AdaptiveShellHost.Content = null;
+            }
+
+            if (!SettingsPanel.Children.Contains(_settingsView))
+            {
+                SettingsPanel.Children.Add(_settingsView);
+            }
+        }
+    }
+
+    private void OnSettingsBackToMoreRequested(object? sender, EventArgs e) =>
+        Navigate(UseAdaptiveShell ? ShellView.Home : ShellView.More);
 
     private async Task<bool> OpenSettingsAsync(string? route = null)
     {
@@ -1041,17 +1495,7 @@ public partial class MainWindow : Window
     private void OnUiPreferencesChanged(object? sender, UiPreferences preferences) =>
         OnUiThread(() => ApplyScale(preferences));
 
-    private void OnUiThread(Action action)
-    {
-        if (Dispatcher.CheckAccess())
-        {
-            action();
-        }
-        else
-        {
-            Dispatcher.BeginInvoke(action);
-        }
-    }
+    private void OnUiThread(Action action) => UiDispatch.Post(Dispatcher, action);
 
     private void OnProgressChanged(object? sender, UiProgress? progress) =>
         OnUiThread(() =>
@@ -1202,73 +1646,124 @@ public partial class MainWindow : Window
 
     private async Task RefreshHomeAsync(CancellationToken ct)
     {
-        var limit = Math.Clamp(_services.GeneralSettings.GetInt("keep_watching"), 1, 8);
-        var history = await _services.WatchHistory.ListAsync(limit, ct).ConfigureAwait(true);
-        var recentChannels = new List<RecentChannel>();
-        foreach (var item in history)
-        {
-            if (_channelsByKey.TryGetValue(item.Key, out var node))
+        // C2: a dedicated guard generation (independent from C1's _profileUiLoadGuard, so a
+        // legacy Home refresh never invalidates a LoadProfileAsync operation). The load phase
+        // only reads data, scoped by the ProfileContext captured by the guard; every WPF
+        // mutation happens synchronously in PublishLegacyHome, in the original update order.
+        // A current load failure is rethrown by the fallback (preserving the original
+        // propagation to ReloadAsync/OpenChannelAsync); stale, cancelled, or post-close
+        // completions publish nothing.
+        ExceptionDispatchInfo? loadFailure = null;
+        await _legacyHomeRefreshGuard.RunAsync(
+            _services.CaptureProfileContext,
+            async (context, token) =>
             {
-                recentChannels.Add(new RecentChannel(
-                    node.Channel,
-                    node.Name,
-                    node.Category,
-                    WatchedLabel.For(item.WatchedAtUtc),
-                    node.Logo));
-            }
-        }
+                var channelsByKey = _channelsByKey;
+                var providers = _providers;
+                try
+                {
+                    var limit = Math.Clamp(_services.GeneralSettings.GetInt("keep_watching"), 1, 8);
+                    var history = await _services.WatchHistory.ListAsync(limit, token).ConfigureAwait(true);
+                    var recentChannels = new List<RecentChannel>();
+                    foreach (var item in history)
+                    {
+                        if (channelsByKey.TryGetValue(item.Key, out var node))
+                        {
+                            recentChannels.Add(new RecentChannel(
+                                node.Channel,
+                                node.Name,
+                                node.Category,
+                                WatchedLabel.For(item.WatchedAtUtc),
+                                node.Logo));
+                        }
+                    }
 
-        PlaylistPillText.Text = _providers.Count > 0
-            ? _providers[0].Name
-            : T.Get("Settings.Tab.Sources");
-        AdaptiveShellHost.PlaylistTitle = PlaylistPillText.Text;
+                    var playlistTitle = providers.Count > 0
+                        ? providers[0].Name
+                        : T.Get("Settings.Tab.Sources");
 
-        var sports = FeatureVisibility.Enabled(RolloutFeature.F7, _services.GeneralSettings)
-            ? _services.Sports.HomeRow().Select(match => new HomeSportsCard(
-                match,
-                string.Join(" · ", match.Competitors.Select(competitor => competitor.Team.DisplayName)),
-                match.IsLive
-                    ? match.Clock?.Display ?? match.StatusText
-                    : DateTimeOffset.FromUnixTimeMilliseconds(match.StartMs).LocalDateTime
-                        .ToString("ddd HH:mm", CultureInfo.CurrentCulture))).ToArray()
-            : Array.Empty<HomeSportsCard>();
-        SportsList.ItemsSource = sports;
-        var sportsVisibility = sports.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+                    var sports = FeatureVisibility.Enabled(RolloutFeature.F7, _services.GeneralSettings)
+                        ? _services.Sports.HomeRow().Select(match => new HomeSportsCard(
+                            match,
+                            string.Join(" · ", match.Competitors.Select(competitor => competitor.Team.DisplayName)),
+                            match.IsLive
+                                ? match.Clock?.Display ?? match.StatusText
+                                : DateTimeOffset.FromUnixTimeMilliseconds(match.StartMs).LocalDateTime
+                                    .ToString("ddd HH:mm", CultureInfo.CurrentCulture))).ToArray()
+                        : Array.Empty<HomeSportsCard>();
+
+                    var vodRows = await _services.HomeLibrary
+                        .BuildAsync(context.ProfileId, 8, context.KidsOnly, token)
+                        .ConfigureAwait(true);
+
+                    // Keep watching: recently watched channels + videos + series in one mixed row.
+                    var keepWatching = new List<object>(recentChannels);
+                    keepWatching.AddRange(vodRows.KeepWatching.Select(tile => new HomeVodCard(tile)));
+                    var keepWatchingRow = keepWatching.ToArray();
+
+                    var trending = await _services.Trending
+                        .HomeAsync(context.ProfileId, context.KidsOnly, token)
+                        .ConfigureAwait(true);
+
+                    var heroes = new List<HomeHero>();
+                    for (var i = 0; i < trending.Count; i++)
+                    {
+                        heroes.Add(BuildVodHero(trending[i], i));
+                    }
+
+                    return new LegacyHomeRefreshResult(
+                        playlistTitle, sports, keepWatchingRow, vodRows, heroes);
+                }
+                catch (Exception ex)
+                {
+                    loadFailure = ExceptionDispatchInfo.Capture(ex);
+                    throw;
+                }
+            },
+            _ => true,
+            PublishLegacyHome,
+            () => loadFailure?.Throw(),
+            () => _isClosed,
+            ct);
+
+        // Preserve ReloadAsync cancellation ownership: a superseded reload observes the same
+        // OperationCanceledException as before (the guard already skipped publication).
+        ct.ThrowIfCancellationRequested();
+    }
+
+    private void PublishLegacyHome(LegacyHomeRefreshResult result)
+    {
+        PlaylistPillText.Text = result.PlaylistTitle;
+        AdaptiveShellHost.PlaylistTitle = result.PlaylistTitle;
+
+        SportsList.ItemsSource = result.Sports;
+        var sportsVisibility = result.Sports.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         SportsTitle.Visibility = sportsVisibility;
         SportsList.Visibility = sportsVisibility;
 
-        var vodRows = await _services.HomeLibrary
-            .BuildAsync(_services.VodLibrary.ProfileId, 8, _services.VodLibrary.KidsOnly, ct)
-            .ConfigureAwait(true);
+        RecentList.ItemsSource = result.KeepWatchingRow;
+        RecentCount.Text = result.KeepWatchingRow.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-        // Keep watching: recently watched channels + videos + series in one mixed row.
-        var keepWatching = new List<object>(recentChannels);
-        keepWatching.AddRange(vodRows.KeepWatching.Select(tile => new HomeVodCard(tile)));
-        var keepWatchingRow = keepWatching.ToArray();
-        RecentList.ItemsSource = keepWatchingRow;
-        RecentCount.Text = keepWatchingRow.Length.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-        SetVodRow(FavoriteMoviesTitle, FavoriteMoviesCount, FavoriteMoviesList, vodRows.FavoriteMovies, showResume: false);
-        SetVodRow(FavoriteSeriesTitle, FavoriteSeriesCount, FavoriteSeriesList, vodRows.FavoriteSeries, showResume: false);
-        SetVodRow(ContinueMoviesTitle, ContinueMoviesCount, ContinueMoviesList, vodRows.ContinueMovies, showResume: true);
-        SetVodRow(ContinueSeriesTitle, ContinueSeriesCount, ContinueSeriesList, vodRows.ContinueSeries, showResume: true);
-
-        var trending = await _services.Trending
-            .HomeAsync(_services.VodLibrary.ProfileId, _services.VodLibrary.KidsOnly, ct)
-            .ConfigureAwait(true);
+        SetVodRow(FavoriteMoviesTitle, FavoriteMoviesCount, FavoriteMoviesList, result.VodRows.FavoriteMovies, showResume: false);
+        SetVodRow(FavoriteSeriesTitle, FavoriteSeriesCount, FavoriteSeriesList, result.VodRows.FavoriteSeries, showResume: false);
+        SetVodRow(ContinueMoviesTitle, ContinueMoviesCount, ContinueMoviesList, result.VodRows.ContinueMovies, showResume: true);
+        SetVodRow(ContinueSeriesTitle, ContinueSeriesCount, ContinueSeriesList, result.VodRows.ContinueSeries, showResume: true);
 
         _heroes.Clear();
-        for (var i = 0; i < trending.Count; i++)
-        {
-            _heroes.Add(BuildVodHero(trending[i], i));
-        }
-
+        _heroes.AddRange(result.Heroes);
         _heroIndex = 0;
         ShowHero();
 
         // Re-evaluate row visibility: count 0 hides the row and its cards.
         ApplyHomeSettings();
     }
+
+    private sealed record LegacyHomeRefreshResult(
+        string PlaylistTitle,
+        IReadOnlyList<HomeSportsCard> Sports,
+        IReadOnlyList<object> KeepWatchingRow,
+        HomeVodRows VodRows,
+        IReadOnlyList<HomeHero> Heroes);
 
     private HomeHero BuildVodHero(HomeVodTile tile, int index)
     {
@@ -2330,6 +2825,24 @@ public partial class MainWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        // Terminal state first: any asynchronous continuation resuming after this point
+        // (favorite toggle, profile change, status) sees _isClosed and stays silent.
+        _isClosed = true;
+        // Step 11B.7E test-only observation: strict no-op unless the profile-switch gate
+        // is enabled on this process; never waits, releases or alters shutdown ordering.
+        ProfileSwitchTestGate.RecordShutdownObserved();
+        try
+        {
+            _lifetimeCts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Already disposed by a repeated close path; cancellation is best-effort.
+        }
+
+        _lifetimeCts?.Dispose();
+        _lifetimeCts = null;
+
         // AdaptiveShell subscriptions made in the constructor must be released here,
         // otherwise the shell (and this window through the delegates) stays reachable.
         AdaptiveShellHost.NavigationRequested -= OnAdaptiveNavigationRequested;
@@ -2358,13 +2871,11 @@ public partial class MainWindow : Window
         _reload = null;
 
         // AdaptiveShell Home integration: cancel and dispose home load resources
-        _homeLoadCts?.Cancel();
-        _homeLoadCts?.Dispose();
-        _homeLoadCts = null;
+        var homeLoadTask = _homeLoadCoordinator?.CurrentTask;
+        _homeLoadCoordinator?.Shutdown();
 
         // Fire-and-forget async cleanup (mirrors RealHomeIntegrationWindow.DisposeServicesAsync pattern)
-        _ = CleanupHomeLoadAsync(_homeLoadTask);
-        _homeLoadTask = null;
+        _ = CleanupHomeLoadAsync(homeLoadTask);
     }
 
     /// <summary>
@@ -2373,18 +2884,20 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task CleanupHomeLoadAsync(Task? loadTask)
     {
-        if (loadTask is null)
-        {
-            return;
-        }
-
         try
         {
-            await loadTask.ConfigureAwait(false);
+            if (loadTask is not null)
+            {
+                await loadTask.ConfigureAwait(false);
+            }
         }
         catch
         {
             // Ignore exceptions during shutdown - the load task routes its own errors
         }
+
+        // Step 11B.7C test-only observation: strict no-op unless the harness enabled the
+        // gate shutdown mode on this process; never throws, never alters shutdown ordering.
+        HomeLoadTestGate.RecordCleanupCompleted(loadTask?.Status);
     }
 }

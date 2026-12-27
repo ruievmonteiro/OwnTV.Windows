@@ -7,11 +7,12 @@
          Directory.Build.props pins net10.0, so this project overrides it. -->
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <!-- xUnit v3: disable parallelization for WPF STA thread tests -->
-    <XunitParallelizeAssembly>false</XunitParallelizeAssembly>
-    <XunitParallelizeTestCollections>false</XunitParallelizeTestCollections>
-    <XunitMaxParallelThreads>1</XunitMaxParallelThreads>
+    <!-- xUnit v3: parallelization is disabled for WPF STA thread tests via
+         xunit.runner.json, deployed to the output directory below. -->
   </PropertyGroup>
+  <ItemGroup>
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.3" />
   </ItemGroup>

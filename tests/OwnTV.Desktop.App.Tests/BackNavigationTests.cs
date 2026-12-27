@@ -682,6 +682,21 @@ public sealed class BackNavigationTests
             {
                 failure = ex;
             }
+            finally
+            {
+                try
+                {
+                    var dispatcher = System.Windows.Threading.Dispatcher.FromThread(Thread.CurrentThread);
+                    if (dispatcher is not null && !dispatcher.HasShutdownFinished)
+                    {
+                        dispatcher.InvokeShutdown();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    failure ??= ex;
+                }
+            }
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();

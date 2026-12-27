@@ -188,10 +188,24 @@ public sealed class VodLibraryService(
     private static readonly IReadOnlyDictionary<string, VodMetadata> EmptyMetadata =
         new Dictionary<string, VodMetadata>(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Resolves one title using the active profile context. A profile switch while the call is
+    /// in flight can still change the applied category filter; prefer the explicit-profile
+    /// overload when the caller has captured its own context.
+    /// </summary>
     public async Task<VodTitle?> GetAsync(VodKey key, CancellationToken ct = default)
+        => await GetAsync(key, _profileId, _kidsOnly, ct).ConfigureAwait(false);
+
+    /// <summary>
+    /// Resolves one title against an explicit profile context. The kids filter is evaluated with
+    /// the captured <paramref name="kidsOnly"/> value, so a profile switch that happens during
+    /// the async resolution cannot change what this call returns.
+    /// </summary>
+    public async Task<VodTitle?> GetAsync(VodKey key, long profileId, bool kidsOnly, CancellationToken ct = default)
     {
+        _ = profileId; // reserved: resolution is catalog-only today; kept for symmetry with the profile-explicit favorites API
         var title = await _query.GetAsync(key, ct).ConfigureAwait(false);
-        if (title is null || !AdultCategoryClassifier.Allows(_kidsOnly, title.CategoryName))
+        if (title is null || !AdultCategoryClassifier.Allows(kidsOnly, title.CategoryName))
         {
             return null;
         }
@@ -392,14 +406,35 @@ public sealed class VodLibraryService(
         }.Where(value => value.Length > 0).ToHashSet(StringComparer.Ordinal);
     }
 
-    public async Task<bool> IsFavoriteAsync(VodKey key, CancellationToken ct = default)
-    {
-        var favorites = await _store.ListFavoritesAsync(_profileId, key.Kind(), ct).ConfigureAwait(false);
-        return favorites.Contains(key.Value);
-    }
+    public Task<bool> IsFavoriteAsync(VodKey key, CancellationToken ct = default) =>
+        IsFavoriteAsync(key, _profileId, ct);
 
     public Task SetFavoriteAsync(VodTitle title, bool favorite, CancellationToken ct = default) =>
         _store.SetFavoriteAsync(_profileId, title.Kind, title.Key.Value, favorite, ct);
+
+    /// <summary>
+    /// Checks if a VOD item is a favorite for an explicit profile. Unlike the overload without
+    /// a profile id, this cannot be redirected by a profile switch that happens mid-flight.
+    /// </summary>
+    public async Task<bool> IsFavoriteAsync(VodKey key, long profileId, CancellationToken ct = default)
+    {
+        // Authoritative kind comes from catalog row, never from NativeId shape.
+        var title = await _query.GetAsync(key, ct).ConfigureAwait(false);
+        if (title is null)
+        {
+            return false;
+        }
+
+        var favorites = await _store.ListFavoritesAsync(profileId, title.Kind, ct).ConfigureAwait(false);
+        return favorites.Contains(title.Key.Value);
+    }
+
+    /// <summary>
+    /// Sets the favorite state for a VOD item for an explicit profile. The write targets the
+    /// given profile even when the active profile changes while the call is in progress.
+    /// </summary>
+    public Task SetFavoriteAsync(VodTitle title, bool favorite, long profileId, CancellationToken ct = default) =>
+        _store.SetFavoriteAsync(profileId, title.Kind, title.Key.Value, favorite, ct);
 
     public Task SetHiddenAsync(VodTitle title, bool hidden, CancellationToken ct = default) =>
         _store.SetHiddenAsync(_profileId, title.Key.Value, hidden, ct);
@@ -504,11 +539,4 @@ public sealed class VodLibraryService(
             Year = metadata.Year ?? title.Year
         };
     }
-}
-
-internal static class VodKeyExtensions
-{
-    internal static VodKind Kind(this VodKey key) => key.NativeId.StartsWith("s:", StringComparison.Ordinal)
-        ? VodKind.Series
-        : VodKind.Movie;
 }

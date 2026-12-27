@@ -13,6 +13,7 @@ using OwnTV.Core.Ports;
 using OwnTV.Core.Reminder;
 using OwnTV.Core.Sports;
 using OwnTV.Desktop.App.Localization;
+using OwnTV.Desktop.App.Presentation;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Button = System.Windows.Controls.Button;
@@ -4084,7 +4085,19 @@ public partial class SettingsView : UserControl
             Style = (Style)FindResource("SettingsRowLine"),
             Margin = new Thickness(0, 9, 0, 3),
         });
-        var box = new PasswordBox { Height = 32, Style = (Style)FindResource("SoftInput") };
+        // SoftInput targets TextBox and cannot be assigned to a PasswordBox; mirror its
+        // setters (and the implicit TextBox brush setters it is based on) locally instead.
+        var box = new PasswordBox
+        {
+            Height = 32,
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(10, 6, 10, 6),
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
+        box.SetResourceReference(PasswordBox.BackgroundProperty, "SurfaceBrush");
+        box.SetResourceReference(PasswordBox.ForegroundProperty, "TextBrush");
+        box.SetResourceReference(PasswordBox.BorderBrushProperty, "SubtleBorderBrush");
+        box.SetResourceReference(PasswordBox.CaretBrushProperty, "AccentBrush");
         panel.Children.Add(box);
         return box;
     }
@@ -4787,7 +4800,11 @@ public partial class SettingsView : UserControl
 
     private async Task SwitchProfileAsync(long id, string pin, Func<Task> refresh)
     {
-        if (!await _services.Profiles.SwitchAsync(id, pin))
+        var switched = await _services.Profiles.SwitchAsync(id, pin);
+        // Step 11B.7E test-only observation: strict no-op unless the profile-switch gate
+        // is enabled on this process; recorded only after SwitchAsync actually returned.
+        ProfileSwitchTestGate.RecordSwitchReturned(id, switched);
+        if (!switched)
         {
             SetStatus(T.Get("Settings.Lock.Wrong"));
             return;

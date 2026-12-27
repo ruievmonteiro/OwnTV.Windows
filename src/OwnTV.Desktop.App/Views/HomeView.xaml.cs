@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using OwnTV.Desktop.App.Presentation;
 using Image = System.Windows.Controls.Image;
+using Button = System.Windows.Controls.Button;
 using UserControl = System.Windows.Controls.UserControl;
 
 namespace OwnTV.Desktop.App.Views;
@@ -32,6 +33,20 @@ public partial class HomeView : UserControl
     // when space is tight) and the wide-only detail pane react.
     internal const double ShowsFullTrailerLabelAtDip = 1100;
     private const double ShowsDetailPaneAtDip = 1440;
+
+    // Stable focus identifiers (Step 7): hero action Tags in XAML and content-section ids
+    // derived from the row ScrollViewer instances — never from item order or position.
+    internal const string HeroActionPlay = "Play";
+    internal const string HeroActionTrailer = "Trailer";
+    internal const string HeroActionVersions = "Versions";
+    internal const string HeroActionDetails = "Details";
+    internal const string HeroActionFavorite = "Favorite";
+
+    internal const string ContentSectionKeepWatching = "KeepWatching";
+    internal const string ContentSectionFavoriteMovies = "FavoriteMovies";
+    internal const string ContentSectionFavoriteSeries = "FavoriteSeries";
+    internal const string ContentSectionContinueMovies = "ContinueMovies";
+    internal const string ContentSectionContinueSeries = "ContinueSeries";
 
     private static readonly GridLength HiddenColumn = new(0, GridUnitType.Star);
 
@@ -280,6 +295,8 @@ public partial class HomeView : UserControl
 
     private Border[]? _heroPagerDots;
     private HeroCarouselState _carousel = new(0);
+    private int _restoreAfterLayoutSequence;
+    private System.Windows.Threading.DispatcherOperation? _pendingRestoreOperation;
     private readonly DispatcherTimer _heroAutoAdvanceTimer = new()
     {
         Interval = TimeSpan.FromMilliseconds(HeroCarouselState.IntervalMilliseconds),
@@ -629,6 +646,18 @@ public partial class HomeView : UserControl
         }
     }
 
+    // Keyboard activation for focusable card roots: Enter/Space select the card exactly
+    // like a mouse click; other keys keep their default behavior (scrolling etc.).
+    private void OnContentItemKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if ((e.Key == Key.Return || e.Key == Key.Space) &&
+            sender is FrameworkElement { Tag: HomeContentItem item })
+        {
+            RaiseContentAction(item, ContentAction.Select);
+            e.Handled = true;
+        }
+    }
+
     // Internal seam for hosts/tests; a no-op for a null item.
     internal void RaiseContentAction(HomeContentItem? item, ContentAction action)
     {
@@ -644,6 +673,295 @@ public partial class HomeView : UserControl
         {
             image.Source = images[index];
         }
+    }
+
+    /// <summary>
+    /// Captures the current navigation state (outer/row scroll offsets, hero index and focused
+    /// card) so the host can restore the exact viewport after a data reload (e.g. the refresh
+    /// that follows a favorite toggle).
+    /// </summary>
+    internal HomeNavigationState CaptureNavigationState()
+    {
+        double outerV = OuterScrollViewer?.VerticalOffset ?? 0;
+        double kwH = KeepWatchingScrollViewer?.HorizontalOffset ?? 0;
+        double fmH = FavoriteMoviesScrollViewer?.HorizontalOffset ?? 0;
+        double fsH = FavoriteSeriesScrollViewer?.HorizontalOffset ?? 0;
+        double cmH = ContinueMoviesScrollViewer?.HorizontalOffset ?? 0;
+        double csH = ContinueSeriesScrollViewer?.HorizontalOffset ?? 0;
+
+        // Keyboard.FocusedElement is authoritative here: GetFocusedElement(this) only
+        // reflects this view's own focus scope and can be null while a descendant
+        // (hero button/card) holds the actual keyboard focus in the window scope.
+        var focused = Keyboard.FocusedElement is FrameworkElement focusedElement &&
+                      IsAncestorOf(this, focusedElement)
+            ? focusedElement
+            : null;
+        string? vodKey = null;
+        bool onHero = false;
+        string? focusedHeroAction = null;
+        string? focusedContentSection = null;
+
+        if (focused is FrameworkElement fe)
+        {
+            if (fe.Tag is string actionTag && IsHeroActionTag(actionTag) && IsAncestorOf(HeroGrid, fe))
+            {
+                // Supported hero target: a named action button of the currently active hero.
+                focusedHeroAction = actionTag;
+                vodKey = ActiveHero?.ItemKey.Value;
+                onHero = true;
+            }
+            else if (fe.Tag is HomeHeroItem hero)
+            {
+                vodKey = hero.ItemKey.Value;
+                onHero = true;
+            }
+            else if (fe.Tag is HomeContentItem content)
+            {
+                vodKey = content.ItemKey.Value;
+                focusedContentSection = ContentSectionOf(fe);
+            }
+            else
+            {
+                onHero = IsAncestorOf(HeroGrid, fe);
+            }
+        }
+
+        return new HomeNavigationState(
+            outerV, kwH, fmH, fsH, cmH, csH, ActiveHeroIndex, vodKey, onHero,
+            ActiveHero?.ItemKey.Value, focusedHeroAction, focusedContentSection);
+    }
+
+    /// <summary>
+    /// Restores a captured navigation state. This method is the single owner of Hero index
+    /// selection, with deterministic precedence: (1) the captured <see cref="HomeNavigationState.HeroVodKey"/>
+    /// when present in the current collection (first match wins), (2) the captured numeric
+    /// index clamped to the collection bounds, (3) zero. Then re-applies scroll offsets and
+    /// returns keyboard focus to the previously focused item when it still exists.
+    /// </summary>
+    internal void RestoreNavigationState(HomeNavigationState state) =>
+        RestoreNavigationStateCore(state, restoreFocus: true);
+
+    /// <summary>
+    /// Schedules layout-aware restoration at <see cref="DispatcherPriority.Loaded"/> and forces
+    /// a layout pass before reading scroll extents (Loaded alone does not guarantee valid
+    /// ScrollableWidth/Height). The snapshot is captured locally; at execution the optional
+    /// validators re-check generation/profile/home-active ownership and, separately, focus
+    /// permission. Scheduling again supersedes (aborts) the previously queued restoration on
+    /// this view, so at most one deferred restoration is ever pending here.
+    /// </summary>
+    internal void RestoreNavigationStateAfterLayout(
+        HomeNavigationState state,
+        Func<bool>? canRestore = null,
+        Func<bool>? canRestoreFocus = null)
+    {
+        var sequence = Interlocked.Increment(ref _restoreAfterLayoutSequence);
+        _pendingRestoreOperation?.Abort();
+        var view = this;
+        _pendingRestoreOperation = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (Volatile.Read(ref _restoreAfterLayoutSequence) != sequence)
+            {
+                return; // Superseded by a newer scheduled restoration on this view.
+            }
+
+            _pendingRestoreOperation = null;
+            if (!view.IsVisible || (canRestore is not null && !canRestore()))
+            {
+                return;
+            }
+
+            view.UpdateLayout();
+            var focusAllowed = (canRestoreFocus?.Invoke() ?? true) && view.IsWindowActiveForFocus();
+            view.RestoreNavigationStateCore(state, focusAllowed);
+        });
+    }
+
+    private bool IsWindowActiveForFocus()
+    {
+        var window = Window.GetWindow(this);
+        return window is null || (window.IsActive && window.WindowState != WindowState.Minimized);
+    }
+
+    private void RestoreNavigationStateCore(HomeNavigationState state, bool restoreFocus)
+    {
+        // 1. Restore carousel index by VodKey precedence, then numeric fallback.
+        var heroes = EffectiveHeroes;
+        var targetIndex = 0;
+        if (heroes.Count > 0)
+        {
+            var heroKeyIndex = -1;
+            if (!string.IsNullOrEmpty(state.HeroVodKey))
+            {
+                for (var i = 0; i < heroes.Count; i++)
+                {
+                    if (string.Equals(heroes[i].ItemKey.Value, state.HeroVodKey, StringComparison.Ordinal))
+                    {
+                        heroKeyIndex = i;
+                        break;
+                    }
+                }
+            }
+
+            targetIndex = heroKeyIndex >= 0
+                ? heroKeyIndex
+                : Math.Clamp(state.ActiveHeroIndex, 0, heroes.Count - 1);
+        }
+
+        ShowHeroItem(targetIndex);
+
+        // 2. Restore the outer vertical scroll offset, clamped to the current extent.
+        if (OuterScrollViewer is not null)
+        {
+            OuterScrollViewer.ScrollToVerticalOffset(
+                Math.Clamp(state.OuterVerticalOffset, 0, OuterScrollViewer.ScrollableHeight));
+        }
+
+        // 3. Restore horizontal scroll offsets (only for rows that are actually visible;
+        // collapsed/disappeared rows keep their normal initial position and no delayed
+        // restoration is retained for them).
+        if (KeepWatchingScrollViewer is not null && KeepWatchingScrollViewer.IsVisible)
+            KeepWatchingScrollViewer.ScrollToHorizontalOffset(Math.Clamp(state.KeepWatchingHorizontalOffset, 0, KeepWatchingScrollViewer.ScrollableWidth));
+        if (FavoriteMoviesScrollViewer is not null && FavoriteMoviesScrollViewer.IsVisible)
+            FavoriteMoviesScrollViewer.ScrollToHorizontalOffset(Math.Clamp(state.FavoriteMoviesHorizontalOffset, 0, FavoriteMoviesScrollViewer.ScrollableWidth));
+        if (FavoriteSeriesScrollViewer is not null && FavoriteSeriesScrollViewer.IsVisible)
+            FavoriteSeriesScrollViewer.ScrollToHorizontalOffset(Math.Clamp(state.FavoriteSeriesHorizontalOffset, 0, FavoriteSeriesScrollViewer.ScrollableWidth));
+        if (ContinueMoviesScrollViewer is not null && ContinueMoviesScrollViewer.IsVisible)
+            ContinueMoviesScrollViewer.ScrollToHorizontalOffset(Math.Clamp(state.ContinueMoviesHorizontalOffset, 0, ContinueMoviesScrollViewer.ScrollableWidth));
+        if (ContinueSeriesScrollViewer is not null && ContinueSeriesScrollViewer.IsVisible)
+            ContinueSeriesScrollViewer.ScrollToHorizontalOffset(Math.Clamp(state.ContinueSeriesHorizontalOffset, 0, ContinueSeriesScrollViewer.ScrollableWidth));
+
+        // 4. Restore focus when permitted (deferred path revalidates window/home activity
+        // separately from scroll permission) and the captured item still exists.
+        if (restoreFocus)
+        {
+            RestoreFocus(state);
+        }
+    }
+
+    private static bool IsHeroActionTag(string tag) =>
+        tag is HeroActionPlay or HeroActionTrailer or HeroActionVersions or HeroActionDetails or HeroActionFavorite;
+
+    private Button? HeroActionButton(string action) => action switch
+    {
+        HeroActionPlay => HeroPlayButton,
+        HeroActionTrailer => HeroTrailerButton,
+        HeroActionVersions => HeroVersionsButton,
+        HeroActionDetails => HeroDetailsButton,
+        HeroActionFavorite => HeroFavoriteButton,
+        _ => null,
+    };
+
+    private string? ContentSectionOf(DependencyObject element)
+    {
+        for (var current = element; current is not null; current = VisualTreeHelper.GetParent(current))
+        {
+            if (ReferenceEquals(current, KeepWatchingScrollViewer)) return ContentSectionKeepWatching;
+            if (ReferenceEquals(current, FavoriteMoviesScrollViewer)) return ContentSectionFavoriteMovies;
+            if (ReferenceEquals(current, FavoriteSeriesScrollViewer)) return ContentSectionFavoriteSeries;
+            if (ReferenceEquals(current, ContinueMoviesScrollViewer)) return ContentSectionContinueMovies;
+            if (ReferenceEquals(current, ContinueSeriesScrollViewer)) return ContentSectionContinueSeries;
+        }
+
+        return null;
+    }
+
+    private ScrollViewer? ContentSectionViewer(string? section) => section switch
+    {
+        ContentSectionKeepWatching => KeepWatchingScrollViewer,
+        ContentSectionFavoriteMovies => FavoriteMoviesScrollViewer,
+        ContentSectionFavoriteSeries => FavoriteSeriesScrollViewer,
+        ContentSectionContinueMovies => ContinueMoviesScrollViewer,
+        ContentSectionContinueSeries => ContinueSeriesScrollViewer,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Restores focus only to a supported target: the same hero action of the same hero
+    /// (identity checked after Step 5 hero selection), or the same card within the same
+    /// content section. Any mismatch fails safely and leaves existing focus untouched —
+    /// there is never a fallback to a different action/section/card.
+    /// </summary>
+    private void RestoreFocus(HomeNavigationState state)
+    {
+        if (string.IsNullOrEmpty(state.FocusedElementVodKey))
+        {
+            return;
+        }
+
+        if (state.FocusIsOnHero)
+        {
+            if (!string.IsNullOrEmpty(state.FocusedHeroAction))
+            {
+                // The action belongs to the hero that was active at capture; after hero
+                // restoration ActiveHero must still be that hero, otherwise the original
+                // target is gone and focus must not move to another hero's action.
+                if (!string.Equals(ActiveHero?.ItemKey.Value, state.FocusedElementVodKey, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                var button = HeroActionButton(state.FocusedHeroAction);
+                if (button is not null && button.Focusable && button.IsEnabled && button.IsVisible)
+                {
+                    button.Focus();
+                }
+
+                return;
+            }
+
+            // Legacy states without an action id: buttons carrying a HomeHeroItem tag.
+            var legacyButton = FindVisualChildren<Button>(HeroGrid)
+                .FirstOrDefault(b => b.Tag is HomeHeroItem h &&
+                                     string.Equals(h.ItemKey.Value, state.FocusedElementVodKey, StringComparison.Ordinal) &&
+                                     b.Focusable && b.IsVisible);
+            legacyButton?.Focus();
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(state.FocusedContentSection))
+        {
+            var viewer = ContentSectionViewer(state.FocusedContentSection);
+            if (viewer is null || !viewer.IsVisible)
+            {
+                return; // Unknown/collapsed section: never redirect to another section.
+            }
+
+            var card = FindVisualChildren<FrameworkElement>(viewer)
+                .FirstOrDefault(fe => fe.Tag is HomeContentItem c &&
+                                      string.Equals(c.ItemKey.Value, state.FocusedElementVodKey, StringComparison.Ordinal) &&
+                                      fe.Focusable && fe.IsVisible);
+            card?.Focus();
+            return;
+        }
+
+        // Legacy states without a section id: previous global search behavior.
+        var legacyCard = FindVisualChildren<FrameworkElement>(this)
+            .FirstOrDefault(fe => fe.Tag is HomeContentItem c &&
+                                  string.Equals(c.ItemKey.Value, state.FocusedElementVodKey, StringComparison.Ordinal) &&
+                                  fe.Focusable && fe.IsVisible);
+        legacyCard?.Focus();
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
+    {
+        if (parent == null) yield break;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T t) yield return t;
+            foreach (var descendant in FindVisualChildren<T>(child)) yield return descendant;
+        }
+    }
+
+    private static bool IsAncestorOf(DependencyObject ancestor, DependencyObject descendant)
+    {
+        var current = descendant;
+        while (current != null)
+        {
+            if (current == ancestor) return true;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return false;
     }
 }
 
@@ -673,6 +991,30 @@ public enum ContentAction
 
 /// <summary>Arguments for <see cref="HomeView.HeroIndexChanged"/>: the previous and new normalized indices.</summary>
 public sealed record HomeHeroIndexChangedEventArgs(int PreviousIndex, int NewIndex);
+
+/// <summary>
+/// Immutable snapshot of the Home navigation viewport (outer/row scroll offsets, hero index
+/// and focused item) captured before a data reload and re-applied after it.
+/// </summary>
+internal sealed record HomeNavigationState(
+    double OuterVerticalOffset,
+    double KeepWatchingHorizontalOffset,
+    double FavoriteMoviesHorizontalOffset,
+    double FavoriteSeriesHorizontalOffset,
+    double ContinueMoviesHorizontalOffset,
+    double ContinueSeriesHorizontalOffset,
+    int ActiveHeroIndex,
+    string? FocusedElementVodKey,
+    bool FocusIsOnHero,
+    // Canonical VodKey.Value of the active hero at capture time; null when no hero was
+    // active. RestoreNavigationState gives it precedence over the numeric index.
+    string? HeroVodKey = null,
+    // Step 7 focus identity: hero action Tag ("Play"/"Trailer"/"Versions"/"Details"/
+    // "Favorite") when focus was on a hero action button, else null.
+    string? FocusedHeroAction = null,
+    // Step 7 focus identity: content section id (KeepWatching/FavoriteMovies/
+    // FavoriteSeries/ContinueMovies/ContinueSeries) when focus was on a content card.
+    string? FocusedContentSection = null);
 
 /// <summary>
 /// Pure, WPF-free Trending Hero carousel state mirroring Android TrendingHero.kt:
@@ -887,11 +1229,22 @@ internal sealed class StringToVisibilityConverter : IValueConverter
         throw new NotSupportedException();
 }
 
-/// <summary>Boolean to Visibility for card decorations (rating chip, progress fill).</summary>
+/// <summary>
+/// Boolean to Visibility for card decorations (rating chip, progress fill); pass
+/// ConverterParameter="Invert" for the inverse (e.g. the outlined heart while not favorite).
+/// </summary>
 internal sealed class BoolToVisibilityConverter : IValueConverter
 {
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is true ? Visibility.Visible : Visibility.Collapsed;
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var visible = value is true;
+        if (parameter is string p && string.Equals(p, "Invert", StringComparison.OrdinalIgnoreCase))
+        {
+            visible = !visible;
+        }
+
+        return visible ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();
