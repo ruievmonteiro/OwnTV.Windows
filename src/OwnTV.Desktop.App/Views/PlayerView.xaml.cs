@@ -660,6 +660,7 @@ public partial class PlayerView : UserControl
         NowTimeText.Text = string.Empty;
         NextTimeText.Text = string.Empty;
         NowProgress.Value = 0;
+        EpgPanel.Visibility = Visibility.Collapsed;
 
         _favorite = _channel is not null && (IsFavorite?.Invoke(_channel) ?? false);
         UpdateFavoriteButton();
@@ -830,7 +831,7 @@ public partial class PlayerView : UserControl
     {
         _speed = PlaybackSpeed.Clamp(rate);
         _playerSettings = _playerSettings with { Speed = _speed };
-        SpeedText.Text = PlaybackSpeed.Format(_speed);
+        SpeedText.Text = FormatSpeed(_speed);
         await _player.SetSpeedAsync(_speed, CancellationToken.None);
         if (_persistChoices)
         {
@@ -903,7 +904,7 @@ public partial class PlayerView : UserControl
             SubtitleStyle.NormaliseAnchor(_playerGeneral.Get("subtitle_anchor")),
             SubtitleStyle.ClampOpacity(_playerGeneral.GetInt("subtitle_background")));
         SelectAspect(aspect);
-        SpeedText.Text = PlaybackSpeed.Format(_speed);
+        SpeedText.Text = FormatSpeed(_speed);
     }
 
     private string SubtitleDelayKey
@@ -1240,6 +1241,9 @@ public partial class PlayerView : UserControl
                     ? string.Empty
                     : $"{next.StartUtc.LocalDateTime:HH:mm} – {next.EndUtc.LocalDateTime:HH:mm}";
                 NowProgress.Value = Math.Clamp(progress * 100, 0, 100);
+                EpgPanel.Visibility = current is not null || next is not null
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
             });
         }
         catch (OperationCanceledException)
@@ -1343,7 +1347,7 @@ public partial class PlayerView : UserControl
             if (Math.Abs(state.Speed - _speed) > 0.001)
             {
                 _speed = PlaybackSpeed.Clamp(state.Speed);
-                SpeedText.Text = PlaybackSpeed.Format(_speed);
+                SpeedText.Text = FormatSpeed(_speed);
             }
 
             UpdateSkipButton();
@@ -1466,6 +1470,10 @@ public partial class PlayerView : UserControl
             DurationText.Text = T.Get("Player.Live");
         }
     }
+
+    /// <summary>Player toolbar speed label (Android ToolBar "1.0x"): one decimal place, plain "x".</summary>
+    private static string FormatSpeed(double rate) =>
+        PlaybackSpeed.Clamp(rate).ToString("0.0#", CultureInfo.InvariantCulture) + "x";
 
     /// <summary>Android formatTimestamp: "0:42" / "23:45" / "1:23:45" — the leading unit is
     /// never zero-padded.</summary>
