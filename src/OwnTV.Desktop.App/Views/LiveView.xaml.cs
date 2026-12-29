@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using OwnTV.Core;
 using OwnTV.Core.Domain;
@@ -93,10 +94,31 @@ public sealed partial class LiveView : UserControl
     /// <summary>Raised by the guide tool button; the shell navigates to the guide.</summary>
     public event EventHandler? GuideRequested;
 
+    /// <summary>
+    /// Optional favourite state, wired by the shell with the same delegates the player uses
+    /// (backed by the existing channel-favourite store). Null in isolated hosts/tests: rows
+    /// then show no star and carry no context menu, exactly as before.
+    /// </summary>
+    public Func<Channel, bool>? IsFavorite { get; set; }
+
+    /// <summary>Raised (via the shell delegate) when the user toggles a channel favourite.</summary>
+    public Action<Channel, bool>? FavoriteChanged { get; set; }
+
+    /// <summary>
+    /// Optional EPG now/next lookup, wired by the shell to the existing programme query
+    /// (the same source the player header uses). Null in isolated hosts/tests: the preview
+    /// keeps its previous presentation without programme lines.
+    /// </summary>
+    public Func<Channel, CancellationToken, Task<(Programme? Now, Programme? Next)>>? EpgNowNextProvider { get; set; }
+
+    private int _previewGeneration;
+    private CancellationTokenSource? _previewEpgCts;
+
     private static TranslationSource T => TranslationSource.Instance;
 
     private readonly List<LiveBranch> _branches = [];
     private readonly List<(TextBlock Block, bool HasNumber)> _numberBlocks = [];
+    private readonly List<(Path Star, Channel Channel)> _favoriteStars = [];
     private IReadOnlyList<long> _categoryOrder = [];
     private bool _logosEnabled = true;
     private bool _channelNumbersEnabled = true;
@@ -108,6 +130,7 @@ public sealed partial class LiveView : UserControl
     public LiveView()
     {
         InitializeComponent();
+        Unloaded += (_, _) => _previewEpgCts?.Cancel();
         SetDepth(_depth);
     }
 
@@ -120,9 +143,15 @@ public sealed partial class LiveView : UserControl
         _categoryOrder = categoryOrder ?? [];
         _branches.Clear();
         _numberBlocks.Clear();
+        _favoriteStars.Clear();
         TreeHost.Children.Clear();
         PreviewPlaceholder.Visibility = Visibility.Visible;
         PreviewPanel.Visibility = Visibility.Collapsed;
+        _previewGeneration++;
+        _previewEpgCts?.Cancel();
+        PreviewEpg.Text = string.Empty;
+        PreviewEpg.Visibility = Visibility.Collapsed;
+        PreviewEpgProgress.Visibility = Visibility.Collapsed;
 
         var categories = providers.Sum(provider => provider.Categories.Count);
         var channels = providers.Sum(provider => provider.ChannelCount);
@@ -357,6 +386,28 @@ public sealed partial class LiveView : UserControl
             });
         }
 
+        // Android `.chrow` trailing order ends with the favourite mark (accent, after the
+        // catch-up glyph and tags). Shown only when the shell supplies favourite state.
+        if (IsFavorite is not null)
+        {
+            var accentBrush = (Brush)FindResource("AccentBrush");
+            var star = CreateIcon(OwnTVIcons.FavoriteFilled, accentBrush);
+            star.Width = StageMetrics.LiveCatchupGlyphDip;
+            star.Height = StageMetrics.LiveCatchupGlyphDip;
+            star.Fill = accentBrush;
+            star.Stroke = System.Windows.Media.Brushes.Transparent;
+            // Decorative favourite indicator only: keep it out of the spoken name.
+            System.Windows.Automation.AutomationProperties.SetName(star, string.Empty);
+            star.Visibility = IsFavorite(node.Channel) ? Visibility.Visible : Visibility.Collapsed;
+            if (trailing.Children.Count > 0)
+            {
+                ((FrameworkElement)trailing.Children[^1]).Margin = new Thickness(0, 0, trailingGap, 0);
+            }
+
+            trailing.Children.Add(star);
+            _favoriteStars.Add((star, node.Channel));
+        }
+
         Grid.SetColumn(trailing, 3);
 
         grid.Children.Add(number);
@@ -369,6 +420,19 @@ public sealed partial class LiveView : UserControl
         // (click) is unchanged — it still plays via ChannelRequested.
         button.MouseEnter += (_, _) => ShowPreview(node);
         button.GotKeyboardFocus += (_, _) => ShowPreview(node);
+        button.KeyDown += OnChannelKeyDown;
+        if (FavoriteChanged is not null)
+        {
+            // Android's long-press actions include the favourite toggle; on desktop the
+            // equivalent is the right-click / Menu-key context menu (single item).
+            var menu = new System.Windows.Controls.ContextMenu();
+            var item = new System.Windows.Controls.MenuItem();
+            item.Click += (_, _) => ToggleFavorite(node.Channel);
+            button.ContextMenuOpening += (_, _) => item.Header = T.Get(
+                IsFavoriteChannel(node.Channel) ? "Movies.RemoveFavorite" : "Movies.Favorite");
+            menu.Items.Add(item);
+            button.ContextMenu = menu;
+        }
         branch.ChannelButtons.Add(button);
         parent.Children.Add(button);
     }
@@ -484,6 +548,111 @@ public sealed partial class LiveView : UserControl
         }
 
         PreviewMeta.Text = string.Join(" · ", meta);
+
+        // EPG now/next for the previewed channel (Android row line). A new preview always
+        // supersedes the previous one: generation guard + cleared line, so a slow answer
+        // for an earlier channel can never land on the current preview.
+        var generation = ++_previewGeneration;
+        PreviewEpg.Text = string.Empty;
+        PreviewEpg.Visibility = Visibility.Collapsed;
+        PreviewEpgProgress.Visibility = Visibility.Collapsed;
+        if (EpgNowNextProvider is not null)
+        {
+            _previewEpgCts?.Cancel();
+            _previewEpgCts = new CancellationTokenSource();
+            _ = LoadPreviewEpgAsync(node.Channel, generation, _previewEpgCts.Token);
+        }
+    }
+
+    private async Task LoadPreviewEpgAsync(Channel channel, int generation, CancellationToken ct)
+    {
+        (Programme? Now, Programme? Next) result;
+        try
+        {
+            result = await EpgNowNextProvider!(channel, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return; // superseded by a newer preview (or the view unloaded): stay silent
+        }
+        catch (Exception ex)
+        {
+            // Missing/failed EPG leaves the plain preview untouched (no error surface here).
+            AppLogger.Log("Failed to load Live preview EPG.", ex);
+            return;
+        }
+
+        if (generation != _previewGeneration)
+        {
+            return;
+        }
+
+        void Apply()
+        {
+            if (generation != _previewGeneration || result.Now is null)
+            {
+                return;
+            }
+
+            var now = result.Now;
+            var text = T.Get("Live.EpgNow", now.Title,
+                now.StartUtc.LocalDateTime.ToString("HH:mm", CultureInfo.CurrentCulture),
+                now.EndUtc.LocalDateTime.ToString("HH:mm", CultureInfo.CurrentCulture));
+            if (result.Next is { } next)
+            {
+                text += $" · {next.Title}";
+            }
+
+            PreviewEpg.Text = text;
+            PreviewEpg.Visibility = Visibility.Visible;
+            var spanMinutes = Math.Max(1d, (now.EndUtc - now.StartUtc).TotalMinutes);
+            var elapsedMinutes = (DateTimeOffset.UtcNow - now.StartUtc).TotalMinutes;
+            PreviewEpgProgress.Value = Math.Clamp(elapsedMinutes / spanMinutes * 100, 0, 100);
+            PreviewEpgProgress.Visibility = Visibility.Visible;
+        }
+
+        if (Dispatcher.CheckAccess())
+        {
+            Apply();
+        }
+        else
+        {
+            await Dispatcher.InvokeAsync(Apply);
+        }
+    }
+
+    // Arrow keys move between the visible channel rows in display order (the same
+    // list-mode pattern as MoviesView.OnCardKeyDown); focusing the target presents it
+    // in the preview pane via the existing GotKeyboardFocus handler. Tab order,
+    // Enter/Space activation and the ChannelRequested contract are unchanged.
+    private void OnChannelKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        var delta = e.Key switch
+        {
+            Key.Up or Key.Left => -1,
+            Key.Down or Key.Right => 1,
+            _ => 0,
+        };
+        if (delta == 0 || sender is not Button current)
+        {
+            return;
+        }
+
+        var visible = _branches.Where(branch => branch.Level == 2)
+            .SelectMany(branch => branch.ChannelButtons)
+            .Where(button => button.IsVisible)
+            .ToList();
+        var index = visible.IndexOf(current);
+        var target = index + delta;
+        if (index < 0 || target < 0 || target >= visible.Count)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var next = visible[target];
+        next.BringIntoView();
+        next.Focus();
     }
 
     private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
@@ -555,6 +724,36 @@ public sealed partial class LiveView : UserControl
     }
 
     private void OnGuideClick(object sender, RoutedEventArgs e) => GuideRequested?.Invoke(this, EventArgs.Empty);
+
+    private bool IsFavoriteChannel(Channel channel) =>
+        IsFavorite?.Invoke(channel) == true;
+
+    /// <summary>Re-reads the shell favourite set (published after the tree may already exist).</summary>
+    public void RefreshFavoriteStars()
+    {
+        foreach (var (star, channel) in _favoriteStars)
+        {
+            star.Visibility = IsFavoriteChannel(channel) ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private void ToggleFavorite(Channel channel)
+    {
+        if (FavoriteChanged is null)
+        {
+            return;
+        }
+
+        var favorite = !IsFavoriteChannel(channel);
+        FavoriteChanged(channel, favorite);
+        foreach (var (star, starred) in _favoriteStars)
+        {
+            if (ReferenceEquals(starred, channel) || starred.Id == channel.Id)
+            {
+                star.Visibility = favorite ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+    }
 
     private void OnChannelClicked(object sender, RoutedEventArgs e)
     {

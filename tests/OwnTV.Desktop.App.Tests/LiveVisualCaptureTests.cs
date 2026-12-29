@@ -187,6 +187,12 @@ public sealed class LiveVisualCaptureTests
             // does not exist; the reflection lookup is best-effort for the before capture.
             var presenter = typeof(LiveView)
                 .GetMethod("ShowPreview", BindingFlags.NonPublic | BindingFlags.Instance);
+            // Fase 6.2: synthetic EPG delegate (no DB) so the preview capture proves the
+            // now/next line rendering; a completed task applies inline without pumping.
+            var epgNow = DateTimeOffset.UtcNow;
+            view.EpgNowNextProvider = (channel, ct) => Task.FromResult<(Programme? Now, Programme? Next)>((
+                new Programme("6185", epgNow.AddMinutes(-30), epgNow.AddMinutes(30), "Synthetic Programme", null, null),
+                new Programme("6185", epgNow.AddMinutes(30), epgNow.AddMinutes(90), "Synthetic Next", null, null)));
             var firstLeaf = SyntheticProviders()[0].Categories[0].Channels[0];
             if (presenter is not null)
             {

@@ -192,6 +192,13 @@
                         <TextBlock x:Name="PreviewMeta" Margin="0,3.6,0,0" HorizontalAlignment="Center"
                                    FontSize="12" FontWeight="Medium"
                                    Foreground="{DynamicResource MutedTextBrush}" />
+                        <TextBlock x:Name="PreviewEpg" Margin="0,3.6,0,0" HorizontalAlignment="Center"
+                                   FontSize="12" Foreground="{DynamicResource SoftTextBrush}"
+                                   TextTrimming="CharacterEllipsis" Visibility="Collapsed" />
+                        <ProgressBar x:Name="PreviewEpgProgress" Margin="0,5.4,0,0" Width="140" Height="2.4"
+                                     HorizontalAlignment="Center" Maximum="100"
+                                     Foreground="{DynamicResource AccentBrush}" Background="Transparent"
+                                     BorderThickness="0" Visibility="Collapsed" />
                     </StackPanel>
                 </Grid>
             </Border>

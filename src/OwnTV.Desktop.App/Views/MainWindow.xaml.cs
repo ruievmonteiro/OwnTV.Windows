@@ -182,6 +182,25 @@ public partial class MainWindow : Window
             _status.Text = T.Get(favorite ? "Home.FavoriteOn" : "Home.FavoriteOff");
             ShowHero();
         };
+        _liveView.IsFavorite = _playerView.IsFavorite;
+        _liveView.FavoriteChanged = _playerView.FavoriteChanged;
+        _liveView.EpgNowNextProvider = async (channel, ct) =>
+        {
+            // Same window/query as the player header (PlayerView.LoadEpgAsync): programmes
+            // from 10 minutes ago over the next 3 hours, keyed by the native-id prefix.
+            var key = channel.Id.NativeId.Split('#')[0];
+            var from = DateTimeOffset.UtcNow.AddMinutes(-10);
+            var programmes = new List<Programme>();
+            await foreach (var programme in _services.Programmes.StreamAsync(
+                               new EpgGuideRequest([key], from, from.AddHours(3)), ct))
+            {
+                programmes.Add(programme);
+            }
+
+            var nowUtc = DateTimeOffset.UtcNow;
+            return (programmes.FirstOrDefault(p => p.StartUtc <= nowUtc && p.EndUtc > nowUtc),
+                programmes.Where(p => p.StartUtc > nowUtc).OrderBy(p => p.StartUtc).FirstOrDefault());
+        };
         _playerView.BackRequested += OnPlayerBack;
         BackNavigation.NonVisualSurfacePressHandler = _playerView.TryHandleMouseBackPress;
         _guideView.CatchupRequested += OnGuideCatchup;
@@ -436,6 +455,7 @@ public partial class MainWindow : Window
         }
 
         SetAvatarInitial(result.AvatarInitial);
+        _liveView.RefreshFavoriteStars();
     }
 
     private void PublishProfileUiFallback()
@@ -444,6 +464,7 @@ public partial class MainWindow : Window
         Debug.WriteLine("Could not load the shell avatar profile: keeping fallback state.");
         _favoriteKeys.Clear();
         SetAvatarInitial(null);
+        _liveView.RefreshFavoriteStars();
     }
 
     private sealed record ProfileUiLoadResult(
