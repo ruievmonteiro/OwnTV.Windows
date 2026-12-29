@@ -1147,4 +1147,16 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Sports.CheckAlerts" xml:space="preserve"><value>Verificar alertas</value></data>
   <data name="Sports.AlertsChecked" xml:space="preserve"><value>Alertas verificados</value></data>
   <data name="Settings.Playlists.Add.SelectAtLeastOneSection" xml:space="preserve"><value>Select at least one section.</value></data>
+  <data name="Live.EpgNow" xml:space="preserve"><value>{0} · {1}–{2}</value></data>
+  <data name="Live.PreviewSelect" xml:space="preserve"><value>Select a channel to preview it here.</value></data>
+  <data name="Live.SearchPlaceholder" xml:space="preserve"><value>Search channels</value></data>
+  <data name="Live.SortAlpha" xml:space="preserve"><value>A–Z</value></data>
+  <data name="Live.SortProvider" xml:space="preserve"><value>Provider order</value></data>
+  <data name="Movies.More" xml:space="preserve"><value>More</value></data>
+  <data name="Movies.OpenEpisodes" xml:space="preserve"><value>Open episodes</value></data>
+  <data name="Movies.PreviewSelect" xml:space="preserve"><value>Select a movie to see its details.</value></data>
+  <data name="Movies.SearchPlaceholder" xml:space="preserve"><value>Search movies</value></data>
+  <data name="Series.SearchPlaceholder" xml:space="preserve"><value>Search series</value></data>
+  <data name="Settings.StepperDecrease" xml:space="preserve"><value>Decrease</value></data>
+  <data name="Settings.StepperIncrease" xml:space="preserve"><value>Increase</value></data>
 </root>

@@ -396,6 +396,9 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Live.SearchPlaceholder" xml:space="preserve"><value>Pesquisar canais</value></data>
   <data name="Live.SortProvider" xml:space="preserve"><value>Ordem da fonte</value></data>
   <data name="Live.SortAlpha" xml:space="preserve"><value>A–Z</value></data>
+  <data name="Live.EpgNow" xml:space="preserve"><value>{0} · {1}–{2}</value></data>
+  <data name="Settings.StepperIncrease" xml:space="preserve"><value>Aumentar</value></data>
+  <data name="Settings.StepperDecrease" xml:space="preserve"><value>Diminuir</value></data>
   <data name="Movies.PreviewSelect" xml:space="preserve"><value>Seleciona um filme para ver os detalhes.</value></data>
   <data name="Movies.SearchPlaceholder" xml:space="preserve"><value>Pesquisar filmes</value></data>
   <data name="Movies.More" xml:space="preserve"><value>Mais</value></data>
