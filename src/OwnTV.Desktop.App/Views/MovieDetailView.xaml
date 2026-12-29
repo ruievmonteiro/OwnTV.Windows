@@ -42,7 +42,19 @@
 
         <DataTemplate x:Key="EpisodeTemplate">
             <Border Margin="0,0,0,5" Padding="10" Background="#0D1417" CornerRadius="6" Cursor="Hand"
-                    MouseLeftButtonUp="OnEpisodeClick">
+                    Focusable="True" MouseLeftButtonUp="OnEpisodeClick" KeyDown="OnEpisodeKeyDown"
+                    AutomationProperties.Name="{Binding Name}">
+                <Border.Style>
+                    <Style TargetType="{x:Type Border}">
+                        <Setter Property="BorderThickness" Value="1.5" />
+                        <Setter Property="BorderBrush" Value="Transparent" />
+                        <Style.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="80" />
@@ -59,6 +71,10 @@
                         <TextBlock FontSize="9" Foreground="{DynamicResource MutedTextBrush}" Margin="0,3,0,0">
                             <Run Text="{Binding SeasonLabel}" /><Run Text=" · E" /><Run Text="{Binding EpisodeNumber}" />
                         </TextBlock>
+                        <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="100" Height="2.4" Width="84"
+                                     HorizontalAlignment="Left" Margin="0,3.6,0,0"
+                                     Foreground="{DynamicResource AccentBrush}" Background="Transparent"
+                                     BorderThickness="0" Visibility="{Binding ProgressVisible}" />
                     </StackPanel>
                     <Path Grid.Column="2" Data="{x:Static local:OwnTVIcons.Play}" Width="12" Height="12"
                           Stretch="Uniform" Fill="{DynamicResource AccentBrush}" Margin="12,0" />
@@ -125,6 +141,7 @@
 
                 <TextBlock x:Name="EpisodeTitle" Visibility="Collapsed" FontSize="14" FontWeight="SemiBold"
                            Margin="0,20,0,8" />
+                <WrapPanel x:Name="SeasonBar" Visibility="Collapsed" Margin="0,0,0,8" />
                 <ItemsControl x:Name="EpisodeItems" ItemTemplate="{StaticResource EpisodeTemplate}" Visibility="Collapsed" />
 
                 <TextBlock x:Name="MoreTitle" FontSize="14" FontWeight="SemiBold" Margin="0,22,0,6" />

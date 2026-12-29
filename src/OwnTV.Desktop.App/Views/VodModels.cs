@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
 using System.Windows;
@@ -19,8 +20,31 @@ public sealed record VodPlaybackRequest(
     bool ForceInternalPlayer = false);
 
 /// <summary>Binding-friendly card for the Movies/Series grid and list.</summary>
-public sealed class VodCard
+public sealed class VodCard : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private Visibility _selectedVisible = Visibility.Collapsed;
+
+    /// <summary>
+    /// Android selected marker (`.pc.sel` poster ring / `.srow.selbar` row bar): visible on
+    /// the card currently presented in the detail pane. Set by MoviesView.ShowPreview.
+    /// </summary>
+    public Visibility SelectedVisible
+    {
+        get => _selectedVisible;
+        internal set
+        {
+            if (_selectedVisible == value)
+            {
+                return;
+            }
+
+            _selectedVisible = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedVisible)));
+        }
+    }
+
     public VodCard(VodTitle title, bool favorite, VodProgress? progress)
     {
         Title = title;

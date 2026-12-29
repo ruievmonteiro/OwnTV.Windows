@@ -109,6 +109,10 @@
                             <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="100" Height="2.4" Margin="0"
                                          VerticalAlignment="Bottom" Foreground="{DynamicResource AccentBrush}"
                                          Background="Transparent" BorderThickness="0" Visibility="{Binding ProgressVisible}" />
+                            <!-- Android `.pc.sel`: ring on the poster presented in the detail pane. -->
+                            <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.5"
+                                    CornerRadius="{x:Static theming:StageMetrics.PosterRadius}"
+                                    Visibility="{Binding SelectedVisible}" IsHitTestVisible="False" />
                         </Grid>
                     </Border>
                     <TextBlock Text="{Binding Name}" Style="{StaticResource VodPosterText}" FontWeight="SemiBold"
@@ -162,6 +166,11 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
+                    <!-- Android `.selbar`: left accent bar on the row presented in the detail pane. -->
+                    <Border Grid.ColumnSpan="3" Width="3" Margin="0,8,0,8" CornerRadius="1.5"
+                            HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                            Background="{DynamicResource AccentBrush}"
+                            Visibility="{Binding SelectedVisible}" IsHitTestVisible="False" />
                     <Border ClipToBounds="True" Width="{x:Static theming:StageMetrics.VodListPosterWDip}"
                             Height="{x:Static theming:StageMetrics.VodListPosterHDip}"
                             CornerRadius="5.4" Background="#FF111A1E" VerticalAlignment="Center">

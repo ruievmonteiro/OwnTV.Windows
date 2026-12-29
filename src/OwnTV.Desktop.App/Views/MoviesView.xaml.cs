@@ -90,6 +90,8 @@ public sealed partial class MoviesView : UserControl
         ListItems.ItemsSource = _cards;
         PosterItems.ItemsSource = _posterRows;
         PosterItems.SizeChanged += OnPosterSizeChanged;
+        PreviewKeyDown += OnPreviewKeyDown;
+        Unloaded += OnMoviesUnloaded;
         SetView(services.GeneralSettings.Get("vod_view") != "list");
         _hiddenMovieCategories = services.GeneralSettings.Get("customize_hidden_movie");
         _hiddenSeriesCategories = services.GeneralSettings.Get("customize_hidden_series");
@@ -687,6 +689,23 @@ public sealed partial class MoviesView : UserControl
         }
     }
 
+    private void OnMoviesUnloaded(object sender, RoutedEventArgs e) =>
+        PreviewKeyDown -= OnPreviewKeyDown;
+
+    // Esc closes the detail overlay through the same back button the mouse uses
+    // (BackNavigation priority SubView=80 in MovieDetailView); inside a text field
+    // Esc is left to the field itself.
+    private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Escape
+            && DetailHost.Visibility == Visibility.Visible
+            && System.Windows.Input.Keyboard.FocusedElement is not TextBoxBase
+            && BackNavigation.TryHandleBack(DetailHost))
+        {
+            e.Handled = true;
+        }
+    }
+
     private void OnCardKeyDown(object sender, KeyEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: VodCard card } current)
@@ -1178,6 +1197,13 @@ public sealed partial class MoviesView : UserControl
     private void ShowPreview(VodTitle title)
     {
         _previewTitle = title;
+        // Android selected marker follows the pane's title (openItem in two-pane).
+        foreach (var card in _cards)
+        {
+            card.SelectedVisible = card.Title.Key == title.Key
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
         PreviewPlaceholder.Visibility = Visibility.Collapsed;
         PreviewScroll.Visibility = Visibility.Visible;
         VodArtwork.SetUrl(PreviewArtwork, title.BackdropUrl ?? title.PosterUrl);
@@ -1415,6 +1441,7 @@ public sealed partial class MoviesView : UserControl
                 ShowDetail(series);
             }
         };
+        System.Windows.Automation.AutomationProperties.SetName(row, $"{card.EpisodeNumber}. {card.Name}");
         row.KeyDown += OnPreviewEpisodeKeyDown;
         return row;
     }
@@ -1461,6 +1488,10 @@ public sealed partial class MoviesView : UserControl
     private void ResetPreview()
     {
         _previewTitle = null;
+        foreach (var card in _cards)
+        {
+            card.SelectedVisible = Visibility.Collapsed;
+        }
         _previewGeneration++;
         _previewEpisodes.Clear();
         PreviewPlaceholder.Visibility = Visibility.Visible;
@@ -1656,11 +1687,11 @@ public sealed partial class MoviesView : UserControl
 
         if (snapshot.PositionMs >= snapshot.DurationMs * 0.95 || snapshot.EndReached)
         {
-            _ = _services.VodLibrary.ClearProgressAsync(itemKey);
+            _services.VodLibrary.ClearProgressAsync(itemKey).FireAndForget();
         }
         else
         {
-            _ = _services.VodLibrary.SaveProgressAsync(itemKey, snapshot.PositionMs, snapshot.DurationMs);
+            _services.VodLibrary.SaveProgressAsync(itemKey, snapshot.PositionMs, snapshot.DurationMs).FireAndForget();
         }
     }
 
