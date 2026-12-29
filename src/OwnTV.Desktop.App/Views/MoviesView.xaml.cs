@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using OwnTV.Application.Ports;
@@ -12,6 +13,7 @@ using OwnTV.Core.Domain;
 using OwnTV.Core.Playback;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Localization;
+using OwnTV.Desktop.App.Theming;
 using Button = System.Windows.Controls.Button;
 using HorizontalAlignment = System.Windows.HorizontalAlignment;
 using ListBox = System.Windows.Controls.ListBox;
@@ -33,9 +35,11 @@ public sealed partial class MoviesView : UserControl
 {
     private sealed record CategoryItem(string Key, string Name, int Count, bool Locked);
 
-    private const double PosterColumnWidth = 162;
-    private const double GridRowHeight = 282;
-    private const double ListRowHeight = 90;
+    // Android grid: poster cell pitch comes from the 104dp poster plus its margins; the row
+    // height is the 156dp poster plus title/meta block (load-more threshold only).
+    private static readonly double PosterColumnWidth = StageMetrics.PosterWidthDip + 2 * StageMetrics.Dp(5);
+    private static readonly double GridRowHeight = StageMetrics.VodPosterHeightDip + 42;
+    private static readonly double ListRowHeight = StageMetrics.VodListRowHeightDip;
     private const int PageSize = VodLibraryService.DefaultPageSize;
 
     private readonly AppServices _services;
@@ -43,6 +47,8 @@ public sealed partial class MoviesView : UserControl
     private readonly DispatcherTimer _searchTimer;
     private readonly ObservableCollection<VodCard> _cards = [];
     private readonly ObservableCollection<VodCard[]> _posterRows = [];
+    private readonly ObservableCollection<EpisodeCard> _previewEpisodes = [];
+    private readonly Dictionary<string, long> _previewResumeSecs = new(StringComparer.Ordinal);
     private readonly Dictionary<VodKey, VodTitle> _titles = new();
     private int _posterColumns = 1;
     private MovieDetailView? _detail;
@@ -52,6 +58,9 @@ public sealed partial class MoviesView : UserControl
     private VodSort _sort = VodSort.Provider;
     private bool _grid = true;
     private bool _loading;
+    private bool _previewPinned;
+    private VodTitle? _previewTitle;
+    private int _previewGeneration;
     private bool _refreshRequested;
     private bool _loadingMore;
     private bool _hasMore;
@@ -96,7 +105,10 @@ public sealed partial class MoviesView : UserControl
         services.GeneralSettingsChanged += OnGeneralSettingsChanged;
 
         TitleText.Text = T.Get(kind == VodKind.Movie ? "Movies.Title" : "Series.Title");
-        ImportButton.Visibility = kind == VodKind.Movie ? Visibility.Visible : Visibility.Collapsed;
+        ImportMenuItem.Visibility = kind == VodKind.Movie ? Visibility.Visible : Visibility.Collapsed;
+        SortLabel.Text = T.Get("Movies.SortProvider");
+        SearchPlaceholder.Text = T.Get(kind == VodKind.Movie ? "Movies.SearchPlaceholder" : "Series.SearchPlaceholder");
+        _previewEpisodes.CollectionChanged += (_, _) => RebuildPreviewEpisodeRows();
         SubtitleText.Text = string.Empty;
 
         _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(320) };
@@ -104,6 +116,7 @@ public sealed partial class MoviesView : UserControl
         {
             _searchTimer.Stop();
             _search = SearchBox.Text.Trim();
+            _previewPinned = false;
             _ = RefreshAsync();
         };
 
@@ -172,6 +185,20 @@ public sealed partial class MoviesView : UserControl
             UpdatePosterRows();
             EmptyText.Visibility = _cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             EmptyText.Text = T.Get(string.IsNullOrWhiteSpace(_search) ? "Movies.Empty" : "Movies.NoResults");
+
+            // Detail pane fallback (Android two-pane): first tile until the user hovers/focuses
+            // another one; category/search/sort changes clear the pin (see their handlers).
+            if (!_previewPinned)
+            {
+                if (_cards.Count > 0)
+                {
+                    ShowPreview(_cards[0].Title);
+                }
+                else
+                {
+                    ResetPreview();
+                }
+            }
 
             var categories = new List<CategoryItem>
             {
@@ -336,7 +363,8 @@ public sealed partial class MoviesView : UserControl
     private void UpdatePosterRows()
     {
         var usable = Math.Max(0, PosterItems.ActualWidth - 22);
-        _posterColumns = Math.Max(1, (int)Math.Floor((usable + 10) / PosterColumnWidth));
+        // Android clamps the grid to 2..8 columns (LibraryScreen MIN/MAX_COLUMNS).
+        _posterColumns = Math.Clamp((int)Math.Floor((usable + 10) / PosterColumnWidth), 2, 8);
         _posterRows.Clear();
         for (var offset = 0; offset < _cards.Count; offset += _posterColumns)
         {
@@ -444,20 +472,42 @@ public sealed partial class MoviesView : UserControl
 
     private void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
+        SearchPlaceholder.Visibility = string.IsNullOrEmpty(SearchBox.Text)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         _searchTimer.Stop();
         _searchTimer.Start();
     }
 
-    private void OnSortChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>Android sort tool: cycles Provider → Name → Rating → Added → Provider,
+    /// keeping every existing sort mode and the Provider default.</summary>
+    private void OnSortClick(object sender, RoutedEventArgs e)
     {
-        _sort = SortCombo.SelectedIndex switch
+        _sort = _sort switch
         {
-            1 => VodSort.Name,
-            2 => VodSort.Rating,
-            3 => VodSort.Added,
-            _ => VodSort.Provider
+            VodSort.Provider => VodSort.Name,
+            VodSort.Name => VodSort.Rating,
+            VodSort.Rating => VodSort.Added,
+            _ => VodSort.Provider,
         };
+        SortLabel.Text = T.Get(_sort switch
+        {
+            VodSort.Name => "Movies.SortName",
+            VodSort.Rating => "Movies.SortRating",
+            VodSort.Added => "Movies.SortAdded",
+            _ => "Movies.SortProvider",
+        });
+        _previewPinned = false;
         _ = RefreshAsync();
+    }
+
+    private void OnMoreClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { ContextMenu: { } menu } button)
+        {
+            menu.PlacementTarget = button;
+            menu.IsOpen = true;
+        }
     }
 
     private HashSet<string> HiddenCategoryNames(VodKind kind)
@@ -500,6 +550,12 @@ public sealed partial class MoviesView : UserControl
         ((ShapePath)ListButton.Content).Fill = grid
             ? (System.Windows.Media.Brush)FindResource("SoftTextBrush")
             : (System.Windows.Media.Brush)FindResource("AccentBrush");
+        // Selected-toggle wash (Android segmented selected chip).
+        var activeBrush = (System.Windows.Media.Brush)FindResource("AccentSoftBrush");
+        var inactiveBrush = new System.Windows.Media.SolidColorBrush(
+            System.Windows.Media.Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF));
+        GridButton.Background = grid ? activeBrush : inactiveBrush;
+        ListButton.Background = grid ? inactiveBrush : activeBrush;
     }
 
     private void OnCategoriesClick(object sender, RoutedEventArgs e) =>
@@ -524,6 +580,7 @@ public sealed partial class MoviesView : UserControl
         }
 
         _category = item.Key;
+        _previewPinned = false;
         if (_services.GeneralSettings.GetBool("browse_last_category"))
         {
             await _services.SaveGeneralSettingAsync("browse_last_category_value", _category);
@@ -615,6 +672,90 @@ public sealed partial class MoviesView : UserControl
         }
 
         ShowDetail(card.Title);
+    }
+
+    private void OnCardMouseEnter(object sender, System.Windows.Input.MouseEventArgs e) => PinPreviewFromCard(sender);
+
+    private void OnCardGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => PinPreviewFromCard(sender);
+
+    private void PinPreviewFromCard(object sender)
+    {
+        _previewPinned = true;
+        if (GetCard(sender) is { } card)
+        {
+            ShowPreview(card.Title);
+        }
+    }
+
+    private void OnCardKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: VodCard card } current)
+        {
+            return;
+        }
+
+        if (e.Key is Key.Enter or Key.Space)
+        {
+            if (ReferenceEquals(Keyboard.FocusedElement, current))
+            {
+                e.Handled = true;
+                ShowDetail(card.Title);
+            }
+
+            return;
+        }
+
+        var delta = _grid
+            ? e.Key switch
+            {
+                Key.Left => -1,
+                Key.Right => 1,
+                Key.Up => -_posterColumns,
+                Key.Down => _posterColumns,
+                _ => 0,
+            }
+            : e.Key switch
+            {
+                Key.Left or Key.Up => -1,
+                Key.Right or Key.Down => 1,
+                _ => 0,
+            };
+        if (delta == 0)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        FocusAdjacentCard(current, delta);
+    }
+
+    private void FocusAdjacentCard(FrameworkElement current, int delta)
+    {
+        var cards = new List<FrameworkElement>();
+        CollectFocusableCards(_grid ? PosterItems : ListItems, cards);
+        var index = cards.IndexOf(current);
+        var target = index + delta;
+        if (index < 0 || target < 0 || target >= cards.Count)
+        {
+            return;
+        }
+
+        cards[target].Focus();
+    }
+
+    private static void CollectFocusableCards(DependencyObject parent, List<FrameworkElement> result)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is FrameworkElement { Focusable: true, DataContext: VodCard } element &&
+                element.Visibility == Visibility.Visible)
+            {
+                result.Add(element);
+            }
+
+            CollectFocusableCards(child, result);
+        }
     }
 
     private VodCard? GetCard(object source)
@@ -1031,6 +1172,309 @@ public sealed partial class MoviesView : UserControl
             : null;
     }
 
+    /// <summary>Presents a title in the persistent detail pane (artwork/name/meta/plot).
+    /// Presentation only: activation still goes through ShowDetail/PlayAsync as before;
+    /// Android's wide pane embeds video here, which on Windows belongs to the player.</summary>
+    private void ShowPreview(VodTitle title)
+    {
+        _previewTitle = title;
+        PreviewPlaceholder.Visibility = Visibility.Collapsed;
+        PreviewScroll.Visibility = Visibility.Visible;
+        VodArtwork.SetUrl(PreviewArtwork, title.BackdropUrl ?? title.PosterUrl);
+        PreviewName.Text = title.Name;
+
+        var meta = new List<string>();
+        if (title.Year is { } year && year > 0)
+        {
+            meta.Add(year.ToString(CultureInfo.CurrentCulture));
+        }
+
+        var genres = VodCard.ParseGenres(title.GenresJson);
+        if (genres.Count > 0)
+        {
+            meta.Add(string.Join(" · ", genres.Take(3)));
+        }
+
+        if (title.Rating is { } rating && rating > 0)
+        {
+            meta.Add("★ " + rating.ToString("0.0", CultureInfo.CurrentCulture));
+        }
+
+        if (title.DurationSecs is { } secs && secs >= 60)
+        {
+            meta.Add(TimeSpan.FromSeconds(secs).ToString(@"h\:mm"));
+        }
+
+        PreviewMeta.Text = string.Join(" · ", meta);
+        PreviewMeta.Visibility = meta.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PreviewPlot.Text = title.Plot ?? string.Empty;
+        PreviewPlot.Visibility = string.IsNullOrWhiteSpace(title.Plot) ? Visibility.Collapsed : Visibility.Visible;
+
+        // Series: the pane action opens the episodes (the existing detail overlay), and the
+        // episode list itself is presented right here (Android wide pane behavior adapted to
+        // the preserved Windows activation contract).
+        PreviewPlayText.Text = T.Get(title.Kind == VodKind.Series ? "Movies.OpenEpisodes" : "Movies.Play");
+        var generation = ++_previewGeneration;
+        _previewEpisodes.Clear();
+        _previewResumeSecs.Clear();
+        if (title.Kind == VodKind.Series)
+        {
+            _ = LoadPreviewEpisodesAsync(title, generation);
+        }
+    }
+
+    private async Task LoadPreviewEpisodesAsync(VodTitle title, int generation)
+    {
+        try
+        {
+            var episodes = await _services.VodLibrary.ListEpisodesAsync(title.Key).ConfigureAwait(true);
+            if (generation != _previewGeneration || !ReferenceEquals(_previewTitle, title))
+            {
+                return;
+            }
+
+            var resumes = await Task.WhenAll(
+                episodes.Select(episode => GetResumeSecondsSafeAsync(title, episode))).ConfigureAwait(true);
+            if (generation != _previewGeneration || !ReferenceEquals(_previewTitle, title))
+            {
+                return;
+            }
+
+            _previewResumeSecs.Clear();
+            for (var i = 0; i < episodes.Count; i++)
+            {
+                _previewResumeSecs[episodes[i].NativeId] = resumes[i];
+            }
+
+            _previewEpisodes.Clear();
+            foreach (var episode in episodes)
+            {
+                _previewEpisodes.Add(new EpisodeCard(
+                    episode,
+                    episode.Name,
+                    episode.EpisodeNumber.ToString(CultureInfo.CurrentCulture),
+                    episode.StillUrl,
+                    episode.SeasonNumber == 0
+                        ? T.Get("Movies.Special")
+                        : "S" + episode.SeasonNumber.ToString(CultureInfo.CurrentCulture)));
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to load preview episodes.", ex);
+        }
+    }
+
+    private async Task<long> GetResumeSecondsSafeAsync(VodTitle series, VodEpisode episode)
+    {
+        try
+        {
+            return await _services.VodLibrary.GetResumeSecondsAsync(series.Key.Value + ":" + episode.NativeId)
+                .ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to load episode resume position.", ex);
+            return 0;
+        }
+    }
+
+    private void RebuildPreviewEpisodeRows()
+    {
+        PreviewEpisodesHost.Children.Clear();
+        PreviewEpisodesTitle.Visibility = _previewEpisodes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        string? lastSeason = null;
+        foreach (var card in _previewEpisodes)
+        {
+            if (card.SeasonLabel != lastSeason)
+            {
+                lastSeason = card.SeasonLabel;
+                PreviewEpisodesHost.Children.Add(new TextBlock
+                {
+                    Text = card.SeasonLabel,
+                    FontSize = 11.5,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = (System.Windows.Media.Brush)FindResource("MutedTextBrush"),
+                    Margin = new Thickness(0, 10.8, 0, 3.6),
+                });
+            }
+
+            PreviewEpisodesHost.Children.Add(CreatePreviewEpisodeRow(card));
+        }
+    }
+
+    private Border CreatePreviewEpisodeRow(EpisodeCard card)
+    {
+        var episode = card.Episode;
+        var resumeSecs = _previewResumeSecs.TryGetValue(episode.NativeId, out var secs) ? secs : 0;
+        var durationSecs = episode.DurationSecs ?? 0;
+        var progress = durationSecs > 0 && resumeSecs > 0
+            ? Math.Clamp(resumeSecs * 100.0 / durationSecs, 0, 100)
+            : 0;
+
+        var still = new System.Windows.Controls.Image
+        {
+            Width = StageMetrics.Dp(StageMetrics.VodEpisodeStillWDp),
+            Height = StageMetrics.Dp(StageMetrics.VodEpisodeStillHDp),
+            Stretch = Stretch.UniformToFill,
+        };
+        VodArtwork.SetUrl(still, card.StillUrl);
+        VodArtwork.SetDecodeWidth(still, 144);
+        var stillBorder = new Border
+        {
+            Width = StageMetrics.Dp(StageMetrics.VodEpisodeStillWDp),
+            Height = StageMetrics.Dp(StageMetrics.VodEpisodeStillHDp),
+            CornerRadius = new CornerRadius(StageMetrics.Dp(10)),
+            ClipToBounds = true,
+            Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x11, 0x1A, 0x1E)),
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = still,
+        };
+
+        var lineParts = new List<string>();
+        if (durationSecs >= 60)
+        {
+            lineParts.Add(TimeSpan.FromSeconds(durationSecs).ToString(@"h\:mm"));
+        }
+
+        var progressBar = new System.Windows.Controls.ProgressBar
+        {
+            Value = progress,
+            Maximum = 100,
+            Height = 2.4,
+            Width = 84,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 3.6, 0, 0),
+            Foreground = (System.Windows.Media.Brush)FindResource("AccentBrush"),
+            Background = System.Windows.Media.Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Visibility = progress > 0.5 ? Visibility.Visible : Visibility.Collapsed,
+        };
+
+        var text = new StackPanel
+        {
+            Margin = new Thickness(StageMetrics.Dp(11), 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        text.Children.Add(new TextBlock
+        {
+            Text = $"{card.EpisodeNumber}. {card.Name}",
+            FontSize = 13.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = (System.Windows.Media.Brush)FindResource("TextBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        if (lineParts.Count > 0)
+        {
+            text.Children.Add(new TextBlock
+            {
+                Text = string.Join(" · ", lineParts),
+                FontSize = 12,
+                FontWeight = FontWeights.Medium,
+                Foreground = (System.Windows.Media.Brush)FindResource("MutedTextBrush"),
+                Margin = new Thickness(0, 1.8, 0, 0),
+            });
+        }
+
+        if (!string.IsNullOrWhiteSpace(episode.Plot))
+        {
+            text.Children.Add(new TextBlock
+            {
+                Text = episode.Plot,
+                FontSize = 11,
+                FontWeight = FontWeights.Medium,
+                Foreground = (System.Windows.Media.Brush)FindResource("DimTextBrush"),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 1.8, 0, 0),
+            });
+        }
+
+        text.Children.Add(progressBar);
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.Children.Add(stillBorder);
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(text);
+
+        var row = new Border
+        {
+            Style = (Style)FindResource("VodCardBorder"),
+            Height = StageMetrics.Dp(StageMetrics.VodEpisodeRowHeightDp),
+            Padding = new Thickness(StageMetrics.Dp(12), StageMetrics.Dp(10), StageMetrics.Dp(12), 0),
+            CornerRadius = StageMetrics.RowRadius,
+            Focusable = true,
+            Cursor = System.Windows.Input.Cursors.Hand,
+            Child = grid,
+        };
+        row.MouseLeftButtonUp += (_, _) =>
+        {
+            if (_previewTitle is { } series)
+            {
+                ShowDetail(series);
+            }
+        };
+        row.KeyDown += OnPreviewEpisodeKeyDown;
+        return row;
+    }
+
+    private void OnPreviewEpisodeKeyDown(object sender, KeyEventArgs e)
+    {
+        if (sender is not Border current)
+        {
+            return;
+        }
+
+        if (e.Key is Key.Enter or Key.Space)
+        {
+            if (ReferenceEquals(Keyboard.FocusedElement, current) && _previewTitle is { } series)
+            {
+                e.Handled = true;
+                ShowDetail(series);
+            }
+
+            return;
+        }
+
+        var delta = e.Key switch
+        {
+            Key.Up => -1,
+            Key.Down => 1,
+            _ => 0,
+        };
+        if (delta == 0)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var rows = PreviewEpisodesHost.Children.OfType<Border>().ToList();
+        var index = rows.IndexOf(current);
+        var target = index + delta;
+        if (index >= 0 && target >= 0 && target < rows.Count)
+        {
+            rows[target].Focus();
+        }
+    }
+
+    private void ResetPreview()
+    {
+        _previewTitle = null;
+        _previewGeneration++;
+        _previewEpisodes.Clear();
+        PreviewPlaceholder.Visibility = Visibility.Visible;
+        PreviewScroll.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnPreviewPlayClick(object sender, RoutedEventArgs e)
+    {
+        if (_previewTitle is { } title)
+        {
+            ShowDetail(title);
+        }
+    }
+
     private void ShowDetail(VodTitle title)
     {
         if (_services.GeneralSettings.GetBool("browse_last_item"))
@@ -1223,6 +1667,14 @@ public sealed partial class MoviesView : UserControl
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
         TitleText.Text = T.Get(_kind == VodKind.Movie ? "Movies.Title" : "Series.Title");
+        SortLabel.Text = T.Get(_sort switch
+        {
+            VodSort.Name => "Movies.SortName",
+            VodSort.Rating => "Movies.SortRating",
+            VodSort.Added => "Movies.SortAdded",
+            _ => "Movies.SortProvider",
+        });
+        SearchPlaceholder.Text = T.Get(_kind == VodKind.Movie ? "Movies.SearchPlaceholder" : "Series.SearchPlaceholder");
         _ = RefreshAsync();
     }
 }

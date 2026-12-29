@@ -649,6 +649,8 @@ public partial class PlayerView : UserControl
     private void ApplyMetadata()
     {
         ChannelNameText.Text = _title;
+        // Engine only until the new stream reports its size — never the previous stream's height.
+        UpdateHeaderSubtitle(_state.Engine, 0);
         ChannelNumberText.Text = _channel is null
             ? string.Empty
             : _channel.Id.NativeId.Split('#')[0];
@@ -1250,6 +1252,16 @@ public partial class PlayerView : UserControl
         }
     }
 
+    /// <summary>Android TopRow detail line ("MPV · 360p"): the engine chip plus the video height
+    /// mpv already reports through PlaybackState. The height suffix appears only once known.</summary>
+    private void UpdateHeaderSubtitle(string? engine, int height)
+    {
+        var engineText = string.IsNullOrWhiteSpace(engine)
+            ? "MPV"
+            : engine.Trim().ToUpperInvariant();
+        ChannelSubtitleText.Text = height > 0 ? $"{engineText} · {height}p" : engineText;
+    }
+
     private void UpdateStreamInfo(StreamInfo? info)
     {
         const string pending = "Player.InfoPending";
@@ -1325,6 +1337,7 @@ public partial class PlayerView : UserControl
                 _videoHeight = state.Height;
             }
 
+            UpdateHeaderSubtitle(state.Engine, state.Height);
             UpdateStreamInfo(state.Info);
 
             if (Math.Abs(state.Speed - _speed) > 0.001)
@@ -1439,7 +1452,12 @@ public partial class PlayerView : UserControl
                 ? TimeSpan.FromSeconds(_scrubTargetSeconds)
                 : _state.Position;
             ElapsedText.Text = FormatTime(elapsed);
-            DurationText.Text = FormatTime(_state.Duration);
+            // Android SeekBar caps: elapsed on the left, remaining ("-1:55:52") on the right.
+            // Live keeps the total duration (or "LIVE" below) — there is no remaining there.
+            var remaining = _state.Duration - elapsed;
+            DurationText.Text = _vodMode
+                ? "-" + FormatTime(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero)
+                : FormatTime(_state.Duration);
         }
         else
         {
@@ -1449,10 +1467,18 @@ public partial class PlayerView : UserControl
         }
     }
 
-    private static string FormatTime(TimeSpan value) =>
-        value.TotalHours >= 1
-            ? $"{(int)value.TotalHours:00}:{value.Minutes:00}:{value.Seconds:00}"
-            : $"{value.Minutes:00}:{value.Seconds:00}";
+    /// <summary>Android formatTimestamp: "0:42" / "23:45" / "1:23:45" — the leading unit is
+    /// never zero-padded.</summary>
+    private static string FormatTime(TimeSpan value)
+    {
+        var totalSeconds = Math.Max(0, (long)value.TotalSeconds);
+        var hours = totalSeconds / 3600;
+        var minutes = totalSeconds % 3600 / 60;
+        var seconds = totalSeconds % 60;
+        return hours > 0
+            ? $"{hours}:{minutes:00}:{seconds:00}"
+            : $"{minutes}:{seconds:00}";
+    }
 
     private void UpdateTransportButton()
     {
@@ -1766,7 +1792,13 @@ public partial class PlayerView : UserControl
     {
         if (_timelineDragging)
         {
-            ElapsedText.Text = FormatTime(TimeSpan.FromSeconds(_scrubTargetSeconds));
+            var target = TimeSpan.FromSeconds(_scrubTargetSeconds);
+            ElapsedText.Text = FormatTime(target);
+            if (_vodMode && _state.Duration > TimeSpan.Zero)
+            {
+                var remaining = _state.Duration - target;
+                DurationText.Text = "-" + FormatTime(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero);
+            }
         }
     }
 

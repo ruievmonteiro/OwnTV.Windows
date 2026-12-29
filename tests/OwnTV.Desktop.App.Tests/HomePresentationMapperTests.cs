@@ -1,6 +1,7 @@
 using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
 using OwnTV.Desktop.App.Presentation;
+using OwnTV.Desktop.App.Views;
 
 namespace OwnTV.Desktop.App.Tests;
 
@@ -39,7 +40,7 @@ public sealed class HomePresentationMapperTests
         Assert.Equal(4, hero.TrendingRank);
         Assert.Equal(new VodKey(7, "movie-42"), hero.ItemKey);
         Assert.Equal("7:movie-42", hero.ItemKey.Value);
-        Assert.Equal("★ 7.7", hero.RatingText);
+        Assert.Equal("7.7", hero.RatingText);
     }
 
     [Fact]
@@ -119,7 +120,7 @@ public sealed class HomePresentationMapperTests
         Assert.Equal("2026 · Comedy", item.Subtitle);
         Assert.Equal("https://example.test/poster.jpg", item.ImageUrl);
         Assert.True(item.HasRating);
-        Assert.Equal("★ 8.2", item.RatingText);
+        Assert.Equal("8.2", item.RatingText);
         Assert.True(item.Favorite);
         Assert.Equal(VodKind.Movie, item.Kind);
         Assert.False(item.IsEpisode);
@@ -194,8 +195,8 @@ public sealed class HomePresentationMapperTests
     }
 
     [Theory]
-    [InlineData(8.2, "★ 8.2")]
-    [InlineData(7.0, "★ 7.0")]
+    [InlineData(8.2, "8.2")]
+    [InlineData(7.0, "7.0")]
     [InlineData(0.0, "")]
     [InlineData(-1.0, "")]
     public void FormatRating_FormatsKnownScoresAndBlanksUnknownOnes(double rating, string expected)
@@ -207,6 +208,18 @@ public sealed class HomePresentationMapperTests
     public void FormatRating_Null_ReturnsEmpty()
     {
         Assert.Equal(string.Empty, HomePresentationMapper.FormatRating(null));
+    }
+
+    [Fact]
+    public void HomeVodCard_RatingValueText_PlainWhileLegacyRatingTextKeepsStar()
+    {
+        var rated = new HomeVodCard(CreateTile(rating: 8.5));
+        Assert.Equal("★ 8.5", rated.RatingText);
+        Assert.Equal("8.5", rated.RatingValueText);
+
+        var unrated = new HomeVodCard(CreateTile());
+        Assert.Equal(string.Empty, unrated.RatingText);
+        Assert.Equal(string.Empty, unrated.RatingValueText);
     }
 
     [Theory]

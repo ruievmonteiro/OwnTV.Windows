@@ -14,6 +14,7 @@ using OwnTV.Core.Reminder;
 using OwnTV.Core.Sports;
 using OwnTV.Desktop.App.Localization;
 using OwnTV.Desktop.App.Presentation;
+using OwnTV.Desktop.App.Theming;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Button = System.Windows.Controls.Button;
@@ -466,6 +467,16 @@ public partial class SettingsView : UserControl
             Cursor = System.Windows.Input.Cursors.Hand,
         };
         card.MouseLeftButtonUp += (_, _) => OpenRoute(group.Route);
+        card.Focusable = true;
+        card.KeyDown += (_, e) =>
+        {
+            if (ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, card) &&
+                e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)
+            {
+                e.Handled = true;
+                OpenRoute(group.Route);
+            }
+        };
 
         var grid = new Grid();
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -478,11 +489,12 @@ public partial class SettingsView : UserControl
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         // Group icons must match SVG `<use width=16 height=16>`; no transform can scale them up.
+        // Android GroupCard glyph is 18dp (converted via StageMetrics).
         var icon = new Path
         {
             Data = group.Icon,
-            Width = 12,
-            Height = 12,
+            Width = StageMetrics.Dp(18),
+            Height = StageMetrics.Dp(18),
             Stretch = Stretch.Uniform,
             Stroke = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xA7, 0xB3, 0xAE)),
             StrokeThickness = 1.8,
@@ -790,16 +802,39 @@ public partial class SettingsView : UserControl
         return [section];
     }
 
+    // Android StageSectionHead count colour: palette.dim at 70% over the page (#05080A).
+    private static readonly Brush SectionCountBrush =
+        new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x4E, 0x58, 0x55));
+
     private StackPanel CreateSection(SettingSectionInfo section)
     {
         var panel = new StackPanel();
         if (section.Title is not null)
         {
-            panel.Children.Add(new TextBlock
+            // Android (.shd): label, then the count dimmer beside it (6 dp gap).
+            var head = new StackPanel { Orientation = Orientation.Horizontal };
+            head.Children.Add(new TextBlock
             {
-                Text = section.Title.ToUpperInvariant() + "  " + section.Rows.Count,
+                Text = section.Title.ToUpperInvariant(),
                 Style = (Style)FindResource("SettingsSectionHead"),
+                Margin = new Thickness(
+                    StageMetrics.Dp(StageMetrics.SectionHeadSideDp),
+                    StageMetrics.Dp(StageMetrics.SectionHeadTopDp),
+                    0,
+                    StageMetrics.Dp(StageMetrics.SectionHeadBottomDp)),
             });
+            head.Children.Add(new TextBlock
+            {
+                Text = section.Rows.Count.ToString(CultureInfo.InvariantCulture),
+                Style = (Style)FindResource("SettingsSectionHead"),
+                Foreground = SectionCountBrush,
+                Margin = new Thickness(
+                    StageMetrics.Dp(StageMetrics.SectionHeadGapDp),
+                    StageMetrics.Dp(StageMetrics.SectionHeadTopDp),
+                    StageMetrics.Dp(StageMetrics.SectionHeadSideDp),
+                    StageMetrics.Dp(StageMetrics.SectionHeadBottomDp)),
+            });
+            panel.Children.Add(head);
         }
         if (section.Note is not null)
         {
@@ -815,19 +850,35 @@ public partial class SettingsView : UserControl
     private Border CreateRow(SettingRowInfo row)
     {
         var border = new Border { Style = (Style)FindResource("SettingsRow") };
+        Action? activate = null;
         if (row.Inline && row.Kind is SettingValueKind.Choice or SettingValueKind.Opens or SettingValueKind.Action)
         {
             border.Cursor = System.Windows.Input.Cursors.Hand;
-            border.MouseLeftButtonUp += (_, _) => OpenInlineEditor(row);
+            activate = () => OpenInlineEditor(row);
         }
         else if (row.Target is not null)
         {
             border.Cursor = System.Windows.Input.Cursors.Hand;
-            border.MouseLeftButtonUp += (_, _) => OpenRoute(row.Target);
+            var target = row.Target;
+            activate = () => OpenRoute(target);
         }
         else if (!row.Inline)
         {
             border.Opacity = 0.62;
+        }
+        if (activate is not null)
+        {
+            border.MouseLeftButtonUp += (_, _) => activate();
+            border.Focusable = true;
+            border.KeyDown += (_, e) =>
+            {
+                if (ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, border) &&
+                    e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)
+                {
+                    e.Handled = true;
+                    activate();
+                }
+            };
         }
         border.MouseRightButtonUp += (_, _) => TogglePin(row);
         border.ToolTip = T.Get("Settings.PinHint");
@@ -838,22 +889,36 @@ public partial class SettingsView : UserControl
         }
 
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 0) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+        // Android StageSettingRow: 34dp icon plate + 12dp gap before the title column.
+        grid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = new GridLength(StageMetrics.Dp(StageMetrics.SettingIconPlateDp + StageMetrics.SettingRowGapDp)),
+        });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var icon = new Path
+        var plate = new Border
         {
-            Data = row.Icon,
-            Width = 17,
-            Height = 17,
-            Stretch = Stretch.Uniform,
-            Stroke = (Brush)FindResource("MutedTextBrush"),
-            StrokeThickness = 1.8,
-            Fill = Brushes.Transparent,
+            Width = StageMetrics.SettingIconPlateDip,
+            Height = StageMetrics.SettingIconPlateDip,
+            CornerRadius = StageMetrics.SettingIconPlateRadius,
+            // palette.controlFill: ink (white) at 6%.
+            Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF)),
             VerticalAlignment = VerticalAlignment.Center,
+            Child = new Path
+            {
+                Data = row.Icon,
+                Width = StageMetrics.SettingIconGlyphDip,
+                Height = StageMetrics.SettingIconGlyphDip,
+                Stretch = Stretch.Uniform,
+                Stroke = (Brush)FindResource("MutedTextBrush"),
+                StrokeThickness = 1.8,
+                Fill = Brushes.Transparent,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
         };
-        grid.Children.Add(icon);
+        grid.Children.Add(plate);
 
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock { Text = row.Title, Style = (Style)FindResource("SettingsRowTitle") });
@@ -903,7 +968,7 @@ public partial class SettingsView : UserControl
                 {
                     panel.Children.Add(new TextBlock { Text = "−", FontSize = 16, Foreground = (Brush)FindResource("MutedTextBrush"), Margin = new Thickness(0, 0, 8, 0) });
                 }
-                panel.Children.Add(new TextBlock { Text = row.Value, Style = (Style)FindResource("SettingsRowValue") });
+                panel.Children.Add(new TextBlock { Text = row.Value, Style = (Style)FindResource("SettingsStepperValue") });
                 if (row.Inline)
                 {
                     panel.Children.Add(CreateStepButton(row, "+"));
@@ -916,6 +981,8 @@ public partial class SettingsView : UserControl
             }
             case SettingValueKind.Segmented:
             {
+                // Android StageSegmented: ink track (controlFill) holding 28dp chips; the chosen
+                // chip is ink 14% with text-colour type, the rest muted.
                 var panel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                 var selected = -1;
                 for (var i = 0; i < row.Choices.Count; i++)
@@ -926,29 +993,70 @@ public partial class SettingsView : UserControl
                         break;
                     }
                 }
+                var chipGap = StageMetrics.Dp(StageMetrics.SegmentedGapDp);
                 for (var i = 0; i < row.Choices.Count; i++)
                 {
                     var active = i == selected;
+                    var horizontalPad = StageMetrics.Dp(10);
                     var chip = new Border
                     {
                         Style = (Style)FindResource("SettingsChip"),
-                        Background = active ? (Brush)FindResource("AccentSoftBrush") : (Brush)FindResource("SurfaceBrush"),
+                        Height = StageMetrics.SegmentedChipHeightDip,
+                        CornerRadius = StageMetrics.SegmentedChipRadius,
+                        Padding = new Thickness(horizontalPad, 0, horizontalPad, 0),
+                        Margin = i == 0 ? new Thickness(0) : new Thickness(chipGap, 0, 0, 0),
+                        BorderThickness = new Thickness(0),
+                        Background = active
+                            ? new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF))
+                            : Brushes.Transparent,
                     };
                     if (row.Inline && GeneralChoiceKeys.Contains(row.Key))
                     {
                         chip.Cursor = System.Windows.Input.Cursors.Hand;
                         chip.Tag = (row, row.Choices[i]);
                         chip.MouseLeftButtonUp += OnGeneralSegmentSelected;
+                        chip.Focusable = true;
+                        chip.KeyDown += (_, e) =>
+                        {
+                            if (ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, chip) &&
+                                e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)
+                            {
+                                e.Handled = true;
+                                OnGeneralSegmentSelected(
+                                    chip,
+                                    new System.Windows.Input.MouseButtonEventArgs(
+                                        System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left));
+                            }
+                        };
+                        chip.GotKeyboardFocus += (_, _) =>
+                        {
+                            chip.BorderBrush = (Brush)FindResource("AccentBrush");
+                            chip.BorderThickness = new Thickness(1);
+                        };
+                        chip.LostKeyboardFocus += (_, _) =>
+                        {
+                            chip.BorderBrush = Brushes.Transparent;
+                            chip.BorderThickness = new Thickness(0);
+                        };
                     }
                     chip.Child = new TextBlock
                     {
                         Text = row.Choices[i],
-                        FontSize = 11.5,
-                        Foreground = active ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("MutedTextBrush"),
+                        FontSize = 12,
+                        FontWeight = FontWeights.Bold,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Foreground = active ? (Brush)FindResource("TextBrush") : (Brush)FindResource("MutedTextBrush"),
                     };
                     panel.Children.Add(chip);
                 }
-                return panel;
+                return new Border
+                {
+                    Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF)),
+                    CornerRadius = StageMetrics.SegmentedTrackRadius,
+                    Padding = StageMetrics.SegmentedTrackPadding,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Child = panel,
+                };
             }
             case SettingValueKind.Text:
             {
@@ -994,9 +1102,9 @@ public partial class SettingsView : UserControl
                                (_route == "group:sources" && row.Key is not "playlists" and not "epg_sources")
                             ? OwnTVIcons.ChevronDown
                             : OwnTVIcons.ChevronRight,
-                        Width = 10,
-                        Height = 10,
-                        Margin = new Thickness(6, 0, 0, 0),
+                        Width = StageMetrics.RowValueChevronDip,
+                        Height = StageMetrics.RowValueChevronDip,
+                        Margin = new Thickness(StageMetrics.Dp(StageMetrics.RowValueGapDp), 0, 0, 0),
                         Stretch = Stretch.Uniform,
                         Stroke = (Brush)FindResource("MutedTextBrush"),
                         StrokeThickness = 2,
@@ -1010,18 +1118,13 @@ public partial class SettingsView : UserControl
 
     private Button CreateStepButton(SettingRowInfo row, string symbol)
     {
+        var gap = StageMetrics.Dp(StageMetrics.StepperGapDp);
         var button = new Button
         {
+            Style = (Style)FindResource("SettingsStepKey"),
             Content = symbol,
             Tag = row,
-            Width = 26,
-            Height = 26,
-            Margin = symbol == "+" ? new Thickness(6, 0, 0, 0) : new Thickness(0, 0, 6, 0),
-            FontSize = 16,
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Foreground = (Brush)FindResource("AccentBrush"),
-            Cursor = System.Windows.Input.Cursors.Hand,
+            Margin = symbol == "+" ? new Thickness(gap, 0, 0, 0) : new Thickness(0, 0, gap, 0),
         };
         button.Click += OnSettingStep;
         return button;

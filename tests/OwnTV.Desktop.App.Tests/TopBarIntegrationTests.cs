@@ -171,6 +171,134 @@ public sealed class TopBarIntegrationTests
         });
     }
 
+    [Fact]
+    public void TopBar_Destination_Home_HidesCastAndNotifications()
+    {
+        RunSta(() =>
+        {
+            var shell = new AdaptiveShell { Destination = TopBarContext.Home };
+            try
+            {
+                Arrange(shell);
+                var topBar = Descendants(shell).OfType<TopBar>().First();
+
+                var playlist = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.Contains("Wicker", StringComparison.Ordinal) == true);
+                var cast = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.StartsWith("Cast", StringComparison.Ordinal) == true);
+                var notifications = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.Contains("Notifications", StringComparison.Ordinal) == true);
+                var more = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.Contains("More", StringComparison.Ordinal) == true);
+
+                Assert.Equal(Visibility.Visible, playlist.Visibility);
+                Assert.Equal(Visibility.Collapsed, cast.Visibility);
+                Assert.Equal(Visibility.Collapsed, notifications.Visibility);
+                Assert.Equal(Visibility.Visible, more.Visibility);
+            }
+            finally
+            {
+                shell.CleanupEventSubscriptions();
+            }
+        });
+    }
+
+    [Fact]
+    public void TopBar_Destination_Settings_HidesPlaylistCastNotifications()
+    {
+        RunSta(() =>
+        {
+            var shell = new AdaptiveShell { Destination = TopBarContext.Settings };
+            try
+            {
+                Arrange(shell);
+                var topBar = Descendants(shell).OfType<TopBar>().First();
+
+                var playlist = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.Contains("Wicker", StringComparison.Ordinal) == true);
+                var picker = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.Contains("Playlists", StringComparison.Ordinal) == true);
+                var cast = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.StartsWith("Cast", StringComparison.Ordinal) == true);
+                var notifications = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.Contains("Notifications", StringComparison.Ordinal) == true);
+                var more = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.Contains("More", StringComparison.Ordinal) == true);
+
+                Assert.Equal(Visibility.Collapsed, playlist.Visibility);
+                Assert.Equal(Visibility.Collapsed, picker.Visibility);
+                Assert.Equal(Visibility.Collapsed, cast.Visibility);
+                Assert.Equal(Visibility.Collapsed, notifications.Visibility);
+                Assert.Equal(Visibility.Visible, more.Visibility);
+            }
+            finally
+            {
+                shell.CleanupEventSubscriptions();
+            }
+        });
+    }
+
+    [Fact]
+    public void TopBar_Destination_Unavailable_HidesMisleadingActions()
+    {
+        RunSta(() =>
+        {
+            var shell = new AdaptiveShell { Destination = TopBarContext.Unavailable };
+            try
+            {
+                Arrange(shell);
+                var topBar = Descendants(shell).OfType<TopBar>().First();
+
+                var playlist = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.Contains("Wicker", StringComparison.Ordinal) == true);
+                var cast = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.StartsWith("Cast", StringComparison.Ordinal) == true);
+                var notifications = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.Contains("Notifications", StringComparison.Ordinal) == true);
+                var more = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.Contains("More", StringComparison.Ordinal) == true);
+
+                Assert.Equal(Visibility.Collapsed, playlist.Visibility);
+                Assert.Equal(Visibility.Collapsed, cast.Visibility);
+                Assert.Equal(Visibility.Collapsed, notifications.Visibility);
+                Assert.Equal(Visibility.Visible, more.Visibility);
+            }
+            finally
+            {
+                shell.CleanupEventSubscriptions();
+            }
+        });
+    }
+
+    [Fact]
+    public void TopBar_Destination_Default_ShowsAllControls()
+    {
+        RunSta(() =>
+        {
+            var shell = new AdaptiveShell { Destination = TopBarContext.Default };
+            try
+            {
+                Arrange(shell);
+                var topBar = Descendants(shell).OfType<TopBar>().First();
+
+                var playlist = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.Contains("Wicker", StringComparison.Ordinal) == true);
+                var cast = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.StartsWith("Cast", StringComparison.Ordinal) == true);
+                var notifications = Descendants(topBar).OfType<Button>()
+                    .First(b => (b.ToolTip as string)?.Contains("Notifications", StringComparison.Ordinal) == true);
+
+                Assert.Equal(Visibility.Visible, playlist.Visibility);
+                Assert.Equal(Visibility.Visible, cast.Visibility);
+                Assert.Equal(Visibility.Visible, notifications.Visibility);
+            }
+            finally
+            {
+                shell.CleanupEventSubscriptions();
+            }
+        });
+    }
+
     // Helpers copied from NavigationIntegrationTests
     private static void RunSta(Action action) => RunSta(() => { action(); return true; });
 

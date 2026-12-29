@@ -124,7 +124,9 @@ public sealed class HomeLayoutRestorationTests
     [Fact]
     public void Deferred_HorizontalOffsets_AllFiveRowsRestored() => RunSta(() =>
     {
-        var (window, view) = ShowView([Hero("a")], Rows());
+        // 16 items per row: at the normalized card widths (Step 3B.3) the default
+        // 8 posters fit the 520 DIP test window and would not scroll at all.
+        var (window, view) = ShowView([Hero("a")], Rows(16, 16, 16, 16, 16));
         try
         {
             var viewers = new[]
@@ -156,15 +158,17 @@ public sealed class HomeLayoutRestorationTests
     [Fact]
     public void Deferred_OffsetsClamped_AfterContentShrinks() => RunSta(() =>
     {
-        var (window, view) = ShowView([Hero("a")], Rows());
+        // 16 -> 8 items: at the normalized card widths (Step 3B.3) the row must
+        // stay scrollable after shrinking, which 8 -> 3 no longer does.
+        var (window, view) = ShowView([Hero("a")], Rows(16, 16, 16, 16, 16));
         try
         {
             var wideExtent = view.KeepWatchingScrollViewer.ScrollableWidth;
             Assert.True(wideExtent > 300);
 
             // Reload with fewer items: extent shrinks but row remains scrollable.
-            view.ContentRows = Rows(keepWatching: 3, favoriteMovies: 3, favoriteSeries: 3,
-                continueMovies: 3, continueSeries: 3);
+            view.ContentRows = Rows(keepWatching: 8, favoriteMovies: 8, favoriteSeries: 8,
+                continueMovies: 8, continueSeries: 8);
             Pump();
             view.UpdateLayout();
             var shrunkExtent = view.KeepWatchingScrollViewer.ScrollableWidth;

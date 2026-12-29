@@ -171,7 +171,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Border Background="{DynamicResource RailBrush}"
+    <Border x:Name="TopBarBorder" Background="{DynamicResource RailBrush}"
             BorderBrush="{DynamicResource SubtleBorderBrush}"
             BorderThickness="0,0,0,1"
             Padding="16,12">

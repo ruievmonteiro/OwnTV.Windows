@@ -352,6 +352,209 @@ public sealed class NavigationIntegrationTests
         Assert.Contains("ShellViewbox.Visibility = playerActive || UseAdaptiveShell", apply);
     }
 
+    // Android player chrome tokens (PlayerChrome.kt, verified on the emulator):
+    // black glass at 55% alpha (#8C000000) with a 10% white rim (#1AFFFFFF), top scrim
+    // 72% -> 68% at midpoint -> transparent, bottom scrim 68% at 45% -> 78%.
+    [Fact]
+    public void PlayerChrome_UsesAndroidDockAndScrimTokens()
+    {
+        var xaml = PlayerViewSource();
+
+        var topScrim = ExtractBetween(xaml, "Scrims behind the chrome", "Bottom dock:");
+        Assert.Contains("Color=\"#B8000000\" Offset=\"0\"", topScrim);
+        Assert.Contains("Color=\"#AD000000\" Offset=\"0.5\"", topScrim);
+        Assert.Contains("Color=\"#AD000000\" Offset=\"0.45\"", topScrim);
+        Assert.Contains("Color=\"#C7000000\" Offset=\"1\"", topScrim);
+
+        var transport = ExtractBetween(xaml, "Center transport (Android TransportCapsule:", "Bottom dock:");
+        Assert.Contains("Background=\"#8C000000\"", transport);
+        Assert.Contains("BorderBrush=\"#1AFFFFFF\"", transport);
+
+        var dock = ExtractBetween(xaml, "Bottom dock:", "Band A:");
+        Assert.Contains("Background=\"#8C000000\"", dock);
+        Assert.Contains("BorderBrush=\"#1AFFFFFF\"", dock);
+    }
+
+    // Android TopRow (PlayerControls.kt): title with the engine + quality detail line under it
+    // ("MPV · 360p"), OnVideo white at 78%; the header pane is the same DockFill/DockRim material.
+    [Fact]
+    public void PlayerHeader_ShowsEngineQualitySubtitleWithDockTokens()
+    {
+        var xaml = PlayerViewSource();
+        var codeBehind = PlayerViewCodeBehindSource();
+
+        var header = ExtractBetween(xaml, "<!-- Header:", "<!-- Now/next");
+        Assert.Contains("x:Name=\"ChannelSubtitleText\"", header);
+        Assert.Contains("Foreground=\"#C7FFFFFF\"", header);
+        Assert.Contains("Background=\"#8C000000\"", header);
+        Assert.Contains("BorderBrush=\"#1AFFFFFF\"", header);
+
+        var subtitle = ExtractBetween(codeBehind, "private void UpdateHeaderSubtitle", "private void UpdateStreamInfo");
+        Assert.Contains("ToUpperInvariant()", subtitle);
+        Assert.Contains("· {height}p", subtitle);
+        Assert.Contains("UpdateHeaderSubtitle(state.Engine, state.Height)", codeBehind);
+    }
+
+    // Android TransportCapsule (PlayerChrome.kt) + RoundControl (PlayerControls.kt), converted at
+    // 1 dp = 0.6 DIP on the 1920x1080 design canvas: padding h10dp/v8dp, spacing 10dp, squircle
+    // 44dp radius, 48dp side controls with 24dp glyphs, 68dp play/pause.
+    [Fact]
+    public void PlayerTransportCapsule_UsesAndroidCapsuleTokens()
+    {
+        var xaml = PlayerViewSource();
+
+        var transportStyle = ExtractBetween(xaml, "PlayerTransportButton\" TargetType", "PlayerPanelClose");
+        Assert.Contains("ConverterParameter=0.0266667", transportStyle);
+        Assert.Contains("right:0.003125", transportStyle);
+        Assert.Contains("ConverterParameter=0.0133333", transportStyle);
+
+        var capsule = ExtractBetween(xaml, "Center transport (Android TransportCapsule:", "Band A:");
+        Assert.Contains("ConverterParameter=0.06375", capsule);
+        Assert.Contains("ConverterParameter=0.0466667", capsule);
+        Assert.Contains("ConverterParameter=0.0233333", capsule);
+        Assert.Contains("left:0.003125,right:0.003125,top:0.0044444,bottom:0.0044444", capsule);
+        Assert.Contains("ConverterParameter=0.0377778", capsule);
+    }
+
+    // Android SeekBar (PlayerControls.kt): elapsed cap left, remaining cap right ("-1:55:52")
+    // via player_time_remaining; formatTimestamp never zero-pads the leading unit. Live keeps
+    // the total/"LIVE". Dock padding h12dp/v10dp and squircle 22dp (1 dp = 0.6 DIP).
+    [Fact]
+    public void PlayerDock_ShowsRemainingTimeInVodWithAndroidFormat()
+    {
+        var xaml = PlayerViewSource();
+        var codeBehind = PlayerViewCodeBehindSource();
+
+        var format = ExtractBetween(codeBehind, "private static string FormatTime", "private void UpdateTransportButton");
+        Assert.Contains("{hours}:{minutes:00}:{seconds:00}", format);
+        Assert.Contains("{minutes}:{seconds:00}", format);
+
+        var timeline = ExtractBetween(codeBehind, "private void UpdateTimeline()", "private static string FormatTime");
+        Assert.Contains("\"-\" + FormatTime", timeline);
+        Assert.Contains("_vodMode", timeline);
+
+        var dock = ExtractBetween(xaml, "Bottom dock:", "Band A:");
+        Assert.Contains("Padding=\"7.2,6\"", dock);
+        Assert.Contains("CornerRadius=\"13.2\"", dock);
+    }
+
+    // Android MobileSeekBar (PlayerSeekBar.kt), 1 dp = 0.6 DIP: idle track 4dp white 22%,
+    // played accent fill, playhead = 30dp accent-22% halo over a 16dp accent core.
+    [Fact]
+    public void PlayerSeekBar_UsesAndroidTrackAndThumbTokens()
+    {
+        var xaml = PlayerViewSource();
+
+        var seekBar = ExtractBetween(xaml, "PlayerSeekBar\" TargetType", "<Grid x:Name=\"Root\"");
+        Assert.Contains("Height=\"2.4\" CornerRadius=\"1.2\"", seekBar);
+        Assert.Contains("Background=\"#38FFFFFF\"", seekBar);
+        Assert.Contains("<Thumb Width=\"18\" Height=\"18\">", seekBar);
+        Assert.Contains("Opacity=\"0.22\"", seekBar);
+        Assert.Contains("<Ellipse Width=\"9.6\" Height=\"9.6\"", seekBar);
+    }
+
+    // Android CtrlButton states (PlayerChrome.kt): idle OnVideo white 78%, held white, active
+    // accent. Adapted for desktop: hover = accent fill (kept), focus = accent rim (kept),
+    // pressed = white 20% wash (#33FFFFFF) — previously missing on every dock/transport button.
+    [Fact]
+    public void PlayerButtons_HaveAndroidStateTokens()
+    {
+        var xaml = PlayerViewSource();
+        var appXaml = AppXamlSource();
+
+        var iconButton = ExtractBetween(xaml, "PlayerIconButton\" TargetType", "PlayerHeaderIconButton\" TargetType");
+        Assert.Contains("<Setter Property=\"Foreground\" Value=\"#C7FFFFFF\" />", iconButton);
+
+        var headerButton = ExtractBetween(xaml, "PlayerHeaderIconButton\" TargetType", "PlayerFilledIconButton\" TargetType");
+        Assert.Contains("<Setter Property=\"Foreground\" Value=\"White\" />", headerButton);
+
+        var transportStyle = ExtractBetween(xaml, "PlayerTransportButton\" TargetType", "PlayerPanelClose");
+        Assert.Contains("Property=\"IsPressed\"", transportStyle);
+        Assert.Contains("Value=\"#33FFFFFF\"", transportStyle);
+
+        var speedButton = ExtractBetween(xaml, "x:Name=\"SpeedButton\"", "x:Name=\"SpeedText\"");
+        Assert.Contains("Property=\"IsMouseOver\"", speedButton);
+        Assert.Contains("Property=\"IsPressed\"", speedButton);
+        Assert.Contains("Property=\"IsKeyboardFocused\"", speedButton);
+
+        var circle = ExtractBetween(appXaml, "x:Key=\"CircleGeometryButton\"", "x:Key=\"FilledCircleGeometryButton\"");
+        Assert.Contains("Property=\"IsPressed\"", circle);
+        var filledCircle = ExtractBetween(appXaml, "x:Key=\"FilledCircleGeometryButton\"", "Stage settings:");
+        Assert.Contains("Property=\"IsPressed\"", filledCircle);
+    }
+
+    private static string AppXamlSource()
+    {
+        const string relative = "src/OwnTV.Desktop.App/App.xaml";
+        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
+        {
+            var directory = new DirectoryInfo(start);
+            while (directory is not null)
+            {
+                var candidate = Path.Combine(directory.FullName, relative);
+                if (File.Exists(candidate))
+                {
+                    return File.ReadAllText(candidate);
+                }
+
+                directory = directory.Parent;
+            }
+        }
+
+        throw new FileNotFoundException($"Could not locate {relative} above the test host directory.");
+    }
+
+    private static string PlayerViewCodeBehindSource()
+    {
+        const string relative = "src/OwnTV.Desktop.App/Views/PlayerView.xaml.cs";
+        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
+        {
+            var directory = new DirectoryInfo(start);
+            while (directory is not null)
+            {
+                var candidate = Path.Combine(directory.FullName, relative);
+                if (File.Exists(candidate))
+                {
+                    return File.ReadAllText(candidate);
+                }
+
+                directory = directory.Parent;
+            }
+        }
+
+        throw new FileNotFoundException($"Could not locate {relative} above the test host directory.");
+    }
+
+    private static string PlayerViewSource()
+    {
+        const string relative = "src/OwnTV.Desktop.App/Views/PlayerView.xaml";
+        foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
+        {
+            var directory = new DirectoryInfo(start);
+            while (directory is not null)
+            {
+                var candidate = Path.Combine(directory.FullName, relative);
+                if (File.Exists(candidate))
+                {
+                    return File.ReadAllText(candidate);
+                }
+
+                directory = directory.Parent;
+            }
+        }
+
+        throw new FileNotFoundException($"Could not locate {relative} above the test host directory.");
+    }
+
+    private static string ExtractBetween(string source, string startMarker, string endMarker)
+    {
+        var start = source.IndexOf(startMarker, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Marker not found: {startMarker}");
+        var end = source.IndexOf(endMarker, start, StringComparison.Ordinal);
+        Assert.True(end > start, $"End marker not found after '{startMarker}': {endMarker}");
+        return source[start..end];
+    }
+
     // ---- Helpers ----
 
     private static NavigationItem MapShellView(string shellViewName)

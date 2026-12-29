@@ -1,6 +1,7 @@
 <UserControl x:Class="OwnTV.Desktop.App.Views.LiveView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization"
              xmlns:local="clr-namespace:OwnTV.Desktop.App.Views">
     <!-- Live TV: cabecalho estilo EPG, navegacao Fonte > Categoria > Canal e arvore do catalogo. -->
     <UserControl.Resources>
@@ -13,25 +14,81 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="43" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="35.6" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="17.8,8,17.8,0">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
-                <TextBlock Text="Live TV" FontSize="19.3" FontWeight="SemiBold"
+        <!-- Page header (Android StagePageHeader): title 28/800, counts line under it. -->
+        <Grid Grid.Row="0" Margin="17.8,8,17.8,4">
+            <StackPanel VerticalAlignment="Top">
+                <TextBlock Text="Live TV" FontSize="28" FontWeight="ExtraBold"
                            Foreground="{DynamicResource TextBrush}" />
-                <Ellipse Width="4.4" Height="4.4" Margin="7.4,11.8,0,0" VerticalAlignment="Top"
-                         Fill="{DynamicResource AccentBrush}" />
-                <TextBlock x:Name="SubtitleText" Margin="7.4,0,0,0" VerticalAlignment="Top"
-                           FontSize="8.9" Foreground="{DynamicResource MutedTextBrush}" />
+                <TextBlock x:Name="SubtitleText" Margin="0,2,0,0"
+                           FontSize="13" FontWeight="Medium" Foreground="{DynamicResource MutedTextBrush}" />
             </StackPanel>
             <TextBlock Text="Catálogo sincronizado" HorizontalAlignment="Right" VerticalAlignment="Top"
                        Margin="0,8,0,0" FontSize="8.1" Foreground="{DynamicResource DimTextBrush}" />
         </Grid>
 
-        <Grid Grid.Row="1" Margin="17.8,0,17.8,0">
+        <!-- Tools (Android .tools): search over the loaded channels, sort mode, guide access. -->
+        <Grid Grid.Row="1" Margin="17.8,4,17.8,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Style="{StaticResource SettingsSearchBorder}">
+                <Grid>
+                    <Path Data="{x:Static local:OwnTVIcons.Search}" Width="16" Height="16"
+                          Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
+                          Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8" Fill="Transparent" />
+                    <TextBox x:Name="LiveSearchBox" Style="{StaticResource SettingsSearchBox}"
+                             Margin="24,0,8,0" TextChanged="OnSearchTextChanged" />
+                    <TextBlock x:Name="LiveSearchPlaceholder" IsHitTestVisible="False"
+                               VerticalAlignment="Center" Margin="32,0,0,0" FontSize="13"
+                               Foreground="{DynamicResource DimTextBrush}"
+                               Text="{Binding [Live.SearchPlaceholder], Source={x:Static loc:TranslationSource.Instance}}" />
+                </Grid>
+            </Border>
+            <Button x:Name="SortButton" Grid.Column="1" Margin="8.9,0,0,0" Cursor="Hand"
+                    Click="OnSortClick"
+                    ToolTip="{Binding [Live.SortProvider], Source={x:Static loc:TranslationSource.Instance}}">
+                <Button.Template>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="ToolBorder" Background="#0FFFFFFF" CornerRadius="7.2"
+                                Padding="7.2,3.6,7.2,3.6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ToolBorder" Property="Background" Value="#1F52DBC8" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ToolBorder" Property="Background" Value="#33FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="ToolBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="ToolBorder" Property="BorderThickness" Value="1" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <TextBlock x:Name="SortLabel" FontSize="12.5" FontWeight="Bold"
+                           Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"
+                           Text="{Binding [Live.SortProvider], Source={x:Static loc:TranslationSource.Instance}}" />
+            </Button>
+            <Button x:Name="GuideButton" Grid.Column="2" Margin="8.9,0,0,0" Width="33" Height="33"
+                    Style="{StaticResource SheetTreeButton}" Click="OnGuideClick"
+                    ToolTip="{Binding [Guide.Title], Source={x:Static loc:TranslationSource.Instance}}">
+                <Path Data="{x:Static local:OwnTVIcons.Guide}" Width="16" Height="16"
+                      Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8" Fill="Transparent" />
+            </Button>
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="17.8,0,17.8,0">
             <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8.9"
                     BorderBrush="{StaticResource GuideToolBorderBrush}" BorderThickness="0.74" />
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8.9,0,0,0">
@@ -100,10 +157,44 @@
 
         </Grid>
 
-        <ScrollViewer x:Name="TreeScroll" Grid.Row="2" Margin="23.7,8.9,25,8.9"
-                      Style="{StaticResource SheetScrollViewer}"
-                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel x:Name="TreeHost" />
-        </ScrollViewer>
+        <!-- Two-pane (Android expanded width): channel list left, preview presentation right.
+             Hover/focus presents a channel here; activation (click) keeps playing via ChannelRequested. -->
+        <Grid Grid.Row="3" Margin="23.7,8.9,25,8.9">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ScrollViewer x:Name="TreeScroll" Grid.Column="0"
+                          Style="{StaticResource SheetScrollViewer}"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="TreeHost" />
+            </ScrollViewer>
+            <Border Grid.Column="1" Margin="17.8,0,0,0"
+                    BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1,0,0,0">
+                <Grid>
+                    <TextBlock x:Name="PreviewPlaceholder"
+                               Text="{Binding [Live.PreviewSelect], Source={x:Static loc:TranslationSource.Instance}}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               TextAlignment="Center" TextWrapping="Wrap"
+                               FontSize="15" Foreground="{DynamicResource MutedTextBrush}" />
+                    <StackPanel x:Name="PreviewPanel" Visibility="Collapsed"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border Width="62.4" Height="45.6" CornerRadius="5.4" ClipToBounds="True"
+                                HorizontalAlignment="Center">
+                            <Image x:Name="PreviewLogo" Stretch="Uniform" />
+                        </Border>
+                        <TextBlock x:Name="PreviewNumber" Margin="0,10.8,0,0" HorizontalAlignment="Center"
+                                   FontSize="10.5" FontWeight="Medium"
+                                   Foreground="{DynamicResource SoftTextBrush}" />
+                        <TextBlock x:Name="PreviewName" Margin="0,3.6,0,0" HorizontalAlignment="Center"
+                                   FontSize="18" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock x:Name="PreviewMeta" Margin="0,3.6,0,0" HorizontalAlignment="Center"
+                                   FontSize="12" FontWeight="Medium"
+                                   Foreground="{DynamicResource MutedTextBrush}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

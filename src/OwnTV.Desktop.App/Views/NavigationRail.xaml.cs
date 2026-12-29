@@ -21,15 +21,29 @@ public enum NavigationItem
 }
 
 /// <summary>
-/// Reusable Navigation Rail extracted verbatim from <see cref="AdaptiveShellPreviewWindow"/>
-/// (approved V-02): floating glass pill with BrandMark, 9 icon-only items and the profile
-/// avatar. The host shell owns navigation: it sets <see cref="ActiveItem"/> (two-way by
-/// default) and handles <see cref="NavigationRequested"/>; this control holds no services
-/// and performs no navigation itself. All brushes stay DynamicResource, so runtime theme
-/// replacements keep working. Layout is Border/StackPanel only — no Canvas/Viewbox zoom.
+/// Reusable Navigation Rail normalized to the Android Tablet StageRail reference
+/// (Phase 3, Step 3B.5): floating glass pill with BrandMark, 9 icon-only items and
+/// the profile avatar. All geometry uses StageMetrics (the single 1 dp = 0.6 DIP
+/// conversion site). The host shell owns navigation: it sets <see cref="ActiveItem"/>
+/// (two-way by default) and handles <see cref="NavigationRequested"/>; this control
+/// holds no services and performs no navigation itself. All brushes stay DynamicResource,
+/// so runtime theme replacements keep working.
+///
+/// Layout is ScrollViewer &gt; Border &gt; StackPanel so the rail scrolls vertically when
+/// its content exceeds the available height: no clipped destinations, no custom scrolling,
+/// mouse wheel and keyboard access preserved, no unnecessary visible scrollbar.
+///
+/// Compact mode (available height &lt; 600 dp = 360 DIP): hides BrandMark and the avatar,
+/// keeps Search visible for mouse/keyboard access, reduces vertical occupation, preserves
+/// all navigation access via the remaining icons. Visual geometry and interaction geometry
+/// stay separate: buttons keep a <see cref="StageMetrics.MinInteractiveTargetDip"/> hit area
+/// so the drawn glyph never becomes the sole clickable target.
 /// </summary>
 public partial class NavigationRail : UserControl
 {
+    /// <summary>Compact-mode threshold: Android 600 dp = 360 DIP.</summary>
+    public const double CompactThresholdDip = 360;
+
     /// <summary>Identifies the <see cref="ActiveItem"/> dependency property.</summary>
     public static readonly DependencyProperty ActiveItemProperty = DependencyProperty.Register(
         nameof(ActiveItem),
@@ -55,6 +69,7 @@ public partial class NavigationRail : UserControl
         new FrameworkPropertyMetadata(null, OnProfileChanged));
 
     private readonly Dictionary<NavigationItem, (Button Button, Path Icon)> _items;
+    private bool _isCompact;
 
     public NavigationRail()
     {
@@ -73,6 +88,8 @@ public partial class NavigationRail : UserControl
         };
         UpdateActiveVisuals();
         UpdateProfileAvatar();
+        ApplyCompactMode();
+        SizeChanged += OnSizeChanged;
     }
 
     /// <summary>The currently selected destination; drives the active button style and icon stroke.</summary>
@@ -195,6 +212,76 @@ public partial class NavigationRail : UserControl
             ProfileImage.Visibility = Visibility.Collapsed;
             ProfileInitialText.Visibility = Visibility.Collapsed;
             ProfileIcon.Visibility = Visibility.Visible;
+        }
+    }
+
+    /// <summary>
+    /// Whether the rail is in compact mode (available height below the compact threshold).
+    /// In compact mode BrandMark, Search and the avatar are hidden so navigation access
+    /// is preserved in a smaller vertical footprint.
+    /// </summary>
+    public bool IsCompact => _isCompact;
+
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        ApplyCompactMode();
+    }
+
+    /// <summary>
+    /// Applies compact mode based on the rail's actual rendered height (the available
+    /// adaptive viewport height, not the outer native window height). When the available
+    /// height drops below 600 dp = 360 DIP, BrandMark, Search and the avatar are hidden
+    /// and vertical occupation is reduced; all nine navigation items remain reachable.
+    /// </summary>
+    private void ApplyCompactMode()
+    {
+        var availableHeight = ActualHeight;
+        var compact = availableHeight > 0 && availableHeight < CompactThresholdDip;
+        if (compact == _isCompact)
+        {
+            return;
+        }
+
+        _isCompact = compact;
+
+        if (BrandMarkBorder is not null)
+        {
+            BrandMarkBorder.Visibility = _isCompact ? Visibility.Collapsed : Visibility.Visible;
+        }
+        // Search stays visible in compact mode so it remains reachable via mouse and
+        // keyboard; the rail ScrollViewer makes it accessible when it does not fit in
+        // the available height. No new Search implementation, no new navigation menu.
+        if (SearchButton is not null)
+        {
+            SearchButton.Visibility = Visibility.Visible;
+        }
+        if (ProfileAvatarBorder is not null)
+        {
+            ProfileAvatarBorder.Visibility = _isCompact ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        // Reduce vertical occupation in compact mode: tighter top/bottom padding and
+        // smaller item gap. The glass pill keeps its width and radius.
+        if (RailPanel is not null)
+        {
+            RailPanel.Margin = _isCompact ? new Thickness(0, 6, 0, 6) : new Thickness(0);
+        }
+        var itemMargin = _isCompact ? new Thickness(0, 0, 0, 1) : new Thickness(0, 0, 0, 3);
+        foreach (var (_, (button, _)) in _items)
+        {
+            button.Margin = itemMargin;
+        }
+        if (BrandMarkBorder is not null)
+        {
+            BrandMarkBorder.Margin = _isCompact
+                ? new Thickness(0, 0, 0, 4)
+                : new Thickness(0, 0, 0, 14);
+        }
+        if (ProfileAvatarBorder is not null)
+        {
+            ProfileAvatarBorder.Margin = _isCompact
+                ? new Thickness(0, 6, 0, 0)
+                : new Thickness(0, 14, 0, 0);
         }
     }
 }

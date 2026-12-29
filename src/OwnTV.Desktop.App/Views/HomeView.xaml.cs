@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using OwnTV.Desktop.App.Presentation;
+using OwnTV.Desktop.App.Theming;
 using Image = System.Windows.Controls.Image;
 using Button = System.Windows.Controls.Button;
 using UserControl = System.Windows.Controls.UserControl;
@@ -97,7 +98,7 @@ public partial class HomeView : UserControl
     /// <summary>Loading lifecycle of the hero section (empty/loading/error visuals bind to it).</summary>
     public static readonly DependencyProperty HeroLoadingStateProperty = DependencyProperty.Register(
         nameof(HeroLoadingState), typeof(HomeLoadingState), typeof(HomeView),
-        new FrameworkPropertyMetadata(HomeLoadingState.Idle));
+        new FrameworkPropertyMetadata(HomeLoadingState.Idle, OnHeroLoadingStateChanged));
 
     /// <summary>Loading lifecycle of the content rows (loading/error visuals bind to it).</summary>
     public static readonly DependencyProperty RowsLoadingStateProperty = DependencyProperty.Register(
@@ -116,6 +117,54 @@ public partial class HomeView : UserControl
     public static readonly DependencyProperty AvailableWidthDipProperty = DependencyProperty.Register(
         nameof(AvailableWidthDip), typeof(double), typeof(HomeView),
         new FrameworkPropertyMetadata(0d));
+
+    /// <summary>Keep-watching still width in DIP (mock default 190; real mode: normalized 114).</summary>
+    public static readonly DependencyProperty StillCardWidthDipProperty = DependencyProperty.Register(
+        nameof(StillCardWidthDip), typeof(double), typeof(HomeView),
+        new FrameworkPropertyMetadata(190d));
+
+    /// <summary>Keep-watching still height in DIP (16:9 of <see cref="StillCardWidthDip"/>).</summary>
+    public static readonly DependencyProperty StillCardHeightDipProperty = DependencyProperty.Register(
+        nameof(StillCardHeightDip), typeof(double), typeof(HomeView),
+        new FrameworkPropertyMetadata(106.875d));
+
+    /// <summary>Poster card width in DIP (mock default 104; real mode: normalized 62.4).</summary>
+    public static readonly DependencyProperty PosterCardWidthDipProperty = DependencyProperty.Register(
+        nameof(PosterCardWidthDip), typeof(double), typeof(HomeView),
+        new FrameworkPropertyMetadata(104d));
+
+    /// <summary>Poster card height in DIP (2:3 of <see cref="PosterCardWidthDip"/>).</summary>
+    public static readonly DependencyProperty PosterCardHeightDipProperty = DependencyProperty.Register(
+        nameof(PosterCardHeightDip), typeof(double), typeof(HomeView),
+        new FrameworkPropertyMetadata(156d));
+
+    /// <summary>Keep-watching still width in DIP bound by the card templates.</summary>
+    public double StillCardWidthDip
+    {
+        get => (double)GetValue(StillCardWidthDipProperty);
+        set => SetValue(StillCardWidthDipProperty, value);
+    }
+
+    /// <summary>Keep-watching still height in DIP bound by the card templates.</summary>
+    public double StillCardHeightDip
+    {
+        get => (double)GetValue(StillCardHeightDipProperty);
+        set => SetValue(StillCardHeightDipProperty, value);
+    }
+
+    /// <summary>Poster card width in DIP bound by the card templates.</summary>
+    public double PosterCardWidthDip
+    {
+        get => (double)GetValue(PosterCardWidthDipProperty);
+        set => SetValue(PosterCardWidthDipProperty, value);
+    }
+
+    /// <summary>Poster card height in DIP bound by the card templates.</summary>
+    public double PosterCardHeightDip
+    {
+        get => (double)GetValue(PosterCardHeightDipProperty);
+        set => SetValue(PosterCardHeightDipProperty, value);
+    }
 
     /// <summary>Preview-only mock heroes: setting this forwards the items to <see cref="Heroes"/>.</summary>
     public static readonly DependencyProperty MockHeroesProperty = DependencyProperty.Register(
@@ -239,8 +288,106 @@ public partial class HomeView : UserControl
     {
         if (d is HomeView view)
         {
+            view.ApplyHomeModeLayout();
             view.RefreshLowerPanels();
         }
+    }
+
+    /// <summary>
+    /// Step 3B.3 real-mode recomposition (mock/preview layout is the XAML default and
+    /// is fully restored when ShowMockChrome is true again):
+    /// real mode hides the greeting block, drops the outer 16 DIP margin so the hero
+    /// is full-bleed, and switches hero/row/card geometry to the normalized
+    /// StageMetrics DIP values (1 dp = 0.6 DIP). Card sizes flow through
+    /// DynamicResource entries so templates update without re-realizing items.
+    /// Hero data, autoplay, favorite/profile state and navigation restoration are
+    /// untouched - only presentation geometry changes here.
+    /// </summary>
+    private void ApplyHomeModeLayout()
+    {
+        if (HomeContentPanel is null || GreetingHeader is null || HeroGrid is null)
+        {
+            return;
+        }
+
+        var real = !ShowMockChrome;
+        var sidePadding = StageMetrics.RowContentPaddingHDip;
+        var rowSpacing = StageMetrics.RowSpacingDip;
+
+        GreetingHeader.Visibility = real ? Visibility.Collapsed : Visibility.Visible;
+        HomeContentPanel.Margin = real ? new Thickness(0) : new Thickness(16);
+        HeroGrid.Height = real ? StageMetrics.HeroBackdropHeightDip : 470;
+        HeroGrid.Margin = real ? new Thickness(0, 0, 0, rowSpacing) : new Thickness(0, 0, 0, 24);
+
+        if (HeroCopyPanel is not null)
+        {
+            var heroSide = StageMetrics.HeroSidePaddingDip;
+            HeroCopyPanel.Margin = real
+                ? new Thickness(heroSide, 0, heroSide, heroSide)
+                : new Thickness(18, 0, 18, 18);
+        }
+
+        StillCardWidthDip = real ? StageMetrics.StillWidthDip : 190d;
+        StillCardHeightDip = real ? StageMetrics.StillWidthDip * 9d / 16d : 106.875d;
+        PosterCardWidthDip = real ? StageMetrics.PosterWidthDip : 104d;
+        PosterCardHeightDip = real ? StageMetrics.PosterWidthDip * 3d / 2d : 156d;
+        Resources["HomeCardCornerRadius"] = new CornerRadius(real ? StageMetrics.StillRadiusDip : 12);
+        Resources["HomeCardGapMargin"] = new Thickness(0, 0, real ? StageMetrics.CardGapDip : 10, 0);
+
+        var headingBottom = StageMetrics.RowHeadingBottomPaddingDip;
+        foreach (var panel in new[] { HomeRowKeepWatchingPanel, HomeRowFavoriteMoviesPanel, HomeRowFavoriteSeriesPanel, HomeRowContinueMoviesPanel, HomeRowContinueSeriesPanel })
+        {
+            if (panel is not null)
+            {
+                panel.Margin = new Thickness(0, 0, 0, real ? rowSpacing : 22);
+            }
+        }
+
+        foreach (var heading in new[] { HomeRowKeepWatchingHeading, HomeRowFavoriteMoviesHeading, HomeRowFavoriteSeriesHeading, HomeRowContinueMoviesHeading, HomeRowContinueSeriesHeading })
+        {
+            if (heading is not null)
+            {
+                heading.Margin = real
+                    ? new Thickness(sidePadding, 0, sidePadding, headingBottom)
+                    : new Thickness(2, 0, 2, 10);
+            }
+        }
+
+        foreach (var scroller in new[] { KeepWatchingScrollViewer, FavoriteMoviesScrollViewer, FavoriteSeriesScrollViewer, ContinueMoviesScrollViewer, ContinueSeriesScrollViewer })
+        {
+            if (scroller is not null)
+            {
+                scroller.Margin = real
+                    ? new Thickness(sidePadding, 0, sidePadding, 0)
+                    : new Thickness(2, 0, 2, 0);
+            }
+        }
+
+        if (RowsErrorBorder is not null)
+        {
+            RowsErrorBorder.Margin = real
+                ? new Thickness(sidePadding, 0, sidePadding, rowSpacing)
+                : new Thickness(0, 0, 0, 22);
+        }
+
+        if (!real && HeroBackdropGrid is not null)
+        {
+            HeroBackdropGrid.Opacity = 1;
+        }
+    }
+
+    // Android HomeBackdrop fade: the backdrop dissolves as the content scrolls
+    // (360dp of travel). Real mode only; the mock preview keeps its static hero.
+    private void OnOuterScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (ShowMockChrome || HeroBackdropGrid is null)
+        {
+            return;
+        }
+
+        var fadeTravel = StageMetrics.Dp(360);
+        var factor = fadeTravel > 0 ? Math.Min(e.VerticalOffset / fadeTravel, 1) : 0;
+        HeroBackdropGrid.Opacity = 1 - (0.7 * factor);
     }
 
     private static void OnActiveHeroIndexChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -317,6 +464,7 @@ public partial class HomeView : UserControl
                 ShowHeroItem(_carousel.Advance());
             }
         };
+        OuterScrollViewer.ScrollChanged += OnOuterScrollChanged;
         HeroGrid.MouseDown += OnHeroMouseDown;
         HeroGrid.MouseMove += OnHeroMouseMove;
         HeroGrid.MouseUp += OnHeroMouseUp;
@@ -506,6 +654,31 @@ public partial class HomeView : UserControl
         ActiveHero = heroes.Count == 0 ? null : heroes[_carousel.Index];
         UpdatePagerDots();
         RefreshLowerPanels();
+        UpdateHeroGridVisibility();
+    }
+
+    private static void OnHeroLoadingStateChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is HomeView view)
+        {
+            view.UpdateHeroGridVisibility();
+        }
+    }
+
+    // Android parity (HomeScreen hasContent): a row with nothing in it is not drawn at
+    // all. The hero grid collapses when there are no heroes and loading has finished,
+    // instead of reserving its full height for the empty-state text. While loading it
+    // stays visible so the existing loading text remains shown.
+    private void UpdateHeroGridVisibility()
+    {
+        if (HeroGrid is null)
+        {
+            return;
+        }
+
+        HeroGrid.Visibility = EffectiveHeroes.Count > 0 || HeroLoadingState == HomeLoadingState.Loading
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void UpdatePagerDots()
@@ -656,6 +829,33 @@ public partial class HomeView : UserControl
             RaiseContentAction(item, ContentAction.Select);
             e.Handled = true;
         }
+    }
+
+    // Context-menu actions (desktop equivalent of the Android card long-press menu):
+    // Play and FavoriteToggle are already handled by the real adaptive host
+    // (MainWindow), Select matches click/Enter. The menu's DataContext is the
+    // clicked card's item, inherited from its PlacementTarget when the menu opens;
+    // the PlacementTarget Tag is the fallback resolution path.
+    private void OnContentItemPlayClicked(object sender, RoutedEventArgs e) =>
+        RaiseContextMenuAction(sender, ContentAction.Play);
+
+    private void OnContentItemFavoriteClicked(object sender, RoutedEventArgs e) =>
+        RaiseContextMenuAction(sender, ContentAction.FavoriteToggle);
+
+    private void OnContentItemOpenClicked(object sender, RoutedEventArgs e) =>
+        RaiseContextMenuAction(sender, ContentAction.Select);
+
+    private void RaiseContextMenuAction(object sender, ContentAction action)
+    {
+        var item = (sender as FrameworkElement)?.DataContext as HomeContentItem;
+        if (item is null && sender is System.Windows.Controls.MenuItem menuItem
+            && menuItem.Parent is System.Windows.Controls.ContextMenu menu
+            && menu.PlacementTarget is FrameworkElement { Tag: HomeContentItem tagged })
+        {
+            item = tagged;
+        }
+
+        RaiseContentAction(item, action);
     }
 
     // Internal seam for hosts/tests; a no-op for a null item.
@@ -981,7 +1181,7 @@ public enum HeroAction
 /// <summary>Arguments for <see cref="HomeView.ContentActionRequested"/>: the clicked item and the action.</summary>
 public sealed record HomeContentActionEventArgs(HomeContentItem Item, ContentAction Action);
 
-/// <summary>Content-row card actions exposed by <see cref="HomeView"/> (only Select is wired today).</summary>
+/// <summary>Content-row card actions exposed by <see cref="HomeView"/>: Select (click/Enter/menu Open), Play and FavoriteToggle (card context menu).</summary>
 public enum ContentAction
 {
     Select,
@@ -1129,14 +1329,37 @@ internal sealed class ProgressWidthConverter : IValueConverter
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
         var progress = value is double d ? d : 0d;
-        var width = parameter is string text &&
-                    double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var w)
-            ? w
-            : 0d;
+        // Parameter arrives as a literal ("190") in the mock defaults or as a
+        // DynamicResource double in real mode (Step 3B.3 normalized card widths).
+        var width = parameter switch
+        {
+            double numeric => numeric,
+            string text when double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var w) => w,
+            _ => 0d,
+        };
         return Math.Clamp(progress, 0d, 100d) / 100d * width;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
+/// Watch-progress fill width from (progress, card width) bindings: the width comes
+/// from the HomeView card-size DPs, so real mode (normalized widths) and mock mode
+/// (approved sizes) both scale the fill correctly. A Binding ConverterParameter
+/// cannot carry a DynamicResource, hence the MultiBinding.
+/// </summary>
+internal sealed class ProgressWidthMultiConverter : IMultiValueConverter
+{
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+        var progress = values.Length > 0 && values[0] is double p ? p : 0d;
+        var width = values.Length > 1 && values[1] is double w ? w : 0d;
+        return Math.Clamp(progress, 0d, 100d) / 100d * width;
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 }
 
@@ -1247,5 +1470,47 @@ internal sealed class BoolToVisibilityConverter : IValueConverter
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
+/// Favorite flag to card context-menu header: the starred state names the opposite
+/// action, matching the Android card menu's add/remove favorite item.
+/// </summary>
+internal sealed class FavoriteMenuHeaderConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is true ? "Remove from favorites" : "Add to favorites";
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>
+/// Visibility for the favorite paths on rated posters. Inputs: Favorite, HasRating,
+/// poster width DIP (HomeView.PosterCardWidthDip). Android omits the right mark when
+/// rating chip + mark would touch (StageMedia layout rule); at the normalized real
+/// poster width (62.4 DIP) the chip and heart overlap, while at mock width (104 DIP)
+/// they fit. ConverterParameter="Invert" selects the outline (not-favorite) path.
+/// </summary>
+internal sealed class FavoriteIndicatorVisibilityConverter : IMultiValueConverter
+{
+    // Between real width (62.4 DIP, collides) and mock width (104 DIP, fits).
+    private const double CrowdedBelowDip = 90;
+
+    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+    {
+        var favorite = values.Length > 0 && values[0] is true;
+        var hasRating = values.Length > 1 && values[1] is true;
+        var width = values.Length > 2 && values[2] is double w ? w : 104d;
+        var crowded = hasRating && width < CrowdedBelowDip;
+
+        var visible = parameter is string p && string.Equals(p, "Invert", StringComparison.OrdinalIgnoreCase)
+            ? !favorite && !crowded
+            : favorite && !crowded;
+        return visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 }

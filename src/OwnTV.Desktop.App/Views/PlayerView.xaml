@@ -10,6 +10,8 @@
         <local:RatioMarginConverter x:Key="RatioMarginConverter" />
 
         <!-- Compact HUD metrics. Fractions are calibrated on 1920x1080: 0.0296 ~= 32 px. -->
+        <!-- Dock tools idle at Android OnVideo (white 78%, #C7FFFFFF); hover/focus/pressed come
+             from the CircleGeometryButton template (desktop-adapted CtrlButton states). -->
         <Style x:Key="PlayerIconButton" TargetType="{x:Type Button}" BasedOn="{StaticResource CircleGeometryButton}">
             <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0296}" />
             <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0296}" />
@@ -18,7 +20,7 @@
             <Setter Property="Background" Value="#14FFFFFF" />
             <Setter Property="BorderBrush" Value="#14FFFFFF" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Foreground" Value="#C7FFFFFF" />
         </Style>
 
         <!-- Header icons: same glyph size, but spacing and padding follow the window. -->
@@ -42,6 +44,8 @@
             </Setter>
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
+            <!-- Android header icons are pure white, unlike the 78% dock tools. -->
+            <Setter Property="Foreground" Value="White" />
         </Style>
 
         <Style x:Key="PlayerFilledIconButton" TargetType="{x:Type Button}" BasedOn="{StaticResource FilledCircleGeometryButton}">
@@ -55,14 +59,18 @@
             <Setter Property="Foreground" Value="White" />
         </Style>
 
-        <!-- Three-button transport: 24x24 outline-only glyph buttons with a 38 px gap. -->
+        <!-- Three-button transport (Android TransportCapsule/RoundControl tokens, 1 dp = 0.6 DIP
+             at the 1920x1080 design size): 48 dp controls (0.0266667 of height), 10 dp spacing
+             (0.003125 of width), 24 dp glyphs (0.0133333 of height). Play/pause is 68 dp. -->
         <Style x:Key="PlayerTransportButton" TargetType="{x:Type Button}" BasedOn="{StaticResource CircleGeometryButton}">
-            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0222222}" />
-            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0222222}" />
+            <Setter Property="Width" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0266667}" />
+            <Setter Property="Height" Value="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0266667}" />
             <Setter Property="Margin">
                 <Setter.Value>
-                    <Binding Path="Height" Source="{StaticResource PlayerMetrics}"
-                             Converter="{StaticResource FractionConverter}" ConverterParameter="0.035185185185185185" />
+                    <MultiBinding Converter="{StaticResource RatioMarginConverter}" ConverterParameter="right:0.003125">
+                        <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                        <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                    </MultiBinding>
                 </Setter.Value>
             </Setter>
             <Setter Property="Padding" Value="0" />
@@ -80,8 +88,8 @@
                                 CornerRadius="0"
                                 Padding="{TemplateBinding Padding}">
                             <Path Data="{TemplateBinding Content}"
-                                  Width="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0185185}"
-                                  Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0185185}"
+                                  Width="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0133333}"
+                                  Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0133333}"
                                   Stretch="Uniform"
                                   Fill="Transparent"
                                   Stroke="{TemplateBinding Foreground}"
@@ -95,6 +103,10 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource AccentBrush}" />
                                 <Setter Property="Foreground" Value="#04140F" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="#33FFFFFF" />
+                                <Setter Property="Foreground" Value="White" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
@@ -140,7 +152,10 @@
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
-        <!-- Thin seek bar: 3 px track, 10 px playhead. -->
+        <!-- Seek bar (Android MobileSeekBar tokens, 1 dp = 0.6 DIP): 4 dp track (2.4 DIP),
+             unplayed white 22% (#38FFFFFF), accent played fill, 30 dp accent-22% halo (18 DIP)
+             over a 16 dp core (9.6 DIP). No buffered ghost: PlaybackState exposes no buffered
+             position, only a cache-duration string. -->
         <Style x:Key="PlayerSeekBar" TargetType="{x:Type Slider}">
             <Setter Property="Height" Value="16" />
             <Setter Property="Minimum" Value="0" />
@@ -154,17 +169,24 @@
                                     <RepeatButton Command="Slider.DecreaseLarge">
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="{x:Type RepeatButton}">
-                                                <Border Height="3" CornerRadius="1.5" VerticalAlignment="Center"
+                                                <Border Height="2.4" CornerRadius="1.2" VerticalAlignment="Center"
                                                         Background="{DynamicResource AccentBrush}" />
                                             </ControlTemplate>
                                         </RepeatButton.Template>
                                     </RepeatButton>
                                 </Track.DecreaseRepeatButton>
                                 <Track.Thumb>
-                                    <Thumb Width="10" Height="10">
+                                    <Thumb Width="18" Height="18">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="{x:Type Thumb}">
-                                                <Ellipse Fill="{DynamicResource AccentBrush}" Stroke="#66000000" StrokeThickness="1" />
+                                                <Grid>
+                                                    <Ellipse Width="18" Height="18" HorizontalAlignment="Center"
+                                                             VerticalAlignment="Center"
+                                                             Fill="{DynamicResource AccentBrush}" Opacity="0.22" />
+                                                    <Ellipse Width="9.6" Height="9.6" HorizontalAlignment="Center"
+                                                             VerticalAlignment="Center"
+                                                             Fill="{DynamicResource AccentBrush}" Stroke="#66000000" StrokeThickness="1" />
+                                                </Grid>
                                             </ControlTemplate>
                                         </Thumb.Template>
                                     </Thumb>
@@ -173,7 +195,7 @@
                                     <RepeatButton Command="Slider.IncreaseLarge">
                                         <RepeatButton.Template>
                                             <ControlTemplate TargetType="{x:Type RepeatButton}">
-                                                <Border Height="3" CornerRadius="1.5" VerticalAlignment="Center"
+                                                <Border Height="2.4" CornerRadius="1.2" VerticalAlignment="Center"
                                                         Background="#38FFFFFF" />
                                             </ControlTemplate>
                                         </RepeatButton.Template>
@@ -206,13 +228,15 @@
                     <RowDefinition Height="0.02*" />
                 </Grid.RowDefinitions>
 
-                <!-- Subtle scrims behind the compact panels. -->
+                <!-- Scrims behind the chrome (Android PlayerChrome TopScrim/BottomScrim
+                     stops: 72% -> 68% at midpoint -> transparent on top;
+                     transparent -> 68% at 45% -> 78% at the bottom). -->
                 <Border Grid.Row="0" Grid.RowSpan="3" VerticalAlignment="Top" IsHitTestVisible="False"
                         Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.22}">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#99000000" Offset="0" />
-                            <GradientStop Color="#66000000" Offset="0.55" />
+                            <GradientStop Color="#B8000000" Offset="0" />
+                            <GradientStop Color="#AD000000" Offset="0.5" />
                             <GradientStop Color="#00000000" Offset="1" />
                         </LinearGradientBrush>
                     </Border.Background>
@@ -223,8 +247,8 @@
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                             <GradientStop Color="#00000000" Offset="0" />
-                            <GradientStop Color="#66000000" Offset="0.45" />
-                            <GradientStop Color="#B3000000" Offset="1" />
+                            <GradientStop Color="#AD000000" Offset="0.45" />
+                            <GradientStop Color="#C7000000" Offset="1" />
                         </LinearGradientBrush>
                     </Border.Background>
                 </Border>
@@ -248,8 +272,8 @@
                             <ColumnDefinition Width="0" />
                         </Grid.ColumnDefinitions>
                         <Border Grid.Column="1" VerticalAlignment="Top"
-                                CornerRadius="14" Background="#CC05080A"
-                                BorderBrush="#14FFFFFF" BorderThickness="1"
+                                CornerRadius="14" Background="#8C000000"
+                                BorderBrush="#1AFFFFFF" BorderThickness="1"
                                 Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.9895833}"
                                 Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.1388889}">
                             <Border.Padding>
@@ -320,6 +344,21 @@
                                     <TextBlock.Margin>
                                         <MultiBinding Converter="{StaticResource RatioMarginConverter}"
                                                       ConverterParameter="left:0.065625,top:0.0148148">
+                                            <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                            <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                        </MultiBinding>
+                                    </TextBlock.Margin>
+                                </TextBlock>
+
+                                <!-- Engine + quality subtitle (Android TopRow detail line: "MPV · 360p").
+                                     OnVideo white at 78% (#C7FFFFFF), same left edge as the title. -->
+                                <TextBlock x:Name="ChannelSubtitleText" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                           Foreground="#C7FFFFFF" TextTrimming="CharacterEllipsis"
+                                           Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.35}"
+                                           FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}">
+                                    <TextBlock.Margin>
+                                        <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                                      ConverterParameter="left:0.065625,top:0.0296296">
                                             <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
                                             <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
                                         </MultiBinding>
@@ -467,18 +506,19 @@
                         </Border>
                     </Grid>
 
-                    <!-- Center transport: 244x100 px, radius 30 px, left 840 px / top 492 px at 1920x1080. -->
+                    <!-- Center transport (Android TransportCapsule: padding h10dp/v8dp, spacing
+                         10dp, squircle 44dp; 1 dp = 0.6 DIP at 1920x1080): 122x50 px capsule. -->
                     <Grid Grid.Row="3">
                         <Border HorizontalAlignment="Center" VerticalAlignment="Center"
                                 Margin="2,2,-2,-2"
-                                Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.1270833}"
-                                Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0925926}"
-                                CornerRadius="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionCornerRadiusConverter}, ConverterParameter=0.0277778}"
-                                Background="#B80A0A0A" BorderBrush="#24FFFFFF"
+                                Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.06375}"
+                                Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0466667}"
+                                CornerRadius="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionCornerRadiusConverter}, ConverterParameter=0.0233333}"
+                                Background="#8C000000" BorderBrush="#1AFFFFFF"
                                 BorderThickness="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0009259}">
                             <Border.Padding>
                                 <MultiBinding Converter="{StaticResource RatioMarginConverter}"
-                                              ConverterParameter="left:0.01875,right:0.01875">
+                                              ConverterParameter="left:0.003125,right:0.003125,top:0.0044444,bottom:0.0044444">
                                     <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
                                     <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
                                 </MultiBinding>
@@ -489,6 +529,8 @@
                                         ToolTip="{Binding [Player.Previous], Source={x:Static loc:TranslationSource.Instance}}"
                                         AutomationProperties.Name="{Binding [Player.Previous], Source={x:Static loc:TranslationSource.Instance}}" />
                                 <Button x:Name="PlayPauseButton" Style="{StaticResource PlayerTransportButton}"
+                                        Width="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0377778}"
+                                        Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0377778}"
                                         Content="{x:Static local:OwnTVIcons.Pause}" Click="OnPlayPause"
                                         ToolTip="{Binding [Player.Pause], Source={x:Static loc:TranslationSource.Instance}}"
                                         AutomationProperties.Name="{Binding [Player.Pause], Source={x:Static loc:TranslationSource.Instance}}" />
@@ -508,9 +550,9 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="0" />
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="1" VerticalAlignment="Bottom" Padding="10,8"
-                                CornerRadius="14" Background="#99000000"
-                                BorderBrush="#14FFFFFF" BorderThickness="1"
+                        <Border Grid.Column="1" VerticalAlignment="Bottom" Padding="7.2,6"
+                                CornerRadius="13.2" Background="#8C000000"
+                                BorderBrush="#1AFFFFFF" BorderThickness="1"
                                 Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.1}">
                             <Border.Margin>
                                 <MultiBinding Converter="{StaticResource RatioMarginConverter}"
@@ -534,7 +576,7 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="ElapsedText" Text="00:00" Foreground="#B3FFFFFF"
+                                    <TextBlock x:Name="ElapsedText" Text="0:00" Foreground="#C7FFFFFF"
                                                FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center"
                                                FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0106}" />
                                     <Slider x:Name="TimelineSlider" Grid.Column="1" Style="{StaticResource PlayerSeekBar}"
@@ -544,7 +586,7 @@
                                             PreviewMouseLeftButtonUp="OnTimelineSeekEnd"
                                             LostMouseCapture="OnTimelineLostCapture"
                                             ValueChanged="OnTimelineValueChanged" />
-                                    <TextBlock x:Name="DurationText" Grid.Column="2" Text="LIVE" Foreground="#B3FFFFFF"
+                                    <TextBlock x:Name="DurationText" Grid.Column="2" Text="LIVE" Foreground="#C7FFFFFF"
                                                FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"
                                                FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0106}" />
                                     <Border x:Name="LiveBadge" Grid.Column="3" Padding="6,2" Margin="10,0,2,0"
@@ -599,10 +641,22 @@
                                                 ToolTip="{Binding [Player.Speed], Source={x:Static loc:TranslationSource.Instance}}">
                                             <Button.Template>
                                                 <ControlTemplate TargetType="{x:Type Button}">
-                                                    <Border Background="{TemplateBinding Background}" CornerRadius="6"
+                                                    <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}" CornerRadius="6"
                                                             Padding="{TemplateBinding Padding}">
                                                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                     </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="ButtonBorder" Property="Background" Value="#26FFFFFF" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsPressed" Value="True">
+                                                            <Setter TargetName="ButtonBorder" Property="Background" Value="#33FFFFFF" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                                            <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                            <Setter TargetName="ButtonBorder" Property="BorderThickness" Value="1" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
                                                 </ControlTemplate>
                                             </Button.Template>
                                             <TextBlock x:Name="SpeedText" Text="1×" Foreground="#C8FFFFFF" FontWeight="SemiBold"
@@ -633,10 +687,22 @@
                                                 FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0097}">
                                             <Button.Template>
                                                 <ControlTemplate TargetType="{x:Type Button}">
-                                                    <Border Background="{TemplateBinding Background}" CornerRadius="6"
+                                                    <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}" CornerRadius="6"
                                                             Padding="{TemplateBinding Padding}">
                                                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                     </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="ButtonBorder" Property="Background" Value="#F2DC3232" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsPressed" Value="True">
+                                                            <Setter TargetName="ButtonBorder" Property="Background" Value="#C8DC3232" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                                            <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="White" />
+                                                            <Setter TargetName="ButtonBorder" Property="BorderThickness" Value="1" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
                                                 </ControlTemplate>
                                             </Button.Template>
                                         </Button>

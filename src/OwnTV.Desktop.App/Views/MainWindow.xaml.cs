@@ -46,6 +46,7 @@ public partial class MainWindow : Window
 
     // AdaptiveShell Home integration
     private HomeView? _adaptiveHomeView;
+    private AdaptiveUnavailableView? _adaptiveUnavailableView;
     private HomeDataLoader? _homeDataLoader;
     private HomeLoadCoordinator<HomeNavigationState, HomeLoadData>? _homeLoadCoordinator;
 
@@ -117,6 +118,7 @@ public partial class MainWindow : Window
         _liveView = new LiveView();
         LivePanel.Children.Add(_liveView);
         _liveView.ChannelRequested += OnLiveChannelRequested;
+        _liveView.GuideRequested += (_, _) => Navigate(ShellView.Guide);
         _sportsHomeDemand = services.Sports.Activate(SportsDemand.HomeRow);
         _sportsView = new SportsView(services);
         SportsPanel.Children.Add(_sportsView);
@@ -620,6 +622,13 @@ public partial class MainWindow : Window
                 // Navigate syncs the rail to Movies; Downloads is a Movies state, so
                 // restore its own rail highlight afterwards (as the legacy button does).
                 AdaptiveShellHost.ActiveNavigationItem = NavigationItem.Downloads;
+                // The fallback shown by Navigate still names Movies (ShowDownloads ran
+                // after it); rename it to the destination the user actually picked.
+                if (_adaptiveUnavailableView is not null &&
+                    ReferenceEquals(AdaptiveShellHost.Content, _adaptiveUnavailableView))
+                {
+                    _adaptiveUnavailableView.DestinationTitle = DestinationTitleFor(NavigationItem.Downloads);
+                }
                 break;
             case NavigationItem.More:
                 Navigate(ShellView.More);
@@ -721,6 +730,22 @@ public partial class MainWindow : Window
         if (UseAdaptiveShell)
         {
             AdaptiveShellHost.ActiveNavigationItem = ToNavigationItem(view);
+            // Real adaptive Home only: let its backdrop extend behind the TopBar
+            // (Step 3B.3). Every other destination keeps the opaque fixed bar.
+            AdaptiveShellHost.IsTopBarOverlaid = view == ShellView.Home;
+            // Settings provides its own back/title header; hide the shell bar there
+            // so the adaptive Settings page has one coherent header (Step 3B.4).
+            AdaptiveShellHost.IsTopBarVisible = view != ShellView.Settings;
+            // Contextual Top Bar: Home keeps its playlist/profile actions; Settings and
+            // fallback destinations hide irrelevant playlist controls and unsupported
+            // cast/notifications actions so nothing appears functional but silent.
+            AdaptiveShellHost.Destination = view switch
+            {
+                ShellView.Home => TopBarContext.Home,
+                ShellView.Settings => TopBarContext.Settings,
+                ShellView.Movies or ShellView.Series or ShellView.Live or ShellView.Guide or ShellView.Sports => TopBarContext.Browse,
+                _ => TopBarContext.Unavailable,
+            };
         }
 
         if (view == ShellView.Search)
@@ -735,11 +760,47 @@ public partial class MainWindow : Window
             AdaptiveShellHost.Content = _adaptiveHomeView;
             BeginHomeLoad();
         }
+        else if (UseAdaptiveShell && view == ShellView.Movies)
+        {
+            // Real browse page: the existing MoviesView (already wired to services,
+            // playback and status events) is reparented into the adaptive content
+            // host, following the Settings pattern. Downloads reaches this same
+            // state via OnAdaptiveNavigationRequested (ShowDownloads).
+            AttachAdaptiveVodView(_moviesView, MoviesPanel);
+        }
+        else if (UseAdaptiveShell && view == ShellView.Series)
+        {
+            AttachAdaptiveVodView(_seriesView, SeriesPanel);
+        }
+        else if (UseAdaptiveShell && view == ShellView.Live)
+        {
+            AttachAdaptiveContent(_liveView, LivePanel);
+        }
+        else if (UseAdaptiveShell && view == ShellView.Guide)
+        {
+            AttachAdaptiveContent(_guideView, GuidePanel);
+        }
+        else if (UseAdaptiveShell && view == ShellView.Sports)
+        {
+            AttachAdaptiveContent(_sportsView, SportsPanel);
+        }
+        else if (UseAdaptiveShell && view == ShellView.More)
+        {
+            AttachAdaptiveContent(_moreView, MorePanel);
+        }
         else if (UseAdaptiveShell && view != ShellView.Settings)
         {
             // Other destinations have no adaptive page yet (their legacy panels stay
-            // collapsed); do not retain a Home/Settings page as if it were current.
-            AdaptiveShellHost.Content = null;
+            // collapsed); show the explicit unavailable fallback instead of retaining
+            // a Home/Settings page as if it were current, or leaving the region blank.
+            AdaptiveShellHost.Content = EnsureAdaptiveUnavailableView(view);
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!_isClosed && ReferenceEquals(AdaptiveShellHost.Content, _adaptiveUnavailableView))
+                {
+                    _adaptiveUnavailableView?.TryFocusGoHomeButton();
+                }
+            }));
         }
 
         if (view == ShellView.Sports)
@@ -800,6 +861,44 @@ public partial class MainWindow : Window
         _adaptiveHomeView.HeroActionRequested += OnAdaptiveHomeHeroActionRequested;
         _adaptiveHomeView.ContentActionRequested += OnAdaptiveHomeContentActionRequested;
     }
+
+    /// <summary>Display name of an adaptive destination, as shown by the unavailable fallback.</summary>
+    private static string DestinationTitleFor(NavigationItem item) => item switch
+    {
+        NavigationItem.Search => "Search",
+        NavigationItem.LiveTV => "Live TV",
+        NavigationItem.Sports => "Sports",
+        NavigationItem.TVGuide => "TV Guide",
+        NavigationItem.Movies => "Movies",
+        NavigationItem.Series => "Series",
+        NavigationItem.Downloads => "Downloads",
+        NavigationItem.More => "More",
+        _ => "Home",
+    };
+
+    /// <summary>
+    /// Ensures the single adaptive unavailable fallback exists, retitles it for
+    /// <paramref name="view"/> and returns it. Downloads is a Movies state, so an
+    /// already-open downloads sheet keeps the Downloads name; the Downloads rail
+    /// case renames it explicitly after <c>ShowDownloads()</c>.
+    /// </summary>
+    private AdaptiveUnavailableView EnsureAdaptiveUnavailableView(ShellView view)
+    {
+        if (_adaptiveUnavailableView is null)
+        {
+            _adaptiveUnavailableView = new AdaptiveUnavailableView();
+            _adaptiveUnavailableView.GoHomeRequested += OnAdaptiveUnavailableGoHomeRequested;
+        }
+
+        _adaptiveUnavailableView.DestinationTitle =
+            view == ShellView.Movies && _moviesView.HasDownloads
+                ? DestinationTitleFor(NavigationItem.Downloads)
+                : DestinationTitleFor(ToNavigationItem(view));
+        return _adaptiveUnavailableView;
+    }
+
+    private void OnAdaptiveUnavailableGoHomeRequested(object? sender, EventArgs e) =>
+        Navigate(ShellView.Home);
 
     /// <summary>
     /// Handles HomeView hero actions (Play, Trailer, Versions, Details, FavoriteToggle).
@@ -1358,6 +1457,37 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Parents an existing legacy browse view (Movies/Series) in the adaptive content
+    /// host instead of the unavailable fallback. The view keeps the service wiring made
+    /// at construction (playback/status events); attaching only changes its visual
+    /// parent, detach-first because a WPF element has exactly one parent. Adaptive
+    /// mode is opt-in at startup and never switches at runtime, so the legacy panel
+    /// keeps the view in non-adaptive mode untouched.
+    /// </summary>
+    private void AttachAdaptiveVodView(MoviesView view, System.Windows.Controls.Panel legacyPanel) =>
+        AttachAdaptiveContent(view, legacyPanel);
+
+    /// <summary>
+    /// Parents an existing legacy destination view in the adaptive content host
+    /// instead of the unavailable fallback (same detach-first pattern as
+    /// <see cref="AttachSettingsView"/> and <see cref="AttachAdaptiveVodView"/>).
+    /// Adaptive mode is opt-in at startup and never switches at runtime, so the
+    /// legacy panel keeps the view in non-adaptive mode untouched.
+    /// </summary>
+    private void AttachAdaptiveContent(FrameworkElement view, System.Windows.Controls.Panel legacyPanel)
+    {
+        if (legacyPanel.Children.Contains(view))
+        {
+            legacyPanel.Children.Remove(view);
+        }
+
+        if (!ReferenceEquals(AdaptiveShellHost.Content, view))
+        {
+            AdaptiveShellHost.Content = view;
+        }
+    }
+
     private void OnSettingsBackToMoreRequested(object? sender, EventArgs e) =>
         Navigate(UseAdaptiveShell ? ShellView.Home : ShellView.More);
 
@@ -1602,6 +1732,7 @@ public partial class MainWindow : Window
             _liveCategoryOrder = _services.GeneralSettings.Get("live_category_order");
             _liveView.SetProviders(providers, GeneralSettingsValues.ParseCategoryOrder(_liveCategoryOrder));
             _liveView.SetLogosEnabled(_services.GeneralSettings.GetBool("channel_logos"));
+            _liveView.SetChannelNumbersEnabled(_services.GeneralSettings.GetBool("channel_numbers"));
             _channels = channels;
             _channelsByKey = channels.ToDictionary(node => WatchKey(node.Channel), StringComparer.Ordinal);
             CountText.Text = T.Get("Main.ChannelsCount", count);
@@ -1805,6 +1936,7 @@ public partial class MainWindow : Window
             OwnTV.Core.Download.ConnectionRamp.MaxConnections);
         ApplyHomeSettings();
         _liveView.SetLogosEnabled(settings.GetBool("channel_logos"));
+        _liveView.SetChannelNumbersEnabled(settings.GetBool("channel_numbers"));
         var order = settings.Get("live_category_order");
         if (!string.Equals(order, _liveCategoryOrder, StringComparison.Ordinal))
         {
@@ -2851,6 +2983,10 @@ public partial class MainWindow : Window
         AdaptiveShellHost.PlaylistPickerClicked -= OnAdaptivePlaylistPickerClicked;
         AdaptiveShellHost.NotificationsClicked -= OnAdaptiveTopBarUnsupported;
         AdaptiveShellHost.MoreClicked -= OnAdaptiveMoreClicked;
+        if (_adaptiveUnavailableView is not null)
+        {
+            _adaptiveUnavailableView.GoHomeRequested -= OnAdaptiveUnavailableGoHomeRequested;
+        }
         T.LanguageChanged -= OnLanguageChanged;
         _services.CatalogChanged -= OnCatalogChanged;
         _services.ProgressChanged -= OnProgressChanged;

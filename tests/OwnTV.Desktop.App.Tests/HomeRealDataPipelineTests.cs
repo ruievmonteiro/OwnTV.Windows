@@ -48,7 +48,7 @@ public sealed class HomePresentationPipelineTests
         Assert.Equal("Trending Movie Alpha", hero.Title);
         Assert.Equal("Action", hero.Metadata);
         Assert.Contains("action-packed thriller", hero.Synopsis);
-        Assert.Equal("★ 8.5", hero.RatingText);
+        Assert.Equal("8.5", hero.RatingText);
         Assert.True(hero.HasTrailer);
         Assert.Equal(VodKind.Movie, hero.Kind);
         Assert.Equal(new VodKey(1, "trending:movie:1"), hero.ItemKey);
@@ -211,7 +211,7 @@ public sealed class HomePresentationPipelineTests
         Assert.Equal("2022 · Comedy", item.Subtitle);
         Assert.Equal("https://img.tmdb.org/t/p/w500/fav1.jpg", item.ImageUrl);
         Assert.True(item.HasRating);
-        Assert.Equal("★ 8.9", item.RatingText);
+        Assert.Equal("8.9", item.RatingText);
         Assert.True(item.Favorite);
         Assert.Equal(VodKind.Movie, item.Kind);
         Assert.False(item.IsEpisode);
@@ -342,8 +342,8 @@ public sealed class HomePresentationPipelineTests
     }
     
     [Theory]
-    [InlineData(8.2, "★ 8.2")]
-    [InlineData(7.0, "★ 7.0")]
+    [InlineData(8.2, "8.2")]
+    [InlineData(7.0, "7.0")]
     [InlineData(0.0, "")]
     [InlineData(-1.0, "")]
     public void FormatRating_FormatsKnownScoresAndBlanksUnknownOnes(double rating, string expected)

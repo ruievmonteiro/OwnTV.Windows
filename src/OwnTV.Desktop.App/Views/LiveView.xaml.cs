@@ -4,6 +4,8 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using OwnTV.Core;
 using OwnTV.Core.Domain;
+using OwnTV.Desktop.App.Localization;
+using OwnTV.Desktop.App.Theming;
 using Application = System.Windows.Application;
 using Button = System.Windows.Controls.Button;
 using Brush = System.Windows.Media.Brush;
@@ -29,6 +31,9 @@ public sealed partial class LiveView : UserControl
         public required Path Chevron { get; init; }
         public required FrameworkElement Host { get; init; }
         public required int Level { get; init; }
+        public LiveBranch? Parent { get; init; }
+        public List<Button> ChannelButtons { get; } = [];
+        public bool SearchHasMatches { get; set; }
 
         private List<(Image Image, LogoRequest Request)> Logos { get; } = [];
         private bool _logosEnabled = true;
@@ -85,9 +90,19 @@ public sealed partial class LiveView : UserControl
 
     public event EventHandler<Channel>? ChannelRequested;
 
+    /// <summary>Raised by the guide tool button; the shell navigates to the guide.</summary>
+    public event EventHandler? GuideRequested;
+
+    private static TranslationSource T => TranslationSource.Instance;
+
     private readonly List<LiveBranch> _branches = [];
+    private readonly List<(TextBlock Block, bool HasNumber)> _numberBlocks = [];
     private IReadOnlyList<long> _categoryOrder = [];
     private bool _logosEnabled = true;
+    private bool _channelNumbersEnabled = true;
+    private bool _sortAlpha;
+    private IReadOnlyList<ProviderNode>? _lastProviders;
+    private IReadOnlyList<long> _lastOrder = [];
     private int _depth = 2;
 
     public LiveView()
@@ -100,9 +115,14 @@ public sealed partial class LiveView : UserControl
     public void SetProviders(IReadOnlyList<ProviderNode> providers, IReadOnlyList<long>? categoryOrder = null)
     {
         ArgumentNullException.ThrowIfNull(providers);
+        _lastProviders = providers;
+        _lastOrder = categoryOrder ?? [];
         _categoryOrder = categoryOrder ?? [];
         _branches.Clear();
+        _numberBlocks.Clear();
         TreeHost.Children.Clear();
+        PreviewPlaceholder.Visibility = Visibility.Visible;
+        PreviewPanel.Visibility = Visibility.Collapsed;
 
         var categories = providers.Sum(provider => provider.Categories.Count);
         var channels = providers.Sum(provider => provider.ChannelCount);
@@ -121,6 +141,7 @@ public sealed partial class LiveView : UserControl
         }
 
         SetDepth(_depth);
+        ApplySearch(LiveSearchBox.Text);
     }
 
     /// <summary>Applies the channel-logo preference to every branch already built.</summary>
@@ -133,6 +154,33 @@ public sealed partial class LiveView : UserControl
         }
     }
 
+    /// <summary>Applies the channel-numbers preference to every row already built.</summary>
+    public void SetChannelNumbersEnabled(bool enabled)
+    {
+        _channelNumbersEnabled = enabled;
+        foreach (var (block, _) in _numberBlocks)
+        {
+            block.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>The provider's own channel number, from the native id prefix before '#'
+    /// (the same source the player header uses). Null when the id carries no number.</summary>
+    private static string? ChannelNumberOf(Channel channel)
+    {
+        var prefix = channel.Id.NativeId.Split('#')[0].Trim();
+        return long.TryParse(prefix, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) && number > 0
+            ? prefix
+            : null;
+    }
+
+    /// <summary>The stream URI scheme from the channel's own URL, upper-cased for the tag.
+    /// Null when the stored URL carries no scheme — never invented.</summary>
+    private static string? SchemeOf(Channel channel) =>
+        Uri.TryCreate(channel.StreamUrl.Split('\n')[0], UriKind.Absolute, out var uri) && !string.IsNullOrWhiteSpace(uri.Scheme)
+            ? uri.Scheme.ToUpperInvariant()
+            : null;
+
     private void AddSource(ProviderNode provider)
     {
         var (button, chevron) = CreateBranchRow(
@@ -144,14 +192,14 @@ public sealed partial class LiveView : UserControl
             chevronBrush: (Brush)FindResource("AccentBrush"));
 
         var host = CreateIndentedHost(out var content);
+        var branch = new LiveBranch { Header = button, Chevron = chevron, Host = host, Level = 1 };
         foreach (var category in provider.Categories
             .OrderBy(item => CategoryRank(item.Id))
             .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            AddCategory(content, category);
+            AddCategory(content, category, branch);
         }
 
-        var branch = new LiveBranch { Header = button, Chevron = chevron, Host = host, Level = 1 };
         button.Click += (_, _) => Toggle(branch);
         TreeHost.Children.Add(button);
         TreeHost.Children.Add(host);
@@ -171,7 +219,7 @@ public sealed partial class LiveView : UserControl
         return int.MaxValue;
     }
 
-    private void AddCategory(Panel parent, CategoryNode category)
+    private void AddCategory(Panel parent, CategoryNode category, LiveBranch parentBranch)
     {
         var (button, chevron) = CreateBranchRow(
             left: 31.1,
@@ -182,10 +230,13 @@ public sealed partial class LiveView : UserControl
             chevronBrush: (Brush)FindResource("DimTextBrush"));
 
         var host = CreateIndentedHost(out var content);
-        var branch = new LiveBranch { Header = button, Chevron = chevron, Host = host, Level = 2 };
+        var branch = new LiveBranch { Header = button, Chevron = chevron, Host = host, Level = 2, Parent = parentBranch };
 
-        // Channels stay in the order supplied by the provider, not alphabetically sorted.
-        foreach (var channel in category.Channels)
+        // Provider order by default (Android's sort state); A–Z only when the tool asks for it.
+        IEnumerable<ChannelNode> channels = _sortAlpha
+            ? category.Channels.OrderBy(channel => channel.Name, StringComparer.CurrentCultureIgnoreCase)
+            : category.Channels;
+        foreach (var channel in channels)
         {
             AddChannel(content, channel, branch);
         }
@@ -198,50 +249,127 @@ public sealed partial class LiveView : UserControl
 
     private void AddChannel(Panel parent, ChannelNode node, LiveBranch branch)
     {
+        // Android LiveChannelRow (.chrow, 66dp): number (28dp min, 13/600 dim), logo tile,
+        // name (14.5/700), then right-aligned tags: protocol tag and catch-up marker.
         var button = new Button
         {
             Style = (Style)FindResource("SheetTreeButton"),
-            Padding = new Thickness(51.9, 0, 7.4, 0),
+            Height = StageMetrics.LiveRowHeightDip,
+            Padding = new Thickness(51.9, 0, StageMetrics.Dp(12), 0),
             Tag = node.Channel,
         };
 
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+        var numberText = ChannelNumberOf(node.Channel);
+        var number = new TextBlock
+        {
+            Text = numberText ?? string.Empty,
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("DimTextBrush"),
+            TextAlignment = TextAlignment.Right,
+            // At least the 28dp token; desktop digits at 13pt run wider than dp digits, so
+            // floor at 30 DIP keeps tiles aligned across numbered/unnumbered rows.
+            MinWidth = Math.Max(StageMetrics.LiveNumberMinWidthDip, 30),
+            VerticalAlignment = VerticalAlignment.Center,
+            // Keep the min-width column even without a number (Android does the same), so the
+            // logo tile does not jump sideways between numbered and unnumbered channels.
+            Visibility = _channelNumbersEnabled ? Visibility.Visible : Visibility.Collapsed,
+        };
+        _numberBlocks.Add((number, numberText is not null));
+        Grid.SetColumn(number, 0);
+
         var logo = new Image
         {
-            Width = 16.3,
-            Height = 11.9,
-            Stretch = Stretch.Uniform,
+            Width = StageMetrics.LiveLogoTileWDip,
+            Height = StageMetrics.LiveLogoTileHDip,
+            Stretch = Stretch.UniformToFill,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        Grid.SetColumn(logo, 0);
+        var tile = new Border
+        {
+            Width = StageMetrics.LiveLogoTileWDip,
+            Height = StageMetrics.LiveLogoTileHDip,
+            CornerRadius = StageMetrics.LiveLogoRadius,
+            ClipToBounds = true,
+            Margin = new Thickness(StageMetrics.Dp(StageMetrics.LiveRowGapDp), 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = logo,
+        };
+        Grid.SetColumn(tile, 1);
         branch.AddLogo(logo, node.Logo);
 
         var label = new TextBlock
         {
             Text = ChannelDisplayName.Clean(node.Name),
-            FontSize = 8.9,
-            Foreground = (Brush)FindResource("SoftTextBrush"),
+            FontSize = 14.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = (Brush)FindResource("TextBrush"),
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(7.4, 0, 0, 0),
+            Margin = new Thickness(StageMetrics.Dp(StageMetrics.LiveRowGapDp), 0, 0, 0),
         };
-        Grid.SetColumn(label, 1);
+        Grid.SetColumn(label, 2);
 
-        var chevron = CreateIcon(
-            OwnTVIcons.ChevronRight,
-            (Brush)FindResource("DimTextBrush"));
-        chevron.Margin = new Thickness(4.4, 0, 0, 0);
-        Grid.SetColumn(chevron, 2);
+        var trailing = new StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var trailingGap = StageMetrics.Dp(StageMetrics.LiveTrailingGapDp);
+        if (node.Channel.Catchup)
+        {
+            var catchup = CreateIcon(
+                OwnTVIcons.Catchup,
+                (Brush)FindResource("DimTextBrush"));
+            catchup.Width = StageMetrics.LiveCatchupGlyphDip;
+            catchup.Height = StageMetrics.LiveCatchupGlyphDip;
+            trailing.Children.Add(catchup);
+        }
 
-        grid.Children.Add(logo);
+        var scheme = SchemeOf(node.Channel);
+        if (scheme is not null)
+        {
+            if (trailing.Children.Count > 0)
+            {
+                ((FrameworkElement)trailing.Children[0]).Margin = new Thickness(0, 0, trailingGap, 0);
+            }
+
+            trailing.Children.Add(new Border
+            {
+                BorderBrush = (Brush)FindResource("AccentBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = StageMetrics.LiveTagRadius,
+                Padding = new Thickness(StageMetrics.Dp(5), StageMetrics.Dp(2), StageMetrics.Dp(5), StageMetrics.Dp(2)),
+                Child = new TextBlock
+                {
+                    Text = scheme,
+                    FontSize = 9.5,
+                    FontWeight = FontWeights.ExtraBold,
+                    Foreground = (Brush)FindResource("AccentBrush"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+            });
+        }
+
+        Grid.SetColumn(trailing, 3);
+
+        grid.Children.Add(number);
+        grid.Children.Add(tile);
         grid.Children.Add(label);
-        grid.Children.Add(chevron);
+        grid.Children.Add(trailing);
         button.Content = grid;
         button.Click += OnChannelClicked;
+        // Presentation only: hover/focus shows the channel in the preview pane. Activation
+        // (click) is unchanged — it still plays via ChannelRequested.
+        button.MouseEnter += (_, _) => ShowPreview(node);
+        button.GotKeyboardFocus += (_, _) => ShowPreview(node);
+        branch.ChannelButtons.Add(button);
         parent.Children.Add(button);
     }
 
@@ -327,6 +455,106 @@ public sealed partial class LiveView : UserControl
         Stroke = stroke,
         HorizontalAlignment = HorizontalAlignment.Center,
     };
+
+    /// <summary>Presents a channel in the preview pane (logo/name/meta only — no playback;
+    /// Android's wide pane shows video there, which on Windows belongs to the player).</summary>
+    private void ShowPreview(ChannelNode node)
+    {
+        PreviewPlaceholder.Visibility = Visibility.Collapsed;
+        PreviewPanel.Visibility = Visibility.Visible;
+        ChannelLogo.SetRequest(PreviewLogo, node.Logo);
+
+        var number = ChannelNumberOf(node.Channel);
+        PreviewNumber.Text = number ?? string.Empty;
+        PreviewNumber.Visibility = number is not null && _channelNumbersEnabled
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        PreviewName.Text = ChannelDisplayName.Clean(node.Name);
+
+        var meta = new List<string> { node.Category };
+        var scheme = SchemeOf(node.Channel);
+        if (scheme is not null)
+        {
+            meta.Add(scheme);
+        }
+
+        if (node.Channel.Catchup)
+        {
+            meta.Add(T.Get("Guide.Catchup"));
+        }
+
+        PreviewMeta.Text = string.Join(" · ", meta);
+    }
+
+    private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
+    {
+        LiveSearchPlaceholder.Visibility = string.IsNullOrEmpty(LiveSearchBox.Text)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        ApplySearch(LiveSearchBox.Text);
+    }
+
+    /// <summary>Filters the already-built tree by channel name/number. Clearing the query
+    /// restores the depth-driven expansion via SetDepth.</summary>
+    private void ApplySearch(string? query)
+    {
+        var searching = !string.IsNullOrWhiteSpace(query);
+        var needle = query?.Trim() ?? string.Empty;
+        foreach (var branch in _branches.Where(branch => branch.Level == 2))
+        {
+            var any = false;
+            foreach (var button in branch.ChannelButtons)
+            {
+                var channel = (Channel)button.Tag;
+                var matches = !searching
+                    || channel.Name.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                    || ChannelNumberOf(channel)?.Contains(needle, StringComparison.OrdinalIgnoreCase) == true;
+                button.Visibility = matches ? Visibility.Visible : Visibility.Collapsed;
+                any |= matches;
+            }
+
+            branch.SearchHasMatches = any;
+            branch.Header.Visibility = !searching || any ? Visibility.Visible : Visibility.Collapsed;
+            if (searching)
+            {
+                branch.Host.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+                branch.Chevron.Data = any ? OwnTVIcons.ChevronDown : OwnTVIcons.ChevronRight;
+            }
+        }
+
+        foreach (var source in _branches.Where(branch => branch.Level == 1))
+        {
+            var anyChild = _branches.Any(branch =>
+                branch.Level == 2 && ReferenceEquals(branch.Parent, source) && branch.SearchHasMatches);
+            source.Header.Visibility = !searching || anyChild ? Visibility.Visible : Visibility.Collapsed;
+            if (searching)
+            {
+                source.Host.Visibility = anyChild ? Visibility.Visible : Visibility.Collapsed;
+                source.Chevron.Data = anyChild ? OwnTVIcons.ChevronDown : OwnTVIcons.ChevronRight;
+            }
+        }
+
+        if (!searching)
+        {
+            SetDepth(_depth);
+        }
+        else
+        {
+            UpdateCrumbChevrons();
+        }
+    }
+
+    private void OnSortClick(object sender, RoutedEventArgs e)
+    {
+        _sortAlpha = !_sortAlpha;
+        SortLabel.Text = T.Get(_sortAlpha ? "Live.SortAlpha" : "Live.SortProvider");
+        if (_lastProviders is not null)
+        {
+            SetProviders(_lastProviders, _lastOrder);
+        }
+    }
+
+    private void OnGuideClick(object sender, RoutedEventArgs e) => GuideRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnChannelClicked(object sender, RoutedEventArgs e)
     {

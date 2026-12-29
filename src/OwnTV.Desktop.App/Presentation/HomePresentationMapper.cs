@@ -76,10 +76,12 @@ public static class HomePresentationMapper
             ContinueWatchingMovies: MapRow(rows?.ContinueMovies),
             ContinueWatchingSeries: MapRow(rows?.ContinueSeries));
 
-    /// <summary>Formats a rating as "★ X.X", or an empty string when no score is known.</summary>
+    /// <summary>Formats a rating as "X.X", or an empty string when no score is known.
+    /// No star glyph: every adaptive display site (hero meta, poster chip) already
+    /// renders its own star icon, and Android's chip is icon + plain score.</summary>
     public static string FormatRating(double? rating) =>
         rating is > 0
-            ? string.Format(CultureInfo.InvariantCulture, "★ {0:F1}", rating.Value)
+            ? string.Format(CultureInfo.InvariantCulture, "{0:F1}", rating.Value)
             : string.Empty;
 
     /// <summary>Builds the YouTube watch URL for a trailer key, or null when there is no trailer.</summary>

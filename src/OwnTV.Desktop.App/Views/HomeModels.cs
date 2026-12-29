@@ -67,6 +67,11 @@ public sealed class HomeVodCard
         ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "★ {0:F1}", Tile.Title.Rating!.Value)
         : string.Empty;
 
+    /// <summary>Plain score without the star glyph, for chips that draw their own star icon (MoviesView poster chip).</summary>
+    public string RatingValueText => HasRating
+        ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:F1}", Tile.Title.Rating!.Value)
+        : string.Empty;
+
     public double Progress { get; }
 
     public LogoRequest Logo { get; }

@@ -14,6 +14,28 @@ public enum CastState
 }
 
 /// <summary>
+/// Destination-aware presentation mode for the Top Bar. The host shell sets this so the
+/// bar shows only the controls that make sense for the active destination:
+/// <see cref="Default"/> keeps every control visible (preview / bare shell), while
+/// <see cref="Home"/>, <see cref="Browse"/>, <see cref="Settings"/> and <see cref="Unavailable"/> hide
+/// unsupported or irrelevant actions so no control appears functional but silently
+/// does nothing.
+/// </summary>
+public enum TopBarContext
+{
+    /// <summary>Every control visible; used by previews and the bare shell.</summary>
+    Default,
+    /// <summary>Real adaptive Home: playlist + profile actions; no cast / notifications.</summary>
+    Home,
+    /// <summary>Settings: profile only; playlist / cast / notifications hidden.</summary>
+    Settings,
+    /// <summary>Browse destinations with a real adaptive page (Movies/Series/Downloads): playlist + profile, no cast / notifications.</summary>
+    Browse,
+    /// <summary>Fallback / unavailable destinations: profile only; no misleading actions.</summary>
+    Unavailable,
+}
+
+/// <summary>
 /// Reusable Top Bar extracted verbatim from <see cref="AdaptiveShellPreviewWindow"/>
 /// (approved V-03): left header, empty centre (search lives in the rail, V-02) and the
 /// right-aligned ShellCluster — playlist pill, cast tool, playlist picker, notifications
@@ -69,12 +91,26 @@ public partial class TopBar : UserControl
         typeof(TopBar),
         new FrameworkPropertyMetadata("ADAPTIVE SHELL PREVIEW", OnHeaderChanged));
 
+    /// <summary>Identifies the <see cref="IsChromeTransparent"/> dependency property.</summary>
+    public static readonly DependencyProperty IsChromeTransparentProperty = DependencyProperty.Register(
+        nameof(IsChromeTransparent),
+        typeof(bool),
+        typeof(TopBar),
+        new FrameworkPropertyMetadata(false, OnChromeTransparencyChanged));
+
     /// <summary>Identifies the <see cref="HeaderSubtitle"/> dependency property.</summary>
     public static readonly DependencyProperty HeaderSubtitleProperty = DependencyProperty.Register(
         nameof(HeaderSubtitle),
         typeof(string),
         typeof(TopBar),
         new FrameworkPropertyMetadata("Layout prototype · no services connected", OnHeaderChanged));
+
+    /// <summary>Identifies the <see cref="Destination"/> dependency property.</summary>
+    public static readonly DependencyProperty DestinationProperty = DependencyProperty.Register(
+        nameof(Destination),
+        typeof(TopBarContext),
+        typeof(TopBar),
+        new FrameworkPropertyMetadata(TopBarContext.Default, OnDestinationChanged));
 
     public TopBar()
     {
@@ -84,6 +120,7 @@ public partial class TopBar : UserControl
         UpdateCastState();
         UpdateNotificationBadge();
         UpdateProfileAvatar();
+        ApplyDestination();
     }
 
     /// <summary>Resume playlist name shown in the playlist pill.</summary>
@@ -136,6 +173,48 @@ public partial class TopBar : UserControl
     {
         get => (string?)GetValue(HeaderSubtitleProperty);
         set => SetValue(HeaderSubtitleProperty, value);
+    }
+
+    /// <summary>
+    /// Destination-aware presentation mode. Controls which Top Bar actions are visible so
+    /// no control appears functional but silently does nothing. Defaults to
+    /// <see cref="TopBarContext.Default"/> (every control visible), which keeps previews
+    /// and the bare shell unchanged.
+    /// </summary>
+    public TopBarContext Destination
+    {
+        get => (TopBarContext)GetValue(DestinationProperty);
+        set => SetValue(DestinationProperty, value);
+    }
+
+    /// <summary>
+    /// When true, the bar chrome (opaque RailBrush fill and bottom border) becomes
+    /// transparent so content behind the bar shows through. The host shell enables
+    /// this only while its content overlays the bar (real adaptive Home, Step 3B.3);
+    /// the default false keeps the approved opaque bar everywhere else.
+    /// </summary>
+    public bool IsChromeTransparent
+    {
+        get => (bool)GetValue(IsChromeTransparentProperty);
+        set => SetValue(IsChromeTransparentProperty, value);
+    }
+
+    private static void OnChromeTransparencyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is TopBar topBar && topBar.TopBarBorder is not null)
+        {
+            if ((bool)e.NewValue)
+            {
+                topBar.TopBarBorder.Background = System.Windows.Media.Brushes.Transparent;
+                topBar.TopBarBorder.BorderThickness = new Thickness(0);
+            }
+            else
+            {
+                topBar.TopBarBorder.SetResourceReference(
+                    System.Windows.Controls.Border.BackgroundProperty, "RailBrush");
+                topBar.TopBarBorder.BorderThickness = new Thickness(0, 0, 0, 1);
+            }
+        }
     }
 
     /// <summary>Raised when the playlist pill is clicked; the host shell owns the result.</summary>
@@ -229,6 +308,44 @@ public partial class TopBar : UserControl
                                  string.IsNullOrWhiteSpace(HeaderSubtitle)
             ? Visibility.Collapsed
             : Visibility.Visible;
+    }
+
+    private static void OnDestinationChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is TopBar topBar)
+        {
+            topBar.ApplyDestination();
+        }
+    }
+
+    /// <summary>
+    /// Applies the contextual visibility for the active destination. Playlist pill and
+    /// picker, cast tool and notifications tool are hidden when they are irrelevant or
+    /// unsupported; the More (profile) avatar is always visible as the shell's persistent
+    /// profile control.
+    /// </summary>
+    private void ApplyDestination()
+    {
+        var showPlaylist = Destination is TopBarContext.Default or TopBarContext.Home or TopBarContext.Browse;
+        var showUnsupported = Destination == TopBarContext.Default;
+
+        if (PlaylistButton is not null)
+        {
+            PlaylistButton.Visibility = showPlaylist ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (PlaylistPickerButton is not null)
+        {
+            PlaylistPickerButton.Visibility = showPlaylist ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (CastButton is not null)
+        {
+            CastButton.Visibility = showUnsupported ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (NotificationsButton is not null)
+        {
+            NotificationsButton.Visibility = showUnsupported ? Visibility.Visible : Visibility.Collapsed;
+        }
+        // MoreButton stays visible on every destination (shell profile control).
     }
 
     private void UpdatePlaylistTitle()

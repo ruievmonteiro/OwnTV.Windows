@@ -2,29 +2,76 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:OwnTV.Desktop.App.Views"
-             xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization">
+             xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization"
+             xmlns:theming="clr-namespace:OwnTV.Desktop.App.Theming">
     <UserControl.Resources>
+        <!-- Android StageTool chip: controlFill track, accent wash on hover/pressed. -->
         <Style x:Key="VodToolButton" TargetType="{x:Type Button}">
             <Setter Property="Height" Value="30" />
             <Setter Property="MinWidth" Value="30" />
             <Setter Property="Padding" Value="8,0" />
-            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="Background" Value="#0FFFFFFF" />
             <Setter Property="Foreground" Value="{DynamicResource SoftTextBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FontFamily" Value="/Resources/Fonts/#Plus Jakarta Sans,Segoe UI" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="ToolBorder" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7.2" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ToolBorder" Property="Background" Value="#1F52DBC8" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ToolBorder" Property="Background" Value="#33FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="ToolBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
+        <!-- Android StageTool (sort): same chip, label = current mode. -->
+        <Style x:Key="VodSortToolButton" TargetType="{x:Type Button}" BasedOn="{StaticResource VodToolButton}">
+            <Setter Property="Padding" Value="12,0" />
+        </Style>
+
+        <!-- Android StagePoster title: 11.5/600 muted (meta override adds 10.5/600 dim). -->
         <Style x:Key="VodPosterText" TargetType="{x:Type TextBlock}">
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+            <Setter Property="FontSize" Value="11.5" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
 
+        <!-- Focus ring for poster/list cards (Android selected poster ring, desktop-adapted). -->
+        <Style x:Key="VodCardBorder" TargetType="{x:Type Border}">
+            <Style.Triggers>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                    <Setter Property="BorderThickness" Value="1.5" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Android StagePoster: 2:3 poster (12dp corners, cardSolid), rating chip top-left,
+             favourite/watch marks top-right, progress along the bottom, title (11.5/600) and
+             meta (10.5/600 dim) below on the page. -->
         <DataTemplate x:Key="PosterTemplate">
-            <Border Width="152" Margin="5" Background="#0D1417" CornerRadius="7" Cursor="Hand"
-                    MouseLeftButtonUp="OnPosterClick" ContextMenuOpening="OnCardContextMenuOpening">
+            <Border Width="{x:Static theming:StageMetrics.PosterWidthDip}" Margin="3" Background="Transparent"
+                    Cursor="Hand" Focusable="True" Style="{StaticResource VodCardBorder}"
+                    MouseLeftButtonUp="OnPosterClick" MouseEnter="OnCardMouseEnter"
+                    GotKeyboardFocus="OnCardGotKeyboardFocus" KeyDown="OnCardKeyDown"
+                    ContextMenuOpening="OnCardContextMenuOpening">
                 <Border.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="{Binding [Movies.Play], Source={x:Static loc:TranslationSource.Instance}}" Click="OnMenuPlay" />
@@ -39,44 +86,36 @@
                         <MenuItem Header="{Binding [Movies.RefreshMetadata], Source={x:Static loc:TranslationSource.Instance}}" Click="OnMenuMetadata" />
                     </ContextMenu>
                 </Border.ContextMenu>
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="228" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Grid ClipToBounds="True">
-                        <Rectangle>
-                            <Rectangle.Fill>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#173033" Offset="0" />
-                                    <GradientStop Color="#0A1113" Offset="1" />
-                                </LinearGradientBrush>
-                            </Rectangle.Fill>
-                        </Rectangle>
-                        <Image Stretch="UniformToFill" local:VodArtwork.Url="{Binding PosterUrl}"
-                               local:VodArtwork.DecodeWidth="304" />
-                        <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"
-                                Padding="5,2" CornerRadius="5" Background="#CC05080A"
-                                Visibility="{Binding RatingVisible}">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="{x:Static local:OwnTVIcons.Star}" Width="9" Height="9" Stretch="Uniform"
-                                      Fill="{DynamicResource AccentBrush}" Margin="0,0,4,0" />
-                                <TextBlock Text="{Binding RatingText}" FontSize="9" Foreground="{DynamicResource TextBrush}" />
-                            </StackPanel>
-                        </Border>
-                        <Path Data="{x:Static local:OwnTVIcons.FavoriteFilled}" Width="14" Height="14"
-                              HorizontalAlignment="Left" VerticalAlignment="Top" Margin="7" Stretch="Uniform"
-                              Fill="{DynamicResource AccentBrush}" Visibility="{Binding FavoriteVisible}" />
-                        <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="100" Height="3" Margin="0"
-                                     VerticalAlignment="Bottom" Foreground="{DynamicResource AccentBrush}"
-                                     Background="Transparent" BorderThickness="0" Visibility="{Binding ProgressVisible}" />
-                    </Grid>
-                    <StackPanel Grid.Row="1" Margin="9,7,9,8">
-                        <TextBlock Text="{Binding Name}" Style="{StaticResource VodPosterText}" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding Meta}" Style="{StaticResource VodPosterText}" Margin="0,3,0,0"
-                                   FontSize="9" Foreground="{DynamicResource MutedTextBrush}" />
-                    </StackPanel>
-                </Grid>
+                <StackPanel>
+                    <Border Height="{x:Static theming:StageMetrics.VodPosterHeightDip}"
+                            CornerRadius="{x:Static theming:StageMetrics.PosterRadius}"
+                            ClipToBounds="True" Background="#FF111A1E">
+                        <Grid>
+                            <Image Stretch="UniformToFill" local:VodArtwork.Url="{Binding PosterUrl}"
+                                   local:VodArtwork.DecodeWidth="125" />
+                            <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="3"
+                                    Height="12" Padding="3.6,0" CornerRadius="4.2" Background="#EB080C0E"
+                                    Visibility="{Binding RatingVisible}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Data="{x:Static local:OwnTVIcons.Star}" Width="7" Height="7" Stretch="Uniform"
+                                          Fill="#FFCC4D" Margin="0,0,1.8,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding RatingValueText}" FontSize="9.5" FontWeight="Bold"
+                                               Foreground="White" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                            <Path Data="{x:Static local:OwnTVIcons.FavoriteFilled}" Width="14" Height="14"
+                                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="7" Stretch="Uniform"
+                                  Fill="{DynamicResource AccentBrush}" Visibility="{Binding FavoriteVisible}" />
+                            <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="100" Height="2.4" Margin="0"
+                                         VerticalAlignment="Bottom" Foreground="{DynamicResource AccentBrush}"
+                                         Background="Transparent" BorderThickness="0" Visibility="{Binding ProgressVisible}" />
+                        </Grid>
+                    </Border>
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource VodPosterText}" FontWeight="SemiBold"
+                               Margin="0,3.6,0,0" />
+                    <TextBlock Text="{Binding Meta}" Style="{StaticResource VodPosterText}" Margin="0,0.6,0,0"
+                               FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource DimTextBrush}" />
+                </StackPanel>
             </Border>
         </DataTemplate>
 
@@ -100,9 +139,14 @@
             </ItemsControl>
         </DataTemplate>
 
+        <!-- Android VodListRow: 92dp row, poster 52x78 (radius 9), title 14.5/700, meta 12. -->
         <DataTemplate x:Key="ListTemplate">
-            <Border Margin="4,2" Padding="7" Background="#0D1417" CornerRadius="6" Cursor="Hand"
-                    MouseLeftButtonUp="OnPosterClick" ContextMenuOpening="OnCardContextMenuOpening">
+            <Border Margin="4,2" Padding="7.2,4.8" Height="{x:Static theming:StageMetrics.VodListRowHeightDip}"
+                    Background="Transparent" CornerRadius="{x:Static theming:StageMetrics.RowRadius}"
+                    Cursor="Hand" Focusable="True" Style="{StaticResource VodCardBorder}"
+                    MouseLeftButtonUp="OnPosterClick" MouseEnter="OnCardMouseEnter"
+                    GotKeyboardFocus="OnCardGotKeyboardFocus" KeyDown="OnCardKeyDown"
+                    ContextMenuOpening="OnCardContextMenuOpening">
                 <Border.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="{Binding [Movies.Play], Source={x:Static loc:TranslationSource.Instance}}" Click="OnMenuPlay" />
@@ -114,27 +158,31 @@
                 </Border.ContextMenu>
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="48" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Grid ClipToBounds="True" Width="44" Height="66">
-                        <Rectangle Fill="#173033" />
+                    <Border ClipToBounds="True" Width="{x:Static theming:StageMetrics.VodListPosterWDip}"
+                            Height="{x:Static theming:StageMetrics.VodListPosterHDip}"
+                            CornerRadius="5.4" Background="#FF111A1E" VerticalAlignment="Center">
                         <Image Stretch="UniformToFill" local:VodArtwork.Url="{Binding PosterUrl}"
-                               local:VodArtwork.DecodeWidth="96" />
-                    </Grid>
-                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Category}" FontSize="9.5" Margin="0,4,0,0"
+                               local:VodArtwork.DecodeWidth="62" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="7.2,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Category}" FontSize="10.5" FontWeight="SemiBold" Margin="0,2.4,0,0"
                                    Foreground="{DynamicResource AccentBrush}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Meta}" FontSize="9.5" Margin="0,3,0,0"
+                        <TextBlock Text="{Binding Meta}" FontSize="12" Margin="0,1.8,0,0"
                                    Foreground="{DynamicResource MutedTextBrush}" TextTrimming="CharacterEllipsis" />
-                        <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="100" Height="2.5" Margin="0,6,0,0"
+                        <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="100" Height="2.4" Width="84"
+                                     HorizontalAlignment="Left" Margin="0,3.6,0,0"
                                      Foreground="{DynamicResource AccentBrush}" Background="Transparent"
                                      BorderThickness="0" Visibility="{Binding ProgressVisible}" />
                     </StackPanel>
                     <Path Grid.Column="2" Data="{x:Static local:OwnTVIcons.FavoriteFilled}" Width="13" Height="13"
                           Margin="10,0" Stretch="Uniform" Fill="{DynamicResource AccentBrush}"
+                          VerticalAlignment="Center"
                           Visibility="{Binding FavoriteVisible}" />
                 </Grid>
             </Border>
@@ -143,18 +191,18 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="42" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="36" />
             <RowDefinition Height="40" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!-- Page header (Android StagePageHeader): title 28/800, counts line under it. -->
         <Grid Grid.Row="0" Margin="18,7,18,0">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock x:Name="TitleText" FontSize="19" FontWeight="SemiBold" />
-                <Ellipse Width="4" Height="4" Margin="8,12,0,0" Fill="{DynamicResource AccentBrush}" />
-                <TextBlock x:Name="SubtitleText" Margin="8,0,0,0" FontSize="9"
-                           Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+            <StackPanel>
+                <TextBlock x:Name="TitleText" FontSize="28" FontWeight="ExtraBold" />
+                <TextBlock x:Name="SubtitleText" Margin="0,2,0,0" FontSize="13" FontWeight="Medium"
+                           Foreground="{DynamicResource MutedTextBrush}" />
             </StackPanel>
             <TextBlock Text="{Binding [Movies.LibraryHint], Source={x:Static loc:TranslationSource.Instance}}"
                        HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="8.5"
@@ -166,26 +214,39 @@
             <Button x:Name="CrumbButton" Height="28" Margin="8,0,0,0" HorizontalAlignment="Left"
                     Style="{StaticResource SheetTreeButton}" Click="OnCategoriesClick">
                 <StackPanel Orientation="Horizontal">
-                    <Path Data="{x:Static local:OwnTVIcons.ChevronLeft}" Width="9" Height="9" Stretch="Uniform"
+                    <Path Data="{x:Static local:OwnTVIcons.ChevronLeft}" Width="11" Height="11" Stretch="Uniform"
                           Stroke="{DynamicResource AccentBrush}" Margin="0,0,7,0" />
-                    <TextBlock x:Name="CrumbText" FontSize="10" FontWeight="SemiBold" />
+                    <TextBlock x:Name="CrumbText" FontSize="13" FontWeight="SemiBold" />
                 </StackPanel>
             </Button>
             <TextBlock x:Name="CountText" HorizontalAlignment="Right" Margin="0,0,10,0"
-                       VerticalAlignment="Center" FontSize="9" Foreground="{DynamicResource MutedTextBrush}" />
+                       VerticalAlignment="Center" FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}" />
         </Grid>
 
+        <!-- Tools (Android .tools): search takes the room, then order, Grid | List, and the
+             secondary library actions grouped under one More menu (all handlers preserved). -->
         <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="18,6,18,0">
-            <TextBox x:Name="SearchBox" Width="240" Height="30" VerticalContentAlignment="Center"
-                     TextChanged="OnSearchChanged"
-                     ToolTip="{Binding [Movies.SearchToolTip], Source={x:Static loc:TranslationSource.Instance}}" />
-            <ComboBox x:Name="SortCombo" Width="140" Height="30" Margin="8,0,0,0" SelectedIndex="0"
-                      SelectionChanged="OnSortChanged">
-                <ComboBoxItem Content="{Binding [Movies.SortProvider], Source={x:Static loc:TranslationSource.Instance}}" />
-                <ComboBoxItem Content="{Binding [Movies.SortName], Source={x:Static loc:TranslationSource.Instance}}" />
-                <ComboBoxItem Content="{Binding [Movies.SortRating], Source={x:Static loc:TranslationSource.Instance}}" />
-                <ComboBoxItem Content="{Binding [Movies.SortAdded], Source={x:Static loc:TranslationSource.Instance}}" />
-            </ComboBox>
+            <Border Style="{StaticResource SettingsSearchBorder}" Width="240" Height="30">
+                <Grid>
+                    <Path Data="{x:Static local:OwnTVIcons.Search}" Width="14" Height="14"
+                          Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
+                          Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8" Fill="Transparent" />
+                    <TextBox x:Name="SearchBox" Style="{StaticResource SettingsSearchBox}"
+                             Margin="22,0,4,0" VerticalContentAlignment="Center"
+                             TextChanged="OnSearchChanged"
+                             ToolTip="{Binding [Movies.SearchToolTip], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <TextBlock x:Name="SearchPlaceholder" IsHitTestVisible="False"
+                               VerticalAlignment="Center" Margin="29,0,0,0" FontSize="13"
+                               Foreground="{DynamicResource DimTextBrush}"
+                               Text="{Binding [Movies.SearchPlaceholder], Source={x:Static loc:TranslationSource.Instance}}" />
+                </Grid>
+            </Border>
+            <Button x:Name="SortButton" Style="{StaticResource VodSortToolButton}" Margin="8,0,0,0" Click="OnSortClick"
+                    ToolTip="{Binding [Movies.SortProvider], Source={x:Static loc:TranslationSource.Instance}}">
+                <TextBlock x:Name="SortLabel" FontSize="12.5" FontWeight="Bold"
+                           Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"
+                           Text="{Binding [Movies.SortProvider], Source={x:Static loc:TranslationSource.Instance}}" />
+            </Button>
             <Button x:Name="GridButton" Style="{StaticResource VodToolButton}" Margin="8,0,0,0" Click="OnGridClick"
                     ToolTip="{Binding [Movies.Grid], Source={x:Static loc:TranslationSource.Instance}}">
                 <Path Data="{x:Static local:OwnTVIcons.Grid}" Width="14" Height="14" Stretch="Uniform"
@@ -196,23 +257,38 @@
                 <Path Data="{x:Static local:OwnTVIcons.Playlist}" Width="14" Height="14" Stretch="Uniform"
                       Fill="{DynamicResource SoftTextBrush}" />
             </Button>
-            <Button Style="{StaticResource VodToolButton}" Margin="12,0,0,0" Click="OnCategoriesClick"
-                    Content="{Binding [Movies.Categories], Source={x:Static loc:TranslationSource.Instance}}" />
-            <Button Style="{StaticResource VodToolButton}" Margin="6,0,0,0" Click="OnDownloadsClick"
-                    Content="{Binding [Movies.Downloads], Source={x:Static loc:TranslationSource.Instance}}" />
-            <Button Style="{StaticResource VodToolButton}" Margin="6,0,0,0" Click="OnRefreshClick"
-                    Content="{Binding [Common.Refresh], Source={x:Static loc:TranslationSource.Instance}}" />
-            <Button x:Name="ImportButton" Style="{StaticResource VodToolButton}" Margin="6,0,0,0" Click="OnImportClick"
-                    Content="{Binding [Movies.Import], Source={x:Static loc:TranslationSource.Instance}}" />
-            <Button Style="{StaticResource VodToolButton}" Margin="6,0,0,0" Click="OnImportStalkerClick"
-                    Content="{Binding [Movies.ImportStalker], Source={x:Static loc:TranslationSource.Instance}}" />
-            <Button Style="{StaticResource VodToolButton}" Margin="6,0,0,0" Click="OnPinClick"
-                    Content="{Binding [Movies.PinSetup], Source={x:Static loc:TranslationSource.Instance}}" />
-            <Button Style="{StaticResource VodToolButton}" Margin="6,0,0,0" Click="OnTmdbClick"
-                    Content="{Binding [Movies.TmdbKey], Source={x:Static loc:TranslationSource.Instance}}" />
+            <Button x:Name="MoreButton" Style="{StaticResource VodToolButton}" Margin="8,0,0,0" Click="OnMoreClick"
+                    Content="{Binding [Movies.More], Source={x:Static loc:TranslationSource.Instance}}">
+                <Button.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Click="OnCategoriesClick"
+                                  Header="{Binding [Movies.Categories], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <MenuItem Click="OnDownloadsClick"
+                                  Header="{Binding [Movies.Downloads], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <MenuItem Click="OnRefreshClick"
+                                  Header="{Binding [Common.Refresh], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <Separator />
+                        <MenuItem x:Name="ImportMenuItem" Click="OnImportClick"
+                                  Header="{Binding [Movies.Import], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <MenuItem Click="OnImportStalkerClick"
+                                  Header="{Binding [Movies.ImportStalker], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <Separator />
+                        <MenuItem Click="OnPinClick"
+                                  Header="{Binding [Movies.PinSetup], Source={x:Static loc:TranslationSource.Instance}}" />
+                        <MenuItem Click="OnTmdbClick"
+                                  Header="{Binding [Movies.TmdbKey], Source={x:Static loc:TranslationSource.Instance}}" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
         </StackPanel>
 
+        <!-- Two-pane (Android expanded width): grid/list left (2 shares), persistent detail
+             presentation right (1 share). DetailHost remains a full overlay on activation. -->
         <Grid Grid.Row="3" Margin="18,8,18,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
             <ListBox x:Name="PosterItems" ItemTemplate="{StaticResource PosterRowTemplate}"
                      ScrollViewer.ScrollChanged="OnLibraryScrollChanged"
                      ItemContainerStyle="{StaticResource VodRowContainer}"
@@ -293,7 +369,52 @@
                 </Grid>
             </Border>
 
-            <Grid x:Name="DetailHost" Visibility="Collapsed" Panel.ZIndex="6" Background="#F005080A" />
+            <Border Grid.Column="1" Margin="12,0,0,0" Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
+                    CornerRadius="12" Padding="12">
+                <Grid>
+                    <TextBlock x:Name="PreviewPlaceholder"
+                               Text="{Binding [Movies.PreviewSelect], Source={x:Static loc:TranslationSource.Instance}}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               TextAlignment="Center" TextWrapping="Wrap"
+                               FontSize="15" Foreground="{DynamicResource MutedTextBrush}" />
+                    <ScrollViewer x:Name="PreviewScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Border Height="150" CornerRadius="7.2" ClipToBounds="True" Background="#FF111A1E">
+                                <Image x:Name="PreviewArtwork" Stretch="UniformToFill"
+                                       local:VodArtwork.DecodeWidth="380" />
+                            </Border>
+                            <TextBlock x:Name="PreviewName" Margin="0,7.2,0,0" TextWrapping="Wrap"
+                                       FontSize="18" FontWeight="ExtraBold"
+                                       Foreground="{DynamicResource TextBrush}" />
+                            <TextBlock x:Name="PreviewMeta" Margin="0,3.6,0,0"
+                                       FontSize="10.5" FontWeight="Medium"
+                                       Foreground="{DynamicResource MutedTextBrush}" />
+                            <TextBlock x:Name="PreviewPlot" Margin="0,7.2,0,0" TextWrapping="Wrap"
+                                       FontSize="11" FontWeight="Medium"
+                                       Foreground="{DynamicResource SoftTextBrush}" />
+                            <TextBlock x:Name="PreviewEpisodesTitle" Visibility="Collapsed" Margin="0,14.4,0,0"
+                                       FontSize="12.5" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextBrush}"
+                                       Text="{Binding [Movies.Episodes], Source={x:Static loc:TranslationSource.Instance}}" />
+                            <StackPanel x:Name="PreviewEpisodesHost" Margin="0,3.6,0,0" />
+                            <Button x:Name="PreviewPlayButton" Style="{StaticResource BrandButton}"
+                                    HorizontalAlignment="Left" Margin="0,12,0,0" Padding="14,7"
+                                    Click="OnPreviewPlayClick">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{x:Static local:OwnTVIcons.Play}" Width="11" Height="11"
+                                          Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center"
+                                          Fill="{DynamicResource OnAccentBrush}" />
+                                    <TextBlock x:Name="PreviewPlayText" VerticalAlignment="Center"
+                                               Text="{Binding [Movies.Play], Source={x:Static loc:TranslationSource.Instance}}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <Grid x:Name="DetailHost" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="6" Background="#F005080A" />
         </Grid>
     </Grid>
 </UserControl>

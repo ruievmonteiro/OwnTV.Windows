@@ -20,6 +20,13 @@ public partial class AdaptiveShell : UserControl
         typeof(AdaptiveShell),
         new FrameworkPropertyMetadata(NavigationItem.Home, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnActiveNavigationItemChanged));
 
+    /// <summary>Identifies the <see cref="IsTopBarOverlaid"/> dependency property.</summary>
+    public static readonly DependencyProperty IsTopBarOverlaidProperty = DependencyProperty.Register(
+        nameof(IsTopBarOverlaid),
+        typeof(bool),
+        typeof(AdaptiveShell),
+        new FrameworkPropertyMetadata(false, OnTopBarOverlaidChanged));
+
     /// <summary>Identifies the <see cref="Content"/> dependency property.</summary>
     public static new readonly DependencyProperty ContentProperty = DependencyProperty.Register(
         nameof(Content),
@@ -76,6 +83,20 @@ public partial class AdaptiveShell : UserControl
         typeof(AdaptiveShell),
         new FrameworkPropertyMetadata("Layout prototype · no services connected", OnHeaderChanged));
 
+    /// <summary>Identifies the <see cref="IsTopBarVisible"/> dependency property.</summary>
+    public static readonly DependencyProperty IsTopBarVisibleProperty = DependencyProperty.Register(
+        nameof(IsTopBarVisible),
+        typeof(bool),
+        typeof(AdaptiveShell),
+        new FrameworkPropertyMetadata(true, OnTopBarLayoutChanged));
+
+    /// <summary>Identifies the <see cref="Destination"/> dependency property.</summary>
+    public static readonly DependencyProperty DestinationProperty = DependencyProperty.Register(
+        nameof(Destination),
+        typeof(TopBarContext),
+        typeof(AdaptiveShell),
+        new FrameworkPropertyMetadata(TopBarContext.Default, OnDestinationChanged));
+
     public AdaptiveShell()
     {
         InitializeComponent();
@@ -121,6 +142,68 @@ public partial class AdaptiveShell : UserControl
     {
         get => (NavigationItem)GetValue(ActiveNavigationItemProperty);
         set => SetValue(ActiveNavigationItemProperty, value);
+    }
+
+    /// <summary>
+    /// When true, the TopBar overlays the content region: the header row collapses
+    /// to zero height, the bar spans both rows at the top (ZIndex above content)
+    /// and its chrome turns transparent, so the content backdrop shows behind it.
+    /// The host enables this only for the real adaptive Home (Step 3B.3); the
+    /// default false keeps the opaque fixed bar for Settings, fallback and preview.
+    /// </summary>
+    public bool IsTopBarOverlaid
+    {
+        get => (bool)GetValue(IsTopBarOverlaidProperty);
+        set => SetValue(IsTopBarOverlaidProperty, value);
+    }
+
+    /// <summary>
+    /// When false, the shell TopBar is hidden entirely and the header row collapses,
+    /// so the hosted page's own header is the single coherent hierarchy. The host
+    /// enables this only for the real adaptive Settings (Step 3B.4), whose page
+    /// already provides back/title/breadcrumb; the default true keeps the bar
+    /// everywhere else (Home overlay, fallbacks, mock preview).
+    /// </summary>
+    public bool IsTopBarVisible
+    {
+        get => (bool)GetValue(IsTopBarVisibleProperty);
+        set => SetValue(IsTopBarVisibleProperty, value);
+    }
+
+    private static void OnTopBarOverlaidChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is AdaptiveShell shell)
+        {
+            shell.UpdateTopBarLayout();
+        }
+    }
+
+    private static void OnTopBarLayoutChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is AdaptiveShell shell)
+        {
+            shell.UpdateTopBarLayout();
+        }
+    }
+
+    /// <summary>Applies the combined TopBar visibility/overlay layout state.</summary>
+    private void UpdateTopBarLayout()
+    {
+        if (TopBarHost is null)
+        {
+            return;
+        }
+
+        var overlaid = IsTopBarOverlaid;
+        TopBarHost.Visibility = IsTopBarVisible ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetRowSpan(TopBarHost, overlaid ? 2 : 1);
+        TopBarHost.VerticalAlignment = overlaid ? VerticalAlignment.Top : VerticalAlignment.Stretch;
+        TopBarHost.IsChromeTransparent = overlaid;
+        if (ShellGrid?.RowDefinitions.Count > 0)
+        {
+            ShellGrid.RowDefinitions[0].Height =
+                !IsTopBarVisible || overlaid ? new GridLength(0) : GridLength.Auto;
+        }
     }
 
     /// <summary>The hosted content (e.g., HomeView), shown in the content region.</summary>
@@ -177,6 +260,16 @@ public partial class AdaptiveShell : UserControl
     {
         get => (string?)GetValue(HeaderSubtitleProperty);
         set => SetValue(HeaderSubtitleProperty, value);
+    }
+
+    /// <summary>
+    /// Destination-aware presentation mode forwarded to <see cref="TopBarHost"/>, so the
+    /// Top Bar shows only the controls that make sense for the active destination.
+    /// </summary>
+    public TopBarContext Destination
+    {
+        get => (TopBarContext)GetValue(DestinationProperty);
+        set => SetValue(DestinationProperty, value);
     }
 
     /// <summary>Raised when the navigation rail requests a destination change.</summary>
@@ -252,6 +345,14 @@ public partial class AdaptiveShell : UserControl
         {
             shell.TopBarHost.HeaderTitle = shell.HeaderTitle;
             shell.TopBarHost.HeaderSubtitle = shell.HeaderSubtitle;
+        }
+    }
+
+    private static void OnDestinationChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is AdaptiveShell shell && shell.TopBarHost is not null)
+        {
+            shell.TopBarHost.Destination = shell.Destination;
         }
     }
 

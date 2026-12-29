@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:OwnTV.Desktop.App.Views"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
         xmlns:pres="clr-namespace:OwnTV.Desktop.App.Presentation">
     <!--
         Extracted verbatim from AdaptiveShellPreviewWindow (approved Home V-01..V-15):
@@ -12,6 +13,12 @@
         Layout is Grid Auto/* plus the vertical ScrollViewer host only: no Canvas/Viewbox.
     -->
     <UserControl.Resources>
+        <!-- Card metrics (Step 3B.2/3B.3): widths/heights are HomeView DPs (defaults are
+             the approved V-09 sizes; real mode sets the normalized StageMetrics values).
+             Radius/gap stay DynamicResource entries rewritten by the same mode switch. -->
+        <CornerRadius x:Key="HomeCardCornerRadius">12</CornerRadius>
+        <Thickness x:Key="HomeCardGapMargin">0,0,10,0</Thickness>
+
         <!-- V-04 hero actions (Android TrendingHero): primary Play is the accent pill with a soft
              shadow/glow and dark OnAccent text (as in the reference); secondary actions are glass
              pills (HeroOverlayButton) that take the accent on hover/focus. -->
@@ -22,7 +29,7 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
             <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="MinHeight" Value="44" />
             <Setter Property="Padding" Value="16,8" />
@@ -65,8 +72,8 @@
             <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="MinHeight" Value="44" />
             <Setter Property="Padding" Value="14,8" />
@@ -168,6 +175,28 @@
             <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
         </Style>
 
+        <!-- Card surface states (Android hover/selected parity): hover tints the surface,
+             keyboard focus shows an accent ring. Applied to the inner card border so the drawn
+             card reacts to input like a Stage card. Border has no IsPressed, so the pressed
+             state is expressed through the hero/action buttons instead. The inner Border can
+             never hold keyboard focus itself (the focusable HomeContentCard root does), so the
+             focus trigger binds to that ancestor's IsKeyboardFocusWithin instead of the
+             Border's own IsKeyboardFocused, which would never activate. -->
+        <Style x:Key="CardSurfaceStyle" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                </Trigger>
+                <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType={x:Type local:HomeContentCard}}}" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                    <Setter Property="BorderThickness" Value="1" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="MockChip" TargetType="{x:Type Border}">
             <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
@@ -194,21 +223,38 @@
              (RemoteArtworkUrlConverter keeps mock:// tokens away from the network loader). -->
         <local:TrailerLabelConverter x:Key="TrailerLabelConverter" />
         <local:ProgressWidthConverter x:Key="ProgressWidthConverter" />
+        <local:ProgressWidthMultiConverter x:Key="ProgressWidthMultiConverter" />
         <local:HeroBackdropConverter x:Key="HeroBackdropConverter" />
         <local:RemoteArtworkUrlConverter x:Key="RemoteArtworkUrlConverter" />
         <local:StringToVisibilityConverter x:Key="StringToVisibilityConverter" />
         <local:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <local:FavoriteMenuHeaderConverter x:Key="FavoriteMenuHeaderConverter" />
+        <local:FavoriteIndicatorVisibilityConverter x:Key="FavoriteIndicatorVisibilityConverter" />
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
 
         <!-- Keep watching card (StageStill 190-wide 16:9, WatchProgress fill = Progress% of 190). -->
         <DataTemplate x:Key="KeepWatchingStillTemplate">
-            <local:HomeContentCard Width="190" Margin="0,0,10,0" Tag="{Binding}" AutomationProperties.Name="{Binding Name}" MouseLeftButtonUp="OnContentItemClicked" Focusable="True" KeyDown="OnContentItemKeyDown">
-                <Border Width="190" Height="106.875" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceBrush}">
+            <local:HomeContentCard Width="{Binding StillCardWidthDip, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}" Margin="{DynamicResource HomeCardGapMargin}" Tag="{Binding}" AutomationProperties.Name="{Binding Name}" MouseLeftButtonUp="OnContentItemClicked" Focusable="True" KeyDown="OnContentItemKeyDown">
+                <local:HomeContentCard.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Play" Click="OnContentItemPlayClicked" />
+                        <MenuItem Header="{Binding Favorite, Converter={StaticResource FavoriteMenuHeaderConverter}}" Click="OnContentItemFavoriteClicked" />
+                        <MenuItem Header="Open" Click="OnContentItemOpenClicked" />
+                    </ContextMenu>
+                </local:HomeContentCard.ContextMenu>
+                <Border Width="{Binding StillCardWidthDip, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}" Height="{Binding StillCardHeightDip, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}" CornerRadius="{DynamicResource HomeCardCornerRadius}" ClipToBounds="True" Style="{StaticResource CardSurfaceStyle}">
                     <Grid>
                         <Image Stretch="UniformToFill" Source="{Binding ImageUrl, Converter={StaticResource HeroBackdropConverter}}" />
                         <Image Stretch="UniformToFill" local:VodArtwork.Url="{Binding ImageUrl, Converter={StaticResource RemoteArtworkUrlConverter}}" local:VodArtwork.DecodeWidth="380" />
                         <Border Style="{StaticResource WatchProgressTrack}" VerticalAlignment="Bottom">
-                            <Border Style="{StaticResource WatchProgressFill}" Width="{Binding Progress, Converter={StaticResource ProgressWidthConverter}, ConverterParameter=190}" HorizontalAlignment="Left" />
+                            <Border Style="{StaticResource WatchProgressFill}" HorizontalAlignment="Left">
+                                <Border.Width>
+                                    <MultiBinding Converter="{StaticResource ProgressWidthMultiConverter}">
+                                        <Binding Path="Progress" />
+                                        <Binding Path="StillCardWidthDip" RelativeSource="{RelativeSource AncestorType={x:Type local:HomeView}}" />
+                                    </MultiBinding>
+                                </Border.Width>
+                            </Border>
                         </Border>
                         <Path Data="{x:Static local:OwnTVIcons.FavoriteFilled}" Width="16" Height="16"
                               Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -228,8 +274,15 @@
 
         <!-- Favorite poster card (StagePoster 104-wide 2:3, rating chip top-left when HasRating). -->
         <DataTemplate x:Key="FavoritePosterTemplate">
-            <local:HomeContentCard Width="104" Margin="0,0,10,0" Tag="{Binding}" AutomationProperties.Name="{Binding Name}" MouseLeftButtonUp="OnContentItemClicked" Focusable="True" KeyDown="OnContentItemKeyDown">
-                <Border Width="104" Height="156" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceBrush}">
+            <local:HomeContentCard Width="{Binding PosterCardWidthDip, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}" Margin="{DynamicResource HomeCardGapMargin}" Tag="{Binding}" AutomationProperties.Name="{Binding Name}" MouseLeftButtonUp="OnContentItemClicked" Focusable="True" KeyDown="OnContentItemKeyDown">
+                <local:HomeContentCard.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Play" Click="OnContentItemPlayClicked" />
+                        <MenuItem Header="{Binding Favorite, Converter={StaticResource FavoriteMenuHeaderConverter}}" Click="OnContentItemFavoriteClicked" />
+                        <MenuItem Header="Open" Click="OnContentItemOpenClicked" />
+                    </ContextMenu>
+                </local:HomeContentCard.ContextMenu>
+                <Border Width="{Binding PosterCardWidthDip, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}" Height="{Binding PosterCardHeightDip, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}" CornerRadius="{DynamicResource HomeCardCornerRadius}" ClipToBounds="True" Style="{StaticResource CardSurfaceStyle}">
                     <Grid>
                         <Image Stretch="UniformToFill" Source="{Binding ImageUrl, Converter={StaticResource HeroBackdropConverter}}" />
                         <Image Stretch="UniformToFill" local:VodArtwork.Url="{Binding ImageUrl, Converter={StaticResource RemoteArtworkUrlConverter}}" local:VodArtwork.DecodeWidth="208" />
@@ -241,13 +294,27 @@
                         </Border>
                         <Path Data="{x:Static local:OwnTVIcons.FavoriteFilled}" Width="16" Height="16"
                               Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Top"
-                              Fill="{DynamicResource AccentBrush}" Margin="0,5,5,0"
-                              Visibility="{Binding Favorite, Converter={StaticResource BoolToVisibilityConverter}}" />
+                              Fill="{DynamicResource AccentBrush}" Margin="0,5,5,0">
+                            <Path.Visibility>
+                                <MultiBinding Converter="{StaticResource FavoriteIndicatorVisibilityConverter}">
+                                    <Binding Path="Favorite" />
+                                    <Binding Path="HasRating" />
+                                    <Binding Path="PosterCardWidthDip" RelativeSource="{RelativeSource AncestorType={x:Type local:HomeView}}" />
+                                </MultiBinding>
+                            </Path.Visibility>
+                        </Path>
                         <Path Data="{x:Static local:OwnTVIcons.FavoriteOutline}" Width="16" Height="16"
                               Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Top"
                               Fill="Transparent" Stroke="{DynamicResource TextBrush}" StrokeThickness="1.8"
-                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="0,5,5,0"
-                              Visibility="{Binding Favorite, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}" />
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="0,5,5,0">
+                            <Path.Visibility>
+                                <MultiBinding Converter="{StaticResource FavoriteIndicatorVisibilityConverter}" ConverterParameter="Invert">
+                                    <Binding Path="Favorite" />
+                                    <Binding Path="HasRating" />
+                                    <Binding Path="PosterCardWidthDip" RelativeSource="{RelativeSource AncestorType={x:Type local:HomeView}}" />
+                                </MultiBinding>
+                            </Path.Visibility>
+                        </Path>
                     </Grid>
                 </Border>
                 <TextBlock Style="{StaticResource PosterCardTitle}" Margin="0,6,0,0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
@@ -256,13 +323,27 @@
 
         <!-- Continue-watching poster card (StagePoster 104-wide 2:3 with WatchProgress, no subtitle). -->
         <DataTemplate x:Key="ContinuePosterTemplate">
-            <local:HomeContentCard Width="104" Margin="0,0,10,0" Tag="{Binding}" AutomationProperties.Name="{Binding Name}" MouseLeftButtonUp="OnContentItemClicked" Focusable="True" KeyDown="OnContentItemKeyDown">
-                <Border Width="104" Height="156" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource SurfaceBrush}">
+            <local:HomeContentCard Width="{Binding PosterCardWidthDip, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}" Margin="{DynamicResource HomeCardGapMargin}" Tag="{Binding}" AutomationProperties.Name="{Binding Name}" MouseLeftButtonUp="OnContentItemClicked" Focusable="True" KeyDown="OnContentItemKeyDown">
+                <local:HomeContentCard.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Play" Click="OnContentItemPlayClicked" />
+                        <MenuItem Header="{Binding Favorite, Converter={StaticResource FavoriteMenuHeaderConverter}}" Click="OnContentItemFavoriteClicked" />
+                        <MenuItem Header="Open" Click="OnContentItemOpenClicked" />
+                    </ContextMenu>
+                </local:HomeContentCard.ContextMenu>
+                <Border Width="{Binding PosterCardWidthDip, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}" Height="{Binding PosterCardHeightDip, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}" CornerRadius="{DynamicResource HomeCardCornerRadius}" ClipToBounds="True" Style="{StaticResource CardSurfaceStyle}">
                     <Grid>
                         <Image Stretch="UniformToFill" Source="{Binding ImageUrl, Converter={StaticResource HeroBackdropConverter}}" />
                         <Image Stretch="UniformToFill" local:VodArtwork.Url="{Binding ImageUrl, Converter={StaticResource RemoteArtworkUrlConverter}}" local:VodArtwork.DecodeWidth="208" />
                         <Border Style="{StaticResource WatchProgressTrack}" VerticalAlignment="Bottom">
-                            <Border Style="{StaticResource WatchProgressFill}" Width="{Binding Progress, Converter={StaticResource ProgressWidthConverter}, ConverterParameter=104}" HorizontalAlignment="Left" />
+                            <Border Style="{StaticResource WatchProgressFill}" HorizontalAlignment="Left">
+                                <Border.Width>
+                                    <MultiBinding Converter="{StaticResource ProgressWidthMultiConverter}">
+                                        <Binding Path="Progress" />
+                                        <Binding Path="PosterCardWidthDip" RelativeSource="{RelativeSource AncestorType={x:Type local:HomeView}}" />
+                                    </MultiBinding>
+                                </Border.Width>
+                            </Border>
                         </Border>
                         <Path Data="{x:Static local:OwnTVIcons.FavoriteFilled}" Width="16" Height="16"
                               Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -281,9 +362,9 @@
     </UserControl.Resources>
 
     <ScrollViewer x:Name="OuterScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="16,16,16,16">
+            <StackPanel x:Name="HomeContentPanel" Margin="16,16,16,16">
 
-                <Grid Margin="0,0,0,16">
+                <Grid x:Name="GreetingHeader" Margin="0,0,0,16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -312,7 +393,7 @@
                     <!-- Backdrop artwork: UniformToFill (ContentScale.Crop equivalent). The OpacityMask
                          reproduces HomeBackdrop's dark DstIn mask (black 0->0.55, transparent at 1).
                          The 62%/30% BiasAlignment focal point has no WPF equivalent and stays centered. -->
-                    <Grid HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                    <Grid x:Name="HeroBackdropGrid" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                         <Grid.OpacityMask>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                 <GradientStop Color="#FF000000" Offset="0" />
@@ -341,7 +422,7 @@
                          trend eyebrow, title logo/text, meta + gold rating, synopsis, actions, pager.
                          Mock preview items cycle via code-behind (auto-advance/swipe); the title logo
                          slot (260x76, Fit, start) stays collapsed until artwork provides a logo. -->
-                    <StackPanel VerticalAlignment="Bottom" Margin="18,0,18,18"
+                    <StackPanel x:Name="HeroCopyPanel" VerticalAlignment="Bottom" Margin="18,0,18,18"
                                 DataContext="{Binding ActiveHero, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}">
                         <StackPanel.Style>
                             <Style TargetType="{x:Type StackPanel}">
@@ -364,16 +445,16 @@
                                        Text="{Binding Eyebrow}" />
                         </StackPanel>
                         <!-- Title: TMDB logo slot (260x76, Fit, start-center) with 40/800 text fallback. -->
-                        <Image x:Name="HeroTitleLogo" Width="260" Height="76" Margin="0,8,0,0"
+                        <Image x:Name="HeroTitleLogo" Width="260" Height="76" Margin="0,10,0,0"
                                Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
                                local:VodArtwork.Url="{Binding LogoUrl, Converter={StaticResource RemoteArtworkUrlConverter}}"
                                Visibility="{Binding LogoUrl, Converter={StaticResource StringToVisibilityConverter}}" />
-                        <TextBlock Margin="0,8,0,0" FontSize="40" FontWeight="ExtraBold" LineHeight="42"
+                        <TextBlock Margin="0,10,0,0" FontSize="40" FontWeight="ExtraBold" LineHeight="42"
                                    Foreground="{DynamicResource TextBrush}" Text="{Binding Title}"
                                    Visibility="{Binding LogoUrl, Converter={StaticResource StringToVisibilityConverter}, ConverterParameter=Invert}"
                                    TextTrimming="CharacterEllipsis" />
                         <!-- Meta: single line "year · genres · duration" (13/600 muted) + gold star/rating. -->
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Center">
                             <TextBlock VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"
                                        Foreground="{DynamicResource MutedTextBrush}" Text="{Binding Metadata}"
                                        TextTrimming="CharacterEllipsis" />
@@ -386,7 +467,7 @@
                                        Visibility="{Binding RatingText, Converter={StaticResource StringToVisibilityConverter}}" />
                         </StackPanel>
                         <!-- Synopsis: 13/500, lineHeight 1.5, at most 3 lines (MaxHeight trims overflow). -->
-                        <TextBlock Margin="0,8,0,0" MaxHeight="59" TextWrapping="Wrap"
+                        <TextBlock Margin="0,10,0,0" MaxHeight="59" TextWrapping="Wrap"
                                    TextTrimming="CharacterEllipsis" FontSize="13" FontWeight="Medium" LineHeight="19.5"
                                    Foreground="{DynamicResource SoftTextBrush}"
                                    Text="{Binding Synopsis}" />
@@ -449,7 +530,7 @@
                             </Button>
                         </StackPanel>
                         <!-- Pager dots below the actions: active dot is the 22-wide accent pill. -->
-                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0" VerticalAlignment="Center">
                             <Border x:Name="HeroPagerDot1" Style="{StaticResource HeroPagerDot}"
                                     Width="22" Background="{DynamicResource AccentBrush}" Opacity="1" />
                             <Border x:Name="HeroPagerDot2" Style="{StaticResource HeroPagerDot}" Margin="5,0,0,0" />
@@ -489,7 +570,7 @@
                 </Grid>
 
                 <!-- Rows error/loading states: collapsed unless bound, so the loaded mock layout is unchanged. -->
-                <Border Margin="0,0,0,22" Padding="12" CornerRadius="12"
+                <Border x:Name="RowsErrorBorder" Margin="0,0,0,22" Padding="12" CornerRadius="12"
                         Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
                         Visibility="{Binding ErrorMessage, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}, Converter={StaticResource StringToVisibilityConverter}}">
                     <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
@@ -520,7 +601,7 @@
 
                 <!-- Keep watching: StageStill 190dp-wide 16:9 stills, radius 12, with the 4dp
                      WatchProgress (black @0.5 track + accent fill) along the bottom. -->
-                <StackPanel Margin="0,0,0,22">
+                <StackPanel x:Name="HomeRowKeepWatchingPanel" Margin="0,0,0,22">
                     <StackPanel.Style>
                         <Style TargetType="{x:Type StackPanel}">
                             <Style.Triggers>
@@ -530,7 +611,7 @@
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
-                    <StackPanel Orientation="Horizontal" Margin="2,0,2,10">
+                    <StackPanel x:Name="HomeRowKeepWatchingHeading" Orientation="Horizontal" Margin="2,0,2,10">
                         <TextBlock Style="{StaticResource HomeRowHeading}" Text="Keep watching" />
                         <TextBlock Style="{StaticResource HomeRowCount}" Margin="6,0,0,0" VerticalAlignment="Bottom"
                                    Text="{Binding ContentRows.KeepWatching.Count, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}" />
@@ -550,7 +631,7 @@
 
                 <!-- Favorite movies: StagePoster 104dp-wide 2:3 posters, radius 12, rating chip
                      (near-black @0.92, gold star, white text) top-left when a rating is shown. -->
-                <StackPanel Margin="0,0,0,22">
+                <StackPanel x:Name="HomeRowFavoriteMoviesPanel" Margin="0,0,0,22">
                     <StackPanel.Style>
                         <Style TargetType="{x:Type StackPanel}">
                             <Style.Triggers>
@@ -560,7 +641,7 @@
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
-                    <StackPanel Orientation="Horizontal" Margin="2,0,2,10">
+                    <StackPanel x:Name="HomeRowFavoriteMoviesHeading" Orientation="Horizontal" Margin="2,0,2,10">
                         <TextBlock Style="{StaticResource HomeRowHeading}" Text="Favorite movies" />
                         <TextBlock Style="{StaticResource HomeRowCount}" Margin="6,0,0,0" VerticalAlignment="Bottom"
                                    Text="{Binding ContentRows.FavoriteMovies.Count, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}" />
@@ -580,7 +661,7 @@
 
                 <!-- Favorite series: StagePoster 104dp-wide 2:3 posters, radius 12, gold-star
                      rating chip top-left. -->
-                <StackPanel Margin="0,0,0,22">
+                <StackPanel x:Name="HomeRowFavoriteSeriesPanel" Margin="0,0,0,22">
                     <StackPanel.Style>
                         <Style TargetType="{x:Type StackPanel}">
                             <Style.Triggers>
@@ -590,7 +671,7 @@
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
-                    <StackPanel Orientation="Horizontal" Margin="2,0,2,10">
+                    <StackPanel x:Name="HomeRowFavoriteSeriesHeading" Orientation="Horizontal" Margin="2,0,2,10">
                         <TextBlock Style="{StaticResource HomeRowHeading}" Text="Favorite series" />
                         <TextBlock Style="{StaticResource HomeRowCount}" Margin="6,0,0,0" VerticalAlignment="Bottom"
                                    Text="{Binding ContentRows.FavoriteSeries.Count, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}" />
@@ -610,7 +691,7 @@
 
                 <!-- Continue watching movies: Android ContinueRow uses StagePoster (104dp-wide
                      2:3 posters with the 4dp WatchProgress), not stills. -->
-                <StackPanel Margin="0,0,0,22">
+                <StackPanel x:Name="HomeRowContinueMoviesPanel" Margin="0,0,0,22">
                     <StackPanel.Style>
                         <Style TargetType="{x:Type StackPanel}">
                             <Style.Triggers>
@@ -620,7 +701,7 @@
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
-                    <StackPanel Orientation="Horizontal" Margin="2,0,2,10">
+                    <StackPanel x:Name="HomeRowContinueMoviesHeading" Orientation="Horizontal" Margin="2,0,2,10">
                         <TextBlock Style="{StaticResource HomeRowHeading}" Text="Continue watching movies" />
                         <TextBlock Style="{StaticResource HomeRowCount}" Margin="6,0,0,0" VerticalAlignment="Bottom"
                                    Text="{Binding ContentRows.ContinueWatchingMovies.Count, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}" />
@@ -641,7 +722,7 @@
                 <!-- Continue watching series: same poster+progress row; collapsed while the row is
                      empty (the mock preview supplies no series here, so the approved layout is
                      unchanged — the row appears only when the presentation layer provides items). -->
-                <StackPanel Margin="0,0,0,22">
+                <StackPanel x:Name="HomeRowContinueSeriesPanel" Margin="0,0,0,22">
                     <StackPanel.Style>
                         <Style TargetType="{x:Type StackPanel}">
                             <Style.Triggers>
@@ -651,7 +732,7 @@
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
-                    <StackPanel Orientation="Horizontal" Margin="2,0,2,10">
+                    <StackPanel x:Name="HomeRowContinueSeriesHeading" Orientation="Horizontal" Margin="2,0,2,10">
                         <TextBlock Style="{StaticResource HomeRowHeading}" Text="Continue watching series" />
                         <TextBlock Style="{StaticResource HomeRowCount}" Margin="6,0,0,0" VerticalAlignment="Bottom"
                                    Text="{Binding ContentRows.ContinueWatchingSeries.Count, RelativeSource={RelativeSource AncestorType={x:Type local:HomeView}}}" />

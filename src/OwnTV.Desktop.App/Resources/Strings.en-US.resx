@@ -392,6 +392,15 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Guide.NoProgrammes" xml:space="preserve"><value>No programmes for {0} on {1:dd/MM/yyyy} · {2}.</value></data>
   <data name="Guide.Programmes" xml:space="preserve"><value>{0} programme(s) · {1} · {2:dd/MM/yyyy} · {3}.</value></data>
   <data name="Guide.AllChannels" xml:space="preserve"><value>all channels</value></data>
+  <data name="Live.PreviewSelect" xml:space="preserve"><value>Select a channel to preview it here.</value></data>
+  <data name="Live.SearchPlaceholder" xml:space="preserve"><value>Search channels</value></data>
+  <data name="Live.SortProvider" xml:space="preserve"><value>Provider order</value></data>
+  <data name="Live.SortAlpha" xml:space="preserve"><value>A–Z</value></data>
+  <data name="Movies.PreviewSelect" xml:space="preserve"><value>Select a movie to see its details.</value></data>
+  <data name="Movies.SearchPlaceholder" xml:space="preserve"><value>Search movies</value></data>
+  <data name="Movies.More" xml:space="preserve"><value>More</value></data>
+  <data name="Movies.OpenEpisodes" xml:space="preserve"><value>Open episodes</value></data>
+  <data name="Series.SearchPlaceholder" xml:space="preserve"><value>Search series</value></data>
   <data name="Guide.LoadFailed" xml:space="preserve"><value>Failed to load guide: {0}</value></data>
   <data name="Guide.PortalAddressRequired" xml:space="preserve"><value>Enter the Stalker portal address in settings before refreshing.</value></data>
   <data name="Guide.PortalMacRequired" xml:space="preserve"><value>Enter the Stalker portal MAC in settings before refreshing.</value></data>

@@ -31,10 +31,10 @@
                               Stretch="Uniform" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8"
                               Fill="Transparent" Margin="0,0,5,0" VerticalAlignment="Center" />
                         <TextBlock x:Name="MoreBackText" Text="{Binding [Nav.More], Source={x:Static loc:TranslationSource.Instance}}"
-                                   FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                                   FontSize="13" FontWeight="Medium" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
-                <TextBlock x:Name="PageTitle" FontSize="30" FontWeight="ExtraBold" Foreground="#F1F1F1" />
+                <TextBlock x:Name="PageTitle" FontSize="28" FontWeight="ExtraBold" Foreground="#F1F1F1" />
                 <Button x:Name="SettingsBackButton" HorizontalAlignment="Left" Padding="0" Margin="0,4,0,0"
                         local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="50"
                         Background="Transparent" BorderThickness="0" Cursor="Hand" Click="OnBack"
@@ -44,7 +44,7 @@
                               Stretch="Uniform" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8"
                               Fill="Transparent" Margin="0,0,5,0" VerticalAlignment="Center" />
                         <TextBlock x:Name="SettingsBackText" Text="{Binding [Nav.Settings], Source={x:Static loc:TranslationSource.Instance}}"
-                                   FontSize="11" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
+                                   FontSize="13" FontWeight="Medium" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
                 <TextBlock x:Name="PageHint" Margin="0,3,0,0" FontSize="12"

@@ -1,24 +1,32 @@
 <UserControl x:Class="OwnTV.Desktop.App.Views.NavigationRail"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="clr-namespace:OwnTV.Desktop.App.Views">
+        xmlns:local="clr-namespace:OwnTV.Desktop.App.Views"
+        xmlns:theming="clr-namespace:OwnTV.Desktop.App.Theming;assembly=OwnTV.Desktop.App">
     <!--
-        Extracted verbatim from AdaptiveShellPreviewWindow (approved Navigation Rail V-02):
-        Android tablet StageRail - floating glass pill, 58 dp wide inside a 70 dp host column
-        (12 dp left margin), radius 29 dp, vertically centered; height wraps its content.
+        Navigation Rail normalized to the Android Tablet StageRail reference (Phase 3, Step 3B.5).
+        All geometry uses StageMetrics (the single 1 dp = 0.6 DIP conversion site) via x:Static,
+        so the rail is 58 dp = 34.8 DIP wide with an 84 dp = 50.4 DIP occupation column,
+        40 dp = 24 DIP items, 19 dp = 11.4 DIP icons, 14 dp = 8.4 DIP radius and 3 dp = 1.8 DIP
+        item spacing. The glass pill floats 12 dp from the left edge and 12 dp top/bottom.
         WPF has no backdrop blur for a Border (BlurEffect would blur the children), so the glass
         is the semi-opaque RailBrush tint with a 1 dp rim and the stageShadow DropShadowEffect
-        (0 16 40 @ 0.45). Fixed on tablet: no compact mode, no labels.
-        dp values are used as DIPs directly (1280 dp viewport == 1280 DIP capture), as in V-01.
+        (0 16 40 @ 0.45). Fixed on tablet: no labels.
         All brushes are DynamicResource so UiThemeService replacements keep working.
-        Layout is a single Border + StackPanel only: no Canvas/Viewbox zoom.
+        Layout is ScrollViewer > Border > StackPanel so the rail scrolls vertically when its
+        content exceeds the available height; no clipped destinations, no custom scrolling.
+        Compact mode (available height < 600 dp = 360 DIP): hides BrandMark and the avatar,
+        keeps Search visible for mouse/keyboard access, reduces vertical occupation, preserves
+        all navigation access.
+        Visual geometry and interaction geometry stay separate: buttons keep a MinInteractiveTarget
+        hit area so the drawn 24 DIP glyph never becomes the sole clickable target.
         The host shell sets ActiveItem and handles NavigationRequested; this control holds
         no services and performs no navigation itself.
     -->
     <UserControl.Resources>
         <Style x:Key="PreviewIconPath" TargetType="{x:Type Path}">
-            <Setter Property="Width" Value="20" />
-            <Setter Property="Height" Value="20" />
+            <Setter Property="Width" Value="{x:Static theming:StageMetrics.RailIconDip}" />
+            <Setter Property="Height" Value="{x:Static theming:StageMetrics.RailIconDip}" />
             <Setter Property="Stretch" Value="Uniform" />
             <Setter Property="Stroke" Value="{DynamicResource MutedTextBrush}" />
             <Setter Property="StrokeThickness" Value="1.8" />
@@ -30,10 +38,7 @@
             <Setter Property="SnapsToDevicePixels" Value="True" />
         </Style>
 
-        <!-- Android tablet StageRail.Item: 40x40 dp, radius 14 dp, 19 dp icon. -->
         <Style x:Key="PreviewRailIconPath" TargetType="{x:Type Path}" BasedOn="{StaticResource PreviewIconPath}">
-            <Setter Property="Width" Value="19" />
-            <Setter Property="Height" Value="19" />
             <Setter Property="HorizontalAlignment" Value="Center" />
         </Style>
 
@@ -44,8 +49,11 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Width" Value="40" />
-            <Setter Property="Height" Value="40" />
+            <!-- Interactive hit target: minimum 40 DIP (desktop policy). The drawn visual
+                 inside stays 24 DIP via the inner RailBorder; MinWidth/MinHeight keep the
+                 button itself at >= 40 DIP so the glyph is never the sole clickable target. -->
+            <Setter Property="Width" Value="{x:Static theming:StageMetrics.MinInteractiveTargetDip}" />
+            <Setter Property="Height" Value="{x:Static theming:StageMetrics.MinInteractiveTargetDip}" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -53,15 +61,22 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
-                        <Border x:Name="RailBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="14"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                        </Border>
+                        <Grid>
+                            <!-- Visual element: 24x24 DIP, never expands to the 40 DIP hit target. -->
+                            <Border x:Name="RailBorder"
+                                    Width="{x:Static theming:StageMetrics.RailItemSizeDip}"
+                                    Height="{x:Static theming:StageMetrics.RailItemSizeDip}"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{x:Static theming:StageMetrics.RailItemRadius}"
+                                    Padding="{TemplateBinding Padding}"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="RailBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
@@ -84,88 +99,101 @@
         </Style>
     </UserControl.Resources>
 
-    <Border Margin="12,12,0,12"
-            VerticalAlignment="Center"
-            Background="{DynamicResource RailBrush}"
-            BorderBrush="{DynamicResource RailBorderBrush}"
-            BorderThickness="1"
-            CornerRadius="29"
-            Padding="0,12">
-        <Border.Effect>
-            <DropShadowEffect Color="#000000" Opacity="0.45" BlurRadius="40" ShadowDepth="16" Direction="270" />
-        </Border.Effect>
-        <StackPanel>
-            <!-- BrandMark: 30 dp cream plate + accent play glyph, top of the rail. -->
-            <Border Width="30" Height="30" Margin="0,0,0,14" HorizontalAlignment="Center"
-                    CornerRadius="9" Background="{DynamicResource LogoPlateBrush}"
-                    ToolTip="OwnTV">
-                <Path Data="{x:Static local:OwnTVIcons.BrandPlay}" Width="15" Height="15"
-                      Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
-                      Fill="{DynamicResource AccentBrush}" />
-            </Border>
-
-            <!-- 9 icon-only items (40x40 dp, radius 14 dp, 19 dp icons), spaced 3 dp. Home selected by default. -->
-            <Button x:Name="SearchButton" Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Search"
-                    Click="OnNavigationButtonClick">
-                <Path x:Name="SearchIcon" Data="{x:Static local:OwnTVIcons.Search}" Style="{StaticResource PreviewRailIconPath}" />
-            </Button>
-            <Button x:Name="HomeButton" Style="{StaticResource PreviewRailButtonActive}" Margin="0,0,0,3" ToolTip="Home"
-                    Click="OnNavigationButtonClick">
-                <Path x:Name="HomeIcon" Data="{x:Static local:OwnTVIcons.Home}" Style="{StaticResource PreviewRailIconPath}"
-                      Stroke="{DynamicResource AccentBrush}" />
-            </Button>
-            <Button x:Name="LiveTvButton" Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Live TV"
-                    Click="OnNavigationButtonClick">
-                <Path x:Name="LiveTvIcon" Data="{x:Static local:OwnTVIcons.LiveTv}" Style="{StaticResource PreviewRailIconPath}" />
-            </Button>
-            <Button x:Name="SportsButton" Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Sports"
-                    Click="OnNavigationButtonClick">
-                <Path x:Name="SportsIcon" Data="{x:Static local:OwnTVIcons.Sports}" Style="{StaticResource PreviewRailIconPath}" />
-            </Button>
-            <Button x:Name="TvGuideButton" Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="TV Guide"
-                    Click="OnNavigationButtonClick">
-                <Path x:Name="TvGuideIcon" Data="{x:Static local:OwnTVIcons.Guide}" Style="{StaticResource PreviewRailIconPath}" />
-            </Button>
-            <Button x:Name="MoviesButton" Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Movies"
-                    Click="OnNavigationButtonClick">
-                <Path x:Name="MoviesIcon" Data="{x:Static local:OwnTVIcons.Movies}" Style="{StaticResource PreviewRailIconPath}" />
-            </Button>
-            <Button x:Name="SeriesButton" Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Series"
-                    Click="OnNavigationButtonClick">
-                <Path x:Name="SeriesIcon" Data="{x:Static local:OwnTVIcons.Series}" Style="{StaticResource PreviewRailIconPath}" />
-            </Button>
-            <Button x:Name="DownloadsButton" Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Downloads"
-                    Click="OnNavigationButtonClick">
-                <Path x:Name="DownloadsIcon" Data="{x:Static local:OwnTVIcons.Downloads}" Style="{StaticResource PreviewRailIconPath}" />
-            </Button>
-            <Button x:Name="MoreButton" Style="{StaticResource PreviewRailButton}" ToolTip="More"
-                    Click="OnNavigationButtonClick">
-                <Path x:Name="MoreIcon" Data="{x:Static local:OwnTVIcons.Tiles}" Style="{StaticResource PreviewRailIconPath}" />
-            </Button>
-
-            <!-- Profile avatar: 32 dp circle at the bottom of the rail. Default (no image and
-                 no custom initial) keeps the approved Person glyph; a set ProfileImageSource
-                 is shown clipped to the same circle, a custom ProfileInitial replaces the glyph. -->
-            <Border Width="32" Height="32" Margin="0,14,0,0" HorizontalAlignment="Center"
-                    CornerRadius="16" Background="{DynamicResource AccentSoftBrush}"
-                    ToolTip="Profile (mock)">
-                <Grid>
-                    <Image x:Name="ProfileImage" Width="32" Height="32" Stretch="UniformToFill"
-                           Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Image.Clip>
-                            <EllipseGeometry Center="16,16" RadiusX="16" RadiusY="16" />
-                        </Image.Clip>
-                    </Image>
-                    <TextBlock x:Name="ProfileInitialText" Visibility="Collapsed"
-                               FontSize="14" FontWeight="ExtraBold"
-                               Foreground="{DynamicResource AccentBrush}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    <Path x:Name="ProfileIcon" Data="{x:Static local:OwnTVIcons.Person}" Width="18" Height="18"
+    <ScrollViewer x:Name="RailScrollViewer"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled"
+                  CanContentScroll="True"
+                  UseLayoutRounding="True">
+        <Border Width="{x:Static theming:StageMetrics.RailWidthDip}"
+                Margin="{x:Static theming:StageMetrics.RailStartPaddingThickness}"
+                VerticalAlignment="Center"
+                Background="{DynamicResource RailBrush}"
+                BorderBrush="{DynamicResource RailBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{x:Static theming:StageMetrics.RailGlassRadius}"
+                Padding="0,12">
+            <Border.Effect>
+                <DropShadowEffect Color="#000000" Opacity="0.45" BlurRadius="40" ShadowDepth="16" Direction="270" />
+            </Border.Effect>
+            <StackPanel x:Name="RailPanel">
+                <!-- BrandMark: 30 dp = 18 DIP cream plate + accent play glyph, top of the rail. -->
+                <Border x:Name="BrandMarkBorder" Width="{x:Static theming:StageMetrics.BrandMarkDip}"
+                        Height="{x:Static theming:StageMetrics.BrandMarkDip}"
+                        Margin="0,0,0,14" HorizontalAlignment="Center"
+                        CornerRadius="{x:Static theming:StageMetrics.BrandMarkRadius}"
+                        Background="{DynamicResource LogoPlateBrush}"
+                        ToolTip="OwnTV">
+                    <Path Data="{x:Static local:OwnTVIcons.BrandPlay}" Width="{x:Static theming:StageMetrics.RailIconDip}"
+                          Height="{x:Static theming:StageMetrics.RailIconDip}"
                           Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
-                          Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
-                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
-                </Grid>
-            </Border>
-        </StackPanel>
-    </Border>
+                          Fill="{DynamicResource AccentBrush}" />
+                </Border>
+
+                <!-- 9 icon-only items (40 dp = 24 DIP, radius 14 dp = 8.4 DIP, 19 dp = 11.4 DIP icons),
+                     spaced 3 dp = 1.8 DIP. Home selected by default. -->
+                <Button x:Name="SearchButton" Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Search"
+                        AutomationProperties.Name="Search" Click="OnNavigationButtonClick">
+                    <Path x:Name="SearchIcon" Data="{x:Static local:OwnTVIcons.Search}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+                <Button x:Name="HomeButton" Style="{StaticResource PreviewRailButtonActive}" Margin="0,0,0,3" ToolTip="Home"
+                        AutomationProperties.Name="Home" Click="OnNavigationButtonClick">
+                    <Path x:Name="HomeIcon" Data="{x:Static local:OwnTVIcons.Home}" Style="{StaticResource PreviewRailIconPath}"
+                          Stroke="{DynamicResource AccentBrush}" />
+                </Button>
+                <Button x:Name="LiveTvButton" Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Live TV"
+                        AutomationProperties.Name="Live TV" Click="OnNavigationButtonClick">
+                    <Path x:Name="LiveTvIcon" Data="{x:Static local:OwnTVIcons.LiveTv}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+                <Button x:Name="SportsButton" Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Sports"
+                        AutomationProperties.Name="Sports" Click="OnNavigationButtonClick">
+                    <Path x:Name="SportsIcon" Data="{x:Static local:OwnTVIcons.Sports}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+                <Button x:Name="TvGuideButton" Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="TV Guide"
+                        AutomationProperties.Name="TV Guide" Click="OnNavigationButtonClick">
+                    <Path x:Name="TvGuideIcon" Data="{x:Static local:OwnTVIcons.Guide}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+                <Button x:Name="MoviesButton" Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Movies"
+                        AutomationProperties.Name="Movies" Click="OnNavigationButtonClick">
+                    <Path x:Name="MoviesIcon" Data="{x:Static local:OwnTVIcons.Movies}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+                <Button x:Name="SeriesButton" Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Series"
+                        AutomationProperties.Name="Series" Click="OnNavigationButtonClick">
+                    <Path x:Name="SeriesIcon" Data="{x:Static local:OwnTVIcons.Series}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+                <Button x:Name="DownloadsButton" Style="{StaticResource PreviewRailButton}" Margin="0,0,0,3" ToolTip="Downloads"
+                        AutomationProperties.Name="Downloads" Click="OnNavigationButtonClick">
+                    <Path x:Name="DownloadsIcon" Data="{x:Static local:OwnTVIcons.Downloads}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+                <Button x:Name="MoreButton" Style="{StaticResource PreviewRailButton}" ToolTip="More"
+                        AutomationProperties.Name="More" Click="OnNavigationButtonClick">
+                    <Path x:Name="MoreIcon" Data="{x:Static local:OwnTVIcons.Tiles}" Style="{StaticResource PreviewRailIconPath}" />
+                </Button>
+
+                <!-- Profile avatar: 32 dp = 19.2 DIP circle at the bottom of the rail. Default (no image and
+                     no custom initial) keeps the approved Person glyph; a set ProfileImageSource
+                     is shown clipped to the same circle, a custom ProfileInitial replaces the glyph. -->
+                <Border x:Name="ProfileAvatarBorder" Width="{x:Static theming:StageMetrics.AvatarDip}"
+                        Height="{x:Static theming:StageMetrics.AvatarDip}"
+                        Margin="0,14,0,0" HorizontalAlignment="Center"
+                        CornerRadius="{x:Static theming:StageMetrics.AvatarRadius}"
+                        Background="{DynamicResource AccentSoftBrush}"
+                        ClipToBounds="True"
+                        ToolTip="Profile (mock)">
+                    <Grid>
+                        <Image x:Name="ProfileImage" Width="{x:Static theming:StageMetrics.AvatarDip}"
+                               Height="{x:Static theming:StageMetrics.AvatarDip}" Stretch="UniformToFill"
+                               Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBlock x:Name="ProfileInitialText" Visibility="Collapsed"
+                                   FontSize="14" FontWeight="ExtraBold"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Path x:Name="ProfileIcon" Data="{x:Static local:OwnTVIcons.Person}" Width="18" Height="18"
+                              Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Border>
+    </ScrollViewer>
 </UserControl>
