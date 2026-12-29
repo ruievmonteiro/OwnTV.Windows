@@ -41,6 +41,16 @@ public partial class SettingsView : UserControl
     private OverlayPreferences _overlay = OverlayPreferences.Default;
     private UiPreferences _ui = UiPreferences.Default;
     private GeneralSettings _general = new();
+
+    // Android page-title rule (MobileShell.kt): the rail arrives at 600dp window width and
+    // the header title is 34sp with the rail, 28sp without it. The Windows shell shows its
+    // rail at every width (its only compact signal is rail height, NavigationRail), so the
+    // canonical 600dp boundary is applied here to this view's own width; Settings type is
+    // 1:1 with Android sp, hence 600 DIP / 34 DIP / 28 DIP.
+    private const double TabletTitleMinWidthDip = 600;
+    private const double CompactTitleFontSizeDip = 28;
+    private const double TabletTitleFontSizeDip = 34;
+
     private bool _loadedOnce;
     private string? _route;
     private readonly HashSet<string> _pins = new(StringComparer.Ordinal)
@@ -181,13 +191,50 @@ public partial class SettingsView : UserControl
         InitializeComponent();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        SizeChanged += OnSizeChanged;
+        PreviewKeyDown += OnPreviewKeyDown;
         T.LanguageChanged += OnLanguageChanged;
         _services.EpgChanged += OnEpgChanged;
         ShowRoot();
     }
 
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e) =>
+        UpdateResponsiveLayout(ActualWidth);
+
+    // Esc follows the same priorities as the mouse back button (sheet 100 > section 50 >
+    // menu 10) via BackNavigation; inside a text field Esc is left to the field itself.
+    private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Escape
+            && System.Windows.Input.Keyboard.FocusedElement is not TextBoxBase
+            && BackNavigation.TryHandleBack(this))
+        {
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>
+    /// Applies the width-dependent page-title size for the given host width in DIPs,
+    /// following the same forwarding pattern as <see cref="HomeView.UpdateResponsiveLayout"/>:
+    /// tablet layout (width at or above <see cref="TabletTitleMinWidthDip"/>) gets the 34 DIP
+    /// title, compact layouts keep the current 28 DIP. Only this view's own PageTitle changes.
+    /// </summary>
+    internal void UpdateResponsiveLayout(double availableWidthDip)
+    {
+        if (availableWidthDip <= 0)
+        {
+            return;
+        }
+
+        PageTitle.FontSize = availableWidthDip >= TabletTitleMinWidthDip
+            ? TabletTitleFontSizeDip
+            : CompactTitleFontSizeDip;
+    }
+
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        PreviewKeyDown -= OnPreviewKeyDown;
+        SizeChanged -= OnSizeChanged;
         T.LanguageChanged -= OnLanguageChanged;
         _services.EpgChanged -= OnEpgChanged;
     }
@@ -483,18 +530,18 @@ public partial class SettingsView : UserControl
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var top = new Grid { Height = 16 };
+        var top = new Grid { Height = 18 };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         // Group icons must match SVG `<use width=16 height=16>`; no transform can scale them up.
-        // Android GroupCard glyph is 18dp (converted via StageMetrics).
+        // Android GroupCard glyph is 18dp, used 1:1 here like the card's 13.5pt title type.
         var icon = new Path
         {
             Data = group.Icon,
-            Width = StageMetrics.Dp(18),
-            Height = StageMetrics.Dp(18),
+            Width = 18,
+            Height = 18,
             Stretch = Stretch.Uniform,
             Stroke = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xA7, 0xB3, 0xAE)),
             StrokeThickness = 1.8,
@@ -511,7 +558,7 @@ public partial class SettingsView : UserControl
             Style = (Style)FindResource("SettingsCardCount"),
             Margin = new Thickness(0),
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            VerticalAlignment = System.Windows.VerticalAlignment.Top,
+            VerticalAlignment = System.Windows.VerticalAlignment.Center,
         };
         Grid.SetColumn(count, 2);
         top.Children.Add(count);
@@ -521,7 +568,7 @@ public partial class SettingsView : UserControl
         {
             Text = group.Title,
             Style = (Style)FindResource("SettingsCardTitle"),
-            Margin = new Thickness(0, 5, 0, 0),
+            Margin = new Thickness(0, 12, 0, 0),
         };
         Grid.SetRow(title, 1);
         grid.Children.Add(title);
@@ -530,7 +577,7 @@ public partial class SettingsView : UserControl
         {
             Text = group.Summary,
             Style = (Style)FindResource("SettingsCardSummary"),
-            Margin = new Thickness(0, 0, 0, 0),
+            Margin = new Thickness(0, 2, 0, 0),
         };
         Grid.SetRow(summary, 2);
         grid.Children.Add(summary);
@@ -818,10 +865,10 @@ public partial class SettingsView : UserControl
                 Text = section.Title.ToUpperInvariant(),
                 Style = (Style)FindResource("SettingsSectionHead"),
                 Margin = new Thickness(
-                    StageMetrics.Dp(StageMetrics.SectionHeadSideDp),
-                    StageMetrics.Dp(StageMetrics.SectionHeadTopDp),
+                    StageMetrics.SectionHeadSideDp,
+                    StageMetrics.SectionHeadTopDp,
                     0,
-                    StageMetrics.Dp(StageMetrics.SectionHeadBottomDp)),
+                    StageMetrics.SectionHeadBottomDp),
             });
             head.Children.Add(new TextBlock
             {
@@ -829,10 +876,10 @@ public partial class SettingsView : UserControl
                 Style = (Style)FindResource("SettingsSectionHead"),
                 Foreground = SectionCountBrush,
                 Margin = new Thickness(
-                    StageMetrics.Dp(StageMetrics.SectionHeadGapDp),
-                    StageMetrics.Dp(StageMetrics.SectionHeadTopDp),
-                    StageMetrics.Dp(StageMetrics.SectionHeadSideDp),
-                    StageMetrics.Dp(StageMetrics.SectionHeadBottomDp)),
+                    StageMetrics.SectionHeadGapDp,
+                    StageMetrics.SectionHeadTopDp,
+                    StageMetrics.SectionHeadSideDp,
+                    StageMetrics.SectionHeadBottomDp),
             });
             panel.Children.Add(head);
         }
@@ -890,26 +937,27 @@ public partial class SettingsView : UserControl
 
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 0) };
         // Android StageSettingRow: 34dp icon plate + 12dp gap before the title column.
+        // Settings type is 1:1 with Android sp, so the dp numbers are used directly as DIP.
         grid.ColumnDefinitions.Add(new ColumnDefinition
         {
-            Width = new GridLength(StageMetrics.Dp(StageMetrics.SettingIconPlateDp + StageMetrics.SettingRowGapDp)),
+            Width = new GridLength(StageMetrics.SettingIconPlateDp + StageMetrics.SettingRowGapDp),
         });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var plate = new Border
         {
-            Width = StageMetrics.SettingIconPlateDip,
-            Height = StageMetrics.SettingIconPlateDip,
-            CornerRadius = StageMetrics.SettingIconPlateRadius,
+            Width = StageMetrics.SettingIconPlateDp,
+            Height = StageMetrics.SettingIconPlateDp,
+            CornerRadius = new CornerRadius(StageMetrics.SettingIconPlateRadiusDp),
             // palette.controlFill: ink (white) at 6%.
             Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF)),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new Path
             {
                 Data = row.Icon,
-                Width = StageMetrics.SettingIconGlyphDip,
-                Height = StageMetrics.SettingIconGlyphDip,
+                Width = StageMetrics.SettingIconGlyphDp,
+                Height = StageMetrics.SettingIconGlyphDp,
                 Stretch = Stretch.Uniform,
                 Stroke = (Brush)FindResource("MutedTextBrush"),
                 StrokeThickness = 1.8,
@@ -966,7 +1014,7 @@ public partial class SettingsView : UserControl
                 }
                 else
                 {
-                    panel.Children.Add(new TextBlock { Text = "−", FontSize = 16, Foreground = (Brush)FindResource("MutedTextBrush"), Margin = new Thickness(0, 0, 8, 0) });
+                    panel.Children.Add(new TextBlock { Text = "−", FontSize = 15, Foreground = (Brush)FindResource("MutedTextBrush"), Margin = new Thickness(0, 0, StageMetrics.StepperGapDp, 0) });
                 }
                 panel.Children.Add(new TextBlock { Text = row.Value, Style = (Style)FindResource("SettingsStepperValue") });
                 if (row.Inline)
@@ -975,7 +1023,7 @@ public partial class SettingsView : UserControl
                 }
                 else
                 {
-                    panel.Children.Add(new TextBlock { Text = "+", FontSize = 16, Foreground = (Brush)FindResource("MutedTextBrush"), Margin = new Thickness(8, 0, 0, 0) });
+                    panel.Children.Add(new TextBlock { Text = "+", FontSize = 15, Foreground = (Brush)FindResource("MutedTextBrush"), Margin = new Thickness(StageMetrics.StepperGapDp, 0, 0, 0) });
                 }
                 return panel;
             }
@@ -993,16 +1041,16 @@ public partial class SettingsView : UserControl
                         break;
                     }
                 }
-                var chipGap = StageMetrics.Dp(StageMetrics.SegmentedGapDp);
+                var chipGap = StageMetrics.SegmentedGapDp;
                 for (var i = 0; i < row.Choices.Count; i++)
                 {
                     var active = i == selected;
-                    var horizontalPad = StageMetrics.Dp(10);
+                    var horizontalPad = 10d;
                     var chip = new Border
                     {
                         Style = (Style)FindResource("SettingsChip"),
-                        Height = StageMetrics.SegmentedChipHeightDip,
-                        CornerRadius = StageMetrics.SegmentedChipRadius,
+                        Height = StageMetrics.SegmentedChipHeightDp,
+                        CornerRadius = new CornerRadius(StageMetrics.SegmentedChipRadiusDp),
                         Padding = new Thickness(horizontalPad, 0, horizontalPad, 0),
                         Margin = i == 0 ? new Thickness(0) : new Thickness(chipGap, 0, 0, 0),
                         BorderThickness = new Thickness(0),
@@ -1052,8 +1100,8 @@ public partial class SettingsView : UserControl
                 return new Border
                 {
                     Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF)),
-                    CornerRadius = StageMetrics.SegmentedTrackRadius,
-                    Padding = StageMetrics.SegmentedTrackPadding,
+                    CornerRadius = new CornerRadius(StageMetrics.SegmentedTrackRadiusDp),
+                    Padding = new Thickness(StageMetrics.SegmentedPaddingDp),
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = panel,
                 };
@@ -1093,6 +1141,24 @@ public partial class SettingsView : UserControl
             default:
             {
                 var panel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                // Android parity on the Appearance group only: colour dots precede the value,
+                // the label text and the row action below stay exactly as they were.
+                if (_route == "group:appearance" && row.Key == "accent")
+                {
+                    panel.Children.Add(CreateAccentSwatches());
+                }
+                else if (_route == "group:appearance" && row.Key == "focus_highlight")
+                {
+                    panel.Children.Add(new System.Windows.Shapes.Ellipse
+                    {
+                        Width = 7,
+                        Height = 7,
+                        Margin = new Thickness(0, 0, 5, 0),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Fill = new SolidColorBrush(HighlightDotColor()),
+                        IsHitTestVisible = false,
+                    });
+                }
                 panel.Children.Add(new TextBlock { Text = row.Value, Style = (Style)FindResource("SettingsRowValue") });
                 if (row.Kind is SettingValueKind.Choice or SettingValueKind.Opens)
                 {
@@ -1102,9 +1168,9 @@ public partial class SettingsView : UserControl
                                (_route == "group:sources" && row.Key is not "playlists" and not "epg_sources")
                             ? OwnTVIcons.ChevronDown
                             : OwnTVIcons.ChevronRight,
-                        Width = StageMetrics.RowValueChevronDip,
-                        Height = StageMetrics.RowValueChevronDip,
-                        Margin = new Thickness(StageMetrics.Dp(StageMetrics.RowValueGapDp), 0, 0, 0),
+                        Width = StageMetrics.RowValueChevronDp,
+                        Height = StageMetrics.RowValueChevronDp,
+                        Margin = new Thickness(StageMetrics.RowValueGapDp, 0, 0, 0),
                         Stretch = Stretch.Uniform,
                         Stroke = (Brush)FindResource("MutedTextBrush"),
                         StrokeThickness = 2,
@@ -1116,9 +1182,98 @@ public partial class SettingsView : UserControl
         }
     }
 
+    // Android AccentSwatches (SettingsGroupRows.kt): the five preset colours as 14dp dots
+    // spaced 4dp, the colour in force ringed in white (ring path diameter 18dp = radius 9dp,
+    // 2dp stroke). Windows renders a fixed 20dp cell per swatch so the ring never shifts the
+    // layout. Colours come from UiThemeService's real preset dictionary, keyed by the same
+    // canonical names the choice sheet saves ("orange" is its legacy alias for "amber").
+    // Non-interactive: the row itself keeps its click/keyboard activation and opens the sheet.
+    private StackPanel CreateAccentSwatches()
+    {
+        var canonicals = GeneralChoiceCanonicals.GetValueOrDefault("accent")
+            ?? ["teal", "blue", "violet", "green", "amber"];
+        var current = _general.Get("accent");
+        if (string.Equals(current, "orange", StringComparison.OrdinalIgnoreCase))
+        {
+            current = "amber";
+        }
+
+        var selected = Array.IndexOf(canonicals, current);
+        if (selected < 0)
+        {
+            selected = 0;
+        }
+
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0),
+            IsHitTestVisible = false,
+        };
+        for (var i = 0; i < canonicals.Length; i++)
+        {
+            if (!UiThemeService.TryGetAccentColor(canonicals[i], out var color))
+            {
+                continue;
+            }
+
+            var cell = new Grid
+            {
+                Width = 20,
+                Height = 20,
+                Margin = i == 0 ? new Thickness(0) : new Thickness(4, 0, 0, 0),
+            };
+            cell.Children.Add(new System.Windows.Shapes.Ellipse
+            {
+                Width = 14,
+                Height = 14,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Fill = new SolidColorBrush(color),
+            });
+            if (i == selected)
+            {
+                cell.Children.Add(new System.Windows.Shapes.Ellipse
+                {
+                    Width = 18,
+                    Height = 18,
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Fill = Brushes.Transparent,
+                    Stroke = Brushes.White,
+                    StrokeThickness = 2,
+                });
+            }
+
+            panel.Children.Add(cell);
+        }
+
+        return panel;
+    }
+
+    // Android focus_highlight dot: the ring colour in force. Mirrors the fallback chain in
+    // UiThemeService.ApplyFocus (highlight_color, else the accent colour); teal is the
+    // dictionary default and always present.
+    private System.Windows.Media.Color HighlightDotColor()
+    {
+        if (UiThemeService.TryGetAccentColor(_general.Get("highlight_color"), out var color))
+        {
+            return color;
+        }
+
+        if (UiThemeService.TryGetAccentColor(_general.Get("accent"), out color))
+        {
+            return color;
+        }
+
+        _ = UiThemeService.TryGetAccentColor("teal", out color);
+        return color;
+    }
+
     private Button CreateStepButton(SettingRowInfo row, string symbol)
     {
-        var gap = StageMetrics.Dp(StageMetrics.StepperGapDp);
+        var gap = StageMetrics.StepperGapDp;
         var button = new Button
         {
             Style = (Style)FindResource("SettingsStepKey"),
@@ -1126,6 +1281,8 @@ public partial class SettingsView : UserControl
             Tag = row,
             Margin = symbol == "+" ? new Thickness(gap, 0, 0, 0) : new Thickness(0, 0, gap, 0),
         };
+        System.Windows.Automation.AutomationProperties.SetName(button,
+            T.Get(symbol == "+" ? "Settings.StepperIncrease" : "Settings.StepperDecrease"));
         button.Click += OnSettingStep;
         return button;
     }
@@ -1518,6 +1675,36 @@ public partial class SettingsView : UserControl
             return;
         }
         await SaveGeneralChoiceAsync(tag.Item1, tag.Item2);
+
+        // The sheet flow re-renders the page after saving; the segmented flow did not, so
+        // the active chip stayed stale until the page was rebuilt. Update the sibling
+        // chips in place (focus and storage untouched); only when the save landed.
+        if (!string.Equals(_general.Get(tag.Item1.Key), GeneralChoiceValue(tag.Item1, tag.Item2),
+                StringComparison.OrdinalIgnoreCase)
+            || sender is not Border { Parent: Panel panel })
+        {
+            return;
+        }
+
+        foreach (var sibling in panel.Children.OfType<Border>())
+        {
+            if (sibling.Tag is not ValueTuple<SettingRowInfo, string> siblingTag
+                || !ReferenceEquals(siblingTag.Item1, tag.Item1))
+            {
+                continue;
+            }
+
+            var active = string.Equals(siblingTag.Item2, tag.Item2, StringComparison.Ordinal);
+            sibling.Background = active
+                ? new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF))
+                : Brushes.Transparent;
+            if (sibling.Child is TextBlock text)
+            {
+                text.Foreground = active
+                    ? (Brush)FindResource("TextBrush")
+                    : (Brush)FindResource("MutedTextBrush");
+            }
+        }
     }
 
     private async Task SaveGeneralChoiceAsync(SettingRowInfo row, string label)

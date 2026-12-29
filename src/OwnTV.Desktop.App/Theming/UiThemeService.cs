@@ -52,6 +52,16 @@ internal static class UiThemeService
         ["orange"] = Color.FromRgb(0xFF, 0xB9, 0x5C),
     };
 
+    /// <summary>
+    /// The real preset colour for a canonical accent key (`teal`/`blue`/`violet`/`green`/`amber`;
+    /// `orange` aliases `amber`). Returns false for unknown keys instead of inventing a colour.
+    /// </summary>
+    internal static bool TryGetAccentColor(string? key, out Color color)
+    {
+        color = default;
+        return !string.IsNullOrWhiteSpace(key) && Accents.TryGetValue(key, out color);
+    }
+
     private static readonly Dictionary<string, string> Families = new(StringComparer.OrdinalIgnoreCase)
     {
         ["system"] = "Segoe UI",

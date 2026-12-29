@@ -105,7 +105,7 @@
                     <TextBox Grid.Column="1" x:Name="SearchBox" Style="{StaticResource SettingsSearchBox}"
                              Margin="8,0,0,0" TextChanged="OnSearchChanged" />
                     <TextBlock Grid.Column="1" x:Name="SearchPlaceholder" IsHitTestVisible="False"
-                               VerticalAlignment="Center" Margin="8,0,0,0" FontSize="10.878963"
+                               VerticalAlignment="Center" Margin="8,0,0,0" FontSize="14"
                                Foreground="#6E6E73" Text="Search all settings" />
                     <TextBlock Grid.Column="2" x:Name="SearchCount" HorizontalAlignment="Right" VerticalAlignment="Center"
                                Foreground="{DynamicResource MutedTextBrush}" FontSize="11.5" />
