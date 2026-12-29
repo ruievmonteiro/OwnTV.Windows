@@ -15,7 +15,10 @@ namespace OwnTV.Infrastructure.Storage.Tests;
 /// </summary>
 public sealed class MobileEpgTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 12, 11, 12, 0, 0, TimeSpan.Zero);
+    // Relative to now: ApplyAsync prunes programmes ended >7 days ago by design, so a
+    // fixed past fixture would be deleted in the same transaction (see Fase 7.1/10.1).
+    private static readonly DateTimeOffset Now =
+        DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
     [Fact]
     public async Task Apply_PromotesAtomically_UpsertsPreservingIds_PruneCatchupStamp()

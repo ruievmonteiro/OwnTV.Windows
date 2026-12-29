@@ -15,7 +15,7 @@ namespace OwnTV.Infrastructure.Storage.Tests;
 public sealed class MobileEpgVerificationTests
 {
     private static readonly TimeZoneInfo Lisbon = TimeZoneInfo.FindSystemTimeZoneById("Europe/Lisbon");
-    private static readonly DateTimeOffset Dec11NoonUtc = new(2026, 12, 11, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Dec11NoonUtc = new(DateTimeOffset.UtcNow.Year, DateTimeOffset.UtcNow.Month, DateTimeOffset.UtcNow.Day, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
     public async Task Lisbon_SpringForward_ChainedProgrammesAcrossTheGap()
@@ -92,7 +92,7 @@ public sealed class MobileEpgVerificationTests
         var store = new MobileEpgStore(temp.Database);
         var query = new MobileProgrammeQuery(temp.Database);
         var ct = CancellationToken.None;
-        var day = new DateTimeOffset(2026, 12, 11, 0, 0, 0, TimeSpan.Zero);
+        var day = Dec11NoonUtc.AddHours(-12);
 
         await store.ApplyAsync(14, new EpgBatch(
         [

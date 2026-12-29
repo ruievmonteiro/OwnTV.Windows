@@ -352,11 +352,13 @@ public sealed class MobileSettingsSyncTests
                     preserveProviderConfig: true);
                 sourceId = promotion.SourceId;
                 var epg = new MobileEpgStore(database);
+                // Relative to now: ApplyAsync prunes programmes ended >7 days ago by design,
+                // so a fixed past fixture would be deleted in the same transaction.
+                var epgStart = DateTimeOffset.UtcNow.AddHours(-1);
                 await epg.ApplyAsync(sourceId, new EpgBatch(
                 [
-                    new Programme("news", new DateTimeOffset(2026, 12, 11, 12, 0, 0, TimeSpan.Zero),
-                        new DateTimeOffset(2026, 12, 11, 13, 0, 0, TimeSpan.Zero), "News", null, null, sourceId),
-                ], new DateTimeOffset(2026, 12, 11, 12, 0, 0, TimeSpan.Zero)), CancellationToken.None);
+                    new Programme("news", epgStart, epgStart.AddHours(2), "News", null, null, sourceId),
+                ], epgStart), CancellationToken.None);
                 var identity = await MobileDeviceIdentity.CreateAsync(database);
                 Assert.Equal(32, identity.DeviceId.Length);
 

@@ -53,7 +53,7 @@ public sealed class MobileCatalogScaleTests
     {
         using var temp = await TempMobileDatabase.CreateAsync();
         var store = new MobileEpgStore(temp.Database);
-        var now = new DateTimeOffset(2026, 12, 11, 12, 0, 0, TimeSpan.Zero);
+        var now = DateTimeOffset.UtcNow;
         var programmes = Enumerable.Range(0, 1500)
             .Select(i => new Programme($"ch-{i:D4}", now, now.AddHours(1), $"Show {i}", null, null, 9))
             .ToArray();

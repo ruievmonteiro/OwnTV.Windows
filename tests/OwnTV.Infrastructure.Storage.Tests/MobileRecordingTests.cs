@@ -14,7 +14,7 @@ namespace OwnTV.Infrastructure.Storage.Tests;
 /// </summary>
 public sealed class MobileRecordingTests
 {
-    private static readonly DateTimeOffset Base = new(2026, 12, 11, 18, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Base = DateTimeOffset.UtcNow;
 
     [Fact]
     public async Task Schedules_ReminderAndCapture_ListRemove_LogoAndLeadRoundTrip()
