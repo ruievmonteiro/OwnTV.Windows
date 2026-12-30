@@ -11,6 +11,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using OwnTV.Application.Ports;
 using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Theming;
@@ -52,13 +53,17 @@ public sealed class PlayerVisualCaptureTests
     private static string RootPath => Path.Combine(CaptureDir, "windows-player.png");
     private static string PausedPath => Path.Combine(CaptureDir, "windows-player-paused.png");
     private static string ErrorPath => Path.Combine(CaptureDir, "windows-player-error.png");
+    private static string BufferingPath => Path.Combine(CaptureDir, "windows-player-buffering.png");
+    private static string StalledPath => Path.Combine(CaptureDir, "windows-player-stalled.png");
+    private static string AudioMenuPath => Path.Combine(CaptureDir, "windows-player-audio-menu.png");
+    private static string SubtitleMenuPath => Path.Combine(CaptureDir, "windows-player-subtitle-menu.png");
 
     private static void SpawnChildCapture()
     {
         Directory.CreateDirectory(CaptureDir);
         try { File.Delete(RootPath); } catch { /* best effort */ }
 
-        foreach (var path in new[] { RootPath, PausedPath, ErrorPath })
+        foreach (var path in new[] { RootPath, PausedPath, ErrorPath, BufferingPath, StalledPath, AudioMenuPath, SubtitleMenuPath })
         {
             try { File.Delete(path); } catch { /* best effort */ }
         }
@@ -98,6 +103,10 @@ public sealed class PlayerVisualCaptureTests
         Assert.True(File.Exists(RootPath), $"Player capture missing: {RootPath}");
         Assert.True(File.Exists(PausedPath), $"Player paused capture missing: {PausedPath}");
         Assert.True(File.Exists(ErrorPath), $"Player error capture missing: {ErrorPath}");
+        Assert.True(File.Exists(BufferingPath), $"Player buffering capture missing: {BufferingPath}");
+        Assert.True(File.Exists(StalledPath), $"Player stalled capture missing: {StalledPath}");
+        Assert.True(File.Exists(AudioMenuPath), $"Player audio menu capture missing: {AudioMenuPath}");
+        Assert.True(File.Exists(SubtitleMenuPath), $"Player subtitle menu capture missing: {SubtitleMenuPath}");
 
         var decoder = new PngBitmapDecoder(new Uri(RootPath), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         Assert.Equal(WidthDip, decoder.Frames[0].PixelWidth);
@@ -180,6 +189,50 @@ public sealed class PlayerVisualCaptureTests
             host.UpdateLayout();
             RenderToPng(host, PausedPath);
 
+            // Buffering state (16.5): spinner dock from the engine's IsBuffering state,
+            // driven through the view's own RefreshLoadingChrome.
+            SetPrivateField(view, "_state", new PlaybackState(
+                false, false, TimeSpan.Zero, TimeSpan.Zero, 0, 0, null, IsBuffering: true));
+            InvokePrivate(view, "RefreshLoadingChrome");
+            Assert.Equal(Visibility.Visible, ((UIElement)FindNamed(view, "BufferingIndicator")!).Visibility);
+            host.UpdateLayout();
+            RenderToPng(host, BufferingPath);
+
+            // Stalled live state (16.5): spinner plus the reconnecting notice line.
+            SetPrivateField(view, "_state", new PlaybackState(
+                false, false, TimeSpan.Zero, TimeSpan.Zero, 0, 0, null,
+                StalledSinceMs: Environment.TickCount64 - 15_000));
+            InvokePrivate(view, "RefreshLoadingChrome");
+            Assert.Equal(Visibility.Visible, ((UIElement)FindNamed(view, "BufferingIndicator")!).Visibility);
+            Assert.Equal(Visibility.Visible, ((UIElement)FindNamed(view, "ReconnectNotice")!).Visibility);
+            host.UpdateLayout();
+            RenderToPng(host, StalledPath);
+
+            // Menus (16.5): synthetic track lists through the real panels, current track
+            // preselected as the view's own load/preselect paths leave it.
+            SetPrivateField(view, "_state", new PlaybackState(false, false, TimeSpan.Zero, TimeSpan.Zero, 0, 0, null));
+            InvokePrivate(view, "RefreshLoadingChrome");
+            var audioList = (ListBox)FindNamed(view, "AudioList")!;
+            audioList.Items.Add(new ListBoxItem { Tag = "1", Content = "English" });
+            var germanAudio = new ListBoxItem { Tag = "2", Content = "Deutsch" };
+            audioList.Items.Add(germanAudio);
+            audioList.SelectedItem = germanAudio;
+            InvokePrivate(view, "OpenPanel", FindNamed(view, "AudioPanel"));
+            host.UpdateLayout();
+            RenderToPng(host, AudioMenuPath);
+            InvokePrivate(view, "ClosePanels");
+
+            var subtitleList = (ListBox)FindNamed(view, "SubtitleList")!;
+            subtitleList.Items.Add(new ListBoxItem { Tag = "no", Content = "Off" });
+            subtitleList.Items.Add(new ListBoxItem { Tag = "1", Content = "English" });
+            var germanSub = new ListBoxItem { Tag = "2", Content = "Deutsch" };
+            subtitleList.Items.Add(germanSub);
+            subtitleList.SelectedItem = germanSub;
+            InvokePrivate(view, "OpenPanel", FindNamed(view, "SubtitlePanel"));
+            host.UpdateLayout();
+            RenderToPng(host, SubtitleMenuPath);
+            InvokePrivate(view, "ClosePanels");
+
             // Error state (14.5): the real error panel with its retry affordance.
             typeof(PlayerView)
                 .GetMethod("ShowError", BindingFlags.NonPublic | BindingFlags.Instance)!
@@ -215,6 +268,11 @@ public sealed class PlayerVisualCaptureTests
             .GetField(name, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance)
             ?.GetValue(view);
     }
+
+    private static void InvokePrivate(object target, string name, params object?[] args) =>
+        target.GetType()
+            .GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance)!
+            .Invoke(target, args);
 
     private static void SetPrivateField(object target, string name, object? value) =>
         target.GetType()

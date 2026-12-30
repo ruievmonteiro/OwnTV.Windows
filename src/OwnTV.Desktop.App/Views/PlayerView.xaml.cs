@@ -127,6 +127,8 @@ public partial class PlayerView : UserControl
     private bool _resume = true;
     private bool _persistChoices = true;
     private string _subtitleTrack = "auto";
+    private bool _reconnectNoticeActive;
+    private bool _loadingAudioTracks;
     private string? _vodTrackKey;
     private string? _trackPrefsKey;
     private long _trackPrefsProfileId = 1;
@@ -1222,7 +1224,33 @@ public partial class PlayerView : UserControl
             ReconnectText.Text = T.Get("Player.Reconnecting");
         }
 
-        ReconnectNotice.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        _reconnectNoticeActive = active;
+        RefreshLoadingChrome();
+    }
+
+    /// <summary>
+    /// Buffering/stall chrome from the 16.1 engine state (Mobile draws the same pair over
+    /// the picture: a spinner while buffering, the reconnecting line once a live stall is
+    /// established). The spinner shows while the engine is filling its cache or the stall
+    /// watchdog has fired — never over a deliberate user pause, never under the error
+    /// panel. The reconnecting line shows during a reconnect attempt or a live stall.
+    /// </summary>
+    private void RefreshLoadingChrome()
+    {
+        var state = _state;
+        var showBuffering = (state.IsBuffering || state.StalledSinceMs is not null)
+            && state.Error is null && !_userPaused && !state.IsPaused;
+        BufferingIndicator.Visibility = showBuffering ? Visibility.Visible : Visibility.Collapsed;
+
+        var stalledNotice = !_vodMode && state.StalledSinceMs is not null;
+        if (stalledNotice)
+        {
+            ReconnectText.Text = T.Get("Player.Reconnecting");
+        }
+
+        ReconnectNotice.Visibility = (_reconnectNoticeActive || stalledNotice) && state.Error is null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private async Task StopAsync()
@@ -1493,6 +1521,7 @@ public partial class PlayerView : UserControl
 
             var wasEndReached = _state.EndReached;
             _state = state;
+            RefreshLoadingChrome();
             if (!_vodMode && state.IsPlaying && state.Error is null && !_userPaused)
             {
                 _reconnectPolicy.NotePlaying();
@@ -1744,6 +1773,7 @@ public partial class PlayerView : UserControl
     private void HideOverlayIfIdle()
     {
         if (ErrorPanel.Visibility == Visibility.Visible ||
+            BufferingIndicator.Visibility == Visibility.Visible ||
             PanelLayer.Children.OfType<UIElement>().Any(panel => panel.Visibility == Visibility.Visible))
         {
             ShowOverlay();
@@ -2196,13 +2226,17 @@ public partial class PlayerView : UserControl
                 SubtitleList.Items.Add(new ListBoxItem { Tag = track.Id, Content = track.Label });
             }
 
-            foreach (var item in SubtitleList.Items.OfType<ListBoxItem>())
+            // Preselect what the engine actually has selected (the remembered/global
+            // choice applied at load); fall back to the last picked id when the engine
+            // reports no selected track (e.g. subtitles off).
+            var selectedItem = SubtitleList.Items.OfType<ListBoxItem>()
+                .FirstOrDefault(item => tracks.Any(t => t.Selected
+                    && string.Equals(item.Tag as string, t.Id, StringComparison.Ordinal)));
+            selectedItem ??= SubtitleList.Items.OfType<ListBoxItem>()
+                .FirstOrDefault(item => string.Equals(item.Tag as string, _subtitleTrack, StringComparison.Ordinal));
+            if (selectedItem is not null)
             {
-                if (string.Equals(item.Tag as string, _subtitleTrack, StringComparison.Ordinal))
-                {
-                    SubtitleList.SelectedItem = item;
-                    break;
-                }
+                SubtitleList.SelectedItem = selectedItem;
             }
         }
         catch (Exception ex)
@@ -2306,6 +2340,7 @@ public partial class PlayerView : UserControl
     private async void OnAudioTracks(object sender, RoutedEventArgs e)
     {
         OpenPanel(AudioPanel);
+        _loadingAudioTracks = true;
         AudioList.Items.Clear();
         try
         {
@@ -2324,16 +2359,31 @@ public partial class PlayerView : UserControl
                     Content = T.Get("Player.NoAudioTracks")
                 });
             }
+            else
+            {
+                // Preselect the track the engine actually has selected (the remembered
+                // choice from 16.3, applied at load), like the subtitle list.
+                var selected = tracks.FirstOrDefault(t => t.Selected);
+                if (selected is not null)
+                {
+                    AudioList.SelectedItem = AudioList.Items.OfType<ListBoxItem>()
+                        .FirstOrDefault(item => string.Equals(item.Tag as string, selected.Id, StringComparison.Ordinal));
+                }
+            }
         }
         catch (Exception ex)
         {
             AppLogger.Log("Failed to load audio tracks", ex);
         }
+        finally
+        {
+            _loadingAudioTracks = false;
+        }
     }
 
     private async void OnAudioSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (AudioList.SelectedItem is not ListBoxItem { Tag: string id })
+        if (_loadingAudioTracks || AudioList.SelectedItem is not ListBoxItem { Tag: string id })
         {
             return;
         }

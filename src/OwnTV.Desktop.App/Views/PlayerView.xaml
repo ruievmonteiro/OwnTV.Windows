@@ -971,6 +971,17 @@
                         </Grid>
                     </Border>
 
+                    <!-- Buffering indicator (16.1 state): the same toast material as the
+                         reconnect/gesture notices; spinner only, the stall notice below
+                         it reuses ReconnectNotice. Shown while the engine fills its cache
+                         or the stall watchdog has fired, never over a user pause. -->
+                    <Border x:Name="BufferingIndicator" Visibility="Collapsed" IsHitTestVisible="False"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Padding="20,16" CornerRadius="8" Background="#CC101418">
+                        <ProgressBar IsIndeterminate="True" Width="120" Height="8"
+                                     Foreground="White" Background="Transparent" />
+                    </Border>
+
                     <Border x:Name="ReconnectNotice" Visibility="Collapsed" IsHitTestVisible="False"
                             HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,120,0,0"
                             Padding="16,8" CornerRadius="8" Background="#CC101418">
