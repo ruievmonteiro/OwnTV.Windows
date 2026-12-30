@@ -67,6 +67,8 @@ public static class OwnTVIcons
     public static Geometry Palette { get; } = G("M12 3 A9 9 0 1 0 12 21 A2 2 0 0 0 14 19 A2 2 0 0 0 12 17 H10 A2 2 0 0 1 10 13 H12 A6 6 0 0 0 12 1 M7 11 A1.5 1.5 0 1 0 7 8 A1.5 1.5 0 0 0 7 11 M10 8 A1.5 1.5 0 1 0 10 5 A1.5 1.5 0 0 0 10 8 M15 8 A1.5 1.5 0 1 0 15 5 A1.5 1.5 0 0 0 15 8");
     public static Geometry Grid { get; } = G("M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z");
     public static Geometry Folder { get; } = G("M3 6 H9 L11 8 H21 V19 H3 Z");
+
+    public static Geometry Server { get; } = G("M4 4 H20 V10 H4 Z M4 14 H20 V20 H4 Z");
     public static Geometry PlayCircle { get; } = G("M12 22 A10 10 0 1 0 12 2 A10 10 0 1 0 12 22 M10 8 L16 12 L10 16 Z");
     public static Geometry Expand { get; } = G("M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15");
     public static Geometry Headphones { get; } = G("M4 14 V12 A8 8 0 0 1 20 12 V14 M4 14 H7 V20 H5 A1 1 0 0 1 4 19 Z M20 14 H17 V20 H19 A1 1 0 0 0 20 19 Z");

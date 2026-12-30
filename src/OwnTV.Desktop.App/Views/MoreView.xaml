@@ -202,6 +202,9 @@
             <Button x:Name="FilesRow" Style="{StaticResource MoreRow}"
                     Content="{Binding [Nav.Files], Source={x:Static loc:TranslationSource.Instance}}"
                     Tag="{x:Static local:OwnTVIcons.Folder}" Click="OnFiles" />
+            <Button x:Name="ServersRow" Style="{StaticResource MoreRow}"
+                    Content="{Binding [Nav.Servers], Source={x:Static loc:TranslationSource.Instance}}"
+                    Tag="{x:Static local:OwnTVIcons.Server}" Click="OnServers" />
 
             <TextBlock Style="{StaticResource MoreSection}"
                        Text="{Binding [More.YourThings], Source={x:Static loc:TranslationSource.Instance}, Converter={StaticResource UpperCaseConverter}}" />

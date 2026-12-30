@@ -43,6 +43,7 @@ public partial class MainWindow : Window
     private SettingsView? _settingsView;
     private readonly MoreView _moreView;
     private readonly FilesView _filesView;
+    private readonly ServersView _serversView;
     private readonly MoreLeafView _moreLeafView;
     private readonly LocalSyncView _localSyncView;
     private readonly PlayerView _playerView;
@@ -146,6 +147,7 @@ public partial class MainWindow : Window
         _moreView.HistoryRequested += OnMoreHistoryRequested;
         _moreView.BackupRequested += OnMoreBackupRequested;
         _moreView.FilesRequested += OnMoreFilesRequested;
+        _moreView.ServersRequested += OnMoreServersRequested;
         _moreView.LocalSyncRequested += OnMoreLocalSyncRequested;
         _moreView.LogRequested += OnMoreLogRequested;
         _moreView.AboutRequested += OnMoreAboutRequested;
@@ -162,6 +164,12 @@ public partial class MainWindow : Window
         _filesView.PlaybackRequested += OnFilesPlaybackRequested;
         _filesView.StatusMessage += OnVodStatus;
         _filesView.BackRequested += OnFilesBackRequested;
+        _serversView = new ServersView(services);
+        ServersPanel.Children.Add(_serversView);
+        _serversView.SmbPlaybackRequested += OnServersSmbPlaybackRequested;
+        _serversView.WebDavPlaybackRequested += OnServersWebDavPlaybackRequested;
+        _serversView.JellyfinPlaybackRequested += OnServersJellyfinPlaybackRequested;
+        _serversView.StatusMessage += OnVodStatus;
         _localSyncView.BackRequested += OnLocalSyncBackRequested;
         _playerView = new PlayerView(services);
         WindowRoot.Children.Add(_playerView);
@@ -404,6 +412,10 @@ public partial class MainWindow : Window
             {
                 _filesView.Refresh();
             }
+            else if (_view == ShellView.Servers)
+            {
+                _serversView.Refresh();
+            }
 
             // AppServices raises ProfilesChanged only after ProfileContextApplier has applied the
             // new effective context (and Latest-check passed), so CaptureProfileContext() here
@@ -587,7 +599,8 @@ public partial class MainWindow : Window
         More,
         LocalSync,
         MoreLeaf,
-        Files
+        Files,
+        Servers
     }
 
     /// <summary>
@@ -619,7 +632,7 @@ public partial class MainWindow : Window
         ShellView.Movies => NavigationItem.Movies,
         ShellView.Series => NavigationItem.Series,
         // Settings is a More destination in the legacy shell (no rail item of its own).
-        ShellView.More or ShellView.LocalSync or ShellView.MoreLeaf or ShellView.Settings or ShellView.Files
+        ShellView.More or ShellView.LocalSync or ShellView.MoreLeaf or ShellView.Settings or ShellView.Files or ShellView.Servers
             => NavigationItem.More,
         _ => NavigationItem.Home,
     };
@@ -754,6 +767,7 @@ public partial class MainWindow : Window
         LocalSyncPanel.Visibility = view == ShellView.LocalSync ? Visibility.Visible : Visibility.Collapsed;
         MoreLeafPanel.Visibility = view == ShellView.MoreLeaf ? Visibility.Visible : Visibility.Collapsed;
         FilesPanel.Visibility = view == ShellView.Files ? Visibility.Visible : Visibility.Collapsed;
+        ServersPanel.Visibility = view == ShellView.Servers ? Visibility.Visible : Visibility.Collapsed;
 
         SetActive(NavSearch, view == ShellView.Search);
         SetActive(NavHome, view == ShellView.Home);
@@ -763,7 +777,7 @@ public partial class MainWindow : Window
         SetActive(NavMovies, view == ShellView.Movies);
         SetActive(NavSeries, view == ShellView.Series);
         SetActive(NavDownloads, view == ShellView.Movies && _moviesView.HasDownloads);
-        SetActive(NavMore, view is ShellView.More or ShellView.LocalSync or ShellView.MoreLeaf or ShellView.Files);
+        SetActive(NavMore, view is ShellView.More or ShellView.LocalSync or ShellView.MoreLeaf or ShellView.Files or ShellView.Servers);
         if (UseAdaptiveShell)
         {
             AdaptiveShellHost.ActiveNavigationItem = ToNavigationItem(view);
@@ -780,7 +794,7 @@ public partial class MainWindow : Window
             {
                 ShellView.Home => TopBarContext.Home,
                 ShellView.Settings => TopBarContext.Settings,
-                ShellView.Movies or ShellView.Series or ShellView.Live or ShellView.Guide or ShellView.Sports or ShellView.Files => TopBarContext.Browse,
+                ShellView.Movies or ShellView.Series or ShellView.Live or ShellView.Guide or ShellView.Sports or ShellView.Files or ShellView.Servers => TopBarContext.Browse,
                 _ => TopBarContext.Unavailable,
             };
         }
@@ -828,6 +842,10 @@ public partial class MainWindow : Window
         else if (UseAdaptiveShell && view == ShellView.Files)
         {
             AttachAdaptiveContent(_filesView, FilesPanel);
+        }
+        else if (UseAdaptiveShell && view == ShellView.Servers)
+        {
+            AttachAdaptiveContent(_serversView, ServersPanel);
         }
         else if (UseAdaptiveShell && view != ShellView.Settings)
         {
@@ -884,6 +902,11 @@ public partial class MainWindow : Window
         if (view == ShellView.Files)
         {
             _filesView.Show();
+        }
+
+        if (view == ShellView.Servers)
+        {
+            _serversView.Show();
         }
     }
 
@@ -1427,6 +1450,17 @@ public partial class MainWindow : Window
     private void OnMoreDownloadsRequested(object? sender, EventArgs e) => OpenMoreLeaf(MoreLeafKind.Downloads);
 
     private void OnMoreFilesRequested(object? sender, EventArgs e) => Navigate(ShellView.Files);
+
+    private void OnMoreServersRequested(object? sender, EventArgs e) => Navigate(ShellView.Servers);
+
+    private void OnServersSmbPlaybackRequested(object? sender, ServersView.SmbPlaybackRequest request) =>
+        _ = PlaySmbFileAsync(request.Session, request.Credentials);
+
+    private void OnServersWebDavPlaybackRequested(object? sender, ServersView.WebDavPlaybackRequest request) =>
+        _ = PlayWebDavFileAsync(request.Session, request.Credentials);
+
+    private void OnServersJellyfinPlaybackRequested(object? sender, JellyfinLibraryService.PlaybackSession session) =>
+        _ = PlayJellyfinAsync(session);
 
     private void OnFilesBackRequested(object? sender, EventArgs e) => Navigate(ShellView.More);
 

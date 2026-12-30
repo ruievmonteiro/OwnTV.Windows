@@ -26,6 +26,7 @@ public partial class MoreView : UserControl
     public event EventHandler? ProfilesRequested;
     public event EventHandler? DownloadsRequested;
     public event EventHandler? FilesRequested;
+    public event EventHandler? ServersRequested;
     public event EventHandler? FavoritesRequested;
     public event EventHandler? HistoryRequested;
     public event EventHandler? BackupRequested;
@@ -105,6 +106,8 @@ public partial class MoreView : UserControl
     private void OnDownloads(object sender, RoutedEventArgs e) => DownloadsRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnFiles(object sender, RoutedEventArgs e) => FilesRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnServers(object sender, RoutedEventArgs e) => ServersRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnFavorites(object sender, RoutedEventArgs e) => FavoritesRequested?.Invoke(this, EventArgs.Empty);
 

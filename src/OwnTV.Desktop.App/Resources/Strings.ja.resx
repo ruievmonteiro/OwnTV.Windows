@@ -623,6 +623,33 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Files.Title" xml:space="preserve"><value>Files</value></data>
   <data name="Files.Unavailable" xml:space="preserve"><value>This file is no longer available.</value></data>
   <data name="Nav.Files" xml:space="preserve"><value>Files</value></data>
+  <data name="Nav.Servers" xml:space="preserve"><value>Servers</value></data>
+  <data name="Servers.Title" xml:space="preserve"><value>Servers</value></data>
+  <data name="Servers.Empty" xml:space="preserve"><value>No servers yet. Add one below.</value></data>
+  <data name="Servers.Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Servers.Test" xml:space="preserve"><value>Test connection</value></data>
+  <data name="Servers.Testing" xml:space="preserve"><value>Testing…</value></data>
+  <data name="Servers.Connected" xml:space="preserve"><value>Connected — content loaded.</value></data>
+  <data name="Servers.AuthFailed" xml:space="preserve"><value>Authentication failed.</value></data>
+  <data name="Servers.ConnectionFailed" xml:space="preserve"><value>Connection failed.</value></data>
+  <data name="Servers.MissingCredential" xml:space="preserve"><value>No credential stored.</value></data>
+  <data name="Servers.Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="Servers.RemoveCredentials" xml:space="preserve"><value>Remove credential</value></data>
+  <data name="Servers.RemoveConfirm" xml:space="preserve"><value>Remove {0} and its stored credential?</value></data>
+  <data name="Servers.Kind.Smb" xml:space="preserve"><value>SMB</value></data>
+  <data name="Servers.Kind.WebDav" xml:space="preserve"><value>WebDAV</value></data>
+  <data name="Servers.Kind.Jellyfin" xml:space="preserve"><value>Jellyfin</value></data>
+  <data name="Servers.Host" xml:space="preserve"><value>Host</value></data>
+  <data name="Servers.Share" xml:space="preserve"><value>Share</value></data>
+  <data name="Servers.BasePath" xml:space="preserve"><value>Base folder</value></data>
+  <data name="Servers.BaseUrl" xml:space="preserve"><value>Base URL</value></data>
+  <data name="Servers.ServerUrl" xml:space="preserve"><value>Server URL</value></data>
+  <data name="Servers.Username" xml:space="preserve"><value>Username</value></data>
+  <data name="Servers.Password" xml:space="preserve"><value>Password</value></data>
+  <data name="Servers.AccessToken" xml:space="preserve"><value>Access token</value></data>
+  <data name="Servers.UserId" xml:space="preserve"><value>User ID</value></data>
+  <data name="Servers.DeviceId" xml:space="preserve"><value>Device ID</value></data>
+  <data name="Servers.Encrypted" xml:space="preserve"><value>Require encryption (SMB3)</value></data>
   <data name="Nav.Settings" xml:space="preserve"><value>設定</value></data>
   <data name="Nav.More" xml:space="preserve"><value>その他</value></data>
   <data name="More.YourThings" xml:space="preserve"><value>あなたのもの</value></data>

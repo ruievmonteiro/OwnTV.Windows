@@ -623,6 +623,33 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Nav.Series" xml:space="preserve"><value>Séries</value></data>
   <data name="Nav.Downloads" xml:space="preserve"><value>Transferências</value></data>
   <data name="Nav.Files" xml:space="preserve"><value>Ficheiros</value></data>
+  <data name="Nav.Servers" xml:space="preserve"><value>Servidores</value></data>
+  <data name="Servers.Title" xml:space="preserve"><value>Servidores</value></data>
+  <data name="Servers.Empty" xml:space="preserve"><value>Sem servidores. Adiciona um abaixo.</value></data>
+  <data name="Servers.Save" xml:space="preserve"><value>Guardar</value></data>
+  <data name="Servers.Test" xml:space="preserve"><value>Testar ligação</value></data>
+  <data name="Servers.Testing" xml:space="preserve"><value>A testar…</value></data>
+  <data name="Servers.Connected" xml:space="preserve"><value>Ligado — conteúdo carregado.</value></data>
+  <data name="Servers.AuthFailed" xml:space="preserve"><value>Autenticação falhou.</value></data>
+  <data name="Servers.ConnectionFailed" xml:space="preserve"><value>Ligação falhou.</value></data>
+  <data name="Servers.MissingCredential" xml:space="preserve"><value>Sem credencial guardada.</value></data>
+  <data name="Servers.Remove" xml:space="preserve"><value>Remover</value></data>
+  <data name="Servers.RemoveCredentials" xml:space="preserve"><value>Remover credencial</value></data>
+  <data name="Servers.RemoveConfirm" xml:space="preserve"><value>Remover {0} e a sua credencial guardada?</value></data>
+  <data name="Servers.Kind.Smb" xml:space="preserve"><value>SMB</value></data>
+  <data name="Servers.Kind.WebDav" xml:space="preserve"><value>WebDAV</value></data>
+  <data name="Servers.Kind.Jellyfin" xml:space="preserve"><value>Jellyfin</value></data>
+  <data name="Servers.Host" xml:space="preserve"><value>Anfitrião</value></data>
+  <data name="Servers.Share" xml:space="preserve"><value>Partilha</value></data>
+  <data name="Servers.BasePath" xml:space="preserve"><value>Pasta base</value></data>
+  <data name="Servers.BaseUrl" xml:space="preserve"><value>URL base</value></data>
+  <data name="Servers.ServerUrl" xml:space="preserve"><value>URL do servidor</value></data>
+  <data name="Servers.Username" xml:space="preserve"><value>Utilizador</value></data>
+  <data name="Servers.Password" xml:space="preserve"><value>Palavra-passe</value></data>
+  <data name="Servers.AccessToken" xml:space="preserve"><value>Token de acesso</value></data>
+  <data name="Servers.UserId" xml:space="preserve"><value>ID do utilizador</value></data>
+  <data name="Servers.DeviceId" xml:space="preserve"><value>ID do dispositivo</value></data>
+  <data name="Servers.Encrypted" xml:space="preserve"><value>Encriptação exigida (SMB3)</value></data>
   <data name="Files.Title" xml:space="preserve"><value>Ficheiros</value></data>
   <data name="Files.Back" xml:space="preserve"><value>Voltar</value></data>
   <data name="Files.OpenFolder" xml:space="preserve"><value>Abrir pasta</value></data>
