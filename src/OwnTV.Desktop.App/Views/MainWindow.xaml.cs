@@ -42,6 +42,7 @@ public partial class MainWindow : Window
     private readonly MoviesView _seriesView;
     private SettingsView? _settingsView;
     private readonly MoreView _moreView;
+    private readonly FilesView _filesView;
     private readonly MoreLeafView _moreLeafView;
     private readonly LocalSyncView _localSyncView;
     private readonly PlayerView _playerView;
@@ -144,6 +145,7 @@ public partial class MainWindow : Window
         _moreView.FavoritesRequested += OnMoreFavoritesRequested;
         _moreView.HistoryRequested += OnMoreHistoryRequested;
         _moreView.BackupRequested += OnMoreBackupRequested;
+        _moreView.FilesRequested += OnMoreFilesRequested;
         _moreView.LocalSyncRequested += OnMoreLocalSyncRequested;
         _moreView.LogRequested += OnMoreLogRequested;
         _moreView.AboutRequested += OnMoreAboutRequested;
@@ -155,6 +157,11 @@ public partial class MainWindow : Window
         _moreLeafView.BackupImportRequested += OnMoreBackupImportRequested;
         _localSyncView = new LocalSyncView(services);
         LocalSyncPanel.Children.Add(_localSyncView);
+        _filesView = new FilesView(services);
+        FilesPanel.Children.Add(_filesView);
+        _filesView.PlaybackRequested += OnFilesPlaybackRequested;
+        _filesView.StatusMessage += OnVodStatus;
+        _filesView.BackRequested += OnFilesBackRequested;
         _localSyncView.BackRequested += OnLocalSyncBackRequested;
         _playerView = new PlayerView(services);
         WindowRoot.Children.Add(_playerView);
@@ -393,6 +400,10 @@ public partial class MainWindow : Window
             {
                 _ = _moreLeafView.RefreshAsync();
             }
+            else if (_view == ShellView.Files)
+            {
+                _filesView.Refresh();
+            }
 
             // AppServices raises ProfilesChanged only after ProfileContextApplier has applied the
             // new effective context (and Latest-check passed), so CaptureProfileContext() here
@@ -575,7 +586,8 @@ public partial class MainWindow : Window
         Settings,
         More,
         LocalSync,
-        MoreLeaf
+        MoreLeaf,
+        Files
     }
 
     /// <summary>
@@ -607,7 +619,7 @@ public partial class MainWindow : Window
         ShellView.Movies => NavigationItem.Movies,
         ShellView.Series => NavigationItem.Series,
         // Settings is a More destination in the legacy shell (no rail item of its own).
-        ShellView.More or ShellView.LocalSync or ShellView.MoreLeaf or ShellView.Settings
+        ShellView.More or ShellView.LocalSync or ShellView.MoreLeaf or ShellView.Settings or ShellView.Files
             => NavigationItem.More,
         _ => NavigationItem.Home,
     };
@@ -741,6 +753,7 @@ public partial class MainWindow : Window
         MorePanel.Visibility = view == ShellView.More ? Visibility.Visible : Visibility.Collapsed;
         LocalSyncPanel.Visibility = view == ShellView.LocalSync ? Visibility.Visible : Visibility.Collapsed;
         MoreLeafPanel.Visibility = view == ShellView.MoreLeaf ? Visibility.Visible : Visibility.Collapsed;
+        FilesPanel.Visibility = view == ShellView.Files ? Visibility.Visible : Visibility.Collapsed;
 
         SetActive(NavSearch, view == ShellView.Search);
         SetActive(NavHome, view == ShellView.Home);
@@ -750,7 +763,7 @@ public partial class MainWindow : Window
         SetActive(NavMovies, view == ShellView.Movies);
         SetActive(NavSeries, view == ShellView.Series);
         SetActive(NavDownloads, view == ShellView.Movies && _moviesView.HasDownloads);
-        SetActive(NavMore, view is ShellView.More or ShellView.LocalSync or ShellView.MoreLeaf);
+        SetActive(NavMore, view is ShellView.More or ShellView.LocalSync or ShellView.MoreLeaf or ShellView.Files);
         if (UseAdaptiveShell)
         {
             AdaptiveShellHost.ActiveNavigationItem = ToNavigationItem(view);
@@ -767,7 +780,7 @@ public partial class MainWindow : Window
             {
                 ShellView.Home => TopBarContext.Home,
                 ShellView.Settings => TopBarContext.Settings,
-                ShellView.Movies or ShellView.Series or ShellView.Live or ShellView.Guide or ShellView.Sports => TopBarContext.Browse,
+                ShellView.Movies or ShellView.Series or ShellView.Live or ShellView.Guide or ShellView.Sports or ShellView.Files => TopBarContext.Browse,
                 _ => TopBarContext.Unavailable,
             };
         }
@@ -811,6 +824,10 @@ public partial class MainWindow : Window
         else if (UseAdaptiveShell && view == ShellView.More)
         {
             AttachAdaptiveContent(_moreView, MorePanel);
+        }
+        else if (UseAdaptiveShell && view == ShellView.Files)
+        {
+            AttachAdaptiveContent(_filesView, FilesPanel);
         }
         else if (UseAdaptiveShell && view != ShellView.Settings)
         {
@@ -862,6 +879,11 @@ public partial class MainWindow : Window
         if (view == ShellView.LocalSync)
         {
             _ = _localSyncView.RefreshAsync();
+        }
+
+        if (view == ShellView.Files)
+        {
+            _filesView.Show();
         }
     }
 
@@ -1403,6 +1425,13 @@ public partial class MainWindow : Window
     private void OnMoreBackupRequested(object? sender, EventArgs e) => OpenMoreLeaf(MoreLeafKind.Backup);
 
     private void OnMoreDownloadsRequested(object? sender, EventArgs e) => OpenMoreLeaf(MoreLeafKind.Downloads);
+
+    private void OnMoreFilesRequested(object? sender, EventArgs e) => Navigate(ShellView.Files);
+
+    private void OnFilesBackRequested(object? sender, EventArgs e) => Navigate(ShellView.More);
+
+    private void OnFilesPlaybackRequested(object? sender, LocalFilesService.PlaybackSession session) =>
+        _ = PlayLocalFileAsync(session);
 
     private void OpenMoreLeaf(MoreLeafKind kind)
     {

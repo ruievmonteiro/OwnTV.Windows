@@ -199,6 +199,9 @@
             <Button x:Name="DownloadsRow" Style="{StaticResource MoreRow}"
                     Content="{Binding [Nav.Downloads], Source={x:Static loc:TranslationSource.Instance}}"
                     Tag="{x:Static local:OwnTVIcons.Downloads}" Click="OnDownloads" />
+            <Button x:Name="FilesRow" Style="{StaticResource MoreRow}"
+                    Content="{Binding [Nav.Files], Source={x:Static loc:TranslationSource.Instance}}"
+                    Tag="{x:Static local:OwnTVIcons.Folder}" Click="OnFiles" />
 
             <TextBlock Style="{StaticResource MoreSection}"
                        Text="{Binding [More.YourThings], Source={x:Static loc:TranslationSource.Instance}, Converter={StaticResource UpperCaseConverter}}" />
