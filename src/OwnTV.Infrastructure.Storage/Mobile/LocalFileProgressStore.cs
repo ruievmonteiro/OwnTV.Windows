@@ -1,30 +1,21 @@
 using Microsoft.Data.Sqlite;
+using OwnTV.Core.Files;
+using OwnTV.Core.Ports;
 using OwnTV.Infrastructure.Storage;
 
 namespace OwnTV.Infrastructure.Storage.Mobile;
 
 /// <summary>
-/// Resume position of a local file, per profile and file path (Core 1.0.73
-/// <c>local_file_progress</c>, Room v58). <see cref="UpdatedAt"/> is epoch milliseconds.
-/// </summary>
-public sealed record LocalFileProgress(
-    long ProfileId,
-    string Path,
-    long SizeBytes,
-    long PositionMs,
-    long DurationMs,
-    long UpdatedAt);
-
-/// <summary>
 /// C# equivalent of Core's <c>LocalFileProgressStore</c>: observe (90-day retention window),
 /// upsert with near-start/near-end deletions at the exact Core thresholds, delete, prune and
 /// resume-position resolution. All operations are serialized through one gate, like the
-/// Core mutex-backed store.
+/// Core mutex-backed store. The progress record itself lives in <see cref="LocalFileProgress"/>
+/// (OwnTV.Core.Files) so the Application layer can depend on it through the port.
 /// </summary>
-public sealed class LocalFileProgressStore
+public sealed class LocalFileProgressStore : ILocalFileProgressStore
 {
     /// <summary>Retention window: 90 days in milliseconds (Core <c>TimeUnit.DAYS.toMillis(90)</c>).</summary>
-    public const long RetentionMs = 90L * 24 * 60 * 60 * 1000;
+    public const long RetentionMs = LocalFileResume.RetentionMs;
 
     private const long PruneIntervalMs = 24L * 60 * 60 * 1000;
 
@@ -185,17 +176,8 @@ public sealed class LocalFileProgressStore
     /// file's current size and be inside the retention window.
     /// </summary>
     public static long? ResumePosition(
-        IReadOnlyDictionary<string, LocalFileProgress> progress, string path, long sizeBytes, long nowMs)
-    {
-        ArgumentNullException.ThrowIfNull(progress);
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
-        return progress.TryGetValue(path, out var entry)
-            && entry.SizeBytes == sizeBytes
-            && entry.UpdatedAt > nowMs - RetentionMs
-            ? entry.PositionMs
-            : null;
-    }
+        IReadOnlyDictionary<string, LocalFileProgress> progress, string path, long sizeBytes, long nowMs) =>
+        LocalFileResume.ResumePosition(progress, path, sizeBytes, nowMs);
 
     private static LocalFileProgress Read(SqliteDataReader reader) => new(
         reader.GetInt64(0),

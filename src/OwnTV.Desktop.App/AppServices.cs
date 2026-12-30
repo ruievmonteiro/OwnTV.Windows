@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Reflection;
+using OwnTV.Application.Files;
 using OwnTV.Application.Playback;
 using OwnTV.Application.Ports;
 using OwnTV.Application.Recording;
@@ -163,6 +164,7 @@ public sealed class AppServices : IAsyncDisposable
         // MobileDatabase the Catalog queries read (Room favorites/watch_history + windows_vod_*).
         VodLibraryStore = new MobileVodLibraryStore(mobileDatabase);
         VodDownloadStore = new MobileVodDownloadStore(mobileDatabase);
+        LocalFiles = new LocalFilesService(new LocalFileProgressStore(mobileDatabase));
         M3uVodImporter = PlaylistImporter;
         TmdbVod = new TmdbVodClient(VodLibraryStore);
         HomeLibrary = new HomeLibraryService(VodQuery, VodLibraryStore, TmdbVod);
@@ -486,6 +488,7 @@ public sealed class AppServices : IAsyncDisposable
     public IVodWriter VodWriter { get; }
     public IVodLibraryStore VodLibraryStore { get; }
     public IVodDownloadStore VodDownloadStore { get; }
+    public LocalFilesService LocalFiles { get; }
     public IVodImporter StalkerVodImporter { get; private set; } = null!;
     public IVodImporter M3uVodImporter { get; }
     public IStalkerVodSource StalkerVod { get; private set; } = null!;

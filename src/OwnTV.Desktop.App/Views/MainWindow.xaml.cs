@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using System.Windows.Interop;
 using Microsoft.Win32;
+using OwnTV.Application.Files;
 using OwnTV.Application.Ports;
 using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
@@ -1558,6 +1559,45 @@ public partial class MainWindow : Window
 
     private async void OnVodPlaybackRequested(object? sender, VodPlaybackRequest request) =>
         await OpenVodPlaybackAsync(request);
+
+    /// <summary>
+    /// Opens a device file through the shared player: the session already carries the file URI,
+    /// resume point and queue captured by <see cref="LocalFilesService"/>; progress snapshots land
+    /// in the session's captured profile, and Next advances the service-side queue.
+    /// </summary>
+    private async Task PlayLocalFileAsync(LocalFilesService.PlaybackSession session)
+    {
+        await OpenVodPlaybackAsync(new VodPlaybackRequest(
+            session.Playback,
+            session.Title,
+            session.File.Location,
+            session.StartSeconds,
+            snapshot => SaveLocalFileProgress(session, snapshot),
+            Refresh: null,
+            Next: async ct =>
+            {
+                var next = await _services.LocalFiles.NextAsync(session, ct);
+                if (next is null)
+                {
+                    return false;
+                }
+
+                await PlayLocalFileAsync(next);
+                return true;
+            }));
+    }
+
+    private async void SaveLocalFileProgress(LocalFilesService.PlaybackSession session, VodPlaybackSnapshot snapshot)
+    {
+        try
+        {
+            await _services.LocalFiles.SaveProgressAsync(session, snapshot).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to save local file progress.", ex);
+        }
+    }
 
     private async Task OpenVodPlaybackAsync(VodPlaybackRequest request)
     {
