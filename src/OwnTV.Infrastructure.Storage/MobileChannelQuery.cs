@@ -234,7 +234,7 @@ public sealed class MobileChannelQuery(MobileDatabase database) : IChannelQuery
             SELECT c.sourceId, COALESCE(c.remoteId, ''), c.name, COALESCE(c.categoryId, 0), c.streamUrl, c.logoUrl,
                    COALESCE(w.isRadio, 0), COALESCE(w.sortKey, ''),
                    c.catchup, c.catchupDays, c.catchupSource, c.catchupType,
-                   c.catchupCorrectionMin, c.epgChannelId, c.directSource, w.drmScheme
+                   c.catchupCorrectionMin, c.epgChannelId, c.directSource, w.drmScheme, c.httpHeaders
             FROM channels c
             JOIN sources src ON src.id = c.sourceId
             LEFT JOIN windows_channel_extensions w ON w.channelId = c.id
@@ -298,7 +298,8 @@ public sealed class MobileChannelQuery(MobileDatabase database) : IChannelQuery
                         reader.GetInt32(12),
                         reader.IsDBNull(13) ? null : reader.GetString(13),
                         reader.IsDBNull(14) ? null : reader.GetString(14),
-                        reader.IsDBNull(15) ? null : DrmPolicy.ParseScheme(reader.GetString(15))),
+                        reader.IsDBNull(15) ? null : DrmPolicy.ParseScheme(reader.GetString(15)),
+                        reader.IsDBNull(16) ? null : reader.GetString(16)),
                     reader.GetString(7)));
             }
         }

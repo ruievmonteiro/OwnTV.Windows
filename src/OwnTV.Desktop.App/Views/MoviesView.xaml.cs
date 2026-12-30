@@ -1563,7 +1563,7 @@ public sealed partial class MoviesView : UserControl
                 ? await _services.VodLibrary.GetResumeSecondsAsync(title.Key.Value)
                 : startSeconds;
             var playback = await _services.VodPlaybackResolver.ResolveAsync(
-                title.StreamUrl, movieId: title.Kind == VodKind.Movie ? title.Key.NativeId : null);
+                title.StreamUrl, movieId: title.Kind == VodKind.Movie ? title.Key.NativeId : null, httpHeaders: title.HttpHeaders);
             await _services.VodLibrary.RecordHistoryAsync(title);
             PlaybackRequested?.Invoke(this, new VodPlaybackRequest(
                 playback,
@@ -1572,7 +1572,7 @@ public sealed partial class MoviesView : UserControl
                 resume,
                 snapshot => SaveProgress(title.Key.Value, snapshot),
                 ct => _services.VodPlaybackResolver.ResolveAsync(
-                    title.StreamUrl, ct, movieId: title.Kind == VodKind.Movie ? title.Key.NativeId : null)));
+                    title.StreamUrl, ct, movieId: title.Kind == VodKind.Movie ? title.Key.NativeId : null, httpHeaders: title.HttpHeaders)));
         }
         catch (Exception ex)
         {
@@ -1588,7 +1588,7 @@ public sealed partial class MoviesView : UserControl
             var resume = startSeconds > 0
                 ? startSeconds
                 : await _services.VodLibrary.GetResumeSecondsAsync(itemKey);
-            var playback = await _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl, isEpisode: true, episodeNumber: episode.EpisodeNumber);
+            var playback = await _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl, isEpisode: true, episodeNumber: episode.EpisodeNumber, httpHeaders: episode.HttpHeaders);
             await _services.VodLibrary.RecordHistoryAsync(series);
             var next = await FindNextEpisodeAsync(series, episode);
             PlaybackRequested?.Invoke(this, new VodPlaybackRequest(
@@ -1597,7 +1597,7 @@ public sealed partial class MoviesView : UserControl
                 itemKey,
                 resume,
                 snapshot => SaveProgress(itemKey, snapshot),
-                ct => _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl, ct, isEpisode: true, episodeNumber: episode.EpisodeNumber),
+                ct => _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl, ct, isEpisode: true, episodeNumber: episode.EpisodeNumber, httpHeaders: episode.HttpHeaders),
                 next is null ? null : async _ =>
                 {
                     await PlayEpisodeAsync(series, next, 0);
@@ -1690,7 +1690,10 @@ public sealed partial class MoviesView : UserControl
 
         try
         {
-            if (snapshot.PositionMs >= snapshot.DurationMs * 0.95 || snapshot.EndReached)
+            // Finished means the Core end tolerance, not a percentage: clearing at 95% threw away
+            // the resume point minutes early, and a mid-stream drop (EndReached with position far
+            // from the end) keeps its position instead of being marked watched.
+            if (VodEndPolicy.ReachedEnd(snapshot.DurationMs, snapshot.PositionMs))
             {
                 await _services.VodLibrary.ClearProgressAsync(itemKey).ConfigureAwait(true);
             }

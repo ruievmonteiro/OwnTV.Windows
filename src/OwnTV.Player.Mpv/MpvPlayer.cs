@@ -33,6 +33,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     private int _height;
     private bool _hasFile;
     private bool _isLive;
+    private bool _isArchive;
     private bool _endReached;
     private int _pendingStopCredits;
     private string? _error;
@@ -41,6 +42,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     private long _lastPositionPublishTicks;
     private PlayerSettings _settings = PlayerSettings.Default;
     private PlaybackRequest? _request;
+    private int _openGeneration;
     private MpvStartRung _startRung = MpvStartRung.Default;
     private double _speed = PlaybackSpeed.Default;
     private IReadOnlyList<SkipSegment> _skipSegments = Array.Empty<SkipSegment>();
@@ -95,9 +97,11 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
             lock (_gate)
             {
                 stopCurrent = _initialized && _hasFile;
+                _openGeneration++;
                 _request = null;
                 _startRung = MpvStartRung.Default;
                 _hasFile = false;
+                _isArchive = false;
                 _endReached = false;
                 _error = DrmPolicy.UnsupportedErrorCode;
                 _pendingStopCredits = stopCurrent ? 1 : 0;
@@ -127,6 +131,12 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         _diagnostics.Event("open/begin", request.StartPositionSeconds is { } start
             ? $"start={start.ToString(CultureInfo.InvariantCulture)}"
             : "start=none");
+
+        int generation;
+        lock (_gate)
+        {
+            generation = ++_openGeneration;
+        }
 
         return Task.Run(() =>
         {
@@ -166,10 +176,20 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 }
 
                 ApplyLadderOptions();
-                SetOption("user-agent", string.IsNullOrWhiteSpace(request.UserAgent)
-                    ? "OwnTV/1.0"
-                    : request.UserAgent);
-                SetOption("referrer", request.Referer ?? string.Empty);
+                // Per-item headers: the item's own User-Agent wins over the source/request one, and
+                // the remaining headers are written on every load so a plain item clears the last
+                // item's. A Referer carried in the headers travels in http-header-fields, so the
+                // referrer option is cleared in that case rather than sent twice.
+                var headers = StreamHeaders.Decode(request.HttpHeaders);
+                var headerReferer = StreamHeaders.RefererOf(headers);
+                SetOption("user-agent", StreamHeaders.UserAgentOf(headers)
+                    ?? (string.IsNullOrWhiteSpace(request.UserAgent) ? "OwnTV/1.0" : request.UserAgent));
+                SetOption("referrer", headerReferer is not null ? string.Empty : request.Referer ?? string.Empty);
+                SetOption("http-header-fields", StreamHeaders.ToMpvHeaderFields(headers));
+                SetOption("stream-lavf-o", MpvStreamOptions.StreamLavfOptionsFor(
+                    request.Url, request.IsLive, MpvStreamOptions.IsHlsUrl(request.Url)));
+                SetOption("network-timeout", MpvStreamOptions.NetworkTimeoutSecs(request.IsLive)
+                    .ToString(CultureInfo.InvariantCulture));
                 if (!string.IsNullOrWhiteSpace(request.HttpProxy))
                 {
                     SetOption("http-proxy", request.HttpProxy);
@@ -181,6 +201,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
 
                 // A live feed must not park on its last frame; the app handles the EOF instead.
                 _isLive = request.IsLive;
+                _isArchive = request.IsArchive;
                 SetOption("keep-open", request.IsLive ? "no" : "yes");
                 // Replacing a playing file makes mpv emit STOP. Credit it so it never looks like EOF.
                 _pendingStopCredits = _hasFile ? 1 : 0;
@@ -199,6 +220,19 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 RefreshStreamInfoLocked();
             }
 
+            // A newer Open/Stop superseded this load while it was queued: never load a stale request.
+            bool superseded;
+            lock (_gate)
+            {
+                superseded = generation != _openGeneration;
+            }
+
+            if (superseded || ct.IsCancellationRequested)
+            {
+                _diagnostics.Event("open/superseded");
+                return;
+            }
+
             LoadCurrent(request);
             _diagnostics.Event("open/loaded", "rung=" + MpvStartLadder.Label(_startRung));
             PublishState();
@@ -208,7 +242,20 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     public Task StopAsync(CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return Task.Run(() => Command("stop"), ct);
+        return Task.Run(() =>
+        {
+            lock (_gate)
+            {
+                _openGeneration++;
+                _request = null;
+                if (_hasFile && _pendingStopCredits < 4)
+                {
+                    _pendingStopCredits++;
+                }
+            }
+
+            Command("stop");
+        }, ct);
     }
 
     public Task SetPausedAsync(bool paused, CancellationToken ct)
@@ -217,19 +264,45 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         return Task.Run(() => SetProperty("pause", paused ? "yes" : "no"), ct);
     }
 
+    /// <summary>
+    /// Whether mpv seek is allowed for this load: live-edge playback is not seekable, but a
+    /// catch-up/timeshift archive (still flagged live for buffering) is a finite programme and is.
+    /// </summary>
+    public static bool SeekAllowed(bool isLive, bool isArchive) => !isLive || isArchive;
+
     public Task SeekAsync(long seconds, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return Task.Run(
-            () => Check(Command("seek", seconds.ToString(CultureInfo.InvariantCulture), "relative"), "seek"),
-            ct);
+        return Task.Run(() =>
+        {
+            lock (_gate)
+            {
+                if (!SeekAllowed(_isLive, _isArchive))
+                {
+                    return;
+                }
+            }
+
+            Check(Command("seek", seconds.ToString(CultureInfo.InvariantCulture), "relative"), "seek");
+        }, ct);
     }
 
     public Task SeekToAsync(long seconds, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var target = Math.Max(0, seconds).ToString(CultureInfo.InvariantCulture);
-        return Task.Run(() => Check(Command("seek", target, "absolute"), "seek"), ct);
+        return Task.Run(() =>
+        {
+            lock (_gate)
+            {
+                if (!SeekAllowed(_isLive, _isArchive))
+                {
+                    return;
+                }
+            }
+
+            Check(Command("seek", target, "absolute"), "seek");
+        }, ct);
     }
 
     public Task SetVolumeAsync(double volume, CancellationToken ct)

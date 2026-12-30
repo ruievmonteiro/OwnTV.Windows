@@ -97,6 +97,9 @@ public partial class PlayerView : UserControl
     private long _vodStartSeconds;
     private Action<VodPlaybackSnapshot>? _vodProgress;
     private Func<CancellationToken, Task<bool>>? _vodNext;
+    private long _pausedAtTicks;
+    private int _vodMidStreamReloads;
+    private long _vodMidStreamReloadAtMs;
     private int _playbackGeneration;
     private long _lastVodReportTicks;
     private bool _timelineDragging;
@@ -112,6 +115,7 @@ public partial class PlayerView : UserControl
     private double _speed = PlaybackSpeed.Default;
     private IReadOnlyList<SkipSegment> _skipSegments = Array.Empty<SkipSegment>();
     private int _timeshiftOffsetSeconds;
+    private bool _isCatchupArchive;
     private int _seekStep = 10;
     private int _volumeStep = 5;
     private int _volume = 100;
@@ -223,6 +227,9 @@ public partial class PlayerView : UserControl
         _vodStartSeconds = Math.Max(0, vodStartSeconds);
         _vodProgress = vodProgress;
         _vodNext = vodNext;
+        _pausedAtTicks = 0;
+        _vodMidStreamReloads = 0;
+        _vodMidStreamReloadAtMs = 0;
         _forceInternalPlayer = forceInternalPlayer;
         _lastVodReportTicks = 0;
         _timelineDragging = false;
@@ -237,6 +244,7 @@ public partial class PlayerView : UserControl
         _reconnectPolicy.Reset();
         _reconnecting = false;
         _timeshiftOffsetSeconds = 0;
+        _isCatchupArchive = false;
         _skipSegments = Array.Empty<SkipSegment>();
         UpdateSkipButton();
         SetReconnecting(false);
@@ -325,6 +333,41 @@ public partial class PlayerView : UserControl
         }
 
         // The callback opened the next item through the shell; its PlayVodAsync reset the state.
+    }
+
+    /// <summary>
+    /// The provider dropped a film mid-stream: reopen it from the current position (one silent
+    /// reload per minute-of-playback budget, as in Core), then surface an error when spent.
+    /// </summary>
+    private async Task ReloadVodAfterDropAsync()
+    {
+        var generation = _playbackGeneration;
+        if (!_vodMode || _userPaused || _starting)
+        {
+            return;
+        }
+
+        var positionMs = (long)Math.Max(0, _state.Position.TotalMilliseconds);
+        var next = VodEndPolicy.NextReconnect(_vodMidStreamReloads, _vodMidStreamReloadAtMs, positionMs, budget: 1);
+        if (next is null)
+        {
+            _stopped = true;
+            UpdateTransportButton();
+            ShowError(T.Get("Common.Error", T.Get("Error.StreamFailed", T.Get("Error.StreamNoData"))));
+            return;
+        }
+
+        _vodMidStreamReloads = next.Value;
+        _vodMidStreamReloadAtMs = positionMs;
+        ReportVodProgress(force: true);
+        if (generation != _playbackGeneration)
+        {
+            return;
+        }
+
+        _vodStartSeconds = positionMs / 1000;
+        _needsFresh = true; // Stalker links are single-use: resolve a fresh one before reopening.
+        await StartPlaybackAsync(preserveAutoReload: true);
     }
 
     private async Task ReconnectAsync()
@@ -713,7 +756,11 @@ public partial class PlayerView : UserControl
                     IsLive: !_vodMode && _channel is not null,
                     HttpProxy: _services.MpvProxy,
                     Speed: _speed,
-                    DrmScheme: _channel?.DrmScheme),
+                    DrmScheme: _channel?.DrmScheme,
+                    HttpHeaders: _playback.HttpHeaders,
+                    // Catch-up stays IsLive for buffering/reconnect, but is a seekable archive
+                    // (also at offset 0, the "watch from programme start" entry point).
+                    IsArchive: _isCatchupArchive),
                 CancellationToken.None);
             _needsFresh = false;
             _started = true;
@@ -1184,8 +1231,13 @@ public partial class PlayerView : UserControl
             return;
         }
 
-        _playback = new ResolvedPlayback(url, source.UserAgent, source.Referer);
+        _playback = new ResolvedPlayback(
+            url,
+            source.UserAgent,
+            source.Referer,
+            StreamHeaders.HeadersWithReferer(_channel.HttpHeaders, source.Referer));
         _timeshiftOffsetSeconds = offsetSeconds;
+        _isCatchupArchive = true;
         _forceInternalPlayer = false;
         _needsFresh = false;
         await StartPlaybackCoreAsync();
@@ -1384,7 +1436,18 @@ public partial class PlayerView : UserControl
             {
                 if (_vodMode)
                 {
-                    AutoReloadAsync().FireAndForget();
+                    // A natural finish advances; a mid-stream drop reloads from the position
+                    // instead of silently moving on (or freezing on the last frame).
+                    if (VodEndPolicy.ReachedEnd(
+                            (long)Math.Max(0, state.Duration.TotalMilliseconds),
+                            (long)Math.Max(0, state.Position.TotalMilliseconds)))
+                    {
+                        AutoReloadAsync().FireAndForget();
+                    }
+                    else
+                    {
+                        ReloadVodAfterDropAsync().FireAndForget();
+                    }
                 }
                 else
                 {
@@ -1737,9 +1800,28 @@ public partial class PlayerView : UserControl
         try
         {
             var pause = !_paused;
+            // Resuming a live channel after a long pause goes back to the live edge instead of
+            // playing the stale buffer (a catch-up archive continues where it was paused — it is
+            // not live content, at any offset including 0).
+            if (!pause && LiveResumePolicy.BackToLiveEdge(
+                    live: !_vodMode && _channel is not null,
+                    fromSavedCopy: _isCatchupArchive,
+                    _pausedAtTicks,
+                    Environment.TickCount64))
+            {
+                _needsFresh = true;
+                _userPaused = false;
+                _paused = false;
+                _pausedAtTicks = 0;
+                await StartPlaybackAsync(preserveAutoReload: true);
+                ShowOverlay();
+                return;
+            }
+
             await _player.SetPausedAsync(pause, CancellationToken.None);
             _paused = pause;
             _userPaused = pause;
+            _pausedAtTicks = pause ? Environment.TickCount64 : 0;
             UpdateTransportButton();
             ShowOverlay();
         }
@@ -1752,7 +1834,25 @@ public partial class PlayerView : UserControl
 
     private void OnPrevious(object sender, RoutedEventArgs e) => Step(-1);
 
-    private void OnNext(object sender, RoutedEventArgs e) => Step(1);
+    private async void OnNext(object sender, RoutedEventArgs e)
+    {
+        // In VOD the transport Next is the next episode (the callback opens it through the shell);
+        // in live it is the neighbouring channel.
+        if (_vodMode && _vodNext is not null && !_userPaused)
+        {
+            ReportVodProgress(force: true);
+            if (!await _vodNext(CancellationToken.None))
+            {
+                _stopped = true;
+                UpdateTransportButton();
+            }
+
+            ShowOverlay();
+            return;
+        }
+
+        Step(1);
+    }
 
     private async void OnRewind(object sender, RoutedEventArgs e) => await Seek(-_seekStep);
 
@@ -1889,6 +1989,7 @@ public partial class PlayerView : UserControl
         _needsFresh = true;
         _userPaused = false;
         _timeshiftOffsetSeconds = 0;
+        _isCatchupArchive = false;
         await StartPlaybackAsync();
         ShowOverlay();
     }

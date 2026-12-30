@@ -54,7 +54,9 @@ public sealed record Channel(
     int CatchupCorrectionMin = 0,
     string? EpgChannelId = null,
     string? DirectSource = null,
-    string? DrmScheme = null);
+    string? DrmScheme = null,
+    /// <summary>Per-channel <c>Key: Value</c> headers from the playlist entry (M3U EXTVLCOPT), if any.</summary>
+    string? HttpHeaders = null);
 
 public sealed record Programme(
     string ChannelKey,

@@ -53,7 +53,7 @@ public class MpvStartLadderTests
     public void RungOptionsOnlyTouchMpvDecodingAndBuffers()
     {
         Assert.Empty(MpvStartLadder.OptionsFor(MpvStartRung.Default));
-        Assert.Contains(("demuxer-lavf-o", "ffflags=+ignerr"), MpvStartLadder.OptionsFor(MpvStartRung.TolerantDemux));
+        Assert.Contains(("demuxer-lavf-o", "fflags=+discardcorrupt+genpts,err_detect=ignore_err"), MpvStartLadder.OptionsFor(MpvStartRung.TolerantDemux));
         Assert.Contains(("hwdec", "no"), MpvStartLadder.OptionsFor(MpvStartRung.SoftwareDecoder));
         Assert.Contains(("cache-secs", "1"), MpvStartLadder.OptionsFor(MpvStartRung.ReducedBuffers));
     }

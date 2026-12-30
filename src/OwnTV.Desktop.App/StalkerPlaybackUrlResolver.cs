@@ -1,4 +1,5 @@
 using OwnTV.Application.Ports;
+using OwnTV.Core.Playback;
 using OwnTV.Core.Ports;
 using OwnTV.Infrastructure.Stalker;
 
@@ -37,7 +38,14 @@ public sealed class StalkerPlaybackUrlResolver : IPlaybackUrlResolver, IDisposab
         var stored = channel.StreamUrl;
         if (!stored.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
         {
-            return new ResolvedPlayback(stored, null, null);
+            // Plain catalog URL: the source's UA/Referer apply, with the channel's own headers
+            // (and its own Referer, when declared) winning — as in Core's LiveTuner.
+            var source = await _sources.GetAsync(channel.Id.SourceId, ct).ConfigureAwait(false);
+            return new ResolvedPlayback(
+                stored,
+                source?.UserAgent,
+                source?.Referer,
+                StreamHeaders.HeadersWithReferer(channel.HttpHeaders, source?.Referer));
         }
 
         var separator = stored.IndexOf('\n');
@@ -53,7 +61,8 @@ public sealed class StalkerPlaybackUrlResolver : IPlaybackUrlResolver, IDisposab
         return new ResolvedPlayback(
             url,
             "OwnTV/1.0",
-            string.IsNullOrWhiteSpace(portal.PortalUrl) ? null : StalkerUris.BuildReferer(portal.PortalUrl));
+            string.IsNullOrWhiteSpace(portal.PortalUrl) ? null : StalkerUris.BuildReferer(portal.PortalUrl),
+            channel.HttpHeaders);
     }
 
     private async Task<string?> ResolvePortalUrlAsync(long sourceId, CancellationToken ct)

@@ -9,13 +9,13 @@ public sealed class VodPlaybackUrlResolver(IStalkerVodSource? stalker, string? p
 {
     private const string Prefix = "stalkervod:";
 
-    public async Task<ResolvedPlayback> ResolveAsync(string streamUrl, CancellationToken ct = default, bool isEpisode = false, int? episodeNumber = null, string? movieId = null)
+    public async Task<ResolvedPlayback> ResolveAsync(string streamUrl, CancellationToken ct = default, bool isEpisode = false, int? episodeNumber = null, string? movieId = null, string? httpHeaders = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(streamUrl);
         var value = streamUrl.Trim();
         if (!value.StartsWith(Prefix, StringComparison.Ordinal))
         {
-            return new ResolvedPlayback(value, null, null);
+            return new ResolvedPlayback(value, null, null, httpHeaders);
         }
 
         if (stalker is null)
@@ -25,6 +25,6 @@ public sealed class VodPlaybackUrlResolver(IStalkerVodSource? stalker, string? p
 
         var url = await stalker.ResolveStreamUrlAsync(value[Prefix.Length..], ct, isEpisode, episodeNumber, movieId).ConfigureAwait(false);
         var referer = string.IsNullOrWhiteSpace(portalUrl) ? null : StalkerUris.BuildReferer(portalUrl);
-        return new ResolvedPlayback(url, "OwnTV/1.0", referer);
+        return new ResolvedPlayback(url, "OwnTV/1.0", referer, httpHeaders);
     }
 }

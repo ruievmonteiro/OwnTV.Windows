@@ -26,7 +26,14 @@ public sealed record PlaybackRequest(
     string? DrmScheme = null,
     int? TmdbId = null,
     int? Season = null,
-    int? Episode = null);
+    int? Episode = null,
+    /// <summary>Per-item <c>Key: Value</c> headers (M3U/EXTVLCOPT); the item's User-Agent/Referer win over the scalars above.</summary>
+    string? HttpHeaders = null,
+    /// <summary>
+    /// Catch-up/timeshift archive: a finite, seekable programme even though <see cref="IsLive"/>
+    /// stays true for buffering/reconnect purposes. Live-edge playback (the default) is not seekable.
+    /// </summary>
+    bool IsArchive = false);
 
 public sealed record PlaybackState(
     bool IsPlaying,

@@ -60,7 +60,9 @@ public static class MpvStartLadder
     /// <summary>Options this rung adds on top of the normal startup settings.</summary>
     public static IReadOnlyList<(string Name, string Value)> OptionsFor(MpvStartRung rung) => rung switch
     {
-        MpvStartRung.TolerantDemux => [("demuxer-lavf-o", "ffflags=+ignerr")],
+        // Core's tolerant demux (OwnTVPlayer.demuxerLavfOptionsFor): drop corrupt packets, synthesise
+        // missing timestamps, and ignore decode errors while probing.
+        MpvStartRung.TolerantDemux => [("demuxer-lavf-o", "fflags=+discardcorrupt+genpts,err_detect=ignore_err")],
         MpvStartRung.SoftwareDecoder => [("hwdec", "no")],
         MpvStartRung.ReducedBuffers =>
         [
