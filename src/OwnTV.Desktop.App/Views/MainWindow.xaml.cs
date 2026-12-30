@@ -1638,6 +1638,44 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Opens a WebDAV file through the shared player (server URL + Basic header pinned to the
+    /// configured host by the service). Progress lands per profile exactly like device/SMB files.
+    /// </summary>
+    private async Task PlayWebDavFileAsync(WebDavFilesService.PlaybackSession session, WebDavCredentials? credentials = null)
+    {
+        await OpenVodPlaybackAsync(new VodPlaybackRequest(
+            session.Playback,
+            session.Title,
+            session.File.Location,
+            session.StartSeconds,
+            snapshot => SaveWebDavFileProgress(session, snapshot),
+            Refresh: null,
+            Next: async ct =>
+            {
+                var next = await _services.WebDavFiles.NextAsync(session, credentials, ct);
+                if (next is null)
+                {
+                    return false;
+                }
+
+                await PlayWebDavFileAsync(next, credentials);
+                return true;
+            }));
+    }
+
+    private async void SaveWebDavFileProgress(WebDavFilesService.PlaybackSession session, VodPlaybackSnapshot snapshot)
+    {
+        try
+        {
+            await _services.WebDavFiles.SaveProgressAsync(session, snapshot).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to save WebDAV file progress.", ex);
+        }
+    }
+
     private async Task OpenVodPlaybackAsync(VodPlaybackRequest request)
     {
         try
