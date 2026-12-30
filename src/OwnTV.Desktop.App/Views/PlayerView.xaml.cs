@@ -127,6 +127,11 @@ public partial class PlayerView : UserControl
     private bool _resume = true;
     private bool _persistChoices = true;
     private string _subtitleTrack = "auto";
+    private string? _vodTrackKey;
+    private string? _trackPrefsKey;
+    private long _trackPrefsProfileId = 1;
+    private IReadOnlyList<AudioTrackInfo> _audioTracks = Array.Empty<AudioTrackInfo>();
+    private IReadOnlyList<SubtitleTrackInfoPort> _subtitleTracks = Array.Empty<SubtitleTrackInfoPort>();
     private int _subtitleDelayMs;
     private bool _loadingSubtitleTracks;
     private readonly DispatcherTimer _hintTimer = new();
@@ -200,8 +205,9 @@ public partial class PlayerView : UserControl
         Action<VodPlaybackSnapshot> progress,
         Func<CancellationToken, Task<ResolvedPlayback>>? refresh = null,
         Func<CancellationToken, Task<bool>>? next = null,
-        bool forceInternalPlayer = false) =>
-        PlayCoreAsync(playback, title, null, null, refresh, itemKey, startSeconds, progress, next, forceInternalPlayer);
+        bool forceInternalPlayer = false,
+        string? trackKey = null) =>
+        PlayCoreAsync(playback, title, null, null, refresh, itemKey, startSeconds, progress, next, forceInternalPlayer, trackKey);
 
     private async Task PlayCoreAsync(
         ResolvedPlayback playback,
@@ -213,7 +219,8 @@ public partial class PlayerView : UserControl
         long vodStartSeconds,
         Action<VodPlaybackSnapshot>? vodProgress,
         Func<CancellationToken, Task<bool>>? vodNext = null,
-        bool forceInternalPlayer = false)
+        bool forceInternalPlayer = false,
+        string? vodTrackKey = null)
     {
         _epgLoad?.Cancel();
         _epgLoad = new CancellationTokenSource();
@@ -226,6 +233,10 @@ public partial class PlayerView : UserControl
         _refresh = refresh;
         _vodMode = vodItemKey is not null;
         _vodItemKey = vodItemKey;
+        _vodTrackKey = vodTrackKey;
+        _trackPrefsKey = null;
+        _audioTracks = Array.Empty<AudioTrackInfo>();
+        _subtitleTracks = Array.Empty<SubtitleTrackInfoPort>();
         _vodStartSeconds = Math.Max(0, vodStartSeconds);
         _vodProgress = vodProgress;
         _vodNext = vodNext;
@@ -728,6 +739,84 @@ public partial class PlayerView : UserControl
         ErrorPanel.Visibility = Visibility.Collapsed;
     }
 
+    /// <summary>
+    /// Stable per-item track-memory key (Core pin-key shape): the caller's track key for
+    /// VOD (series-level for episodes), <c>sourceId:LIVE|CATCHUP:nativeId</c> for channels,
+    /// else the item key verbatim / the URL as last resort (Core <c>contentKey ?: url</c>).
+    /// Runs at playback start, when the catch-up flag for this play is already set.
+    /// </summary>
+    private string? ResolveTrackPrefsKey()
+    {
+        if (_vodMode)
+        {
+            if (!string.IsNullOrWhiteSpace(_vodTrackKey))
+            {
+                return _vodTrackKey;
+            }
+
+            if (!string.IsNullOrWhiteSpace(_vodItemKey))
+            {
+                return VodKey.TryParse(_vodItemKey, out var key)
+                    ? $"{key.SourceId}:MOVIE:{key.NativeId}"
+                    : _vodItemKey;
+            }
+
+            return string.IsNullOrWhiteSpace(_playback.Url) ? null : _playback.Url;
+        }
+
+        if (_channel is { } channel)
+        {
+            var nativeId = channel.Id.NativeId.Split('#')[0];
+            return string.IsNullOrWhiteSpace(nativeId)
+                ? _playback.Url
+                : $"{channel.Id.SourceId}:{(_isCatchupArchive ? "CATCHUP" : "LIVE")}:{nativeId}";
+        }
+
+        return string.IsNullOrWhiteSpace(_playback.Url) ? null : _playback.Url;
+    }
+
+    /// <summary>Persists a manual audio pick by language under the captured profile/key
+    /// (Core: a pick without a language stores nothing).</summary>
+    private async Task RememberAudioPickAsync(string trackId)
+    {
+        if (!_persistChoices || _trackPrefsKey is null)
+        {
+            return;
+        }
+
+        var lang = _audioTracks.FirstOrDefault(t => t.Id == trackId)?.Lang?.Trim();
+        if (!string.IsNullOrWhiteSpace(lang))
+        {
+            await _services.PlaybackTrackPrefs.SetAudioLangAsync(
+                _trackPrefsProfileId, _trackPrefsKey, lang, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Persists a manual subtitle pick by language — or the off sentinel for the
+    /// menu's Off entry — under the captured profile/key.</summary>
+    private async Task RememberSubtitlePickAsync(string trackId)
+    {
+        if (!_persistChoices || _trackPrefsKey is null)
+        {
+            return;
+        }
+
+        if (trackId == "no")
+        {
+            await _services.PlaybackTrackPrefs.SetSubtitleLangAsync(
+                _trackPrefsProfileId, _trackPrefsKey, TrackMemoryPolicy.SubtitlesOff, CancellationToken.None)
+                .ConfigureAwait(true);
+            return;
+        }
+
+        var lang = _subtitleTracks.FirstOrDefault(t => t.Id == trackId)?.Lang?.Trim();
+        if (!string.IsNullOrWhiteSpace(lang))
+        {
+            await _services.PlaybackTrackPrefs.SetSubtitleLangAsync(
+                _trackPrefsProfileId, _trackPrefsKey, lang, CancellationToken.None).ConfigureAwait(true);
+        }
+    }
+
     private async Task StartPlaybackCoreAsync()
     {
         _stopped = false;
@@ -753,6 +842,29 @@ public partial class PlayerView : UserControl
             await _player.ApplySettingsAsync(_playerSettings, CancellationToken.None);
             await LoadSkipSegmentsAsync(CancellationToken.None);
             var start = _vodMode && _resume && _vodStartSeconds > 0 ? _vodStartSeconds : (long?)null;
+
+            // Remembered track languages for this item, under the profile captured at
+            // playback start (14.2 pattern): a mid-playback profile switch must neither
+            // read the new profile's choices nor stamp manual picks into it.
+            _trackPrefsProfileId = _services.CaptureProfileContext().ProfileId;
+            _trackPrefsKey = ResolveTrackPrefsKey();
+            string? preferredAudioLang = null;
+            string? preferredSubtitleLang = null;
+            if (_persistChoices && _trackPrefsKey is not null)
+            {
+                try
+                {
+                    var remembered = await _services.PlaybackTrackPrefs.GetTracksAsync(
+                        _trackPrefsProfileId, _trackPrefsKey, CancellationToken.None);
+                    preferredAudioLang = remembered.AudioLang;
+                    preferredSubtitleLang = remembered.SubtitleLang;
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Log("Failed to load remembered track languages", ex);
+                }
+            }
+
             await _player.OpenAsync(
                 new PlaybackRequest(
                     _playback.Url, _playback.UserAgent, _playback.Referer, start, _title,
@@ -763,7 +875,9 @@ public partial class PlayerView : UserControl
                     HttpHeaders: _playback.HttpHeaders,
                     // Catch-up stays IsLive for buffering/reconnect, but is a seekable archive
                     // (also at offset 0, the "watch from programme start" entry point).
-                    IsArchive: _isCatchupArchive),
+                    IsArchive: _isCatchupArchive,
+                    PreferredAudioLang: preferredAudioLang,
+                    PreferredSubtitleLang: preferredSubtitleLang),
                 CancellationToken.None);
             _needsFresh = false;
             _started = true;
@@ -913,19 +1027,9 @@ public partial class PlayerView : UserControl
         _brightness = Math.Clamp(_playerGeneral.GetInt("brightness"), 0, 100);
         _subtitleTrack = ValueOr(_playerGeneral.Get("subtitle_track"), "auto");
         var audioTrack = ValueOr(_playerGeneral.Get("audio_track"), "auto");
-        if (_persistChoices && _vodItemKey is not null)
-        {
-            var parts = _playerGeneral.Get("player_choice_" + _vodItemKey)
-                .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (parts.Length > 0)
-            {
-                audioTrack = parts[0];
-            }
-            if (parts.Length > 1)
-            {
-                _subtitleTrack = parts[1];
-            }
-        }
+        // Per-item track choices live in playback_prefs now (keyed by stable track key +
+        // captured profile, stored as languages). The legacy player_choice_* general
+        // values (bare engine ids) are no longer read or written.
 
         var aspect = ValueOr(_playerGeneral.Get("aspect"), "fit");
         _playerSettings = new PlayerSettings(
@@ -2083,6 +2187,7 @@ public partial class PlayerView : UserControl
         try
         {
             var tracks = await _player.GetSubtitleTracksAsync(CancellationToken.None).ConfigureAwait(true);
+            _subtitleTracks = tracks;
             foreach (var track in tracks)
             {
                 SubtitleList.Items.Add(new ListBoxItem { Tag = track.Id, Content = track.Label });
@@ -2118,15 +2223,7 @@ public partial class PlayerView : UserControl
         try
         {
             await _player.SetSubtitleTrackAsync(id, CancellationToken.None).ConfigureAwait(true);
-            if (_persistChoices && _vodItemKey is not null)
-            {
-                var parts = _playerGeneral.Get("player_choice_" + _vodItemKey)
-                    .Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                var audio = parts.Length > 0 ? parts[0] : "auto";
-                await _services.SaveGeneralSettingAsync(
-                    "player_choice_" + _vodItemKey,
-                    audio + "|" + id).ConfigureAwait(true);
-            }
+            await RememberSubtitlePickAsync(id).ConfigureAwait(true);
 
             ShowOverlay();
         }
@@ -2210,6 +2307,7 @@ public partial class PlayerView : UserControl
         try
         {
             var tracks = await _player.GetAudioTracksAsync(CancellationToken.None);
+            _audioTracks = tracks;
             foreach (var track in tracks)
             {
                 AudioList.Items.Add(new ListBoxItem { Tag = track.Id, Content = track.Label });
@@ -2240,12 +2338,7 @@ public partial class PlayerView : UserControl
         try
         {
             await _player.SetAudioTrackAsync(id, CancellationToken.None);
-            if (_persistChoices && _vodItemKey is not null)
-            {
-                await _services.SaveGeneralSettingAsync(
-                    "player_choice_" + _vodItemKey,
-                    id + "|" + _subtitleTrack);
-            }
+            await RememberAudioPickAsync(id).ConfigureAwait(true);
             ShowOverlay();
         }
         catch (Exception ex)

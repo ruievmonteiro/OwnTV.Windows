@@ -1575,7 +1575,8 @@ public sealed partial class MoviesView : UserControl
                 resume,
                 snapshot => SaveProgress(title.Key.Value, snapshot, profileId),
                 ct => _services.VodPlaybackResolver.ResolveAsync(
-                    title.StreamUrl, ct, movieId: title.Kind == VodKind.Movie ? title.Key.NativeId : null, httpHeaders: title.HttpHeaders)));
+                    title.StreamUrl, ct, movieId: title.Kind == VodKind.Movie ? title.Key.NativeId : null, httpHeaders: title.HttpHeaders),
+                TrackKey: $"{title.Key.SourceId}:{(title.Kind == VodKind.Movie ? "MOVIE" : "EPISODE")}:{title.Key.NativeId}"));
         }
         catch (Exception ex)
         {
@@ -1606,7 +1607,8 @@ public sealed partial class MoviesView : UserControl
                 {
                     await PlayEpisodeAsync(series, next, 0);
                     return true;
-                }));
+                },
+                TrackKey: $"{series.Key.SourceId}:EPISODE:{series.Key.NativeId}"));
         }
         catch (Exception ex)
         {

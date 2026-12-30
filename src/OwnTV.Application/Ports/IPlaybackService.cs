@@ -33,7 +33,13 @@ public sealed record PlaybackRequest(
     /// Catch-up/timeshift archive: a finite, seekable programme even though <see cref="IsLive"/>
     /// stays true for buffering/reconnect purposes. Live-edge playback (the default) is not seekable.
     /// </summary>
-    bool IsArchive = false);
+    bool IsArchive = false,
+    /// <summary>Remembered audio language for this item+profile (<c>playback_prefs.audioLang</c>),
+    /// applied by the engine once the track list is known; null follows the global default.</summary>
+    string? PreferredAudioLang = null,
+    /// <summary>Remembered subtitle language for this item+profile, or <c>"off"</c> when the
+    /// user last turned subtitles off for this item; null follows the global default.</summary>
+    string? PreferredSubtitleLang = null);
 
 public sealed record PlaybackState(
     bool IsPlaying,
@@ -119,5 +125,15 @@ public interface IPlaybackService
     Task<IReadOnlyList<SubtitleTrackInfoPort>> GetSubtitleTracksAsync(CancellationToken ct);
 }
 
-/// <summary>A subtitle track exposed by the current stream.</summary>
-public sealed record SubtitleTrackInfoPort(string Id, string Label);
+/// <summary>
+/// A subtitle track exposed by the current stream. <see cref="Lang"/>/<see cref="Codec"/> are the
+/// stable identity a remembered choice is stored by (Core <c>playback_prefs</c> languages);
+/// <see cref="Id"/> is this load's engine id and is never persisted.
+/// </summary>
+public sealed record SubtitleTrackInfoPort(
+    string Id,
+    string Label,
+    string? Lang = null,
+    string? Codec = null,
+    bool Selected = false,
+    bool IsImage = false);

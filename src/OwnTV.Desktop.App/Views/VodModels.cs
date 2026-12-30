@@ -17,7 +17,10 @@ public sealed record VodPlaybackRequest(
     Action<VodPlaybackSnapshot> Progress,
     Func<CancellationToken, Task<ResolvedPlayback>>? Refresh,
     Func<CancellationToken, Task<bool>>? Next = null,
-    bool ForceInternalPlayer = false);
+    bool ForceInternalPlayer = false,
+    /// <summary>Stable track-memory key (Core pin-key shape; series-level for episodes),
+    /// or null to derive one from <see cref="ItemKey"/> in the player.</summary>
+    string? TrackKey = null);
 
 /// <summary>Binding-friendly card for the Movies/Series grid and list.</summary>
 public sealed class VodCard : INotifyPropertyChanged

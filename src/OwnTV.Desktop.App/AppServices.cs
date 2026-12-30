@@ -134,6 +134,7 @@ public sealed class AppServices : IAsyncDisposable
         _generalSettingsStore = new MobileGeneralSettingsStore(mobileDatabase);
         GeneralSettingsStore = _generalSettingsStore;
         ProviderLessons = new MobileProviderLessonStore(_generalSettingsStore);
+        PlaybackTrackPrefs = new MobilePlaybackTrackPrefsStore(mobileDatabase);
         NetworkSettings = new MobileNetworkSettingsStore(_generalSettingsStore);
         PlaylistPreferencesStore = new MobilePlaylistPreferences(mobileDatabase);
         WatchHistory = new MobileWatchHistoryStore(mobileDatabase);
@@ -452,6 +453,8 @@ public sealed class AppServices : IAsyncDisposable
     public IGeneralSettingsStore GeneralSettingsStore { get; }
     /// <summary>Panel-wide playback lessons (windows_meta via the general-settings document).</summary>
     public IProviderLessonStore ProviderLessons { get; }
+    /// <summary>Per-item+profile remembered track languages (playback_prefs table).</summary>
+    public IPlaybackTrackPrefsStore PlaybackTrackPrefs { get; }
     public GeneralSettings GeneralSettings { get; private set; } = null!;
     public IPlaylistPreferencesStore PlaylistPreferencesStore { get; }
     public ISourceConnectionTestStore SourceConnectionTestStore { get; }

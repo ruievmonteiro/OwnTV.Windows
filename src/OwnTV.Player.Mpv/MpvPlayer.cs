@@ -9,8 +9,17 @@ using OwnTV.Player.Mpv.Native;
 
 namespace OwnTV.Player.Mpv;
 
-/// <summary>An audio track exposed by the current stream.</summary>
-public sealed record AudioTrackInfo(string Id, string Label);
+/// <summary>
+/// An audio track exposed by the current stream. <see cref="Lang"/>/<see cref="Codec"/> are
+/// the stable identity a remembered choice is stored by; <see cref="Id"/> is this load's
+/// engine id and is never persisted.
+/// </summary>
+public sealed record AudioTrackInfo(
+    string Id,
+    string Label,
+    string? Lang = null,
+    string? Codec = null,
+    bool Selected = false);
 
 /// <summary>
 /// M0 spike implementation: creates libmpv, binds it to the HWND supplied by the WPF host,
@@ -84,6 +93,10 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     private bool _itemTriedReducedBuffers;
     private bool _itemUaExplicit;
     private bool _learnUaOnLoaded;
+    // Remembered-track apply halves (Core TrackRecall): each closes once its track list
+    // has been seen, or when the user picks a track manually (a late apply must not undo it).
+    private bool _trackAudioApplied;
+    private bool _trackSubApplied;
     private int _ladderSeq;
     private long _ladderFallbackDelayMs = StartFailurePlanner.FallbackDelayMs;
     private long _ladderBackoffBaseMs = 1000;
@@ -210,6 +223,8 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 _itemTriedUaRetry = false;
                 _itemTriedReducedBuffers = false;
                 _learnUaOnLoaded = false;
+                _trackAudioApplied = false;
+                _trackSubApplied = false;
                 _lastHttpStatus = null;
                 _lastMpvErrorText = null;
                 _speed = PlaybackSpeed.Clamp(request.Speed ?? _settings.Speed);
@@ -437,6 +452,11 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     public Task SetSubtitleTrackAsync(string id, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        lock (_gate)
+        {
+            _trackSubApplied = true;
+        }
+
         return Task.Run(() => TrySetProperty("sid", string.IsNullOrWhiteSpace(id) ? "auto" : id), ct);
     }
 
@@ -455,6 +475,11 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     public Task SetAudioTrackAsync(string id, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        lock (_gate)
+        {
+            _trackAudioApplied = true;
+        }
+
         return Task.Run(() => TrySetProperty("aid", id), ct);
     }
 
@@ -474,116 +499,83 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     public Task<IReadOnlyList<AudioTrackInfo>> GetAudioTracksAsync(CancellationToken ct) =>
         Task.Run(() =>
         {
-            if (!_initialized || _handle is null || _handle.IsClosed)
-            {
-                return (IReadOnlyList<AudioTrackInfo>)Array.Empty<AudioTrackInfo>();
-            }
-
-            var pointer = MpvNative.GetPropertyString(_handle.DangerousGetHandle(), "track-list");
-            if (pointer == IntPtr.Zero)
-            {
-                return Array.Empty<AudioTrackInfo>();
-            }
-
-            try
-            {
-                var json = Marshal.PtrToStringUTF8(pointer);
-                if (string.IsNullOrWhiteSpace(json))
-                {
-                    return Array.Empty<AudioTrackInfo>();
-                }
-
-                using var document = JsonDocument.Parse(json);
-                var tracks = new List<AudioTrackInfo>();
-                foreach (var element in document.RootElement.EnumerateArray())
-                {
-                    if (!element.TryGetProperty("type", out var type) || type.GetString() != "audio")
-                    {
-                        continue;
-                    }
-
-                    var id = element.TryGetProperty("id", out var idValue)
-                        ? idValue.GetInt64().ToString(CultureInfo.InvariantCulture)
-                        : "1";
-                    var label = element.TryGetProperty("lang", out var lang) ? lang.GetString() : null;
-                    if (element.TryGetProperty("title", out var title) && !string.IsNullOrWhiteSpace(title.GetString()))
-                    {
-                        label = title.GetString();
-                    }
-
-                    tracks.Add(new AudioTrackInfo(
-                        id,
-                        string.IsNullOrWhiteSpace(label) ? $"{TTrack} {id}" : label!));
-                }
-
-                return tracks;
-            }
-            catch (JsonException)
-            {
-                return Array.Empty<AudioTrackInfo>();
-            }
-            finally
-            {
-                MpvNative.Free(pointer);
-            }
+            var tracks = ReadTrackDescriptors("audio");
+            IReadOnlyList<AudioTrackInfo> result = tracks
+                .Select(t => new AudioTrackInfo(t.Id, TrackLabel(t), t.Lang, t.Codec, t.Selected))
+                .ToList();
+            return result;
         }, ct);
 
     public Task<IReadOnlyList<SubtitleTrackInfoPort>> GetSubtitleTracksAsync(CancellationToken ct) =>
         Task.Run(() =>
         {
-            if (!_initialized || _handle is null || _handle.IsClosed)
-            {
-                return (IReadOnlyList<SubtitleTrackInfoPort>)Array.Empty<SubtitleTrackInfoPort>();
-            }
-
-            var pointer = MpvNative.GetPropertyString(_handle.DangerousGetHandle(), "track-list");
-            if (pointer == IntPtr.Zero)
-            {
-                return Array.Empty<SubtitleTrackInfoPort>();
-            }
-
-            try
-            {
-                var json = Marshal.PtrToStringUTF8(pointer);
-                if (string.IsNullOrWhiteSpace(json))
-                {
-                    return Array.Empty<SubtitleTrackInfoPort>();
-                }
-
-                using var document = JsonDocument.Parse(json);
-                var tracks = new List<SubtitleTrackInfoPort>();
-                foreach (var element in document.RootElement.EnumerateArray())
-                {
-                    if (!element.TryGetProperty("type", out var type) || type.GetString() != "sub")
-                    {
-                        continue;
-                    }
-
-                    var id = element.TryGetProperty("id", out var idValue)
-                        ? idValue.GetInt64().ToString(CultureInfo.InvariantCulture)
-                        : "1";
-                    var label = element.TryGetProperty("lang", out var lang) ? lang.GetString() : null;
-                    if (element.TryGetProperty("title", out var title) && !string.IsNullOrWhiteSpace(title.GetString()))
-                    {
-                        label = title.GetString();
-                    }
-
-                    tracks.Add(new SubtitleTrackInfoPort(
-                        id,
-                        string.IsNullOrWhiteSpace(label) ? $"{TTrack} {id}" : label!));
-                }
-
-                return tracks;
-            }
-            catch (JsonException)
-            {
-                return Array.Empty<SubtitleTrackInfoPort>();
-            }
-            finally
-            {
-                MpvNative.Free(pointer);
-            }
+            var tracks = ReadTrackDescriptors("sub");
+            IReadOnlyList<SubtitleTrackInfoPort> result = tracks
+                .Select(t => new SubtitleTrackInfoPort(t.Id, TrackLabel(t), t.Lang, t.Codec, t.Selected, t.IsImage))
+                .ToList();
+            return result;
         }, ct);
+
+    private static string TrackLabel(TrackDescriptor track) =>
+        !string.IsNullOrWhiteSpace(track.Title) ? track.Title!
+        : !string.IsNullOrWhiteSpace(track.Lang) ? track.Lang!
+        : $"{TTrack} {track.Id}";
+
+    /// <summary>Reads mpv's <c>track-list</c> JSON into descriptors (language/codec/selected),
+    /// the identity the remembered-choice policy matches on. Empty on any failure.</summary>
+    private List<TrackDescriptor> ReadTrackDescriptors(string type)
+    {
+        if (!_initialized || _handle is null || _handle.IsClosed)
+        {
+            return [];
+        }
+
+        var pointer = MpvNative.GetPropertyString(_handle.DangerousGetHandle(), "track-list");
+        if (pointer == IntPtr.Zero)
+        {
+            return [];
+        }
+
+        try
+        {
+            var json = Marshal.PtrToStringUTF8(pointer);
+            return string.IsNullOrWhiteSpace(json) ? [] : ParseTrackDescriptors(json, type);
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+        finally
+        {
+            MpvNative.Free(pointer);
+        }
+    }
+
+    private static List<TrackDescriptor> ParseTrackDescriptors(string json, string type)
+    {
+        using var document = JsonDocument.Parse(json);
+        var tracks = new List<TrackDescriptor>();
+        foreach (var element in document.RootElement.EnumerateArray())
+        {
+            if (!element.TryGetProperty("type", out var elementType) || elementType.GetString() != type)
+            {
+                continue;
+            }
+
+            var id = element.TryGetProperty("id", out var idValue)
+                ? idValue.GetInt64().ToString(CultureInfo.InvariantCulture)
+                : "1";
+            tracks.Add(new TrackDescriptor(
+                Id: id,
+                Lang: element.TryGetProperty("lang", out var lang) ? lang.GetString() : null,
+                Codec: element.TryGetProperty("codec", out var codec) ? codec.GetString() : null,
+                Title: element.TryGetProperty("title", out var title) ? title.GetString() : null,
+                Selected: element.TryGetProperty("selected", out var selected) && selected.GetBoolean(),
+                IsImage: element.TryGetProperty("image", out var image) && image.GetBoolean()));
+        }
+
+        return tracks;
+    }
 
     private const string TTrack = "Track";
 
@@ -980,6 +972,73 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         }
     }
 
+    /// <summary>
+    /// Applies the remembered audio/subtitle languages carried by the load's request once
+    /// the track list is known (Core <c>TrackRecall.apply</c>): each half closes when its
+    /// track list is first seen, a missing preferred language changes nothing (the global
+    /// default stands and the stored preference is kept), and a manual pick closes its half.
+    /// Windows mpv draws bitmap subtitles on its gpu path, so image tracks are allowed here
+    /// (unlike Core's mpv-live restriction).
+    /// </summary>
+    private void TryApplyRememberedTracks()
+    {
+        PlaybackRequest? request;
+        lock (_gate)
+        {
+            request = _request;
+            if (request is null || (_trackAudioApplied && _trackSubApplied)
+                || (request.PreferredAudioLang is null && request.PreferredSubtitleLang is null))
+            {
+                return;
+            }
+        }
+
+        var audioTracks = ReadTrackDescriptors("audio");
+        var subTracks = ReadTrackDescriptors("sub");
+        string? audioPickId = null;
+        string? subPickId = null;
+        var subOff = false;
+        lock (_gate)
+        {
+            if (_request != request || _disposed)
+            {
+                return;
+            }
+
+            if (!_trackAudioApplied && audioTracks.Count > 0)
+            {
+                _trackAudioApplied = true;
+                audioPickId = TrackMemoryPolicy.AudioToSelect(audioTracks, request.PreferredAudioLang)?.Id;
+            }
+
+            if (!_trackSubApplied && subTracks.Count > 0)
+            {
+                _trackSubApplied = true;
+                var action = TrackMemoryPolicy.SubtitleActionFor(
+                    subTracks, request.PreferredSubtitleLang, allowImage: true);
+                subOff = action.Kind == SubtitleTrackActionKind.Off;
+                subPickId = action.Kind == SubtitleTrackActionKind.Select ? action.Track!.Id : null;
+            }
+        }
+
+        if (audioPickId is not null)
+        {
+            TrySetProperty("aid", audioPickId);
+            _diagnostics.Event("tracks/apply-audio", audioPickId);
+        }
+
+        if (subOff)
+        {
+            TrySetProperty("sid", "no");
+            _diagnostics.Event("tracks/apply-subtitle-off");
+        }
+        else if (subPickId is not null)
+        {
+            TrySetProperty("sid", subPickId);
+            _diagnostics.Event("tracks/apply-subtitle", subPickId);
+        }
+    }
+
     /// <summary>Per-load stall tracking reset (caller holds <see cref="_gate"/>).</summary>
     private void ResetStallTrackingLocked()
     {
@@ -1111,6 +1170,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                             _ = SaveLessonsAsync();
                         }
 
+                        TryApplyRememberedTracks();
                         _diagnostics.Event("file/loaded");
                         PublishState();
                         break;
@@ -1123,6 +1183,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                             RefreshStreamInfoLocked();
                         }
 
+                        TryApplyRememberedTracks();
                         _diagnostics.Event("file/playback-restart");
                         PublishState();
                         break;

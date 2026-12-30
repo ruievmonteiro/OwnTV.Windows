@@ -1786,7 +1786,8 @@ public partial class MainWindow : Window
                 request.Progress,
                 request.Refresh,
                 request.Next,
-                request.ForceInternalPlayer);
+                request.ForceInternalPlayer,
+                request.TrackKey);
         }
         catch (OperationCanceledException)
         {
@@ -2584,6 +2585,11 @@ public partial class MainWindow : Window
                 streamUrl, isEpisode: episode is not null, episodeNumber: episode?.EpisodeNumber,
                 movieId: episode is null && title.Kind == VodKind.Movie ? title.Key.NativeId : null).ConfigureAwait(true);
             await _services.VodLibrary.RecordHistoryAsync(title, profileId).ConfigureAwait(true);
+            // Track memory keys on the series for episodes (Core: a whole series shares the
+            // choice), on the movie itself otherwise — pin-key shape, never the stream URL.
+            var trackKey = episode is null
+                ? $"{title.Key.SourceId}:MOVIE:{title.Key.NativeId}"
+                : $"{title.Key.SourceId}:EPISODE:{title.Key.NativeId}";
             await OpenVodPlaybackAsync(new VodPlaybackRequest(
                 playback,
                 episode is null ? title.Name : title.Name + " · " + episode.Name,
@@ -2592,7 +2598,8 @@ public partial class MainWindow : Window
                 snapshot => SaveVodProgress(itemKey, snapshot, profileId),
                 ct => _services.VodPlaybackResolver.ResolveAsync(
                     streamUrl, ct, isEpisode: episode is not null, episodeNumber: episode?.EpisodeNumber,
-                    movieId: episode is null && title.Kind == VodKind.Movie ? title.Key.NativeId : null)));
+                    movieId: episode is null && title.Kind == VodKind.Movie ? title.Key.NativeId : null),
+                TrackKey: trackKey));
         }
         catch (Exception ex)
         {
