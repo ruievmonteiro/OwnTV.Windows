@@ -52,7 +52,7 @@ public partial class PlayerView : UserControl
                                            SwpNoActivate | SwpFrameChanged | SwpShowWindow;
 
     private readonly AppServices _services;
-    private readonly MpvPlayer _player = new(new PlayerDiagnostics());
+    private readonly MpvPlayer _player;
     private readonly MpvHost _host;
     private readonly IDisposable _subscription;
     private readonly DispatcherTimer _idleTimer = new();
@@ -134,6 +134,7 @@ public partial class PlayerView : UserControl
     public PlayerView(AppServices services)
     {
         _services = services;
+        _player = new MpvPlayer(new PlayerDiagnostics(), services.ProviderLessons);
         InitializeComponent();
         Visibility = Visibility.Collapsed;
         _metrics = (ShellMetrics)FindResource("PlayerMetrics");

@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using OwnTV.Application.Ports;
 using OwnTV.Core.Playback;
+using OwnTV.Core.Ports;
 using OwnTV.Player.Mpv.Native;
 
 namespace OwnTV.Player.Mpv;
@@ -58,8 +60,39 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     private StreamInfo _streamInfo = MpvStreamInfo.Empty;
     private long _lastStreamInfoRefreshTicks;
 
-    public MpvPlayer(IPlaybackDiagnostics? diagnostics = null) =>
+    // --- Start-failure ladder (16.2, Core StartFailureLadder + OwnTVPlayer rungs) -------------
+    // Item state lives across the silent retries of one Open (Core ItemState: reset only on a
+    // genuinely new item, never on a ladder reload). All fields below are under _gate.
+    private static readonly Regex HttpErrorRx = new(@"HTTP error (\d{3})", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex HttpStatusRx = new(@"HTTP/1\.\d (\d{3})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private readonly IProviderLessonStore? _lessons;
+    private Task? _lessonsLoadTask;
+    private readonly Dictionary<string, long> _uaLessonLearnedAtMs = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _uaBlockingHosts = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _tolerantUrls = new(StringComparer.Ordinal);
+    private readonly List<string> _tolerantUrlOrder = [];
+    private int? _lastHttpStatus;
+    private string? _lastMpvErrorText;
+    private string? _itemCurrentUrl;
+    private string? _itemAltBaseUrl;
+    private int _itemAutoRetries;
+    private bool _itemTriedAltFormat;
+    private bool _itemTriedCatchupPhp;
+    private bool _itemTriedTolerantDemux;
+    private bool _itemTriedSoftwareDecoder;
+    private bool _itemTriedUaRetry;
+    private bool _itemTriedReducedBuffers;
+    private bool _itemUaExplicit;
+    private bool _learnUaOnLoaded;
+    private int _ladderSeq;
+    private long _ladderFallbackDelayMs = StartFailurePlanner.FallbackDelayMs;
+    private long _ladderBackoffBaseMs = 1000;
+
+    public MpvPlayer(IPlaybackDiagnostics? diagnostics = null, IProviderLessonStore? lessons = null)
+    {
         _diagnostics = diagnostics ?? NullPlaybackDiagnostics.Instance;
+        _lessons = lessons;
+    }
 
     public PlaybackCapabilities Capabilities { get; } = new();
 
@@ -91,7 +124,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         }, ct);
     }
 
-    public Task OpenAsync(PlaybackRequest request, CancellationToken ct)
+    public async Task OpenAsync(PlaybackRequest request, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(request);
@@ -134,8 +167,12 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
 
             _diagnostics.Event("drm/refused", DrmPolicy.Name(drm));
             PublishState();
-            return Task.CompletedTask;
+            return;
         }
+
+        // Persisted provider lessons must be in before the first load picks its User-Agent
+        // (Core awaitPersisted holds a tune the same way). A load failure never blocks playback.
+        await EnsureLessonsLoadedAsync().ConfigureAwait(false);
 
         _diagnostics.Event("open/begin", request.StartPositionSeconds is { } start
             ? $"start={start.ToString(CultureInfo.InvariantCulture)}"
@@ -147,7 +184,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
             generation = ++_openGeneration;
         }
 
-        return Task.Run(() =>
+        await Task.Run(() =>
         {
             // Initialization runs off the UI thread: the event loop must never hold _gate
             // while a dispatcher callback waits for the UI thread to become available.
@@ -155,6 +192,26 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
             {
                 _request = request;
                 _startRung = MpvStartRung.Default;
+                // New item: the ladder's per-item state resets here and only here; ladder
+                // reloads of this same item keep what they have already tried.
+                _ladderSeq++;
+                _itemCurrentUrl = request.Url;
+                _itemAltBaseUrl = request.Url;
+                _itemAutoRetries = 0;
+                _itemTriedAltFormat = false;
+                _itemTriedCatchupPhp = false;
+                _itemTriedTolerantDemux = _tolerantUrls.Contains(request.Url);
+                if (_itemTriedTolerantDemux)
+                {
+                    _startRung = MpvStartRung.TolerantDemux;
+                }
+
+                _itemTriedSoftwareDecoder = false;
+                _itemTriedUaRetry = false;
+                _itemTriedReducedBuffers = false;
+                _learnUaOnLoaded = false;
+                _lastHttpStatus = null;
+                _lastMpvErrorText = null;
                 _speed = PlaybackSpeed.Clamp(request.Speed ?? _settings.Speed);
                 _lastSkippedStartMs = -1;
                 ResetStreamInfoLocked();
@@ -191,8 +248,17 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 // referrer option is cleared in that case rather than sent twice.
                 var headers = StreamHeaders.Decode(request.HttpHeaders);
                 var headerReferer = StreamHeaders.RefererOf(headers);
-                SetOption("user-agent", StreamHeaders.UserAgentOf(headers)
-                    ?? (string.IsNullOrWhiteSpace(request.UserAgent) ? "OwnTV/1.0" : request.UserAgent));
+                var headerUserAgent = StreamHeaders.UserAgentOf(headers);
+                // An explicitly configured User-Agent (per-item header or source) is the user's
+                // decision and is never second-guessed by a learned lesson (Core contract).
+                _itemUaExplicit = headerUserAgent is not null
+                    || !string.IsNullOrWhiteSpace(request.UserAgent);
+                var hostBlocksDefaultUa = !_itemUaExplicit
+                    && _uaBlockingHosts.Contains(StartFailurePlanner.HostKey(request.Url));
+                SetOption("user-agent", headerUserAgent
+                    ?? (!string.IsNullOrWhiteSpace(request.UserAgent) ? request.UserAgent
+                        : hostBlocksDefaultUa ? StartFailurePlanner.FallbackUserAgent
+                        : "OwnTV/1.0"));
                 SetOption("referrer", headerReferer is not null ? string.Empty : request.Referer ?? string.Empty);
                 SetOption("http-header-fields", StreamHeaders.ToMpvHeaderFields(headers));
                 SetOption("stream-lavf-o", MpvStreamOptions.StreamLavfOptionsFor(
@@ -257,6 +323,8 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
             lock (_gate)
             {
                 _openGeneration++;
+                _ladderSeq++;
+                _learnUaOnLoaded = false;
                 _request = null;
                 _stallSinceTicks = null;
                 if (_hasFile && _pendingStopCredits < 4)
@@ -749,6 +817,14 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         // but observed tolerantly so a build without them degrades to position-only tracking.
         TryObserveProperty(handle, 10, "paused-for-cache");
         TryObserveProperty(handle, 11, "seeking");
+        // Warn+ log lines carry the HTTP status ("HTTP error 403 …") the start-failure
+        // ladder classifies repeat requests by (Core lastMpvError). Optional: a build
+        // without log messages simply never classifies a refusal.
+        var logResult = MpvNative.RequestLogMessages(handle, "warn");
+        if (logResult < 0)
+        {
+            _diagnostics.Error("mpv-observe", new InvalidOperationException($"request log messages: {MpvNative.DescribeError(logResult)}"));
+        }
     }
 
     private void TryObserveProperty(nint handle, ulong id, string name)
@@ -757,6 +833,150 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         if (result < 0)
         {
             _diagnostics.Error("mpv-observe", new InvalidOperationException($"observe {name}: {MpvNative.DescribeError(result)}"));
+        }
+    }
+
+    /// <summary>Captures the HTTP status from an mpv log line for the running attempt
+    /// (Core classified repeats by the same last-error text). Log strings are only valid
+    /// until the next event, so they are copied here.</summary>
+    private void OnLogMessage(IntPtr data)
+    {
+        if (data == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var message = Marshal.PtrToStructure<MpvLogMessage>(data);
+        var text = message.Text == IntPtr.Zero ? null : Marshal.PtrToStringUTF8(message.Text);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        var match = HttpErrorRx.Match(text);
+        if (!match.Success)
+        {
+            match = HttpStatusRx.Match(text);
+        }
+
+        if (!match.Success
+            || !int.TryParse(match.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var status))
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            _lastHttpStatus = status;
+            _lastMpvErrorText = text.Trim();
+        }
+
+        _diagnostics.Event("ladder/http-status", status.ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Session memory of URLs that needed tolerant demuxing (Core
+    /// <c>tolerantDemuxStreams</c>): future opens of the same URL start on that rung.</summary>
+    private void RememberTolerantUrlLocked(string url)
+    {
+        if (!_tolerantUrls.Add(url))
+        {
+            return;
+        }
+
+        _tolerantUrlOrder.Add(url);
+        if (_tolerantUrlOrder.Count > 512)
+        {
+            _tolerantUrls.Remove(_tolerantUrlOrder[0]);
+            _tolerantUrlOrder.RemoveAt(0);
+        }
+    }
+
+    /// <summary>Records that <paramref name="url"/>'s host refuses the default User-Agent
+    /// (caller holds <see cref="_gate"/>). The caller persists the lesson after the lock.</summary>
+    private void LearnBlockedUaLocked(string url)
+    {
+        var host = StartFailurePlanner.HostKey(url);
+        if (host.Length == 0)
+        {
+            return;
+        }
+
+        _uaLessonLearnedAtMs[host] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        _uaBlockingHosts.Add(host);
+        _diagnostics.Event("ladder/lesson/blocked-ua", host);
+    }
+
+    /// <summary>Loads persisted lessons once (Core <c>awaitPersisted</c>). Failures degrade
+    /// to session-only lessons; expired/malformed entries self-heal in the codec.</summary>
+    private Task EnsureLessonsLoadedAsync()
+    {
+        lock (_gate)
+        {
+            _lessonsLoadTask ??= LoadLessonsAsync();
+            return _lessonsLoadTask;
+        }
+    }
+
+    private async Task LoadLessonsAsync()
+    {
+        if (_lessons is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var text = await _lessons.LoadAsync(CancellationToken.None).ConfigureAwait(false);
+            var decoded = ProviderLessonCodec.Decode(text, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            lock (_gate)
+            {
+                foreach (var (host, at) in decoded)
+                {
+                    _uaLessonLearnedAtMs.TryAdd(host, at);
+                    _uaBlockingHosts.Add(host);
+                }
+            }
+
+            if (decoded.Count > 0)
+            {
+                _diagnostics.Event("ladder/lessons-loaded", decoded.Count.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.Error("ladder/lessons-load", ex);
+        }
+    }
+
+    private async Task SaveLessonsAsync()
+    {
+        if (_lessons is null)
+        {
+            return;
+        }
+
+        string text;
+        lock (_gate)
+        {
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            foreach (var host in _uaLessonLearnedAtMs
+                         .Where(kv => !ProviderLessonCodec.IsValid(kv.Value, now))
+                         .Select(kv => kv.Key).ToList())
+            {
+                _uaLessonLearnedAtMs.Remove(host);
+                _uaBlockingHosts.Remove(host);
+            }
+
+            text = ProviderLessonCodec.Encode(_uaLessonLearnedAtMs);
+        }
+
+        try
+        {
+            await _lessons.SaveAsync(text, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _diagnostics.Error("ladder/lessons-save", ex);
         }
     }
 
@@ -868,13 +1088,34 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                         _diagnostics.Event("file/start");
                         break;
                     case MpvEventId.FileLoaded:
+                        var learnUaLesson = false;
                         lock (_gate)
                         {
+                            // A late FILE_LOADED cancels any pending start-failure retry
+                            // (Core cancels its error-check job the same way).
+                            _ladderSeq++;
+                            if (_learnUaOnLoaded && _itemCurrentUrl is not null)
+                            {
+                                // The fallback identity is what opened this file: proof the
+                                // panel blocklists the default UA. Learn it panel-wide.
+                                LearnBlockedUaLocked(_itemCurrentUrl);
+                                _learnUaOnLoaded = false;
+                                learnUaLesson = true;
+                            }
+
                             RefreshStreamInfoLocked();
+                        }
+
+                        if (learnUaLesson)
+                        {
+                            _ = SaveLessonsAsync();
                         }
 
                         _diagnostics.Event("file/loaded");
                         PublishState();
+                        break;
+                    case MpvEventId.LogMessage:
+                        OnLogMessage(ev.Data);
                         break;
                     case MpvEventId.PlaybackRestart:
                         lock (_gate)
@@ -892,6 +1133,10 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                         var reason = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 0);
                         var error = ev.Data == IntPtr.Zero ? 0 : Marshal.ReadInt32(ev.Data, 4);
                         PlaybackRequest? retry = null;
+                        string? retryUserAgent = null;
+                        long retryDelayMs = 0;
+                        var retrySeq = 0;
+                        var retryGeneration = 0;
                         lock (_gate)
                         {
                             var ownStop = reason == MpvPlaybackError.ReasonStop && _pendingStopCredits > 0;
@@ -903,24 +1148,111 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                             var mapped = reason == MpvPlaybackError.ReasonStop || ownStop
                                 ? null
                                 : MpvPlaybackError.FromEndFile(reason, error);
-                            var next = mapped is not null && reason != MpvPlaybackError.ReasonEof && !ownStop
-                                ? MpvStartLadder.Next(_startRung, mapped)
-                                : null;
-                            if (next is { } rung && _request is { } current)
+
+                            // Start-failure ladder (16.2): only a load that never played is a
+                            // start failure. Once progress happened, EOF/error belongs to the
+                            // shell's existing recovery seams (16.1 watchdog / PlayerView),
+                            // and the stall watchdog cannot fire here (_everPlayed is false,
+                            // so StalledSinceMs stays null throughout the ladder).
+                            StartFailureDecision? decision = null;
+                            PlaybackRequest? retryRequest = null;
+                            var isStartFailure = mapped is not null
+                                && reason != MpvPlaybackError.ReasonEof && !ownStop
+                                && !_everPlayed && _request is not null && !_disposed;
+                            if (isStartFailure && _request is { } current)
                             {
-                                var previous = _startRung;
-                                _startRung = rung;
+                                var effectiveLive = _isLive && !_isArchive;
+                                var currentUrl = _itemCurrentUrl ?? current.Url;
+                                var altUrl = StartFailurePlanner.AltFormatCandidate(
+                                    effectiveLive, _isArchive, _itemAltBaseUrl, currentUrl,
+                                    _itemAutoRetries, _itemTriedAltFormat, _lastHttpStatus);
+                                var catchupUrl = StartFailurePlanner.CatchupPhpCandidate(
+                                    effectiveLive, currentUrl, _itemTriedCatchupPhp);
+                                var state = new StartFailureState(
+                                    Live: effectiveLive,
+                                    IsArchive: _isArchive,
+                                    HasUrl: !string.IsNullOrEmpty(currentUrl),
+                                    AutoRetries: _itemAutoRetries,
+                                    MaxRetries: StartFailurePlanner.MaxRetriesFor(effectiveLive),
+                                    TriedAltFormat: _itemTriedAltFormat,
+                                    TriedCatchupPhp: _itemTriedCatchupPhp,
+                                    TriedTolerantDemux: _itemTriedTolerantDemux,
+                                    TriedSoftwareDecoder: _itemTriedSoftwareDecoder,
+                                    TriedUaRetry: _itemTriedUaRetry,
+                                    TriedReducedBuffers: _itemTriedReducedBuffers,
+                                    LocalFailure: MpvStartLadder.IsLocalStartFailure(mapped),
+                                    HttpStatus: _lastHttpStatus,
+                                    UserAgentExplicit: _itemUaExplicit,
+                                    HostBlocksDefaultUa: _uaBlockingHosts.Contains(
+                                        StartFailurePlanner.HostKey(currentUrl)));
+                                decision = StartFailurePlanner.Next(state, altUrl, catchupUrl);
+                                if (decision is not null)
+                                {
+                                    _itemAutoRetries = decision.AutoRetriesAfter;
+                                    switch (decision.Rung)
+                                    {
+                                        case StartFailureRung.AltFormat:
+                                            _itemTriedAltFormat = true;
+                                            _itemCurrentUrl = altUrl;
+                                            retryRequest = current with { Url = altUrl! };
+                                            break;
+                                        case StartFailureRung.CatchupPhp:
+                                            _itemTriedCatchupPhp = true;
+                                            _itemCurrentUrl = catchupUrl;
+                                            retryRequest = current with { Url = catchupUrl! };
+                                            break;
+                                        case StartFailureRung.AutoRetry:
+                                            retryRequest = current with { Url = currentUrl };
+                                            break;
+                                        case StartFailureRung.TolerantDemux:
+                                            _itemTriedTolerantDemux = true;
+                                            _startRung = MpvStartRung.TolerantDemux;
+                                            RememberTolerantUrlLocked(currentUrl);
+                                            retryRequest = current with { Url = currentUrl };
+                                            break;
+                                        case StartFailureRung.SoftwareDecoder:
+                                            _itemTriedSoftwareDecoder = true;
+                                            _startRung = MpvStartRung.SoftwareDecoder;
+                                            retryRequest = current with { Url = currentUrl };
+                                            break;
+                                        case StartFailureRung.UaRetry:
+                                            _itemTriedUaRetry = true;
+                                            _learnUaOnLoaded = true;
+                                            retryUserAgent = StartFailurePlanner.FallbackUserAgent;
+                                            retryRequest = current with { Url = currentUrl };
+                                            break;
+                                        case StartFailureRung.ReducedBuffers:
+                                            _itemTriedReducedBuffers = true;
+                                            _startRung = MpvStartRung.ReducedBuffers;
+                                            retryRequest = current with { Url = currentUrl };
+                                            break;
+                                    }
+                                }
+                            }
+
+                            if (decision is not null && retryRequest is not null)
+                            {
                                 _error = null;
                                 _endReached = false;
                                 _hasFile = true;
                                 _lastSkippedStartMs = -1;
+                                // This attempt's HTTP verdict is consumed; the next attempt
+                                // is classified by its own log lines.
+                                var consumedStatus = _lastHttpStatus;
+                                _lastHttpStatus = null;
                                 ResetStallTrackingLocked();
                                 ResetStreamInfoLocked();
                                 ApplyLadderOptions();
-                                retry = current;
+                                retry = retryRequest;
+                                retrySeq = ++_ladderSeq;
+                                retryGeneration = _openGeneration;
+                                retryDelayMs = decision.Rung == StartFailureRung.AutoRetry
+                                    ? _ladderBackoffBaseMs << Math.Clamp(decision.AutoRetriesAfter - 1, 0, 5)
+                                    : _ladderFallbackDelayMs;
                                 _diagnostics.Event("ladder/retry",
-                                    $"from={MpvStartLadder.Label(previous)} to={MpvStartLadder.Label(rung)} " +
-                                    $"error={mapped}");
+                                    $"rung={decision.Rung} mpv-rung={MpvStartLadder.Label(_startRung)} " +
+                                    $"error={mapped} http={consumedStatus?.ToString(CultureInfo.InvariantCulture) ?? "none"} " +
+                                    $"auto={_itemAutoRetries} delay={retryDelayMs}");
                             }
                             else
                             {
@@ -944,14 +1276,53 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
 
                         if (retry is not null)
                         {
-                            try
+                            var scheduledRetry = retry;
+                            var scheduledUserAgent = retryUserAgent;
+                            var scheduledSeq = retrySeq;
+                            var scheduledGeneration = retryGeneration;
+                            var scheduledDelay = retryDelayMs;
+                            _ = Task.Run(async () =>
                             {
-                                LoadCurrent(retry);
-                            }
-                            catch (Exception ex)
-                            {
-                                _diagnostics.Error("ladder/retry", ex);
-                            }
+                                if (scheduledDelay > 0)
+                                {
+                                    await Task.Delay(TimeSpan.FromMilliseconds(scheduledDelay)).ConfigureAwait(false);
+                                }
+
+                                // Cancellation / superseded load / a late FILE_LOADED wins
+                                // over the ladder: generation and sequence are re-checked
+                                // after the delay, immediately before the reload.
+                                bool stillCurrent;
+                                lock (_gate)
+                                {
+                                    stillCurrent = !_disposed
+                                        && scheduledGeneration == _openGeneration
+                                        && scheduledSeq == _ladderSeq
+                                        && _request is not null;
+                                    if (stillCurrent)
+                                    {
+                                        ApplyLadderOptions();
+                                    }
+                                }
+
+                                if (!stillCurrent)
+                                {
+                                    return;
+                                }
+
+                                if (scheduledUserAgent is not null)
+                                {
+                                    TrySetProperty("user-agent", scheduledUserAgent);
+                                }
+
+                                try
+                                {
+                                    LoadCurrent(scheduledRetry);
+                                }
+                                catch (Exception ex)
+                                {
+                                    _diagnostics.Error("ladder/retry", ex);
+                                }
+                            });
                         }
 
                         PublishState();

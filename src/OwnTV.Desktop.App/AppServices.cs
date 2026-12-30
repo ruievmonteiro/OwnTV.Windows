@@ -133,6 +133,7 @@ public sealed class AppServices : IAsyncDisposable
         UiSettingsStore = new MobileUiSettings(mobileDatabase);
         _generalSettingsStore = new MobileGeneralSettingsStore(mobileDatabase);
         GeneralSettingsStore = _generalSettingsStore;
+        ProviderLessons = new MobileProviderLessonStore(_generalSettingsStore);
         NetworkSettings = new MobileNetworkSettingsStore(_generalSettingsStore);
         PlaylistPreferencesStore = new MobilePlaylistPreferences(mobileDatabase);
         WatchHistory = new MobileWatchHistoryStore(mobileDatabase);
@@ -449,6 +450,8 @@ public sealed class AppServices : IAsyncDisposable
     public IUiSettingsStore UiSettingsStore { get; }
     public UiPreferences UiPreferences { get; private set; } = null!;
     public IGeneralSettingsStore GeneralSettingsStore { get; }
+    /// <summary>Panel-wide playback lessons (windows_meta via the general-settings document).</summary>
+    public IProviderLessonStore ProviderLessons { get; }
     public GeneralSettings GeneralSettings { get; private set; } = null!;
     public IPlaylistPreferencesStore PlaylistPreferencesStore { get; }
     public ISourceConnectionTestStore SourceConnectionTestStore { get; }

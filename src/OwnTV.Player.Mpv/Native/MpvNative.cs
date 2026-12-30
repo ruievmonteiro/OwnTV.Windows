@@ -6,6 +6,7 @@ internal enum MpvEventId
 {
     None = 0,
     Shutdown = 1,
+    LogMessage = 2,
     StartFile = 6,
     EndFile = 7,
     FileLoaded = 8,
@@ -37,6 +38,17 @@ internal struct MpvEventProperty
     internal IntPtr Name;
     internal int Format;
     internal IntPtr Data;
+}
+
+/// <summary><c>mpv_event_log_message</c>: prefix/text are UTF-8 strings owned by libmpv
+/// until the next event; copy what is needed while handling the event.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct MpvLogMessage
+{
+    internal IntPtr Prefix;
+    internal int Level;
+    internal IntPtr Text;
+    internal int LogLevel;
 }
 
 /// <summary>Minimal libmpv client API surface needed by the M0 embedding spike.</summary>
@@ -80,6 +92,11 @@ internal static class MpvNative
 
     [DllImport(MpvLibrary.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "mpv_wait_event")]
     internal static extern IntPtr WaitEvent(IntPtr ctx, double timeoutSeconds);
+
+    [DllImport(MpvLibrary.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "mpv_request_log_messages")]
+    internal static extern int RequestLogMessages(
+        IntPtr ctx,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string minLevel);
 
     [DllImport(MpvLibrary.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "mpv_free")]
     internal static extern void Free(IntPtr ptr);
