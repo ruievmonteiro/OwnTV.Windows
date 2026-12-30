@@ -161,7 +161,9 @@ public sealed class ServersViewModelTests
                 configs,
                 new SmbFilesService(progressStore, smbFs, smbSessions),
                 new WebDavFilesService(progressStore, new WebDavFileSystem(new HttpClient(davHandler))),
-                new JellyfinLibraryService(new JellyfinClient(new HttpClient(davHandler), new HttpClient(davHandler)), progressStore));
+                new JellyfinLibraryService(new JellyfinClient(new HttpClient(davHandler), new HttpClient(davHandler)), progressStore),
+                new JellyfinCatalogSyncer(database, new JellyfinClient(new HttpClient(davHandler), new HttpClient(davHandler)),
+                    new MobileRemoteServerConfigStore(database), vault));
             return new Fixture
             {
                 Dir = dir,
@@ -330,6 +332,19 @@ public sealed class ServersViewModelTests
         await fixture.ViewModel.LoadAsync(fixture.ProfileB, ct);
         Assert.Equal(b.Id, Assert.Single(fixture.ViewModel.Servers).Id);
         Assert.Equal(b.Id, fixture.ViewModel.Selected!.Id);
+    }
+
+    [Fact]
+    public async Task SyncSelected_NonJellyfinSelection_IsNoOp()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var ct = TestContext.Current.CancellationToken;
+        var created = await fixture.Configs.CreateSmbAsync(
+            fixture.ProfileA, fixture.SmbSource, new SmbCredentials("alice", Secret), ct);
+        await fixture.ViewModel.LoadAsync(fixture.ProfileA, ct);
+        fixture.ViewModel.Select(created);
+
+        Assert.Null(await fixture.ViewModel.SyncSelectedAsync(ct));
     }
 
     [Fact]

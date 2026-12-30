@@ -76,6 +76,13 @@ public interface IJellyfinClient
     Task ReportOfflinePlaybackAsync(
         string serverUrl, JellyfinSession session, string itemId, JellyfinProgressEvent progress, CancellationToken ct = default);
 
+    /// <summary>
+    /// Watched or resumable items of the given kinds with user data (Core <c>watchedItems</c>,
+    /// the progress pull's fetch): paged, strict like every other listing.
+    /// </summary>
+    Task<IReadOnlyList<JellyfinItem>> GetWatchedItemsAsync(
+        string serverUrl, JellyfinSession session, string kinds, string filter, CancellationToken ct = default);
+
     /// <summary>One item's server-side user data (resume point, watched, last played).</summary>
     Task<JellyfinUserData?> GetUserDataAsync(
         string serverUrl, JellyfinSession session, string itemId, CancellationToken ct = default);

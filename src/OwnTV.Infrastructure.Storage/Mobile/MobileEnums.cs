@@ -6,7 +6,7 @@ namespace OwnTV.Infrastructure.Storage.Mobile;
 
 public enum MediaType { Live, Movie, Series, Episode }
 
-public enum SourceType { M3u, Xtream, LocalBackup, Stalker }
+public enum SourceType { M3u, Xtream, LocalBackup, Stalker, Jellyfin }
 
 public enum HlsSupport { Unknown, Supported, Unsupported }
 
@@ -80,6 +80,7 @@ public static class MobileConverters
         SourceType.Xtream => "XTREAM",
         SourceType.LocalBackup => "LOCAL_BACKUP",
         SourceType.Stalker => "STALKER",
+        SourceType.Jellyfin => "JELLYFIN",
         _ => throw new ArgumentOutOfRangeException(nameof(value)),
     };
 
@@ -89,6 +90,7 @@ public static class MobileConverters
         "XTREAM" => SourceType.Xtream,
         "LOCAL_BACKUP" => SourceType.LocalBackup,
         "STALKER" => SourceType.Stalker,
+        "JELLYFIN" => SourceType.Jellyfin,
         _ => throw new InvalidOperationException($"Unknown SourceType '{value}'."),
     };
 

@@ -171,6 +171,9 @@ public sealed class AppServices : IAsyncDisposable
         JellyfinLibrary = new JellyfinLibraryService(new JellyfinClient(), localFileProgressStore);
         RemoteServerConfigs = new RemoteServerConfigService(
             new MobileRemoteServerConfigStore(mobileDatabase), new WinCredCredentialStore());
+        JellyfinSync = new JellyfinCatalogSyncer(
+            mobileDatabase, new JellyfinClient(),
+            new MobileRemoteServerConfigStore(mobileDatabase), new WinCredCredentialStore());
         M3uVodImporter = PlaylistImporter;
         TmdbVod = new TmdbVodClient(VodLibraryStore);
         HomeLibrary = new HomeLibraryService(VodQuery, VodLibraryStore, TmdbVod);
@@ -499,6 +502,7 @@ public sealed class AppServices : IAsyncDisposable
     public WebDavFilesService WebDavFiles { get; }
     public JellyfinLibraryService JellyfinLibrary { get; }
     public RemoteServerConfigService RemoteServerConfigs { get; }
+    public JellyfinCatalogSyncer JellyfinSync { get; }
     public IVodImporter StalkerVodImporter { get; private set; } = null!;
     public IVodImporter M3uVodImporter { get; }
     public IStalkerVodSource StalkerVod { get; private set; } = null!;

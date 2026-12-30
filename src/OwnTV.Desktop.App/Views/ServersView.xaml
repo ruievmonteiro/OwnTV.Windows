@@ -51,6 +51,8 @@
                             Content="{Binding [Servers.Test], Source={x:Static loc:TranslationSource.Instance}}" />
                     <Button x:Name="RemoveCredsButton" Style="{StaticResource StageTool}" Margin="6,0,0,0" Click="OnRemoveCredentials"
                             Content="{Binding [Servers.RemoveCredentials], Source={x:Static loc:TranslationSource.Instance}}" />
+                    <Button x:Name="SyncButton" Style="{StaticResource StageTool}" Margin="6,0,0,0" Click="OnSync"
+                            Content="{Binding [Servers.Sync], Source={x:Static loc:TranslationSource.Instance}}" />
                     <Button x:Name="RemoveButton" Style="{StaticResource StageTool}" Margin="6,0,0,0" Click="OnRemove"
                             Content="{Binding [Servers.Remove], Source={x:Static loc:TranslationSource.Instance}}" />
                 </StackPanel>

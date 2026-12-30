@@ -399,6 +399,11 @@ public sealed class JellyfinClient : IJellyfinClient
             AuthorizationHeader(session), body, ct).ConfigureAwait(false);
     }
 
+    public Task<IReadOnlyList<JellyfinItem>> GetWatchedItemsAsync(
+        string serverUrl, JellyfinSession session, string kinds, string filter, CancellationToken ct = default) =>
+        PagesAsync(ServerUrl(serverUrl), "Items", session,
+            [("Recursive", "true"), ("IncludeItemTypes", kinds), ("Filters", filter), ("EnableUserData", "true")], ct);
+
     public async Task<JellyfinUserData?> GetUserDataAsync(
         string serverUrl, JellyfinSession session, string itemId, CancellationToken ct = default)
     {

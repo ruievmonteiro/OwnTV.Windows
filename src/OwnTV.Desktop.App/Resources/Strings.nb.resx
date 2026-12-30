@@ -650,6 +650,8 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Servers.UserId" xml:space="preserve"><value>User ID</value></data>
   <data name="Servers.DeviceId" xml:space="preserve"><value>Device ID</value></data>
   <data name="Servers.Encrypted" xml:space="preserve"><value>Require encryption (SMB3)</value></data>
+  <data name="Servers.Sync" xml:space="preserve"><value>Sync</value></data>
+  <data name="Servers.SyncDone" xml:space="preserve"><value>Synced {0} movies, {1} series, {2} episodes.</value></data>
   <data name="Nav.Settings" xml:space="preserve"><value>Innstillinger</value></data>
   <data name="Nav.More" xml:space="preserve"><value>Mer</value></data>
   <data name="More.YourThings" xml:space="preserve"><value>Dine ting</value></data>

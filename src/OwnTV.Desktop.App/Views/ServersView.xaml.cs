@@ -73,7 +73,8 @@ public sealed partial class ServersView : UserControl
     {
         _services = services;
         _vm = new ServersViewModel(
-            services.RemoteServerConfigs, services.SmbFiles, services.WebDavFiles, services.JellyfinLibrary);
+            services.RemoteServerConfigs, services.SmbFiles, services.WebDavFiles, services.JellyfinLibrary,
+            services.JellyfinSync);
         InitializeComponent();
         SelectKind(RemoteServerKind.Smb);
         Unloaded += (_, _) =>
@@ -126,8 +127,12 @@ public sealed partial class ServersView : UserControl
 
     // ---- server list ----------------------------------------------------------------------------
 
+    private void UpdateSyncButton() =>
+        SyncButton.IsEnabled = _vm.Selected?.Kind == RemoteServerKind.Jellyfin;
+
     private void RenderServers()
     {
+        UpdateSyncButton();
         ServerList.ItemsSource = _vm.Servers.Select(config => new ServerRow(config)).ToArray();
         ServerList.SelectedItem = _vm.Servers
             .Select((config, index) => (config, index))
@@ -143,6 +148,7 @@ public sealed partial class ServersView : UserControl
             _vm.Select(row.Config);
             FillForm(row.Config);
             ClearContent();
+            UpdateSyncButton();
             SetStatus(null);
         }
     }
@@ -284,6 +290,20 @@ public sealed partial class ServersView : UserControl
         catch (Exception ex)
         {
             AppLogger.Log("Failed to remove server.", ex);
+            SetStatus(T.Get("Common.Error", ex.Message));
+        }
+    }
+
+    private async void OnSync(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var result = await _vm.SyncSelectedAsync().ConfigureAwait(true);
+            SetStatus(result is null ? null : T.Get("Servers.SyncDone", result.Movies, result.Series, result.Episodes));
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to sync Jellyfin server.", ex);
             SetStatus(T.Get("Common.Error", ex.Message));
         }
     }

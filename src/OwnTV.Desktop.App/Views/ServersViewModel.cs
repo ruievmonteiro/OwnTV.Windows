@@ -1,6 +1,7 @@
 using System.IO;
 using OwnTV.Application.Files;
 using OwnTV.Core.Files;
+using OwnTV.Infrastructure.Catalog;
 
 namespace OwnTV.Desktop.App.Views;
 
@@ -26,7 +27,8 @@ public sealed class ServersViewModel(
     RemoteServerConfigService configs,
     SmbFilesService smb,
     WebDavFilesService webDav,
-    JellyfinLibraryService jellyfin)
+    JellyfinLibraryService jellyfin,
+    JellyfinCatalogSyncer jellyfinSync)
 {
     private readonly RemoteServerConfigService _configs =
         configs ?? throw new ArgumentNullException(nameof(configs));
@@ -34,6 +36,8 @@ public sealed class ServersViewModel(
     private readonly WebDavFilesService _webDav = webDav ?? throw new ArgumentNullException(nameof(webDav));
     private readonly JellyfinLibraryService _jellyfin =
         jellyfin ?? throw new ArgumentNullException(nameof(jellyfin));
+    private readonly JellyfinCatalogSyncer _jellyfinSync =
+        jellyfinSync ?? throw new ArgumentNullException(nameof(jellyfinSync));
 
     private readonly List<string> _segments = [];
     private readonly List<IReadOnlyList<JellyfinItem>> _jellyfinParents = [];
@@ -370,6 +374,15 @@ public sealed class ServersViewModel(
         return await _jellyfin.OpenAsync(_jellyfinServer, _jellyfinSession, item, ProfileId, ct)
             .ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Syncs the selected Jellyfin server's catalog and pulls remote progress for the captured
+    /// profile (15.3). Returns null when the selection is not a Jellyfin source.
+    /// </summary>
+    public async Task<OwnTV.Infrastructure.Catalog.JellyfinSyncResult?> SyncSelectedAsync(CancellationToken ct = default) =>
+        Selected is { Kind: RemoteServerKind.Jellyfin } selected
+            ? await _jellyfinSync.SyncAsync(ProfileId, selected.Id, ct).ConfigureAwait(false)
+            : null;
 
     private RemoteServerConfig RequireKind(RemoteServerKind kind) =>
         Selected is { } selected && selected.Kind == kind

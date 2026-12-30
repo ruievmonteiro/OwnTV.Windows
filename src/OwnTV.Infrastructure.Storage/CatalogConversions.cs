@@ -48,6 +48,12 @@ public static class CatalogConversions
             return "LOCAL_BACKUP";
         }
 
+        if (normalized.Equals("jellyfin", StringComparison.OrdinalIgnoreCase))
+        {
+            originalKindRequiredExtension = false;
+            return "JELLYFIN";
+        }
+
         originalKindRequiredExtension = true;
         return "M3U"; // Room-compatible type; original kind retained in windows_source_extensions.originalKind.
     }
