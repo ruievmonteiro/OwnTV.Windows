@@ -74,6 +74,7 @@ public static class AppPaths
             if (arg.StartsWith("--capture", StringComparison.Ordinal)
                 || arg.StartsWith("--real-home", StringComparison.Ordinal)
                 || arg.StartsWith("--adaptive-shell-capture", StringComparison.Ordinal)
+                || string.Equals(arg, "--adaptive-shell-preview", StringComparison.Ordinal)
                 || arg.StartsWith("--protocol-probe", StringComparison.Ordinal)
                 || arg.StartsWith("--seed-synthetic", StringComparison.Ordinal)
                 || arg.StartsWith("--query-bench", StringComparison.Ordinal)

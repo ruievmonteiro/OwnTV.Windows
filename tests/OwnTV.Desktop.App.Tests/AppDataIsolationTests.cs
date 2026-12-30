@@ -16,6 +16,7 @@ public sealed class AppDataIsolationTests
     [InlineData(null, "--seed-synthetic", true)]
     [InlineData(null, "--protocol-probe", true)]
     [InlineData(null, "--real-home-integration", true)]
+    [InlineData(null, "--adaptive-shell-preview", true)]
     [InlineData(null, "--query-bench", true)]
     [InlineData("0", null, false)]
     [InlineData(null, "--adaptive-shell-integration", false)]
@@ -59,6 +60,18 @@ public sealed class AppDataIsolationTests
         AppPaths.EnsureIsolatedForTestMode("1", Array.Empty<string>(), isolated, realSentinel);
         // Normal launch (no indicators) may resolve to the real profile: allowed.
         AppPaths.EnsureIsolatedForTestMode(null, Array.Empty<string>(), realSentinel, realSentinel);
+    }
+
+    [Fact]
+    public void EnsureIsolatedRefusesRealProfileForAdaptiveShellPreview()
+    {
+        // The preview is an isolated-prototype harness mode: without an isolated root it
+        // must fail closed instead of running against (and logging into) the real profile.
+        using var temp = new TempDirectory();
+        var realSentinel = temp.Subdirectory("OwnTV");
+
+        Assert.Throws<InvalidOperationException>(() => AppPaths.EnsureIsolatedForTestMode(
+            null, new[] { "--adaptive-shell-preview" }, realSentinel, realSentinel));
     }
 
     [Fact]
