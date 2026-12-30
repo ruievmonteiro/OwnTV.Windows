@@ -14,6 +14,7 @@ using OwnTV.Application.Files;
 using OwnTV.Application.Ports;
 using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
+using OwnTV.Core.Files;
 using OwnTV.Core.Playback;
 using OwnTV.Core.Ports;
 using OwnTV.Core.Sports;
@@ -1596,6 +1597,44 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             AppLogger.Log("Failed to save local file progress.", ex);
+        }
+    }
+
+    /// <summary>
+    /// Opens an SMB share file through the shared player (UNC path, native mpv/SMB). The session
+    /// carries the captured profile and queue; progress lands per profile exactly like device files.
+    /// </summary>
+    private async Task PlaySmbFileAsync(SmbFilesService.PlaybackSession session, SmbCredentials? credentials = null)
+    {
+        await OpenVodPlaybackAsync(new VodPlaybackRequest(
+            session.Playback,
+            session.Title,
+            session.File.Location,
+            session.StartSeconds,
+            snapshot => SaveSmbFileProgress(session, snapshot),
+            Refresh: null,
+            Next: async ct =>
+            {
+                var next = await _services.SmbFiles.NextAsync(session, credentials, ct);
+                if (next is null)
+                {
+                    return false;
+                }
+
+                await PlaySmbFileAsync(next, credentials);
+                return true;
+            }));
+    }
+
+    private async void SaveSmbFileProgress(SmbFilesService.PlaybackSession session, VodPlaybackSnapshot snapshot)
+    {
+        try
+        {
+            await _services.SmbFiles.SaveProgressAsync(session, snapshot).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to save SMB file progress.", ex);
         }
     }
 
