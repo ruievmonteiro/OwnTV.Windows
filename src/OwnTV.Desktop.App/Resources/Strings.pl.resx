@@ -609,6 +609,20 @@ Native Windows IPTV client with mpv, SQLite and local sync.</value></data>
   <data name="Nav.Movies" xml:space="preserve"><value>Filmy</value></data>
   <data name="Nav.Series" xml:space="preserve"><value>Seriale</value></data>
   <data name="Nav.Downloads" xml:space="preserve"><value>Pobrane</value></data>
+  <data name="Files.Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Files.Descending" xml:space="preserve"><value>Descending</value></data>
+  <data name="Files.Empty" xml:space="preserve"><value>This folder is empty.</value></data>
+  <data name="Files.Loading" xml:space="preserve"><value>Loading…</value></data>
+  <data name="Files.OpenFolder" xml:space="preserve"><value>Open folder</value></data>
+  <data name="Files.Resume" xml:space="preserve"><value>Resume {0}</value></data>
+  <data name="Files.Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Files.Sort.Date" xml:space="preserve"><value>Date</value></data>
+  <data name="Files.Sort.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Files.Sort.Size" xml:space="preserve"><value>Size</value></data>
+  <data name="Files.Sort.Type" xml:space="preserve"><value>Type</value></data>
+  <data name="Files.Title" xml:space="preserve"><value>Files</value></data>
+  <data name="Files.Unavailable" xml:space="preserve"><value>This file is no longer available.</value></data>
+  <data name="Nav.Files" xml:space="preserve"><value>Files</value></data>
   <data name="Nav.Settings" xml:space="preserve"><value>Ustawienia</value></data>
   <data name="Nav.More" xml:space="preserve"><value>Więcej</value></data>
   <data name="More.YourThings" xml:space="preserve"><value>Twoje rzeczy</value></data>
