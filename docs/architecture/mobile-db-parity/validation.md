@@ -21,7 +21,7 @@ not a hand-written expectation:
 | Columns/nullability/types | `PRAGMA table_info` compared to `fields[]` (`columnName`, `affinity`, `notNull`) |
 | Primary keys/foreign keys/defaults | covered by the exact `CREATE TABLE` comparison |
 | Pragmas | `PRAGMA user_version`, `application_id`, `foreign_keys`, `journal_mode` |
-| Room identity | `windows_meta.core_reference_version` = 57, `core_reference_identity_hash` = `da12474fdb9815f56bde8a16207cb262` |
+| Room identity | `windows_meta.core_reference_version` = 58, `core_reference_identity_hash` = `d58236ae6447eccb84108a174d452697` (Room v58 alignment, migration v8; the generated baseline statements remain Room v57) |
 
 FTS behaviour is tested separately because the DDL alone does not prove the tokenizer works:
 `unicode61` tables match `acao` against `Ação`; `episodes_fts` (default tokenizer) does not. Insert,
@@ -36,6 +36,21 @@ update and delete paths exercise Room's triggers.
 - `PRAGMA foreign_keys = ON` is enforced: orphan inserts fail, `ON DELETE CASCADE` /
   `SET NULL` behave as declared.
 - Unique indexes reject duplicates (`sources` + `remoteId`, profile-scoped item keys).
+- Room v57→v58 (Core 1.0.73): `local_file_progress` created with the exact PK/FK from
+  `58.json`; populated v7 files migrate with all rows preserved, meta stamped to 58/hash only
+  after the migration, `integrity_check`/`foreign_key_check` clean, and re-runs are no-ops
+  (including partially stamped replays) — `MobileV58MigrationTests`.
+- Schema heal (`MobileSchemaHealer`): a healthy schema is a no-op (object snapshot unchanged);
+  a missing FTS table is recreated and rebuilt, a missing non-unique index is recreated only
+  when its columns exist, unique indexes are never recreated, and repeated heals are stable —
+  `MobileSchemaHealTests`.
+- `LocalFileProgressStore` Core-contract parity: upsert/update, per-profile isolation,
+  delete, 90-day retention/prune, exact 5 s/2 s thresholds, resume size+recency rule,
+  concurrent saves and pre-cancelled tokens — `LocalFileProgressStoreTests`. Known limits:
+  `ObserveAsync` is a point-in-time read, not a reactive `Flow` subscription, and `Enqueue`
+  has no lifetime cancellation token.
+- Integrated parity on a migrated, populated database (structure vs 58.json expectations,
+  store behavior, heal after drift, reopen idempotency) — `MobileV58ParityTests`.
 
 ## 3. Entity persistence and CRUD tests
 

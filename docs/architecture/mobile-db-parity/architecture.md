@@ -60,12 +60,14 @@ Room version upgrade a regeneration plus review.
 
 ### ADR-003 — Windows schema version is independent from the Room reference version
 
-`MobileDatabase.SchemaVersion` is the version of the Windows-owned file. `RoomReferenceVersion` (57)
-and Room's identity hash are stored in `windows_meta`. `PRAGMA user_version` only tracks Windows
-migrations.
+`MobileDatabase.SchemaVersion` is the version of the Windows-owned file (8 since the Room v58
+alignment). `RoomReferenceVersion` (58 since migration v8; 57 before) and Room's identity hash are
+stored in `windows_meta`, and the v58 values are stamped only after the v58 migration completes.
+`PRAGMA user_version` only tracks Windows migrations.
 
 **Why:** a Windows-only table or migration must not pretend to be a Room version. Keeping both numbers
-separate avoids a future Room 58 port being blocked by Windows-local changes.
+separate allowed the Room 58 port (migration v8, additive `local_file_progress`) without renumbering
+Windows-local migrations.
 
 **Note:** `room_master_table` and Room's identity hash table are Room/Android bookkeeping, not
 application data. They are deliberately not recreated; the hash is recorded in `windows_meta` for

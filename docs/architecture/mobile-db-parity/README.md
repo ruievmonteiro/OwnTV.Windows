@@ -61,6 +61,35 @@ Windows. Missing application features are **not** implemented as part of this wo
 Wave 0 completion is a hard gate: consumer migration only starts after schema parity,
 DAO inventory, automated tests and the tracking documents are validated.
 
+## Post-port alignment: Room v58 (2026-12-30)
+
+The reference has moved from Core `core-1.0.72` (Room v57) to **Core `core-1.0.73`** (Room
+**v58**), the version pinned by the current Mobile app (`owntvCore = "1.0.73"`). Windows
+alignment is additive and versioned, not a regenerated baseline:
+
+- Windows migration **v8** (`MobileMigrations`) creates `local_file_progress` with the exact
+  Core 57→58 SQL (composite PK `(profileId, path)`, FK CASCADE to `profiles`); no existing
+  Room table changes. The fresh-install baseline statements remain the generated Room v57 set;
+  the v8 delta produces the effective v58 schema on both fresh and existing files.
+- `MobileDatabase.SchemaVersion` is now **8**; `windows_meta` records
+  `core_reference_version = 58` and identity hash
+  `d58236ae6447eccb84108a174d452697`, stamped only after migrations complete.
+- `MobileSchemaHealer` is the minimal equivalent of Core's
+  `healSchema`/`healSchemaIfDrifted`: a cheap presence probe over the baseline FTS tables and
+  non-unique indexes, recreating missing FTS tables (with rebuild) and missing non-unique
+  indexes whose columns exist. Unique indexes and present-but-drifted structures are never
+  replaced.
+- `LocalFileProgressStore` mirrors the Core store contract (90-day retention, prune-on-save
+  cadence, near-start/near-end thresholds of 5 s/2 s, size+recency resume rule), with two
+  known differences: `ObserveAsync` is a point-in-time read, not a reactive `Flow`
+  subscription; and `Enqueue` is fire-and-forget without a lifetime token, so writes are not
+  cancelled on disposal (see `validation.md`).
+- The Core heal list also names two `categoryId_titleSignature_parsedYear` indexes that do
+  not exist in the Room 57/58 schema JSONs; the Windows healer derives its expectations from
+  the baseline statements and does not create them.
+- Room **v59** (Core `main`, unreleased: `sources.sortOrder`, recording programme details,
+  trending key rebuild) is explicitly out of scope until a Core tag ships it.
+
 ## Documentation set
 
 | Document | Contents |

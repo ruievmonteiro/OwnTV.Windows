@@ -5,6 +5,7 @@ namespace OwnTV.Infrastructure.Storage.Mobile;
 /// Version 1 is the complete Room v57 schema created by <see cref="MobileDatabase.MigrateAsync" />;
 /// only Windows-owned additions or forward Room-reference updates belong here. Room tables, columns
 /// and FTS triggers are never altered; Wave-2 Catalog adds explicitly scoped Windows extensions.
+/// Version 8 is the Room v58 reference update from Core 1.0.73 (additive table only).
 /// </summary>
 public static class MobileMigrations
 {
@@ -268,6 +269,24 @@ public static class MobileMigrations
                 """,
                 """
                 CREATE INDEX IF NOT EXISTS `ix_windows_sync_facts_stamp` ON `windows_sync_facts`(`section`, `updatedAtMs`)
+                """,
+            ]),
+        new MobileMigration(
+            Version: 8,
+            Description: "Room v58 reference alignment (Core 1.0.73): local_file_progress for local Files resume positions",
+            Statements:
+            [
+                """
+                CREATE TABLE IF NOT EXISTS `local_file_progress` (
+                    `profileId` INTEGER NOT NULL,
+                    `path` TEXT NOT NULL,
+                    `sizeBytes` INTEGER NOT NULL,
+                    `positionMs` INTEGER NOT NULL,
+                    `durationMs` INTEGER NOT NULL,
+                    `updatedAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`profileId`, `path`),
+                    FOREIGN KEY(`profileId`) REFERENCES `profiles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
                 """,
             ]),
     ];

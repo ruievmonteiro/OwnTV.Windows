@@ -9,9 +9,9 @@ namespace OwnTV.Infrastructure.Storage.Mobile;
 
 /// <summary>
 /// Owns the Mobile-parity SQLite file: connection string, connection pragmas and versioned schema.
-/// The schema and every table/column/constraint come from Room database version 57
-/// (<see cref="MobileSchema57"/>); Windows-only additions live in <c>windows_meta</c> and future
-/// migrations, and are listed in the parity documentation.
+/// The baseline schema comes from Room database version 57 (<see cref="MobileSchema57"/>);
+/// migration v8 aligns the reference to Room v58 (Core 1.0.73). Windows-only additions live in
+/// <c>windows_meta</c> and future migrations, and are listed in the parity documentation.
 /// </summary>
 public sealed class MobileDatabase
 {
@@ -20,13 +20,16 @@ public sealed class MobileDatabase
     /// reference version (<see cref="RoomReferenceVersion"/>): the Windows file may gain
     /// platform-specific migrations while still targeting the same Mobile schema.
     /// </summary>
-    public const int SchemaVersion = 7;
+    public const int SchemaVersion = 8;
 
     /// <summary>Room v57 baseline version; later versions are Windows-only migrations.</summary>
     public const int RoomBaselineVersion = 1;
 
-    /// <summary>Room schema version this layer is faithful to.</summary>
-    public const int RoomReferenceVersion = MobileSchema57.ReferenceVersion;
+    /// <summary>Room schema version this layer is faithful to (Core 1.0.73).</summary>
+    public const int RoomReferenceVersion = 58;
+
+    /// <summary>Room identity hash of schema v58 (Core 1.0.73, <c>58.json</c>).</summary>
+    public const string RoomReferenceIdentityHash = "d58236ae6447eccb84108a174d452697";
 
     /// <summary>SQLite application id ("OTVM") marking the file as the Mobile-parity database.</summary>
     public const int ApplicationId = 0x4F54564D;
@@ -284,13 +287,23 @@ public sealed class MobileDatabase
             await CreateFreshAsync(connection, ct).ConfigureAwait(false);
             await EnsureWithoutRowidInvalidationTriggersAsync(connection, ct).ConfigureAwait(false);
             await ApplyPendingMigrationsAsync(connection, RoomBaselineVersion, ct).ConfigureAwait(false);
+            await MobileSchemaHealer.HealIfDriftedAsync(connection, ct).ConfigureAwait(false);
+            await StampCurrentReferenceMetaAsync(connection, ct).ConfigureAwait(false);
             return;
         }
 
-        await EnsureMetaAsync(connection, null, ct).ConfigureAwait(false);
+        await EnsureMetaAsync(
+            connection, null, MobileSchema57.ReferenceVersion, MobileSchema57.ReferenceIdentityHash, current, ct)
+            .ConfigureAwait(false);
         await EnsureWithoutRowidInvalidationTriggersAsync(connection, ct).ConfigureAwait(false);
         await ApplyPendingMigrationsAsync(connection, current, ct).ConfigureAwait(false);
+        await MobileSchemaHealer.HealIfDriftedAsync(connection, ct).ConfigureAwait(false);
+        await StampCurrentReferenceMetaAsync(connection, ct).ConfigureAwait(false);
     }
+
+    /// <summary>Stamps the current Room reference (v58) only after migrations have completed.</summary>
+    private static Task StampCurrentReferenceMetaAsync(SqliteConnection connection, CancellationToken ct) =>
+        EnsureMetaAsync(connection, null, RoomReferenceVersion, RoomReferenceIdentityHash, SchemaVersion, ct);
 
     private static async Task ApplyPendingMigrationsAsync(
         SqliteConnection connection,
@@ -354,7 +367,10 @@ public sealed class MobileDatabase
             await meta.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
-        await EnsureMetaAsync(connection, transaction, ct).ConfigureAwait(false);
+        await EnsureMetaAsync(
+            connection, transaction,
+            MobileSchema57.ReferenceVersion, MobileSchema57.ReferenceIdentityHash, RoomBaselineVersion, ct)
+            .ConfigureAwait(false);
 
         await using (var identity = connection.CreateCommand())
         {
@@ -376,6 +392,9 @@ public sealed class MobileDatabase
     private static async Task EnsureMetaAsync(
         SqliteConnection connection,
         SqliteTransaction? transaction,
+        int referenceVersion,
+        string referenceIdentityHash,
+        int windowsSchemaVersion,
         CancellationToken ct)
     {
         await using (var create = connection.CreateCommand())
@@ -395,9 +414,9 @@ public sealed class MobileDatabase
                     ('core_reference_identity_hash', $identity),
                     ('windows_schema_version', $schema);
                 """;
-            insert.Parameters.AddWithValue("$version", RoomReferenceVersion.ToString(CultureInfo.InvariantCulture));
-            insert.Parameters.AddWithValue("$identity", MobileSchema57.ReferenceIdentityHash);
-            insert.Parameters.AddWithValue("$schema", SchemaVersion.ToString(CultureInfo.InvariantCulture));
+            insert.Parameters.AddWithValue("$version", referenceVersion.ToString(CultureInfo.InvariantCulture));
+            insert.Parameters.AddWithValue("$identity", referenceIdentityHash);
+            insert.Parameters.AddWithValue("$schema", windowsSchemaVersion.ToString(CultureInfo.InvariantCulture));
             await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
     }

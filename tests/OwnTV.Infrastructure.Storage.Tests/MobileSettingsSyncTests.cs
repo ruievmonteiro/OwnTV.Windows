@@ -383,7 +383,7 @@ public sealed class MobileSettingsSyncTests
             await reopened.MigrateAsync();
 
             await using var verify = await reopened.OpenAsync();
-            Assert.Equal(7L, await ScalarAsync(verify, "PRAGMA user_version"));
+            Assert.Equal(MobileDatabase.SchemaVersion, await ScalarAsync(verify, "PRAGMA user_version"));
             Assert.Equal(1L, await ScalarAsync(verify, "SELECT COUNT(*) FROM sources"));
             Assert.Equal(1L, await ScalarAsync(verify, "SELECT COUNT(*) FROM movies"));
             Assert.Equal(1L, await ScalarAsync(verify, "SELECT COUNT(*) FROM epg_programmes"));

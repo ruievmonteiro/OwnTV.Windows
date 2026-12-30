@@ -404,8 +404,8 @@ public sealed class MobileDatabaseSchemaTests
         }
 
         Assert.Equal("mobile-parity", meta["db_role"]);
-        Assert.Equal("57", meta["core_reference_version"]);
-        Assert.Equal("da12474fdb9815f56bde8a16207cb262", meta["core_reference_identity_hash"]);
+        Assert.Equal("58", meta["core_reference_version"]);
+        Assert.Equal("d58236ae6447eccb84108a174d452697", meta["core_reference_identity_hash"]);
         Assert.Equal(MobileDatabase.SchemaVersion.ToString(System.Globalization.CultureInfo.InvariantCulture), meta["windows_schema_version"]);
     }
 
