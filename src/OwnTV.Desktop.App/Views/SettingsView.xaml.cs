@@ -52,6 +52,7 @@ public partial class SettingsView : UserControl
     private const double TabletTitleFontSizeDip = 34;
 
     private bool _loadedOnce;
+    private Window? _hostWindow;
     private string? _route;
     private readonly HashSet<string> _pins = new(StringComparer.Ordinal)
     {
@@ -192,7 +193,6 @@ public partial class SettingsView : UserControl
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         SizeChanged += OnSizeChanged;
-        PreviewKeyDown += OnPreviewKeyDown;
         T.LanguageChanged += OnLanguageChanged;
         _services.EpgChanged += OnEpgChanged;
         ShowRoot();
@@ -203,6 +203,10 @@ public partial class SettingsView : UserControl
 
     // Esc follows the same priorities as the mouse back button (sheet 100 > section 50 >
     // menu 10) via BackNavigation; inside a text field Esc is left to the field itself.
+    // Subscribed on the host window (see OnLoaded) rather than on this view so it also fires
+    // when focus currently sits on the window itself after a re-render (e.g. saving a
+    // stepper rebuilds the page and drops focus); TryHandleBack only resolves visible,
+    // enabled back buttons of this view, so other screens are unaffected.
     private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         if (e.Key == System.Windows.Input.Key.Escape
@@ -233,7 +237,11 @@ public partial class SettingsView : UserControl
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        PreviewKeyDown -= OnPreviewKeyDown;
+        if (_hostWindow is not null)
+        {
+            _hostWindow.PreviewKeyDown -= OnPreviewKeyDown;
+            _hostWindow = null;
+        }
         SizeChanged -= OnSizeChanged;
         T.LanguageChanged -= OnLanguageChanged;
         _services.EpgChanged -= OnEpgChanged;
@@ -250,6 +258,13 @@ public partial class SettingsView : UserControl
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        var hostWindow = Window.GetWindow(this);
+        if (hostWindow is not null && !ReferenceEquals(_hostWindow, hostWindow))
+        {
+            _hostWindow = hostWindow;
+            _hostWindow.PreviewKeyDown += OnPreviewKeyDown;
+        }
+
         if (_loadedOnce)
         {
             return;
@@ -503,27 +518,19 @@ public partial class SettingsView : UserControl
         ApplySearch();
     }
 
-    private Border CreateGroupCard(SettingsGroupInfo group)
+    private Button CreateGroupCard(SettingsGroupInfo group)
     {
-        // SVG `grupo-*` cards; preserve dynamic group icon/content.
-        var card = new Border
+        // SVG `grupo-*` cards; preserve dynamic group icon/content. A real Button gives the
+        // card native Tab/Enter/Space semantics; the style template keeps the Border geometry.
+        var card = new Button
         {
-            Style = (Style)FindResource("SettingsCard"),
+            Style = (Style)FindResource("SettingsCardButton"),
             Margin = new Thickness(4),
             Tag = group.Route,
             Cursor = System.Windows.Input.Cursors.Hand,
         };
-        card.MouseLeftButtonUp += (_, _) => OpenRoute(group.Route);
-        card.Focusable = true;
-        card.KeyDown += (_, e) =>
-        {
-            if (ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, card) &&
-                e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)
-            {
-                e.Handled = true;
-                OpenRoute(group.Route);
-            }
-        };
+        System.Windows.Automation.AutomationProperties.SetName(card, group.Title);
+        card.Click += (_, _) => OpenRoute(group.Route);
 
         var grid = new Grid();
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -582,7 +589,7 @@ public partial class SettingsView : UserControl
         Grid.SetRow(summary, 2);
         grid.Children.Add(summary);
 
-        card.Child = grid;
+        card.Content = grid;
         return card;
     }
 
@@ -894,45 +901,52 @@ public partial class SettingsView : UserControl
         return panel;
     }
 
-    private Border CreateRow(SettingRowInfo row)
+    private UIElement CreateRow(SettingRowInfo row)
     {
-        var border = new Border { Style = (Style)FindResource("SettingsRow") };
         Action? activate = null;
         if (row.Inline && row.Kind is SettingValueKind.Choice or SettingValueKind.Opens or SettingValueKind.Action)
         {
-            border.Cursor = System.Windows.Input.Cursors.Hand;
             activate = () => OpenInlineEditor(row);
         }
         else if (row.Target is not null)
         {
-            border.Cursor = System.Windows.Input.Cursors.Hand;
             var target = row.Target;
             activate = () => OpenRoute(target);
         }
-        else if (!row.Inline)
-        {
-            border.Opacity = 0.62;
-        }
+
+        // Interactive rows are real Buttons (native Tab/Enter/Space); display-only rows stay
+        // Borders so disabled/non-inline rows never enter the tab order.
+        FrameworkElement element;
+        Button? button = null;
         if (activate is not null)
         {
-            border.MouseLeftButtonUp += (_, _) => activate();
-            border.Focusable = true;
-            border.KeyDown += (_, e) =>
+            var activateAction = activate;
+            button = new Button
             {
-                if (ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, border) &&
-                    e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)
-                {
-                    e.Handled = true;
-                    activate();
-                }
+                Style = (Style)FindResource("SettingsRowButton"),
+                Cursor = System.Windows.Input.Cursors.Hand,
             };
+            button.Click += (_, _) => activateAction();
+            element = button;
         }
-        border.MouseRightButtonUp += (_, _) => TogglePin(row);
-        border.ToolTip = T.Get("Settings.PinHint");
-        System.Windows.Controls.ToolTipService.SetIsEnabled(border, false);
+        else
+        {
+            var border = new Border { Style = (Style)FindResource("SettingsRow") };
+            if (!row.Inline)
+            {
+                border.Opacity = 0.62;
+            }
+            element = border;
+        }
+        System.Windows.Automation.AutomationProperties.SetName(element, row.Title);
+        element.MouseRightButtonUp += (_, _) => TogglePin(row);
+        element.ToolTip = T.Get("Settings.PinHint");
+        System.Windows.Controls.ToolTipService.SetIsEnabled(element, false);
         if (_route == "group:sources" && row.Key == "epg_time_offset")
         {
-            border.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(11, 255, 255, 255));
+            var tint = new SolidColorBrush(System.Windows.Media.Color.FromArgb(11, 255, 255, 255));
+            if (element is Border tintBorder) { tintBorder.Background = tint; }
+            else if (element is Button tintButton) { tintButton.Background = tint; }
         }
 
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 0) };
@@ -981,8 +995,15 @@ public partial class SettingsView : UserControl
         Grid.SetColumn(value, 2);
         grid.Children.Add(value);
 
-        border.Child = grid;
-        return border;
+        if (button is not null)
+        {
+            button.Content = grid;
+        }
+        else
+        {
+            ((Border)element).Child = grid;
+        }
+        return element;
     }
 
     private UIElement CreateValueView(SettingRowInfo row)
@@ -998,6 +1019,7 @@ public partial class SettingsView : UserControl
                     Style = (Style)FindResource("SettingsToggle"),
                     IsEnabled = row.Inline,
                 };
+                System.Windows.Automation.AutomationProperties.SetName(toggle, row.Title);
                 if (row.Inline)
                 {
                     toggle.Tag = row;
@@ -1046,11 +1068,10 @@ public partial class SettingsView : UserControl
                 {
                     var active = i == selected;
                     var horizontalPad = 10d;
-                    var chip = new Border
+                    var chip = new Button
                     {
-                        Style = (Style)FindResource("SettingsChip"),
+                        Style = (Style)FindResource("SettingsChipButton"),
                         Height = StageMetrics.SegmentedChipHeightDp,
-                        CornerRadius = new CornerRadius(StageMetrics.SegmentedChipRadiusDp),
                         Padding = new Thickness(horizontalPad, 0, horizontalPad, 0),
                         Margin = i == 0 ? new Thickness(0) : new Thickness(chipGap, 0, 0, 0),
                         BorderThickness = new Thickness(0),
@@ -1062,32 +1083,15 @@ public partial class SettingsView : UserControl
                     {
                         chip.Cursor = System.Windows.Input.Cursors.Hand;
                         chip.Tag = (row, row.Choices[i]);
-                        chip.MouseLeftButtonUp += OnGeneralSegmentSelected;
-                        chip.Focusable = true;
-                        chip.KeyDown += (_, e) =>
-                        {
-                            if (ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, chip) &&
-                                e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)
-                            {
-                                e.Handled = true;
-                                OnGeneralSegmentSelected(
-                                    chip,
-                                    new System.Windows.Input.MouseButtonEventArgs(
-                                        System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left));
-                            }
-                        };
-                        chip.GotKeyboardFocus += (_, _) =>
-                        {
-                            chip.BorderBrush = (Brush)FindResource("AccentBrush");
-                            chip.BorderThickness = new Thickness(1);
-                        };
-                        chip.LostKeyboardFocus += (_, _) =>
-                        {
-                            chip.BorderBrush = Brushes.Transparent;
-                            chip.BorderThickness = new Thickness(0);
-                        };
+                        chip.Click += OnGeneralSegmentSelected;
                     }
-                    chip.Child = new TextBlock
+                    else
+                    {
+                        // Display-only chips are not tab stops.
+                        chip.IsTabStop = false;
+                    }
+                    System.Windows.Automation.AutomationProperties.SetName(chip, row.Choices[i]);
+                    chip.Content = new TextBlock
                     {
                         Text = row.Choices[i],
                         FontSize = 12,
@@ -1598,13 +1602,13 @@ public partial class SettingsView : UserControl
             {
                 panel.Children.Add(new TextBlock { Text = hit.Value, Style = (Style)FindResource("SettingsRowValue") });
             }
-            var border = new Border
+            var border = new Button
             {
-                Style = (Style)FindResource("SettingsRow"),
+                Style = (Style)FindResource("SettingsRowButton"),
                 Cursor = System.Windows.Input.Cursors.Hand,
-                Child = panel,
+                Content = panel,
             };
-            border.MouseLeftButtonUp += (_, _) => OpenRoute(hit.Route);
+            border.Click += (_, _) => OpenRoute(hit.Route);
             SearchResultsPanel.Children.Add(border);
         }
     }
@@ -1668,9 +1672,9 @@ public partial class SettingsView : UserControl
         ApplySearch();
     }
 
-    private async void OnGeneralSegmentSelected(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private async void OnGeneralSegmentSelected(object sender, RoutedEventArgs e)
     {
-        if (sender is not Border { Tag: ValueTuple<SettingRowInfo, string> tag })
+        if (sender is not Button { Tag: ValueTuple<SettingRowInfo, string> tag })
         {
             return;
         }
@@ -1681,12 +1685,12 @@ public partial class SettingsView : UserControl
         // chips in place (focus and storage untouched); only when the save landed.
         if (!string.Equals(_general.Get(tag.Item1.Key), GeneralChoiceValue(tag.Item1, tag.Item2),
                 StringComparison.OrdinalIgnoreCase)
-            || sender is not Border { Parent: Panel panel })
+            || sender is not Button { Parent: Panel panel })
         {
             return;
         }
 
-        foreach (var sibling in panel.Children.OfType<Border>())
+        foreach (var sibling in panel.Children.OfType<Button>())
         {
             if (sibling.Tag is not ValueTuple<SettingRowInfo, string> siblingTag
                 || !ReferenceEquals(siblingTag.Item1, tag.Item1))
@@ -1698,7 +1702,7 @@ public partial class SettingsView : UserControl
             sibling.Background = active
                 ? new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF))
                 : Brushes.Transparent;
-            if (sibling.Child is TextBlock text)
+            if (sibling.Content is TextBlock text)
             {
                 text.Foreground = active
                     ? (Brush)FindResource("TextBrush")
