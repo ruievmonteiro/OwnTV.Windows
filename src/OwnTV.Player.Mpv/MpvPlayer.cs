@@ -311,20 +311,40 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 RefreshStreamInfoLocked();
             }
 
-            // A newer Open/Stop superseded this load while it was queued: never load a stale request.
+            // A newer Open/Stop superseded this load while it was queued: never load a stale
+            // request. The generation re-check and the loadfile are atomic under _gate —
+            // Stop/Open bump the generation under the same lock, so a stop can no longer
+            // slip between the check and the load and leave the file playing after it.
             bool superseded;
             lock (_gate)
             {
-                superseded = generation != _openGeneration;
+                superseded = generation != _openGeneration || ct.IsCancellationRequested;
+                if (superseded)
+                {
+                    // Undo this load's optimistic _hasFile (set in the lock block above):
+                    // nothing was ever loaded into mpv, so no EndFile will ever clear it
+                    // and observers would see "playing" forever. Only when no newer load
+                    // owns the state now (_request null after a Stop, or still ours before
+                    // the superseding Open's own lock block runs and re-sets it).
+                    if (_request is null || ReferenceEquals(_request, request))
+                    {
+                        _hasFile = false;
+                        _stallSinceTicks = null;
+                    }
+                }
+                else
+                {
+                    LoadCurrent(request);
+                }
             }
 
-            if (superseded || ct.IsCancellationRequested)
+            if (superseded)
             {
                 _diagnostics.Event("open/superseded");
+                PublishState();
                 return;
             }
 
-            LoadCurrent(request);
             _diagnostics.Event("open/loaded", "rung=" + MpvStartLadder.Label(_startRung));
             PublishState();
         }, ct);
@@ -335,6 +355,11 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         return Task.Run(() =>
         {
+            // Generation bump, state clear and the stop command are atomic under _gate:
+            // a loadfile from a racing Open either happens strictly before (and is then
+            // stopped, its EndFile credited below) or strictly after the bump (and its
+            // re-check rejects it). Clearing _hasFile here also converges the state when
+            // mpv swallows a stop issued mid-open without ever emitting EndFile.
             lock (_gate)
             {
                 _openGeneration++;
@@ -346,9 +371,12 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 {
                     _pendingStopCredits++;
                 }
+
+                _hasFile = false;
+                Command("stop");
             }
 
-            Command("stop");
+            PublishState();
         }, ct);
     }
 
@@ -369,15 +397,18 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         return Task.Run(() =>
         {
+            // Guard and command are atomic under _gate: a content change (Open/Stop bump
+            // the generation and swap _isLive/_isArchive under the same lock) can no
+            // longer land a seek meant for the old load on the new one.
             lock (_gate)
             {
-                if (!SeekAllowed(_isLive, _isArchive))
+                if (_disposed || !_initialized || !SeekAllowed(_isLive, _isArchive))
                 {
                     return;
                 }
-            }
 
-            Check(Command("seek", seconds.ToString(CultureInfo.InvariantCulture), "relative"), "seek");
+                Check(Command("seek", seconds.ToString(CultureInfo.InvariantCulture), "relative"), "seek");
+            }
         }, ct);
     }
 
@@ -389,13 +420,13 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         {
             lock (_gate)
             {
-                if (!SeekAllowed(_isLive, _isArchive))
+                if (_disposed || !_initialized || !SeekAllowed(_isLive, _isArchive))
                 {
                     return;
                 }
-            }
 
-            Check(Command("seek", target, "absolute"), "seek");
+                Check(Command("seek", target, "absolute"), "seek");
+            }
         }, ct);
     }
 
@@ -1351,37 +1382,34 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
 
                                 // Cancellation / superseded load / a late FILE_LOADED wins
                                 // over the ladder: generation and sequence are re-checked
-                                // after the delay, immediately before the reload.
-                                bool stillCurrent;
+                                // after the delay, and the reload itself happens inside the
+                                // same lock acquisition (Stop/Open bump the generation under
+                                // _gate, so no stop can slip between check and loadfile).
                                 lock (_gate)
                                 {
-                                    stillCurrent = !_disposed
+                                    var stillCurrent = !_disposed
                                         && scheduledGeneration == _openGeneration
                                         && scheduledSeq == _ladderSeq
                                         && _request is not null;
-                                    if (stillCurrent)
+                                    if (!stillCurrent)
                                     {
-                                        ApplyLadderOptions();
+                                        return;
                                     }
-                                }
 
-                                if (!stillCurrent)
-                                {
-                                    return;
-                                }
+                                    ApplyLadderOptions();
+                                    if (scheduledUserAgent is not null)
+                                    {
+                                        TrySetProperty("user-agent", scheduledUserAgent);
+                                    }
 
-                                if (scheduledUserAgent is not null)
-                                {
-                                    TrySetProperty("user-agent", scheduledUserAgent);
-                                }
-
-                                try
-                                {
-                                    LoadCurrent(scheduledRetry);
-                                }
-                                catch (Exception ex)
-                                {
-                                    _diagnostics.Error("ladder/retry", ex);
+                                    try
+                                    {
+                                        LoadCurrent(scheduledRetry);
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        _diagnostics.Error("ladder/retry", ex);
+                                    }
                                 }
                             });
                         }
@@ -1632,6 +1660,13 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
 
     private int Command(params string[] args)
     {
+        // Stop/seek can race the first Open's initialization (or Dispose): with no live
+        // handle there is nothing to command — report failure instead of dereferencing null.
+        if (_handle is null || _handle.IsClosed || _handle.IsInvalid)
+        {
+            return -1;
+        }
+
         var pointers = new IntPtr[args.Length + 1];
         for (var i = 0; i < args.Length; i++)
         {

@@ -518,6 +518,17 @@ public partial class SportsView : UserControl
             {
                 AppLogger.Log("Sports multiview stop failed", ex);
             }
+
+            // Each tile owns a whole mpv instance (native handle + event loop): stopping
+            // the file is not enough — dispose it or every multiview session leaks them.
+            try
+            {
+                (tile.Player as IDisposable)?.Dispose();
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Log("Sports multiview tile dispose failed", ex);
+            }
         }
 
         _tiles = [];

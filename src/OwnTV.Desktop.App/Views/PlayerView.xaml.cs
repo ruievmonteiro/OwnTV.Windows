@@ -139,6 +139,7 @@ public partial class PlayerView : UserControl
     public PlayerView(AppServices services)
     {
         _services = services;
+        _trackPrefsProfileId = services.CurrentProfile?.Id ?? 1;
         _player = new MpvPlayer(new PlayerDiagnostics(), services.ProviderLessons);
         InitializeComponent();
         Visibility = Visibility.Collapsed;
@@ -1069,7 +1070,9 @@ public partial class PlayerView : UserControl
     {
         get
         {
-            var profile = _services.CurrentProfile?.Id ?? 1;
+            // Captured at playback start (with the track prefs, 16.3): a profile switch
+            // mid-playback must not redirect delay reads/writes into the new profile.
+            var profile = _trackPrefsProfileId;
             var content = _vodItemKey ?? (_channel is { } channel ? "live:" + channel.Id.NativeId : "player");
             return $"subtitle_delay_{profile}:{content}";
         }
