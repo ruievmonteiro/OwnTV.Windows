@@ -440,17 +440,38 @@ public sealed class VodLibraryService(
         _store.SetHiddenAsync(_profileId, title.Key.Value, hidden, ct);
 
     public Task RecordHistoryAsync(VodTitle title, CancellationToken ct = default) =>
-        _store.RecordHistoryAsync(_profileId, title.Kind, title.Key.Value, ct);
+        RecordHistoryAsync(title, _profileId, ct);
 
-    public async Task<long> GetResumeSecondsAsync(string itemKey, CancellationToken ct = default)
+    /// <summary>
+    /// Records watch history for an explicit profile. Playback captures its profile when it starts
+    /// (Core's <c>playingProfileId</c>): a profile switch during URL resolution must not redirect
+    /// the history row into the newly active profile.
+    /// </summary>
+    public Task RecordHistoryAsync(VodTitle title, long profileId, CancellationToken ct = default) =>
+        _store.RecordHistoryAsync(profileId, title.Kind, title.Key.Value, ct);
+
+    public Task<long> GetResumeSecondsAsync(string itemKey, CancellationToken ct = default) =>
+        GetResumeSecondsAsync(itemKey, _profileId, ct);
+
+    /// <summary>Reads the resume point of an explicit profile, immune to a mid-flight profile switch.</summary>
+    public async Task<long> GetResumeSecondsAsync(string itemKey, long profileId, CancellationToken ct = default)
     {
-        var progress = await _store.GetProgressAsync(_profileId, itemKey, ct).ConfigureAwait(false);
+        var progress = await _store.GetProgressAsync(profileId, itemKey, ct).ConfigureAwait(false);
         return progress is null || progress.DurationMs <= 0 || progress.PositionMs < 10_000
             ? 0
             : progress.PositionMs / 1000;
     }
 
-    public Task SaveProgressAsync(string itemKey, long positionMs, long durationMs, CancellationToken ct = default)
+    public Task SaveProgressAsync(string itemKey, long positionMs, long durationMs, CancellationToken ct = default) =>
+        SaveProgressAsync(itemKey, positionMs, durationMs, _profileId, ct);
+
+    /// <summary>
+    /// Saves progress for an explicit profile. Playback progress callbacks captured their profile at
+    /// play start, so a switch during playback cannot stamp one profile's position onto another's
+    /// resume row (Core drops such saves; writing to the captured profile preserves the watcher's
+    /// own progress without ever touching the new profile's).
+    /// </summary>
+    public Task SaveProgressAsync(string itemKey, long positionMs, long durationMs, long profileId, CancellationToken ct = default)
     {
         if (durationMs <= 0 || positionMs < 0)
         {
@@ -458,12 +479,16 @@ public sealed class VodLibraryService(
         }
 
         return _store.SaveProgressAsync(
-            new VodProgress(_profileId, itemKey, positionMs, durationMs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()),
+            new VodProgress(profileId, itemKey, positionMs, durationMs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()),
             ct);
     }
 
     public Task ClearProgressAsync(string itemKey, CancellationToken ct = default) =>
-        _store.ClearProgressAsync(_profileId, itemKey, ct);
+        ClearProgressAsync(itemKey, _profileId, ct);
+
+    /// <summary>Clears progress for an explicit profile (see <see cref="SaveProgressAsync(string,long,long,long,CancellationToken)"/>).</summary>
+    public Task ClearProgressAsync(string itemKey, long profileId, CancellationToken ct = default) =>
+        _store.ClearProgressAsync(profileId, itemKey, ct);
 
     public Task<IReadOnlyList<string>> ListHistoryAsync(VodKind kind, CancellationToken ct = default) =>
         _store.ListHistoryAsync(_profileId, kind, 100, ct);

@@ -1559,18 +1559,21 @@ public sealed partial class MoviesView : UserControl
     {
         try
         {
+            // Capture the watching profile once: resolution below awaits the network, and a switch
+            // meanwhile must not redirect resume/history/progress into the new profile.
+            var profileId = _services.VodLibrary.ProfileId;
             var resume = startSeconds < 0
-                ? await _services.VodLibrary.GetResumeSecondsAsync(title.Key.Value)
+                ? await _services.VodLibrary.GetResumeSecondsAsync(title.Key.Value, profileId)
                 : startSeconds;
             var playback = await _services.VodPlaybackResolver.ResolveAsync(
                 title.StreamUrl, movieId: title.Kind == VodKind.Movie ? title.Key.NativeId : null, httpHeaders: title.HttpHeaders);
-            await _services.VodLibrary.RecordHistoryAsync(title);
+            await _services.VodLibrary.RecordHistoryAsync(title, profileId);
             PlaybackRequested?.Invoke(this, new VodPlaybackRequest(
                 playback,
                 title.Name,
                 title.Key.Value,
                 resume,
-                snapshot => SaveProgress(title.Key.Value, snapshot),
+                snapshot => SaveProgress(title.Key.Value, snapshot, profileId),
                 ct => _services.VodPlaybackResolver.ResolveAsync(
                     title.StreamUrl, ct, movieId: title.Kind == VodKind.Movie ? title.Key.NativeId : null, httpHeaders: title.HttpHeaders)));
         }
@@ -1584,19 +1587,20 @@ public sealed partial class MoviesView : UserControl
     {
         try
         {
+            var profileId = _services.VodLibrary.ProfileId;
             var itemKey = series.Key.Value + ":" + episode.NativeId;
             var resume = startSeconds > 0
                 ? startSeconds
-                : await _services.VodLibrary.GetResumeSecondsAsync(itemKey);
+                : await _services.VodLibrary.GetResumeSecondsAsync(itemKey, profileId);
             var playback = await _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl, isEpisode: true, episodeNumber: episode.EpisodeNumber, httpHeaders: episode.HttpHeaders);
-            await _services.VodLibrary.RecordHistoryAsync(series);
+            await _services.VodLibrary.RecordHistoryAsync(series, profileId);
             var next = await FindNextEpisodeAsync(series, episode);
             PlaybackRequested?.Invoke(this, new VodPlaybackRequest(
                 playback,
                 $"{series.Name} · {episode.Name}",
                 itemKey,
                 resume,
-                snapshot => SaveProgress(itemKey, snapshot),
+                snapshot => SaveProgress(itemKey, snapshot, profileId),
                 ct => _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl, ct, isEpisode: true, episodeNumber: episode.EpisodeNumber, httpHeaders: episode.HttpHeaders),
                 next is null ? null : async _ =>
                 {
@@ -1681,7 +1685,7 @@ public sealed partial class MoviesView : UserControl
         StatusMessage?.Invoke(this, T.Get("Movies.DownloadQueued"));
     }
 
-    private async void SaveProgress(string itemKey, VodPlaybackSnapshot snapshot)
+    private async void SaveProgress(string itemKey, VodPlaybackSnapshot snapshot, long profileId)
     {
         if (snapshot.DurationMs <= 0)
         {
@@ -1695,11 +1699,11 @@ public sealed partial class MoviesView : UserControl
             // from the end) keeps its position instead of being marked watched.
             if (VodEndPolicy.ReachedEnd(snapshot.DurationMs, snapshot.PositionMs))
             {
-                await _services.VodLibrary.ClearProgressAsync(itemKey).ConfigureAwait(true);
+                await _services.VodLibrary.ClearProgressAsync(itemKey, profileId).ConfigureAwait(true);
             }
             else
             {
-                await _services.VodLibrary.SaveProgressAsync(itemKey, snapshot.PositionMs, snapshot.DurationMs).ConfigureAwait(true);
+                await _services.VodLibrary.SaveProgressAsync(itemKey, snapshot.PositionMs, snapshot.DurationMs, profileId).ConfigureAwait(true);
             }
         }
         catch (Exception ex)

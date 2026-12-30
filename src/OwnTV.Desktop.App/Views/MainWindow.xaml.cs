@@ -13,6 +13,7 @@ using Microsoft.Win32;
 using OwnTV.Application.Ports;
 using OwnTV.Application.Vod;
 using OwnTV.Core.Domain;
+using OwnTV.Core.Playback;
 using OwnTV.Core.Ports;
 using OwnTV.Core.Sports;
 using OwnTV.Desktop.App.Localization;
@@ -1124,6 +1125,7 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task HandleHeroPlayAsync(HomeHeroItem hero, string itemKey)
     {
+        var profileId = _services.VodLibrary.ProfileId;
         var title = await _services.VodLibrary.GetAsync(hero.ItemKey).ConfigureAwait(true);
         if (title is null)
         {
@@ -1133,17 +1135,17 @@ public partial class MainWindow : Window
 
         // Check if hero has an associated episode (series with specific episode)
         var streamUrl = title.StreamUrl;
-        var resume = Math.Max(0, await _services.VodLibrary.GetResumeSecondsAsync(itemKey).ConfigureAwait(true) - 10);
+        var resume = Math.Max(0, await _services.VodLibrary.GetResumeSecondsAsync(itemKey, profileId).ConfigureAwait(true) - 10);
         var playback = await _services.VodPlaybackResolver.ResolveAsync(
             streamUrl, movieId: title.Kind == VodKind.Movie ? title.Key.NativeId : null).ConfigureAwait(true);
-        await _services.VodLibrary.RecordHistoryAsync(title).ConfigureAwait(true);
+        await _services.VodLibrary.RecordHistoryAsync(title, profileId).ConfigureAwait(true);
 
         await OpenVodPlaybackAsync(new VodPlaybackRequest(
             playback,
             title.Name,
             itemKey,
             resume,
-            snapshot => SaveVodProgress(itemKey, snapshot),
+            snapshot => SaveVodProgress(itemKey, snapshot, profileId),
             ct => _services.VodPlaybackResolver.ResolveAsync(
                 streamUrl, ct, movieId: title.Kind == VodKind.Movie ? title.Key.NativeId : null)));
     }
@@ -1188,6 +1190,7 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task HandleContentPlayAsync(HomeContentItem item, string itemKey)
     {
+        var profileId = _services.VodLibrary.ProfileId;
         var title = await _services.VodLibrary.GetAsync(item.ItemKey).ConfigureAwait(true);
         if (title is null)
         {
@@ -1207,14 +1210,14 @@ public partial class MainWindow : Window
             {
                 var episodeItemKey = title.Key.Value + ":" + episode.NativeId;
                 var episodePlayback = await _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl, isEpisode: true, episodeNumber: episode.EpisodeNumber).ConfigureAwait(true);
-                await _services.VodLibrary.RecordHistoryAsync(title).ConfigureAwait(true);
+                await _services.VodLibrary.RecordHistoryAsync(title, profileId).ConfigureAwait(true);
 
                 await OpenVodPlaybackAsync(new VodPlaybackRequest(
                     episodePlayback,
                     title.Name + " · " + episode.Name,
                     episodeItemKey,
                     0, // Episodes start from beginning
-                    snapshot => SaveVodProgress(episodeItemKey, snapshot),
+                    snapshot => SaveVodProgress(episodeItemKey, snapshot, profileId),
                     ct => _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl, ct, isEpisode: true, episodeNumber: episode.EpisodeNumber)));
                 return;
             }
@@ -1225,14 +1228,14 @@ public partial class MainWindow : Window
         var streamUrl = title.StreamUrl;
         var titlePlayback = await _services.VodPlaybackResolver.ResolveAsync(
             streamUrl, movieId: title.Kind == VodKind.Movie ? title.Key.NativeId : null).ConfigureAwait(true);
-        await _services.VodLibrary.RecordHistoryAsync(title).ConfigureAwait(true);
+        await _services.VodLibrary.RecordHistoryAsync(title, profileId).ConfigureAwait(true);
 
         await OpenVodPlaybackAsync(new VodPlaybackRequest(
             titlePlayback,
             title.Name,
             itemKey,
             resume,
-            snapshot => SaveVodProgress(itemKey, snapshot),
+            snapshot => SaveVodProgress(itemKey, snapshot, profileId),
             ct => _services.VodPlaybackResolver.ResolveAsync(
                 streamUrl, ct, movieId: title.Kind == VodKind.Movie ? title.Key.NativeId : null)));
     }
@@ -2361,23 +2364,24 @@ public partial class MainWindow : Window
     {
         try
         {
+            var profileId = _services.VodLibrary.ProfileId;
             var streamUrl = episode?.StreamUrl ?? title.StreamUrl;
             var itemKey = episode is null
                 ? title.Key.Value
                 : title.Key.Value + ":" + episode.NativeId;
             var resume = startSeconds >= 0
                 ? startSeconds
-                : Math.Max(0, await _services.VodLibrary.GetResumeSecondsAsync(itemKey).ConfigureAwait(true) - 10);
+                : Math.Max(0, await _services.VodLibrary.GetResumeSecondsAsync(itemKey, profileId).ConfigureAwait(true) - 10);
             var playback = await _services.VodPlaybackResolver.ResolveAsync(
                 streamUrl, isEpisode: episode is not null, episodeNumber: episode?.EpisodeNumber,
                 movieId: episode is null && title.Kind == VodKind.Movie ? title.Key.NativeId : null).ConfigureAwait(true);
-            await _services.VodLibrary.RecordHistoryAsync(title).ConfigureAwait(true);
+            await _services.VodLibrary.RecordHistoryAsync(title, profileId).ConfigureAwait(true);
             await OpenVodPlaybackAsync(new VodPlaybackRequest(
                 playback,
                 episode is null ? title.Name : title.Name + " · " + episode.Name,
                 itemKey,
                 resume,
-                snapshot => SaveVodProgress(itemKey, snapshot),
+                snapshot => SaveVodProgress(itemKey, snapshot, profileId),
                 ct => _services.VodPlaybackResolver.ResolveAsync(
                     streamUrl, ct, isEpisode: episode is not null, episodeNumber: episode?.EpisodeNumber,
                     movieId: episode is null && title.Kind == VodKind.Movie ? title.Key.NativeId : null)));
@@ -2388,20 +2392,22 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SaveVodProgress(string itemKey, VodPlaybackSnapshot snapshot)
+    private void SaveVodProgress(string itemKey, VodPlaybackSnapshot snapshot, long profileId)
     {
         if (snapshot.DurationMs <= 0)
         {
             return;
         }
 
-        if (snapshot.PositionMs >= snapshot.DurationMs * 0.95 || snapshot.EndReached)
+        // Same end rule as MoviesView.SaveProgress (Core reachedEnd, not a percentage), writing to
+        // the profile captured when playback started — never the profile active at save time.
+        if (VodEndPolicy.ReachedEnd(snapshot.DurationMs, snapshot.PositionMs))
         {
-            _ = _services.VodLibrary.ClearProgressAsync(itemKey);
+            _ = _services.VodLibrary.ClearProgressAsync(itemKey, profileId);
         }
         else
         {
-            _ = _services.VodLibrary.SaveProgressAsync(itemKey, snapshot.PositionMs, snapshot.DurationMs);
+            _ = _services.VodLibrary.SaveProgressAsync(itemKey, snapshot.PositionMs, snapshot.DurationMs, profileId);
         }
     }
 
