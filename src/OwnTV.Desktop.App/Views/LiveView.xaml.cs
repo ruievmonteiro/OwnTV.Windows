@@ -31,10 +31,29 @@ public sealed partial class LiveView : UserControl
         public required Button Header { get; init; }
         public required Path Chevron { get; init; }
         public required FrameworkElement Host { get; init; }
+        public required Panel ContentPanel { get; init; }
         public required int Level { get; init; }
         public LiveBranch? Parent { get; init; }
         public List<Button> ChannelButtons { get; } = [];
         public bool SearchHasMatches { get; set; }
+
+        // Lazy channel materialization: ordered nodes are kept as data; Buttons are built
+        // only when the category is first expanded (or matched by search).
+        public List<ChannelNode> OrderedChannels { get; init; } = [];
+        public List<ChannelNode>? SearchMatches { get; set; }
+        public bool ChannelsMaterialized { get; set; }
+        public bool MaterializationComplete { get; set; }
+        public bool MaterializedMatchesOnly { get; set; }
+        public int MaterializeGeneration { get; set; }
+        public List<TextBlock> NumberBlocks { get; } = [];
+        public List<(Path Star, Channel Channel)> FavoriteStars { get; } = [];
+
+        public void ResetLogos()
+        {
+            Logos.Clear();
+            LoadedImages.Clear();
+            _logosLoaded = false;
+        }
 
         private List<(Image Image, LogoRequest Request)> Logos { get; } = [];
         private bool _logosEnabled = true;
@@ -43,6 +62,15 @@ public sealed partial class LiveView : UserControl
         public void AddLogo(Image image, LogoRequest request)
         {
             image.Visibility = _logosEnabled ? Visibility.Visible : Visibility.Collapsed;
+            if (_logosLoaded)
+            {
+                // Chunked materialization: logos for later chunks load immediately instead of
+                // waiting for a LoadLogos call that already ran for the first chunk.
+                ChannelLogo.SetRequest(image, request);
+                LoadedImages.Add(image);
+                return;
+            }
+
             Logos.Add((image, request));
         }
 
@@ -221,7 +249,7 @@ public sealed partial class LiveView : UserControl
             chevronBrush: (Brush)FindResource("AccentBrush"));
 
         var host = CreateIndentedHost(out var content);
-        var branch = new LiveBranch { Header = button, Chevron = chevron, Host = host, Level = 1 };
+        var branch = new LiveBranch { Header = button, Chevron = chevron, Host = host, ContentPanel = content, Level = 1 };
         foreach (var category in provider.Categories
             .OrderBy(item => CategoryRank(item.Id))
             .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
@@ -259,16 +287,23 @@ public sealed partial class LiveView : UserControl
             chevronBrush: (Brush)FindResource("DimTextBrush"));
 
         var host = CreateIndentedHost(out var content);
-        var branch = new LiveBranch { Header = button, Chevron = chevron, Host = host, Level = 2, Parent = parentBranch };
 
         // Provider order by default (Android's sort state); A–Z only when the tool asks for it.
-        IEnumerable<ChannelNode> channels = _sortAlpha
-            ? category.Channels.OrderBy(channel => channel.Name, StringComparer.CurrentCultureIgnoreCase)
-            : category.Channels;
-        foreach (var channel in channels)
+        // Channels stay as data here; their Buttons are materialized lazily on first expansion
+        // (or when matched by search), so SetProviders never builds one Button per channel.
+        var orderedChannels = _sortAlpha
+            ? category.Channels.OrderBy(channel => channel.Name, StringComparer.CurrentCultureIgnoreCase).ToList()
+            : category.Channels.ToList();
+        var branch = new LiveBranch
         {
-            AddChannel(content, channel, branch);
-        }
+            Header = button,
+            Chevron = chevron,
+            Host = host,
+            ContentPanel = content,
+            Level = 2,
+            Parent = parentBranch,
+            OrderedChannels = orderedChannels,
+        };
 
         button.Click += (_, _) => Toggle(branch);
         parent.Children.Add(button);
@@ -311,6 +346,7 @@ public sealed partial class LiveView : UserControl
             Visibility = _channelNumbersEnabled ? Visibility.Visible : Visibility.Collapsed,
         };
         _numberBlocks.Add((number, numberText is not null));
+        branch.NumberBlocks.Add(number);
         Grid.SetColumn(number, 0);
 
         var logo = new Image
@@ -406,6 +442,7 @@ public sealed partial class LiveView : UserControl
 
             trailing.Children.Add(star);
             _favoriteStars.Add((star, node.Channel));
+            branch.FavoriteStars.Add((star, node.Channel));
         }
 
         Grid.SetColumn(trailing, 3);
@@ -415,6 +452,7 @@ public sealed partial class LiveView : UserControl
         grid.Children.Add(label);
         grid.Children.Add(trailing);
         button.Content = grid;
+        System.Windows.Automation.AutomationProperties.SetName(button, label.Text);
         button.Click += OnChannelClicked;
         // Presentation only: hover/focus shows the channel in the preview pane. Activation
         // (click) is unchanged — it still plays via ChannelRequested.
@@ -671,23 +709,63 @@ public sealed partial class LiveView : UserControl
         var needle = query?.Trim() ?? string.Empty;
         foreach (var branch in _branches.Where(branch => branch.Level == 2))
         {
-            var any = false;
-            foreach (var button in branch.ChannelButtons)
-            {
-                var channel = (Channel)button.Tag;
-                var matches = !searching
-                    || channel.Name.Contains(needle, StringComparison.OrdinalIgnoreCase)
-                    || ChannelNumberOf(channel)?.Contains(needle, StringComparison.OrdinalIgnoreCase) == true;
-                button.Visibility = matches ? Visibility.Visible : Visibility.Collapsed;
-                any |= matches;
-            }
-
-            branch.SearchHasMatches = any;
-            branch.Header.Visibility = !searching || any ? Visibility.Visible : Visibility.Collapsed;
             if (searching)
             {
+                var matches = branch.OrderedChannels.Where(channel =>
+                    channel.Name.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                    || ChannelNumberOf(channel.Channel)?.Contains(needle, StringComparison.OrdinalIgnoreCase) == true)
+                    .ToList();
+                branch.SearchMatches = matches;
+                var any = matches.Count > 0;
+                branch.SearchHasMatches = any;
+                branch.Header.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
                 branch.Host.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
                 branch.Chevron.Data = any ? OwnTVIcons.ChevronDown : OwnTVIcons.ChevronRight;
+                if (any)
+                {
+                    if (branch.ChannelsMaterialized && !branch.MaterializedMatchesOnly)
+                    {
+                        // Full set already built: reuse it and just filter visibility.
+                        var matchSet = new HashSet<Channel>(matches.Select(node => node.Channel));
+                        foreach (var button in branch.ChannelButtons)
+                        {
+                            button.Visibility = matchSet.Contains((Channel)button.Tag)
+                                ? Visibility.Visible
+                                : Visibility.Collapsed;
+                        }
+                    }
+                    else
+                    {
+                        // Matches-only materialization (rebuilt per query change).
+                        RequestMaterialization(branch, force: branch.ChannelsMaterialized);
+                        branch.LoadLogos();
+                    }
+                }
+            }
+            else
+            {
+                branch.SearchMatches = null;
+                branch.SearchHasMatches = branch.OrderedChannels.Count > 0;
+                branch.Header.Visibility = Visibility.Visible;
+                if (branch.MaterializedMatchesOnly)
+                {
+                    if (branch.ChannelsMaterialized && branch.Host.Visibility == Visibility.Visible)
+                    {
+                        // Was expanded under search: rebuild the full set for the depth pass below.
+                        RequestMaterialization(branch, force: true);
+                    }
+                    else if (branch.ChannelsMaterialized)
+                    {
+                        ClearBranchChannels(branch);
+                    }
+                }
+                else if (branch.ChannelsMaterialized)
+                {
+                    foreach (var button in branch.ChannelButtons)
+                    {
+                        button.Visibility = Visibility.Visible;
+                    }
+                }
             }
         }
 
@@ -763,6 +841,101 @@ public sealed partial class LiveView : UserControl
         }
     }
 
+    private bool IsSearching() => !string.IsNullOrWhiteSpace(LiveSearchBox.Text);
+
+    private (IReadOnlyList<ChannelNode> Sequence, bool MatchesOnly) CurrentSequence(LiveBranch branch) =>
+        IsSearching() && branch.SearchMatches is not null
+            ? (branch.SearchMatches, true)
+            : (branch.OrderedChannels, false);
+
+    private void ClearBranchChannels(LiveBranch branch)
+    {
+        branch.MaterializeGeneration++;
+        foreach (var button in branch.ChannelButtons)
+        {
+            branch.ContentPanel.Children.Remove(button);
+        }
+
+        foreach (var number in branch.NumberBlocks)
+        {
+            _numberBlocks.RemoveAll(entry => ReferenceEquals(entry.Block, number));
+        }
+
+        foreach (var (star, _) in branch.FavoriteStars)
+        {
+            _favoriteStars.RemoveAll(entry => ReferenceEquals(entry.Star, star));
+        }
+
+        branch.ChannelButtons.Clear();
+        branch.NumberBlocks.Clear();
+        branch.FavoriteStars.Clear();
+        branch.ResetLogos();
+        branch.ChannelsMaterialized = false;
+        branch.MaterializationComplete = false;
+        branch.MaterializedMatchesOnly = false;
+    }
+
+    /// <summary>
+    /// Builds the channel Buttons of one category, in Dispatcher chunks for large categories so
+    /// expansion never freezes the UI for the whole build. Small sequences finish synchronously.
+    /// A generation counter abandons superseded/cleared materializations.
+    /// </summary>
+    private async Task MaterializeChannelsAsync(
+        LiveBranch branch, IReadOnlyList<ChannelNode> sequence, bool matchesOnly, bool force = false)
+    {
+        if (branch.ChannelsMaterialized && branch.MaterializationComplete && !force)
+        {
+            return;
+        }
+
+        if (branch.ChannelsMaterialized)
+        {
+            ClearBranchChannels(branch);
+        }
+
+        var generation = ++branch.MaterializeGeneration;
+        branch.ChannelsMaterialized = true;
+        branch.MaterializationComplete = false;
+        branch.MaterializedMatchesOnly = matchesOnly;
+
+        const int chunkSize = 100;
+        for (var start = 0; start < sequence.Count; start += chunkSize)
+        {
+            if (generation != branch.MaterializeGeneration)
+            {
+                return;
+            }
+
+            var end = Math.Min(start + chunkSize, sequence.Count);
+            for (var index = start; index < end; index++)
+            {
+                AddChannel(branch.ContentPanel, sequence[index], branch);
+            }
+
+            if (end < sequence.Count)
+            {
+                await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+            }
+        }
+
+        if (generation == branch.MaterializeGeneration)
+        {
+            branch.MaterializationComplete = true;
+            branch.LoadLogos();
+        }
+    }
+
+    private void RequestMaterialization(LiveBranch branch, bool force = false)
+    {
+        if (branch.Level != 2)
+        {
+            return;
+        }
+
+        var (sequence, matchesOnly) = CurrentSequence(branch);
+        _ = MaterializeChannelsAsync(branch, sequence, matchesOnly, force);
+    }
+
     private void OnSourceCrumbClick(object sender, RoutedEventArgs e) => SetDepth(1);
 
     private void OnCategoryCrumbClick(object sender, RoutedEventArgs e) => SetDepth(2);
@@ -773,10 +946,20 @@ public sealed partial class LiveView : UserControl
     private void Toggle(LiveBranch branch)
     {
         var expanded = branch.Host.Visibility == Visibility.Visible;
+        if (expanded && branch.Level == 2)
+        {
+            // Stop any in-flight chunked materialization of the category being collapsed.
+            branch.MaterializeGeneration++;
+        }
+
         branch.Host.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
         branch.Chevron.Data = expanded ? OwnTVIcons.ChevronRight : OwnTVIcons.ChevronDown;
         if (!expanded)
         {
+            if (branch.Level == 2)
+            {
+                RequestMaterialization(branch);
+            }
             branch.LoadLogos();
         }
 
@@ -790,10 +973,19 @@ public sealed partial class LiveView : UserControl
         foreach (var branch in _branches)
         {
             var expanded = _depth > branch.Level;
+            if (!expanded && branch.Level == 2)
+            {
+                branch.MaterializeGeneration++;
+            }
+
             branch.Host.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
             branch.Chevron.Data = expanded ? OwnTVIcons.ChevronDown : OwnTVIcons.ChevronRight;
             if (expanded)
             {
+                if (branch.Level == 2)
+                {
+                    RequestMaterialization(branch);
+                }
                 branch.LoadLogos();
             }
         }
