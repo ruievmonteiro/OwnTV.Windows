@@ -202,7 +202,7 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
             Uri.EscapeDataString(id),
             "?api_key=", Uri.EscapeDataString(key),
             "&language=", Uri.EscapeDataString(Language),
-            "&append_to_response=credits,external_ids,videos,images",
+            "&append_to_response=", AppendResponseClause(),
             ImageLangParam(),
             // videoLangParam identical to OwnTV_Mobile core
             "&include_video_language=" + VideoLangParam());
@@ -216,7 +216,7 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
             id,
             Image(ImagePath(root, "poster_path"), "w500"),
             Image(ImagePath(root, "backdrop_path"), BackdropSize),
-            Text(root, "overview"),
+            ParseOverview(root),
             Genres(root),
             Cast(root),
             Trailer(root),
@@ -262,6 +262,76 @@ public sealed class TmdbVodClient(IVodLibraryStore store, HttpClient? http = nul
         return baseLang is not null && !string.Equals(baseLang, "en", StringComparison.OrdinalIgnoreCase)
             ? baseLang + ",en,null"
             : "en,null";
+    }
+
+    /// <summary>Details `append_to_response`: translations are requested only for a non-English
+    /// preferred language (Core 1.0.73 overview fallback), mirroring its details URL.</summary>
+    private string AppendResponseClause() => AppendResponseClauseFor(PreferredImageLanguage());
+
+    internal static string AppendResponseClauseFor(string? baseLang)
+    {
+        var normalizedBase = baseLang?.Split('-', '_')[0].Trim();
+        return !string.IsNullOrEmpty(normalizedBase) &&
+               !string.Equals(normalizedBase, "en", StringComparison.OrdinalIgnoreCase)
+            ? "credits,external_ids,videos,images,translations"
+            : "credits,external_ids,videos,images";
+    }
+
+    /// <summary>
+    /// Primary localized overview, or the English translation bundled via
+    /// `append_to_response=translations` when a non-English TMDB entry has no localized
+    /// overview. Prefers `en-US`, otherwise the first `en` entry with a non-blank overview.
+    /// </summary>
+    internal static string? ParseOverview(JsonElement root)
+    {
+        var primary = NonBlankText(root, "overview");
+        if (primary is not null)
+        {
+            return primary;
+        }
+
+        if (!root.TryGetProperty("translations", out var translations) ||
+            translations.ValueKind != JsonValueKind.Object ||
+            !translations.TryGetProperty("translations", out var entries) ||
+            entries.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        string? fallback = null;
+        foreach (var entry in entries.EnumerateArray())
+        {
+            if (!string.Equals(Text(entry, "iso_639_1"), "en", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!entry.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            var overview = NonBlankText(data, "overview");
+            if (overview is null)
+            {
+                continue;
+            }
+
+            if (string.Equals(Text(entry, "iso_3166_1"), "US", StringComparison.OrdinalIgnoreCase))
+            {
+                return overview;
+            }
+
+            fallback ??= overview;
+        }
+
+        return fallback;
+    }
+
+    private static string? NonBlankText(JsonElement root, string name)
+    {
+        var value = Text(root, name);
+        return string.IsNullOrWhiteSpace(value) ? null : value;
     }
 
     private string? PreferredImageLanguage()

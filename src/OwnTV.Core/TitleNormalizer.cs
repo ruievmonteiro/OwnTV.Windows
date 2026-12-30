@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace OwnTV.Core;
@@ -14,14 +15,19 @@ public static class TitleNormalizer
 {
     public readonly record struct Normalized(string Query, int? Year);
 
-    // Leading provider/language tag ending in a pipe or colon, e.g. "EN|", "4K|", "AR:", "VIP:".
+    // Leading provider/language tag ending in a pipe or colon, e.g. "EN|", "4K|", "AR:", "VIP:",
+    // or hyphenated compound tags like "AR-ST:", "AR-EG:", "4K-AR:" (see StripPipeTag).
     // Applied repeatedly to peel stacked tags ("EN| 4K| Movie" -> "Movie").
     private static readonly Regex PipeTag =
-        new(@"^\s*[A-Z0-9+]{1,8}\s*[|:]\s*", RegexOptions.Compiled);
+        new(@"^\s*([A-Z0-9+]{1,8}(?:-[A-Z0-9+]{1,8}){0,2})\s*[|:]\s*", RegexOptions.Compiled);
+
+    // Upper-case words a compound tag is made of besides two-letter codes and anything with a digit.
+    private static readonly HashSet<string> TagWords =
+        new(StringComparer.Ordinal) { "HD", "SD", "FHD", "UHD", "HEVC", "VIP", "MULTI", "SUB", "DUB", "LAT" };
 
     // Leading provider/quality prefix that ends at a " - " separator, e.g. "4K-OSN+ - Title".
     private static readonly Regex DashPrefix =
-        new(@"^\s*([0-9A-Z][0-9A-Z+\-]*(?:\s+[0-9A-Z+\-]+)*)\s+-\s+", RegexOptions.Compiled);
+        new(@"^\s*([0-9A-Z][0-9A-Z+\-]*(?:\s+[0-9A-Z+\-]+)*)\s+[-–—]\s+", RegexOptions.Compiled);
 
     // Bracketed / parenthesised tags: [HD], (MULTI-SUB), {1080p}. Years are handled separately.
     private static readonly Regex BracketTag =
@@ -72,7 +78,8 @@ public static class TitleNormalizer
             return new Normalized(string.Empty, null);
         }
 
-        var text = raw;
+        // A no-break space is not `\s` to these patterns, and some panels put one after "FR -".
+        var text = NormalizeOddSpaces(raw);
 
         // 1. Extract a year (prefer the last one — series often carry a leading channel number).
         int? year = null;
@@ -90,7 +97,7 @@ public static class TitleNormalizer
         do
         {
             previous = text;
-            text = PipeTag.Replace(text, string.Empty);
+            text = StripPipeTag(text);
             text = StripDashPrefix(text);
         }
         while (!string.Equals(text, previous, StringComparison.Ordinal));
@@ -116,6 +123,10 @@ public static class TitleNormalizer
         {
             text = beforeTails;
         }
+
+        // 3c. A translation after a Latin-script title ("Red Sonja <other script>") is not part
+        //     of the title TMDB knows. A title with no Latin letter at all is left whole.
+        text = StripTrailingOtherScript(text);
 
         // 4. Collapse separators/whitespace and trim edge junk.
         text = text.Replace('_', ' ').Replace('.', ' ');
@@ -152,6 +163,114 @@ public static class TitleNormalizer
                folded.Contains("480", StringComparison.Ordinal)
             ? 1
             : 0;
+    }
+
+    private static readonly char[] OddSpaces = ['\u00A0', '\u2007', '\u202F'];
+
+    private static string NormalizeOddSpaces(string raw)
+    {
+        if (raw.IndexOfAny(OddSpaces) < 0)
+        {
+            return raw;
+        }
+
+        var chars = raw.ToCharArray();
+        for (var i = 0; i < chars.Length; i++)
+        {
+            if (chars[i] is '\u00A0' or '\u2007' or '\u202F')
+            {
+                chars[i] = ' ';
+            }
+        }
+
+        return new string(chars);
+    }
+
+    /// <summary>
+    /// Strip one leading "TAG|" or "TAG:". A hyphen-joined tag counts only when every part
+    /// looks like a tag — a two-letter code, a quality word, or something with a digit or
+    /// '+' — so an upper-case title such as "X-MEN: Apocalypse" keeps its name.
+    /// </summary>
+    private static string StripPipeTag(string value)
+    {
+        var match = PipeTag.Match(value);
+        if (!match.Success)
+        {
+            return value;
+        }
+
+        var parts = match.Groups[1].Value.Split('-');
+        var isTag = parts.Length == 1 || parts.All(part =>
+            part.Length == 2 || TagWords.Contains(part) || part.Any(ch => char.IsDigit(ch) || ch == '+'));
+        return isTag ? value[match.Length..] : value;
+    }
+
+    /// <summary>Cuts what follows the last Latin-script word when that tail holds other-script letters.</summary>
+    private static string StripTrailingOtherScript(string value)
+    {
+        var lastLatinEnd = -1;
+        var index = 0;
+        while (index < value.Length)
+        {
+            var rune = Rune.GetRuneAt(value, index);
+            var consumed = rune.Utf16SequenceLength;
+            if (consumed == 0)
+            {
+                break;
+            }
+
+            if (Rune.IsLetter(rune) && IsLatinLetter(rune))
+            {
+                lastLatinEnd = index + consumed;
+            }
+
+            index += consumed;
+        }
+
+        if (lastLatinEnd < 0)
+        {
+            return value;
+        }
+
+        var end = lastLatinEnd;
+        while (end < value.Length && !char.IsWhiteSpace(value[end]))
+        {
+            end++;
+        }
+
+        var scan = end;
+        while (scan < value.Length)
+        {
+            var rune = Rune.GetRuneAt(value, scan);
+            var consumed = rune.Utf16SequenceLength;
+            if (consumed == 0)
+            {
+                break;
+            }
+
+            if (Rune.IsLetter(rune))
+            {
+                return value[..scan].TrimEnd();
+            }
+
+            scan += consumed;
+        }
+
+        return value;
+    }
+
+    private static bool IsLatinLetter(Rune rune)
+    {
+        var v = rune.Value;
+        return (v is >= 0x41 and <= 0x5A or >= 0x61 and <= 0x7A or 0xAA or 0xBA
+            or >= 0xC0 and <= 0xFF and not (0xD7 or 0xF7)
+            or >= 0x100 and <= 0x24F
+            or >= 0x1E00 and <= 0x1EFF
+            or >= 0x2C60 and <= 0x2C7F
+            or >= 0xA720 and <= 0xA7FF
+            or >= 0xAB30 and <= 0xAB6F
+            or >= 0xFF21 and <= 0xFF3A
+            or >= 0xFF41 and <= 0xFF5A);
     }
 
     private static string StripReleaseTag(string value) =>
