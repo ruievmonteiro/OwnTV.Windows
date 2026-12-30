@@ -234,6 +234,7 @@ public sealed partial class MoviesView : UserControl
                 "{0} · {1}",
                 label,
                 T.Get("Movies.Count", _total));
+            System.Windows.Automation.AutomationProperties.SetName(CrumbButton, CrumbText.Text);
             CountText.Text = T.Get("Movies.Count", _total);
             SubtitleText.Text = string.Format(
                 CultureInfo.CurrentCulture,
@@ -1678,20 +1679,35 @@ public sealed partial class MoviesView : UserControl
         StatusMessage?.Invoke(this, T.Get("Movies.DownloadQueued"));
     }
 
-    private void SaveProgress(string itemKey, VodPlaybackSnapshot snapshot)
+    private async void SaveProgress(string itemKey, VodPlaybackSnapshot snapshot)
     {
         if (snapshot.DurationMs <= 0)
         {
             return;
         }
 
-        if (snapshot.PositionMs >= snapshot.DurationMs * 0.95 || snapshot.EndReached)
+        try
         {
-            _services.VodLibrary.ClearProgressAsync(itemKey).FireAndForget();
+            if (snapshot.PositionMs >= snapshot.DurationMs * 0.95 || snapshot.EndReached)
+            {
+                await _services.VodLibrary.ClearProgressAsync(itemKey).ConfigureAwait(true);
+            }
+            else
+            {
+                await _services.VodLibrary.SaveProgressAsync(itemKey, snapshot.PositionMs, snapshot.DurationMs).ConfigureAwait(true);
+            }
         }
-        else
+        catch (Exception ex)
         {
-            _services.VodLibrary.SaveProgressAsync(itemKey, snapshot.PositionMs, snapshot.DurationMs).FireAndForget();
+            AppLogger.Log("Failed to save VOD progress.", ex);
+            return;
+        }
+
+        // The detail underneath the player computed its Resume label when it opened;
+        // refresh it now that the saved position changed (also covers the clear above).
+        if (_detail is not null)
+        {
+            await _detail.RefreshResumeAsync().ConfigureAwait(true);
         }
     }
 

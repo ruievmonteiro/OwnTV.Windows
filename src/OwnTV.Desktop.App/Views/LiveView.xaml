@@ -81,7 +81,8 @@
             </Button>
             <Button x:Name="GuideButton" Grid.Column="2" Margin="8.9,0,0,0" Width="33" Height="33"
                     Style="{StaticResource SheetTreeButton}" Click="OnGuideClick"
-                    ToolTip="{Binding [Guide.Title], Source={x:Static loc:TranslationSource.Instance}}">
+                    ToolTip="{Binding [Guide.Title], Source={x:Static loc:TranslationSource.Instance}}"
+                    AutomationProperties.Name="{Binding [Guide.Title], Source={x:Static loc:TranslationSource.Instance}}">
                 <Path Data="{x:Static local:OwnTVIcons.Guide}" Width="16" Height="16"
                       Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                       Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8" Fill="Transparent" />
@@ -93,7 +94,7 @@
                     BorderBrush="{StaticResource GuideToolBorderBrush}" BorderThickness="0.74" />
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8.9,0,0,0">
                 <Button x:Name="SourceCrumb" Style="{StaticResource LiveCrumbButton}" Width="155.6"
-                        Click="OnSourceCrumbClick">
+                        Click="OnSourceCrumbClick" AutomationProperties.Name="Fonte">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -114,7 +115,7 @@
                 <TextBlock Text="›" FontSize="11.9" Foreground="{DynamicResource DimTextBrush}"
                            VerticalAlignment="Center" Margin="5.9,0,5.9,0" />
                 <Button x:Name="CategoryCrumb" Style="{StaticResource LiveCrumbButton}" Width="170.4"
-                        Click="OnCategoryCrumbClick">
+                        Click="OnCategoryCrumbClick" AutomationProperties.Name="Categoria">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -135,7 +136,7 @@
                 <TextBlock Text="›" FontSize="11.9" Foreground="{DynamicResource DimTextBrush}"
                            VerticalAlignment="Center" Margin="5.9,0,5.9,0" />
                 <Button x:Name="ChannelCrumb" Style="{StaticResource LiveCrumbButton}" Width="170.4"
-                        Click="OnChannelCrumbClick">
+                        Click="OnChannelCrumbClick" AutomationProperties.Name="Canal">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />

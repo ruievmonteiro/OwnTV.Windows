@@ -20,12 +20,14 @@
             <Button x:Name="BackButton" Width="38" Height="38" Margin="0,0,14,0"
                     local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="50"
                     Content="{x:Static local:OwnTVIcons.ChevronLeft}"
-                    Style="{StaticResource GeometryButton}" Click="OnBack" Visibility="Collapsed" />
+                    Style="{StaticResource GeometryButton}" Click="OnBack" Visibility="Collapsed"
+                    AutomationProperties.Name="{Binding [Common.Back], Source={x:Static loc:TranslationSource.Instance}}" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <Button x:Name="MoreBackButton" HorizontalAlignment="Left" Padding="0" Margin="0,0,0,4"
                         local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="10"
                         Background="Transparent" BorderThickness="0" Cursor="Hand" Click="OnBackToMore"
-                        Foreground="{DynamicResource MutedTextBrush}">
+                        Foreground="{DynamicResource MutedTextBrush}"
+                        AutomationProperties.Name="{Binding [Nav.More], Source={x:Static loc:TranslationSource.Instance}}">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Path Data="{x:Static local:OwnTVIcons.ChevronLeft}" Width="11" Height="11"
                               Stretch="Uniform" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8"
@@ -34,11 +36,12 @@
                                    FontSize="13" FontWeight="Medium" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
-                <TextBlock x:Name="PageTitle" FontSize="28" FontWeight="ExtraBold" Foreground="#F1F1F1" />
+                <TextBlock x:Name="PageTitle" FontSize="28" FontWeight="ExtraBold" Foreground="{DynamicResource TextBrush}" />
                 <Button x:Name="SettingsBackButton" HorizontalAlignment="Left" Padding="0" Margin="0,4,0,0"
                         local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="50"
                         Background="Transparent" BorderThickness="0" Cursor="Hand" Click="OnBack"
-                        Foreground="{DynamicResource MutedTextBrush}" Visibility="Collapsed">
+                        Foreground="{DynamicResource MutedTextBrush}" Visibility="Collapsed"
+                        AutomationProperties.Name="{Binding [Nav.Settings], Source={x:Static loc:TranslationSource.Instance}}">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Path Data="{x:Static local:OwnTVIcons.ChevronLeft}" Width="11" Height="11"
                               Stretch="Uniform" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8"
@@ -57,10 +60,12 @@
                       Stretch="Uniform" Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8"
                       Fill="Transparent" VerticalAlignment="Center" Margin="0,0,8,0" Visibility="Collapsed" />
                 <Button x:Name="SearchTopButton" Width="33" Height="32" Margin="0,0,8,0" Style="{StaticResource GeometryButton}"
-                        Background="#FF181818" BorderBrush="#FF2A2A2A" BorderThickness="1"
-                        Content="{x:Static local:OwnTVIcons.Search}" Click="OnTopSearch" />
+                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
+                        Content="{x:Static local:OwnTVIcons.Search}" Click="OnTopSearch"
+                        AutomationProperties.Name="{Binding [Nav.Search], Source={x:Static loc:TranslationSource.Instance}}" />
                 <Button x:Name="ProfileTopButton" Width="28" Height="28" Click="OnTopProfile" Margin="0,0,9,0"
-                        Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand">
+                        Background="Transparent" BorderThickness="0" Padding="0" Cursor="Hand"
+                        AutomationProperties.Name="{Binding [Nav.Profile], Source={x:Static loc:TranslationSource.Instance}}">
                     <Button.Template>
                         <ControlTemplate TargetType="{x:Type Button}">
                             <Grid>
@@ -143,13 +148,13 @@
             <StackPanel Orientation="Horizontal" Margin="12,4,12,10">
                 <Button x:Name="AddPlaylistButton" Width="150" Height="32"
                         Style="{StaticResource BrandButton}"
-                        Background="#FF181818" BorderBrush="#FF2A2A2A" BorderThickness="1"
-                        Foreground="#F1F1F1" Padding="12,6"
+                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
+                        Foreground="{DynamicResource TextBrush}" Padding="12,6"
                         ToolTip="{Binding [Settings.Playlists.AddHint], Source={x:Static loc:TranslationSource.Instance}}"
                         Click="OnAddPlaylist">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <Path Data="{x:Static local:OwnTVIcons.Add}" Width="12" Height="12" Stretch="Uniform"
-                              Stroke="#F1F1F1" StrokeThickness="1.8" Fill="Transparent"
+                              Stroke="{DynamicResource TextBrush}" StrokeThickness="1.8" Fill="Transparent"
                               Margin="0,0,6,0" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding [Settings.Playlists.Add], Source={x:Static loc:TranslationSource.Instance}}"
                                    FontWeight="SemiBold" VerticalAlignment="Center" />

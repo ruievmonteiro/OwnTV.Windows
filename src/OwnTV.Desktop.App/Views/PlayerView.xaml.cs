@@ -250,6 +250,7 @@ public partial class PlayerView : UserControl
         UpdateMetrics();
         ShowOverlay();
         _ = Dispatcher.BeginInvoke(PositionOverlay);
+        _ = Dispatcher.BeginInvoke(RefreshOverlayLayout);
         LoadEpgAsync(_epgLoad.Token).FireAndForget();
         _startTimer.Start();
 
@@ -511,7 +512,11 @@ public partial class PlayerView : UserControl
     }
 
     /// <summary>The popup HWND only exists after Opened, so align it once it is realized.</summary>
-    private void OnOverlayOpened(object? sender, EventArgs e) => Dispatcher.BeginInvoke(PositionOverlay);
+    private void OnOverlayOpened(object? sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(PositionOverlay);
+        Dispatcher.BeginInvoke(RefreshOverlayLayout);
+    }
 
     /// <summary>mpv owns the video HWND, so WPF never sees mouse input over the stream.</summary>
     private IntPtr OnMouseActivity(int code, IntPtr wParam, IntPtr lParam)
@@ -1531,6 +1536,7 @@ public partial class PlayerView : UserControl
             PlayerOverlay.IsOpen = true;
             PositionOverlay();
             Dispatcher.BeginInvoke(PositionOverlay);
+            Dispatcher.BeginInvoke(RefreshOverlayLayout);
         }
 
         _idleTimer.Stop();

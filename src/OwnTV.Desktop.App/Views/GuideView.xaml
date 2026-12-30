@@ -62,7 +62,7 @@
                 <Border Width="180" Height="32" Margin="0,0,10,0" CornerRadius="8"
                         Background="{DynamicResource SurfaceBrush}"
                         BorderBrush="{StaticResource GuideToolBorderBrush}" BorderThickness="1">
-                    <ComboBox x:Name="CategoryCombo" Height="30" Padding="8,0,0,0"
+                    <ComboBox x:Name="CategoryCombo" Height="30" Padding="8,0,0,0" DisplayMemberPath="Name"
                               Background="Transparent" BorderThickness="0"
                               Foreground="{DynamicResource SoftTextBrush}" FontSize="12"
                               VerticalContentAlignment="Center" SelectionChanged="OnCategoryChanged" />

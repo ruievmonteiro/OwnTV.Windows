@@ -1157,6 +1157,6 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Movies.PreviewSelect" xml:space="preserve"><value>Select a movie to see its details.</value></data>
   <data name="Movies.SearchPlaceholder" xml:space="preserve"><value>Search movies</value></data>
   <data name="Series.SearchPlaceholder" xml:space="preserve"><value>Search series</value></data>
-  <data name="Settings.StepperDecrease" xml:space="preserve"><value>Decrease</value></data>
-  <data name="Settings.StepperIncrease" xml:space="preserve"><value>Increase</value></data>
+  <data name="Settings.StepperDecrease" xml:space="preserve"><value>Diminuir</value></data>
+  <data name="Settings.StepperIncrease" xml:space="preserve"><value>Aumentar</value></data>
 </root>

@@ -105,8 +105,9 @@ internal static class UiThemeService
         SetBrush("AccentHoverBrush", Lighten(accent));
         SetBrush("AccentPressedBrush", Shade(accent, 0.45));
         SetBrush("AccentSoftBrush", WithAlpha(accent, 0.13));
-        SetAccentGlow(accent);
+        SetAccentGlow(accent, string.Equals(theme, "light", StringComparison.OrdinalIgnoreCase));
         SetBrush("OnAccentBrush", OnAccent(accent));
+        SetShellSurfaces(string.Equals(theme, "light", StringComparison.OrdinalIgnoreCase));
         SetBrush("PrimaryContainerBrush", Shade(accent, 0.45));
         SetBrush("OnPrimaryContainerBrush", Lighten(accent));
         SetBrush("SheetDividerBrush", WithAlpha(palette.Text, 0.08));
@@ -234,7 +235,88 @@ internal static class UiThemeService
     /// Home `Fundo-App` glow (`rect291`): keep the accent hue but the SVG's fixed S/V
     /// (0.57 / 0.24) so the glow stays a dark backdrop in every accent.
     /// </summary>
-    private static void SetAccentGlow(Color accent)
+    // Shell surfaces that were static dark XAML brushes: the legacy ShellSurface backdrop
+    // (AppBackdropBrush), the rail, tooltips and action sheets. Dark keeps the exact
+    // pre-existing XAML values; light uses the Light palette equivalents.
+    private static void SetShellSurfaces(bool isLight)
+    {
+        var resources = System.Windows.Application.Current?.Resources;
+        if (resources is null)
+        {
+            return;
+        }
+
+        resources["AppBackdropBrush"] = new LinearGradientBrush
+        {
+            StartPoint = new System.Windows.Point(0, 0),
+            EndPoint = new System.Windows.Point(0, 1),
+            GradientStops =
+            {
+                new GradientStop(isLight ? Color.FromRgb(0xF4, 0xF7, 0xF6) : Color.FromRgb(0x0B, 0x12, 0x16), 0),
+                new GradientStop(isLight ? Color.FromRgb(0xED, 0xF3, 0xF0) : Color.FromRgb(0x06, 0x0A, 0x0C), 0.5),
+                new GradientStop(isLight ? Color.FromRgb(0xE7, 0xEE, 0xEB) : Color.FromRgb(0x07, 0x0A, 0x10), 1),
+            },
+        };
+        SetBrush("RailBrush", isLight
+            ? WithAlpha(Light.Sidebar, 0.94)
+            : Color.FromArgb(0xF0, 0x12, 0x1A, 0x1E));
+        SetBrush("RailBorderBrush", isLight
+            ? WithAlpha(Light.Text, 0.10)
+            : Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF));
+        resources["LivePanelBrush"] = new LinearGradientBrush
+        {
+            StartPoint = new System.Windows.Point(0, 0),
+            EndPoint = new System.Windows.Point(0, 1),
+            GradientStops =
+            {
+                new GradientStop(isLight ? Light.Surface : Color.FromRgb(0x0C, 0x12, 0x15), 0),
+                new GradientStop(isLight ? Light.SurfaceHover : Color.FromRgb(0x08, 0x0D, 0x10), 1),
+            },
+        };
+        var sheetTop = isLight ? Light.Surface : Color.FromRgb(0x16, 0x20, 0x24);
+        var sheetBottom = isLight ? Light.SurfaceHover : Color.FromRgb(0x10, 0x17, 0x1B);
+        foreach (var key in new[] { "ToolTipBackgroundBrush", "SheetBackgroundBrush" })
+        {
+            resources[key] = new LinearGradientBrush
+            {
+                StartPoint = new System.Windows.Point(0, 0),
+                EndPoint = new System.Windows.Point(0, 1),
+                GradientStops =
+                {
+                    new GradientStop(sheetTop, 0),
+                    new GradientStop(sheetBottom, 1),
+                },
+            };
+        }
+
+        // Decorative dark glows over the backdrop: transparent in light so no dark smudge remains.
+        foreach (var key in new[] { "BackdropGlowBlueBrush", "BackdropGlowWarmBrush" })
+        {
+            if (resources[key] is not RadialGradientBrush existing)
+            {
+                continue;
+            }
+
+            var origin = key == "BackdropGlowBlueBrush"
+                ? Color.FromRgb(0x15, 0x1B, 0x36)
+                : Color.FromRgb(0x1A, 0x18, 0x18);
+            var alpha = isLight ? (byte)0 : (byte)0xFF;
+            resources[key] = new RadialGradientBrush
+            {
+                Center = existing.Center,
+                GradientOrigin = existing.GradientOrigin,
+                RadiusX = existing.RadiusX,
+                RadiusY = existing.RadiusY,
+                GradientStops =
+                {
+                    new GradientStop(Color.FromArgb(alpha, origin.R, origin.G, origin.B), 0),
+                    new GradientStop(Color.FromArgb(0, origin.R, origin.G, origin.B), 1),
+                },
+            };
+        }
+    }
+
+    private static void SetAccentGlow(Color accent, bool isLight = false)
     {
         var resources = System.Windows.Application.Current?.Resources;
         if (resources is null)
@@ -244,6 +326,10 @@ internal static class UiThemeService
 
         var (hue, _, _) = ToHsv(accent);
         var center = FromHsv(hue, 0.57, 0.24);
+        if (isLight)
+        {
+            center = WithAlpha(center, 0.30);
+        }
         // radialGradient293 sits on the rect's top-left corner and spans the full rect.
         resources["AccentGlowBrush"] = new RadialGradientBrush
         {

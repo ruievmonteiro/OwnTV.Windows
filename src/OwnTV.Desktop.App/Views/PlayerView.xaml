@@ -129,6 +129,7 @@
             <Setter Property="BorderBrush" Value="#1AFFFFFF" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Foreground" Value="White" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding [Player.Close], Source={x:Static loc:TranslationSource.Instance}}" />
         </Style>
 
         <Style x:Key="PlayerPanel" TargetType="{x:Type Border}">
@@ -645,7 +646,8 @@
                                                 VerticalAlignment="Center">
                                         <Button x:Name="SpeedButton" Padding="8,2" Margin="0,0,6,0" Cursor="Hand"
                                                 Click="OnSpeed" Background="#14FFFFFF" BorderThickness="0"
-                                                ToolTip="{Binding [Player.Speed], Source={x:Static loc:TranslationSource.Instance}}">
+                                                ToolTip="{Binding [Player.Speed], Source={x:Static loc:TranslationSource.Instance}}"
+                                                AutomationProperties.Name="{Binding [Player.Speed], Source={x:Static loc:TranslationSource.Instance}}">
                                             <Button.Template>
                                                 <ControlTemplate TargetType="{x:Type Button}">
                                                     <Border x:Name="ButtonBorder" Background="{TemplateBinding Background}" CornerRadius="6"

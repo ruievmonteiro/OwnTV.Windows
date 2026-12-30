@@ -87,19 +87,7 @@ public sealed partial class MovieDetailView : UserControl
         _favorite = await _services.VodLibrary.IsFavoriteAsync(_title.Key);
         UpdateFavoriteButton();
 
-        var progress = await _services.VodLibraryStore.GetProgressAsync(_services.VodLibrary.ProfileId, _title.Key.Value);
-        if (progress is { DurationMs: > 0 } && progress.PositionMs < progress.DurationMs * 0.95)
-        {
-            ResumeButton.Content = string.Format(
-                CultureInfo.CurrentCulture,
-                "{0} · {1}",
-                T.Get("Movies.Resume"),
-                TimeSpan.FromMilliseconds(progress.PositionMs).ToString(@"mm\:ss"));
-        }
-        else
-        {
-            ResumeButton.Content = T.Get("Movies.StartOver");
-        }
+        await RefreshResumeAsync();
 
         var metadata = await _services.VodLibraryStore.GetMetadataAsync(_title.Key.Value);
         var cast = VodCard.ParseCast(metadata?.CastJson);
@@ -151,6 +139,26 @@ public sealed partial class MovieDetailView : UserControl
         MoreItems.ItemsSource = more.Select(item => new VodCard(item, false, null)).ToArray();
         MoreTitle.Text = string.Format(CultureInfo.CurrentCulture, T.Get("Movies.MoreIn"), _title.CategoryName);
         MoreTitle.Visibility = more.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Re-reads the saved position into the Resume/Start-over label. Called on
+    /// load and after the player saves progress, so returning from playback never shows
+    /// the position that was current when this detail was first opened.</summary>
+    public async Task RefreshResumeAsync()
+    {
+        var progress = await _services.VodLibraryStore.GetProgressAsync(_services.VodLibrary.ProfileId, _title.Key.Value);
+        if (progress is { DurationMs: > 0 } && progress.PositionMs < progress.DurationMs * 0.95)
+        {
+            ResumeButton.Content = string.Format(
+                CultureInfo.CurrentCulture,
+                "{0} · {1}",
+                T.Get("Movies.Resume"),
+                TimeSpan.FromMilliseconds(progress.PositionMs).ToString(@"mm\:ss"));
+        }
+        else
+        {
+            ResumeButton.Content = T.Get("Movies.StartOver");
+        }
     }
 
     private static string BuildMeta(VodTitle title)

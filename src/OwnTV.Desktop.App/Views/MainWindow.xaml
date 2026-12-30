@@ -315,9 +315,9 @@
         </Style>
 
         <Style x:Key="HeaderPillButton" TargetType="{x:Type Button}">
-            <Setter Property="Background" Value="#C7121A1C" />
-            <Setter Property="Foreground" Value="#F1F5F3" />
-            <Setter Property="BorderBrush" Value="#1AFFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
             <Setter Property="BorderThickness" Value="0.74" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
@@ -334,8 +334,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ButtonBorder" Property="Background" Value="#E0121A1C" />
-                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#40FFFFFF" />
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
                             </Trigger>
 </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -583,7 +583,7 @@
                             <TextBlock x:Name="ClockText" Text="--:--" FontWeight="Bold"
                                        VerticalAlignment="Center"
                                        FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0148148}"
-                                       Foreground="#FFE8EFEC">
+                                       Foreground="{DynamicResource TextBrush}">
                                 <TextBlock.ContextMenu>
                                 <ContextMenu>
                                     <MenuItem Header="{Binding [Menu.ImportStalker], Source={x:Static loc:TranslationSource.Instance}}"
@@ -1536,7 +1536,7 @@
                             <TextBlock x:Name="PlaylistPillText" Grid.Column="1" Margin="5.93,0,4,0"
                                        VerticalAlignment="Center" FontWeight="Bold"
                                        FontSize="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0144444}"
-                                       Foreground="#F1F5F3" TextTrimming="CharacterEllipsis" />
+                                       Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />
                             <Path Grid.Column="2" Data="{x:Static local:OwnTVIcons.ChevronDown}"
                                   Stroke="{DynamicResource MutedTextBrush}" StrokeThickness="1.8"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
@@ -1553,7 +1553,7 @@
                             Click="OnNavigateSearch"
                             ToolTip="{Binding [Nav.Search], Source={x:Static loc:TranslationSource.Instance}}"
                             AutomationProperties.Name="{Binding [Nav.Search], Source={x:Static loc:TranslationSource.Instance}}">
-                        <Path Data="{x:Static local:OwnTVIcons.Search}" Stroke="#F1F5F3" StrokeThickness="1.8"
+                        <Path Data="{x:Static local:OwnTVIcons.Search}" Stroke="{DynamicResource TextBrush}" StrokeThickness="1.8"
                               StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                               Fill="Transparent" Stretch="Uniform"
                               Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.010625}"
@@ -1636,14 +1636,8 @@
                       Canvas.Top="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"
                       Width="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}"
                       Height="{Binding Height, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.95}">
-                    <Border CornerRadius="11.85" BorderBrush="#0FFFFFFF" BorderThickness="0.74">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Color="#0C1215" Offset="0" />
-                                <GradientStop Color="#080D10" Offset="1" />
-                            </LinearGradientBrush>
-                        </Border.Background>
-                    </Border>
+                    <Border CornerRadius="11.85" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0.74"
+                            Background="{DynamicResource LivePanelBrush}" />
                 </Grid>
                 <Grid x:Name="SportsPanel" Visibility="Collapsed"
                       Canvas.Left="{Binding Width, Source={StaticResource ShellMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.05}"

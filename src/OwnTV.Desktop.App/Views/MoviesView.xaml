@@ -257,12 +257,14 @@
                            Text="{Binding [Movies.SortProvider], Source={x:Static loc:TranslationSource.Instance}}" />
             </Button>
             <Button x:Name="GridButton" Style="{StaticResource VodToolButton}" Margin="8,0,0,0" Click="OnGridClick"
-                    ToolTip="{Binding [Movies.Grid], Source={x:Static loc:TranslationSource.Instance}}">
+                    ToolTip="{Binding [Movies.Grid], Source={x:Static loc:TranslationSource.Instance}}"
+                    AutomationProperties.Name="{Binding [Movies.Grid], Source={x:Static loc:TranslationSource.Instance}}">
                 <Path Data="{x:Static local:OwnTVIcons.Grid}" Width="14" Height="14" Stretch="Uniform"
                       Fill="{DynamicResource AccentBrush}" />
             </Button>
             <Button x:Name="ListButton" Style="{StaticResource VodToolButton}" Margin="4,0,0,0" Click="OnListClick"
-                    ToolTip="{Binding [Movies.List], Source={x:Static loc:TranslationSource.Instance}}">
+                    ToolTip="{Binding [Movies.List], Source={x:Static loc:TranslationSource.Instance}}"
+                    AutomationProperties.Name="{Binding [Movies.List], Source={x:Static loc:TranslationSource.Instance}}">
                 <Path Data="{x:Static local:OwnTVIcons.Playlist}" Width="14" Height="14" Stretch="Uniform"
                       Fill="{DynamicResource SoftTextBrush}" />
             </Button>
