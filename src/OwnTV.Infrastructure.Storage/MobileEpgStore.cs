@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using OwnTV.Core;
+using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Infrastructure.Storage.Mobile;
 
@@ -47,6 +49,54 @@ public sealed class MobileEpgStore(MobileDatabase database) : IEpgStore
         }
     }
 
+    /// <summary>
+    /// Fans programmes out to wanted quality-tagged variants of their guide id (Core 1.0.73
+    /// GuideIdVariants). Wanted ids are the source's channel EPG ids from the catalog; when the
+    /// source has none (standalone feeds), everything is kept under its own key, as before.
+    /// </summary>
+    private static async Task<List<Programme>> ExpandGuideVariantsAsync(
+        SqliteConnection connection, long sourceId, IReadOnlyList<Programme> programmes, CancellationToken ct)
+    {
+        var wanted = new HashSet<string>(StringComparer.Ordinal);
+        await using (var query = connection.Command("""
+            SELECT DISTINCT epgChannelId FROM channels
+            WHERE sourceId = $source AND epgChannelId IS NOT NULL AND TRIM(epgChannelId) <> '';
+            """).Bind("$source", sourceId))
+        {
+            await using var reader = await query.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                var id = reader.GetString(0).Trim().ToLowerInvariant();
+                if (id.Length > 0)
+                {
+                    wanted.Add(id);
+                }
+            }
+        }
+
+        IReadOnlyDictionary<string, List<string>> variants = wanted.Count == 0
+            ? new Dictionary<string, List<string>>()
+            : GuideIdVariants.ByBase(wanted);
+        IReadOnlySet<string>? wantedSet = wanted.Count == 0 ? null : wanted;
+        var listed = programmes
+            .Select(programme => programme.ChannelKey.Trim().ToLowerInvariant())
+            .ToHashSet(StringComparer.Ordinal);
+
+        var expanded = new List<Programme>(programmes.Count);
+        foreach (var programme in programmes)
+        {
+            var key = programme.ChannelKey.Trim().ToLowerInvariant();
+            foreach (var target in GuideIdVariants.Targets(key, wantedSet, variants, listed))
+            {
+                expanded.Add(target == programme.ChannelKey
+                    ? programme
+                    : programme with { ChannelKey = target });
+            }
+        }
+
+        return expanded;
+    }
+
     private async Task<int> ApplyLockedAsync(long sourceId, EpgBatch batch, CancellationToken ct)
     {
         await using var connection = await _database.OpenAsync(ct).ConfigureAwait(false);
@@ -73,8 +123,13 @@ public sealed class MobileEpgStore(MobileDatabase database) : IEpgStore
                 return 0; // stale batch finishing late: newer data already promoted
             }
 
+            // Guide-id variants (Core 1.0.73): a programme listed under a base id is also
+            // stored under each wanted quality-tagged variant the guide does not list itself.
+            var expanded = await ExpandGuideVariantsAsync(conn, sourceId, batch.Programmes, token)
+                .ConfigureAwait(false);
+
             // Channels directory rows for every channel in the batch (existing rows untouched).
-            var channelKeys = batch.Programmes
+            var channelKeys = expanded
                 .Select(programme => programme.ChannelKey)
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
@@ -89,7 +144,7 @@ public sealed class MobileEpgStore(MobileDatabase database) : IEpgStore
             }
 
             var written = 0;
-            foreach (var programme in batch.Programmes)
+            foreach (var programme in expanded)
             {
                 ct.ThrowIfCancellationRequested();
                 var startMs = programme.StartUtc.ToUnixTimeMilliseconds();

@@ -3,4 +3,7 @@
     <ProjectReference Include="..\OwnTV.Core\OwnTV.Core.csproj" />
     <ProjectReference Include="..\OwnTV.Infrastructure.Storage\OwnTV.Infrastructure.Storage.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
+  </ItemGroup>
 </Project>
