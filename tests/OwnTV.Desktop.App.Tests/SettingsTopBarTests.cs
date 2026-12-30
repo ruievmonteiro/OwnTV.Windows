@@ -107,7 +107,7 @@ public sealed class SettingsTopBarTests
     {
         var source = MainWindowSource();
         Assert.Contains("TopBarContext.Browse", source);
-        Assert.Contains("ShellView.Movies or ShellView.Series or ShellView.Live or ShellView.Guide or ShellView.Sports or ShellView.Files => TopBarContext.Browse", source);
+        Assert.Contains("ShellView.Movies or ShellView.Series or ShellView.Live or ShellView.Guide or ShellView.Sports or ShellView.Files or ShellView.Servers => TopBarContext.Browse", source);
     }
 
     [Fact]
