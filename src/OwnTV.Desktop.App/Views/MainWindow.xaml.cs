@@ -1676,6 +1676,34 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Opens a Jellyfin item through the shared player. The service session already carries the
+    /// host-pinned URL+auth header and resume point; Refresh re-resolves a fresh playback URL,
+    /// and progress snapshots save locally per profile and report to the server.
+    /// </summary>
+    private async Task PlayJellyfinAsync(JellyfinLibraryService.PlaybackSession session)
+    {
+        await OpenVodPlaybackAsync(new VodPlaybackRequest(
+            session.Playback,
+            session.Title,
+            session.Item.ItemUri,
+            session.StartSeconds,
+            snapshot => SaveJellyfinProgress(session, snapshot),
+            Refresh: ct => _services.JellyfinLibrary.RefreshPlaybackAsync(session, ct)));
+    }
+
+    private async void SaveJellyfinProgress(JellyfinLibraryService.PlaybackSession session, VodPlaybackSnapshot snapshot)
+    {
+        try
+        {
+            await _services.JellyfinLibrary.SaveProgressAsync(session, snapshot).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            AppLogger.Log("Failed to save Jellyfin progress.", ex);
+        }
+    }
+
     private async Task OpenVodPlaybackAsync(VodPlaybackRequest request)
     {
         try

@@ -168,6 +168,7 @@ public sealed class AppServices : IAsyncDisposable
         LocalFiles = new LocalFilesService(localFileProgressStore);
         SmbFiles = new SmbFilesService(localFileProgressStore, new UncFileSystem(), new WNetSmbSessionProvider());
         WebDavFiles = new WebDavFilesService(localFileProgressStore, new WebDavFileSystem());
+        JellyfinLibrary = new JellyfinLibraryService(new JellyfinClient(), localFileProgressStore);
         M3uVodImporter = PlaylistImporter;
         TmdbVod = new TmdbVodClient(VodLibraryStore);
         HomeLibrary = new HomeLibraryService(VodQuery, VodLibraryStore, TmdbVod);
@@ -494,6 +495,7 @@ public sealed class AppServices : IAsyncDisposable
     public LocalFilesService LocalFiles { get; }
     public SmbFilesService SmbFiles { get; }
     public WebDavFilesService WebDavFiles { get; }
+    public JellyfinLibraryService JellyfinLibrary { get; }
     public IVodImporter StalkerVodImporter { get; private set; } = null!;
     public IVodImporter M3uVodImporter { get; }
     public IStalkerVodSource StalkerVod { get; private set; } = null!;
