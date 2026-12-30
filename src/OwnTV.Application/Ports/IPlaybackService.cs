@@ -48,7 +48,14 @@ public sealed record PlaybackState(
     double Speed = 1.0,
     string? StartRung = null,
     string? BufferInfo = null,
-    StreamInfo? Info = null);
+    StreamInfo? Info = null,
+    /// <summary>mpv is filling its cache (<c>paused-for-cache</c>); playback will resume by itself.</summary>
+    bool IsBuffering = false,
+    /// <summary>
+    /// Monotonic ms when the position last advanced, set once the no-progress watchdog fires
+    /// (Core <c>stalledSinceMs</c>); null while progress is being made.
+    /// </summary>
+    long? StalledSinceMs = null);
 
 /// <summary>What the single mpv engine can do. There is no second engine to advertise.</summary>
 public sealed record PlaybackCapabilities(

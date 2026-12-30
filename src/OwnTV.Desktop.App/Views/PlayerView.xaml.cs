@@ -86,6 +86,7 @@ public partial class PlayerView : UserControl
     private bool _paused;
     private bool _userPaused;
     private long _lastAutoReloadTicks;
+    private long? _handledStallSince;
     private readonly LiveReconnectPolicy _reconnectPolicy = new();
     private bool _reconnecting;
     private bool _needsFresh;
@@ -241,6 +242,7 @@ public partial class PlayerView : UserControl
         _started = false;
         _userPaused = false;
         _lastAutoReloadTicks = 0;
+        _handledStallSince = null;
         _reconnectPolicy.Reset();
         _reconnecting = false;
         _timeshiftOffsetSeconds = 0;
@@ -1453,6 +1455,31 @@ public partial class PlayerView : UserControl
                 {
                     ReconnectAsync().FireAndForget();
                 }
+            }
+
+            // Stall watchdog (16.1): the engine saw no position progress past its threshold.
+            // Recovery stays with the existing seams above (live reconnect / VOD reload own
+            // their budgets); this only fires once per stall signature, and the seams' own
+            // generation/pause guards win over it.
+            if (state.StalledSinceMs is { } stallSince)
+            {
+                if (_handledStallSince != stallSince && !_userPaused)
+                {
+                    _handledStallSince = stallSince;
+                    AppLogger.Log($"Playback stall detected (since={stallSince}); invoking recovery.");
+                    if (_vodMode)
+                    {
+                        ReloadVodAfterDropAsync().FireAndForget();
+                    }
+                    else
+                    {
+                        ReconnectAsync().FireAndForget();
+                    }
+                }
+            }
+            else
+            {
+                _handledStallSince = null;
             }
         }));
     }

@@ -35,6 +35,14 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
     private bool _isLive;
     private bool _isArchive;
     private bool _endReached;
+    private bool _buffering;
+    private bool _seeking;
+    private bool _everPlayed;
+    private double _lastPositionSeconds = -1;
+    private long _lastProgressTicks;
+    private long? _stallSinceTicks;
+    private long _lastStallCheckTicks;
+    private long _stallThresholdMs = StallDetectionPolicy.DefaultThresholdMs;
     private int _pendingStopCredits;
     private string? _error;
     private string? _lastBufferLog;
@@ -103,6 +111,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 _hasFile = false;
                 _isArchive = false;
                 _endReached = false;
+                ResetStallTrackingLocked();
                 _error = DrmPolicy.UnsupportedErrorCode;
                 _pendingStopCredits = stopCurrent ? 1 : 0;
                 ResetStreamInfoLocked();
@@ -208,6 +217,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
 
                 _hasFile = true;
                 _endReached = false;
+                ResetStallTrackingLocked();
                 _error = null;
                 _position = TimeSpan.Zero;
                 _duration = TimeSpan.Zero;
@@ -248,6 +258,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
             {
                 _openGeneration++;
                 _request = null;
+                _stallSinceTicks = null;
                 if (_hasFile && _pendingStopCredits < 4)
                 {
                     _pendingStopCredits++;
@@ -734,6 +745,30 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
         Check(MpvNative.ObserveProperty(handle, 7, "eof-reached", (int)MpvFormat.Flag), "observe eof-reached");
         Check(MpvNative.ObserveProperty(handle, 8, "core-idle", (int)MpvFormat.Flag), "observe core-idle");
         Check(MpvNative.ObserveProperty(handle, 9, "speed", (int)MpvFormat.Double), "observe speed");
+        // Buffering/seek flags gate the stall watchdog; probed to exist on this libmpv build,
+        // but observed tolerantly so a build without them degrades to position-only tracking.
+        TryObserveProperty(handle, 10, "paused-for-cache");
+        TryObserveProperty(handle, 11, "seeking");
+    }
+
+    private void TryObserveProperty(nint handle, ulong id, string name)
+    {
+        var result = MpvNative.ObserveProperty(handle, id, name, (int)MpvFormat.Flag);
+        if (result < 0)
+        {
+            _diagnostics.Error("mpv-observe", new InvalidOperationException($"observe {name}: {MpvNative.DescribeError(result)}"));
+        }
+    }
+
+    /// <summary>Per-load stall tracking reset (caller holds <see cref="_gate"/>).</summary>
+    private void ResetStallTrackingLocked()
+    {
+        _buffering = false;
+        _seeking = false;
+        _everPlayed = false;
+        _lastPositionSeconds = -1;
+        _lastProgressTicks = Environment.TickCount64;
+        _stallSinceTicks = null;
     }
 
     private void StartEventLoop()
@@ -777,6 +812,36 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     _diagnostics.Event("event-loop/tick",
                         $"file={(hasFile ? 1 : 0)} paused={(paused ? 1 : 0)} " +
                         $"position={position.ToString("F1", CultureInfo.InvariantCulture)}");
+                }
+
+                // Stall watchdog: ~1 s cadence inside the existing event loop (no busy loop).
+                // Detection is a pure predicate over the tracked snapshot; recovery stays with
+                // the shell's existing reconnect seams, which own their budgets.
+                if (Environment.TickCount64 - _lastStallCheckTicks >= 1000)
+                {
+                    _lastStallCheckTicks = Environment.TickCount64;
+                    bool stallStarted;
+                    long? stallSince;
+                    lock (_gate)
+                    {
+                        var nowMs = Environment.TickCount64;
+                        var stalled = StallDetectionPolicy.IsStalled(
+                            _hasFile, _everPlayed, _paused, _seeking, _endReached,
+                            _everPlayed ? _lastProgressTicks : null, nowMs, _stallThresholdMs);
+                        stallStarted = stalled && _stallSinceTicks is null;
+                        if (stallStarted)
+                        {
+                            _stallSinceTicks = _lastProgressTicks;
+                        }
+
+                        stallSince = _stallSinceTicks;
+                    }
+
+                    if (stallStarted)
+                    {
+                        _diagnostics.Event("stall/detected", $"since={stallSince}");
+                        PublishState();
+                    }
                 }
 
                 if (owner.IsInvalid || owner.IsClosed)
@@ -849,6 +914,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                                 _endReached = false;
                                 _hasFile = true;
                                 _lastSkippedStartMs = -1;
+                                ResetStallTrackingLocked();
                                 ResetStreamInfoLocked();
                                 ApplyLadderOptions();
                                 retry = current;
@@ -859,6 +925,7 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                             else
                             {
                                 _hasFile = false;
+                                _stallSinceTicks = null;
                                 ResetStreamInfoLocked();
                                 _endReached = reason == MpvPlaybackError.ReasonEof && !ownStop;
                                 // A DRM refusal stops the previous stream; keep its error code
@@ -931,6 +998,18 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 case "time-pos" when property.Format == (int)MpvFormat.Double:
                     _position = TimeSpan.FromSeconds(Marshal.PtrToStructure<double>(property.Data));
                     var now = Environment.TickCount64;
+                    var positionSeconds = _position.TotalSeconds;
+                    if (_lastPositionSeconds < 0 || Math.Abs(positionSeconds - _lastPositionSeconds) > 0.01)
+                    {
+                        _lastPositionSeconds = positionSeconds;
+                        _lastProgressTicks = now;
+                        if (positionSeconds > 0)
+                        {
+                            _everPlayed = true;
+                        }
+
+                        _stallSinceTicks = null;
+                    }
                     publish = now - _lastPositionPublishTicks >= 100;
                     if (publish)
                     {
@@ -958,7 +1037,20 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                     break;
                 case "pause" when property.Format == (int)MpvFormat.Flag:
                     _paused = Marshal.ReadInt32(property.Data) != 0;
+                    if (_paused)
+                    {
+                        _stallSinceTicks = null;
+                    }
+
                     _diagnostics.Event("property/pause", _paused ? "yes" : "no");
+                    break;
+                case "paused-for-cache" when property.Format == (int)MpvFormat.Flag:
+                    _buffering = Marshal.ReadInt32(property.Data) != 0;
+                    _diagnostics.Event("property/paused-for-cache", _buffering ? "yes" : "no");
+                    break;
+                case "seeking" when property.Format == (int)MpvFormat.Flag:
+                    _seeking = Marshal.ReadInt32(property.Data) != 0;
+                    _diagnostics.Event("property/seeking", _seeking ? "yes" : "no");
                     break;
                 case "eof-reached" when property.Format == (int)MpvFormat.Flag:
                     _endReached = Marshal.ReadInt32(property.Data) != 0;
@@ -1097,7 +1189,9 @@ public sealed class MpvPlayer : IPlaybackService, IDisposable
                 _speed,
                 MpvStartLadder.Label(_startRung),
                 _bufferInfo,
-                _streamInfo);
+                _streamInfo,
+                IsBuffering: _buffering,
+                StalledSinceMs: _stallSinceTicks);
         }
 
         // Observers can marshal to the UI thread. Never call them while holding _gate.
