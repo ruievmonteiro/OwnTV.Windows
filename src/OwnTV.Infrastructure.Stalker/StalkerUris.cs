@@ -76,6 +76,48 @@ public static class StalkerUris
     public static string BuildStreamUri(string portalUrl, string cmd) =>
         BuildLoadUri(portalUrl, "itv", "create_link", ("cmd", cmd));
 
+    // Play-command prefixes minted by create_link — everything after them is the playable URL (Core).
+    private static readonly string[] CmdPrefixes = ["ffmpeg ", "ffrt2 ", "ffrt3 ", "ffrt ", "auto "];
+
+    /// <summary>Port of the Core <c>stripCmdPrefix</c>: removes a play-command prefix, if present.</summary>
+    public static string StripCmdPrefix(string cmd)
+    {
+        var trimmed = cmd.Trim();
+        foreach (var prefix in CmdPrefixes)
+        {
+            if (trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return trimmed[prefix.Length..].Trim();
+            }
+        }
+
+        return trimmed;
+    }
+
+    /// <summary>
+    /// Port of the Core <c>isDirectPlayUrl</c>: many portals embed the full playable URL right in
+    /// the channel cmd — play it as-is. Only a placeholder cmd (localhost, or no query and no dot in
+    /// the path) needs create_link. Callers must not apply this to series episodes (their cmd is
+    /// shared by every episode and always goes through create_link).
+    /// </summary>
+    public static bool IsDirectPlayUrl(string strippedCmd)
+    {
+        if (!Uri.TryCreate(strippedCmd, UriKind.Absolute, out var url) ||
+            (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps))
+        {
+            return false;
+        }
+
+        if (url.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+            url.Host == "127.0.0.1")
+        {
+            return false;
+        }
+
+        // A real host + a stream/query is a ready-to-play URL.
+        return url.Query.Length > 1 || url.AbsolutePath.Contains('.');
+    }
+
     /// <summary>Account details used by the source test (status, expiry and device ceiling).</summary>
     public static string BuildProfileUri(
         string apiBase,
@@ -118,8 +160,26 @@ public static class StalkerUris
         BuildLoadUri(portalUrl, VodType(series), series ? "get_series_info" : "get_vod_info",
             (series ? "series_id" : "vod_id", id));
 
-    public static string BuildVodStreamUri(string portalUrl, bool series, string cmd) =>
-        BuildLoadUri(portalUrl, VodType(series), "create_link", ("cmd", cmd));
+    /// <summary>
+    /// The film file lookup used at play time (Core 1.0.73): the film's files as a MAG box asks
+    /// for them. Season/episode 0 select the film itself.
+    /// </summary>
+    public static string BuildVodFileListUri(string portalUrl, string movieId) =>
+        BuildLoadUri(portalUrl, "vod", "get_ordered_list",
+            ("movie_id", movieId),
+            ("season_id", "0"),
+            ("episode_id", "0"),
+            ("p", "1"));
+
+    /// <summary>
+    /// The VOD create_link. When <paramref name="episode"/> is given (series episodes only), the
+    /// episode number is minted into the URL as <c>series=&lt;ep&gt;</c>, as a MAG box does (Core
+    /// 1.0.73): some portals pick the episode by that number alone and ignore the file cmd.
+    /// </summary>
+    public static string BuildVodStreamUri(string portalUrl, bool series, string cmd, int? episode = null) =>
+        BuildLoadUri(portalUrl, VodType(series), "create_link",
+            ("cmd", cmd),
+            ("series", episode?.ToString(CultureInfo.InvariantCulture)));
 
     private static string VodType(bool series) => series ? "series" : "vod";
 

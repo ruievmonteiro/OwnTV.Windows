@@ -9,7 +9,7 @@ public sealed class VodPlaybackUrlResolver(IStalkerVodSource? stalker, string? p
 {
     private const string Prefix = "stalkervod:";
 
-    public async Task<ResolvedPlayback> ResolveAsync(string streamUrl, CancellationToken ct = default)
+    public async Task<ResolvedPlayback> ResolveAsync(string streamUrl, CancellationToken ct = default, bool isEpisode = false, int? episodeNumber = null, string? movieId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(streamUrl);
         var value = streamUrl.Trim();
@@ -23,7 +23,7 @@ public sealed class VodPlaybackUrlResolver(IStalkerVodSource? stalker, string? p
             throw new InvalidOperationException("Stalker VOD is not configured.");
         }
 
-        var url = await stalker.ResolveStreamUrlAsync(value[Prefix.Length..], ct).ConfigureAwait(false);
+        var url = await stalker.ResolveStreamUrlAsync(value[Prefix.Length..], ct, isEpisode, episodeNumber, movieId).ConfigureAwait(false);
         var referer = string.IsNullOrWhiteSpace(portalUrl) ? null : StalkerUris.BuildReferer(portalUrl);
         return new ResolvedPlayback(url, "OwnTV/1.0", referer);
     }

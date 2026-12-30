@@ -243,6 +243,58 @@ public static class StalkerVodParser
         return (index >= 0 ? cmd[(index + 7)..] : cmd).Trim();
     }
 
+    /// <summary>
+    /// Port of the Core 1.0.73 <c>vodFileCmd</c>: the cmd <c>create_link</c> takes for one row of a
+    /// film's file list, or null when the row is not a file of <paramref name="ownerId"/>. A row is
+    /// a file when its <c>video_id</c> is the owner, it is flagged <c>is_file</c>, or its cmd already
+    /// is a <c>/media/file_</c> path; a row naming another title never is. Files are linked as
+    /// <c>/media/file_&lt;id&gt;.mpg</c> (the form a MAG box sends); a cmd that already is a
+    /// <c>/media/</c> path is kept.
+    /// </summary>
+    public static string? VodFileCmd(JsonElement row, string ownerId)
+    {
+        var cmd = Text(row, "cmd");
+        var path = cmd is null ? null : StalkerUris.StripCmdPrefix(cmd);
+        var videoId = Text(row, "video_id");
+        if (videoId is not null && videoId != ownerId.Trim())
+        {
+            return null;
+        }
+
+        var isFile = videoId is not null ||
+            IsFlagSet(Text(row, "is_file")) ||
+            path?.StartsWith("/media/file_", StringComparison.Ordinal) == true;
+        if (!isFile)
+        {
+            return null;
+        }
+
+        if (path?.StartsWith("/media/", StringComparison.Ordinal) == true)
+        {
+            return cmd;
+        }
+
+        var id = Text(row, "id");
+        return id is null ? cmd : $"/media/file_{id}.mpg";
+    }
+
+    /// <summary>
+    /// Port of the Core file lookup result: the first file cmd of <paramref name="ownerId"/>, plus
+    /// whether the portal answered with rows but none is a file of that title (an Xtream-backed
+    /// portal ignoring <c>movie_id</c> and listing catalogue titles — linking one would play
+    /// another film).
+    /// </summary>
+    public static (string? Cmd, bool ListsOtherTitles) ParseVodFileLookup(string json, string ownerId)
+    {
+        using var document = JsonDocument.Parse(json);
+        var rows = Items(Data(document.RootElement)).ToList();
+        var cmd = rows.Select(row => VodFileCmd(row, ownerId)).FirstOrDefault(value => value is not null);
+        return (cmd, cmd is null && rows.Count > 0);
+    }
+
+    private static bool IsFlagSet(string? raw) =>
+        raw?.Trim() is { } value && (value == "1" || value.Equals("true", StringComparison.OrdinalIgnoreCase));
+
     private static JsonElement Payload(JsonElement root) =>
         root.ValueKind == JsonValueKind.Object && root.TryGetProperty("js", out var js) ? js : root;
 

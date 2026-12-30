@@ -1562,7 +1562,8 @@ public sealed partial class MoviesView : UserControl
             var resume = startSeconds < 0
                 ? await _services.VodLibrary.GetResumeSecondsAsync(title.Key.Value)
                 : startSeconds;
-            var playback = await _services.VodPlaybackResolver.ResolveAsync(title.StreamUrl);
+            var playback = await _services.VodPlaybackResolver.ResolveAsync(
+                title.StreamUrl, movieId: title.Kind == VodKind.Movie ? title.Key.NativeId : null);
             await _services.VodLibrary.RecordHistoryAsync(title);
             PlaybackRequested?.Invoke(this, new VodPlaybackRequest(
                 playback,
@@ -1570,7 +1571,8 @@ public sealed partial class MoviesView : UserControl
                 title.Key.Value,
                 resume,
                 snapshot => SaveProgress(title.Key.Value, snapshot),
-                ct => _services.VodPlaybackResolver.ResolveAsync(title.StreamUrl, ct)));
+                ct => _services.VodPlaybackResolver.ResolveAsync(
+                    title.StreamUrl, ct, movieId: title.Kind == VodKind.Movie ? title.Key.NativeId : null)));
         }
         catch (Exception ex)
         {
@@ -1586,7 +1588,7 @@ public sealed partial class MoviesView : UserControl
             var resume = startSeconds > 0
                 ? startSeconds
                 : await _services.VodLibrary.GetResumeSecondsAsync(itemKey);
-            var playback = await _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl);
+            var playback = await _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl, isEpisode: true, episodeNumber: episode.EpisodeNumber);
             await _services.VodLibrary.RecordHistoryAsync(series);
             var next = await FindNextEpisodeAsync(series, episode);
             PlaybackRequested?.Invoke(this, new VodPlaybackRequest(
@@ -1595,7 +1597,7 @@ public sealed partial class MoviesView : UserControl
                 itemKey,
                 resume,
                 snapshot => SaveProgress(itemKey, snapshot),
-                ct => _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl, ct),
+                ct => _services.VodPlaybackResolver.ResolveAsync(episode.StreamUrl, ct, isEpisode: true, episodeNumber: episode.EpisodeNumber),
                 next is null ? null : async _ =>
                 {
                     await PlayEpisodeAsync(series, next, 0);

@@ -10,10 +10,15 @@ namespace OwnTV.Infrastructure.Stalker;
 public sealed class StalkerPortalSource : IStalkerPortalSource, IDisposable
 {
     private readonly StalkerPortalClient _client;
+    private readonly Func<TimeSpan, CancellationToken, Task>? _playbackDelay;
 
-    public StalkerPortalSource(StalkerEpgOptions options, HttpClient? httpClient = null)
+    public StalkerPortalSource(
+        StalkerEpgOptions options,
+        HttpClient? httpClient = null,
+        Func<TimeSpan, CancellationToken, Task>? playbackDelay = null)
     {
         _client = new StalkerPortalClient(options, httpClient);
+        _playbackDelay = playbackDelay;
     }
 
     public string PortalUrl => _client.PortalUrl;
@@ -55,8 +60,16 @@ public sealed class StalkerPortalSource : IStalkerPortalSource, IDisposable
             throw new InvalidOperationException("O canal Stalker não tem um comando de stream.");
         }
 
-        var body = await _client.GetStringAsync(StalkerUris.BuildStreamUri(_client.PortalUrl, cmd), ct)
-            .ConfigureAwait(false);
+        // Direct-play portals embed the final URL in the cmd: play it as-is, no create_link (Core).
+        var direct = StalkerUris.StripCmdPrefix(cmd);
+        if (StalkerUris.IsDirectPlayUrl(direct))
+        {
+            return direct;
+        }
+
+        var body = await StalkerPlaybackRetry.RunAsync(
+            () => _client.GetStringAsync(StalkerUris.BuildStreamUri(_client.PortalUrl, cmd), ct),
+            _playbackDelay, ct).ConfigureAwait(false);
         using var document = JsonDocument.Parse(body);
         var js = document.RootElement.GetProperty("js");
         var resolved = js.TryGetProperty("cmd", out var value) ? value.GetString() : null;

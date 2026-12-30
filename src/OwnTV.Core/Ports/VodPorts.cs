@@ -101,7 +101,14 @@ public interface IStalkerVodSource : IDisposable
     /// <summary>Reads one show's episodes on demand, as the mobile core does when a show is opened.</summary>
     Task<IReadOnlyList<VodEpisode>> ListEpisodesAsync(string nativeId, CancellationToken ct = default);
 
-    Task<string> ResolveStreamUrlAsync(string cmd, CancellationToken ct = default);
+    /// <summary>
+    /// Resolves one stored cmd to a playable URL via create_link. Direct-play cmds are returned
+    /// as-is, except for series episodes (<paramref name="isEpisode"/>), which always resolve; an
+    /// episode's number (<paramref name="episodeNumber"/>, from its catalog record) is minted into
+    /// the create_link as <c>series=&lt;ep&gt;</c>, as in the Core. For a film, its native portal id
+    /// (<paramref name="movieId"/>) triggers the Core file lookup before create_link.
+    /// </summary>
+    Task<string> ResolveStreamUrlAsync(string cmd, CancellationToken ct = default, bool isEpisode = false, int? episodeNumber = null, string? movieId = null);
 }
 
 /// <summary>Optional TMDB enrichment for movie and series posters, cast and trailers.</summary>

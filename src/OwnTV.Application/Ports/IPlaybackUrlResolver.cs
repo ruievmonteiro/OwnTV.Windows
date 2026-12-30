@@ -17,5 +17,11 @@ public interface IPlaybackUrlResolver
 /// <summary>Resolves VOD stream references (plain URLs pass through).</summary>
 public interface IVodPlaybackResolver
 {
-    Task<ResolvedPlayback> ResolveAsync(string streamUrl, CancellationToken ct = default);
+    /// <summary>
+    /// Resolves one stored VOD reference. Series episodes (<paramref name="isEpisode"/>) skip the
+    /// direct-play bypass and always resolve through the portal, as in the Core; an episode's
+    /// number (<paramref name="episodeNumber"/> from its catalog record) selects the episode, and
+    /// a film's native id (<paramref name="movieId"/>) enables the film file lookup.
+    /// </summary>
+    Task<ResolvedPlayback> ResolveAsync(string streamUrl, CancellationToken ct = default, bool isEpisode = false, int? episodeNumber = null, string? movieId = null);
 }

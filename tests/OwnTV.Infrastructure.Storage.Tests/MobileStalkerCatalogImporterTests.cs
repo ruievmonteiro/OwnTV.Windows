@@ -350,7 +350,7 @@ public sealed class MobileStalkerCatalogImporterTests
         public Task<IReadOnlyList<VodEpisode>> ListEpisodesAsync(string nativeId, CancellationToken ct = default) =>
             Task.FromResult(Episodes);
 
-        public Task<string> ResolveStreamUrlAsync(string cmd, CancellationToken ct = default) =>
+        public Task<string> ResolveStreamUrlAsync(string cmd, CancellationToken ct = default, bool isEpisode = false, int? episodeNumber = null, string? movieId = null) =>
             Task.FromResult("http://cdn/" + cmd);
 
         public void Dispose()

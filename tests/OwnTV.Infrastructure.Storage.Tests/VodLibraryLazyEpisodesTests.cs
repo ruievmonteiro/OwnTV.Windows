@@ -113,7 +113,7 @@ public sealed class VodLibraryLazyEpisodesTests
             return Task.FromResult(episodes);
         }
 
-        public Task<string> ResolveStreamUrlAsync(string cmd, CancellationToken ct = default) =>
+        public Task<string> ResolveStreamUrlAsync(string cmd, CancellationToken ct = default, bool isEpisode = false, int? episodeNumber = null, string? movieId = null) =>
             throw new NotSupportedException();
 
         public void Dispose()

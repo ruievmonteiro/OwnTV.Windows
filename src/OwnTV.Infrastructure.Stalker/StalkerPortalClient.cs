@@ -72,7 +72,14 @@ public sealed class StalkerPortalClient : IDisposable
         request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
 
         using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+        {
+            // Preserve Retry-After to the point that decides a retry (playback resolution);
+            // EnsureSuccessStatusCode would drop it.
+            throw new StalkerHttpException(
+                response.StatusCode, response.Headers.RetryAfter?.Delta);
+        }
+
         return await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
     }
 
