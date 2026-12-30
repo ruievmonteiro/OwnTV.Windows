@@ -28,6 +28,20 @@ public partial class App : WpfApplication
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
 
+        // Fail-closed isolation: test/capture launches must never resolve to the real profile.
+        // Checked before any capture branch, directory creation or AppServices initialization.
+        try
+        {
+            AppPaths.EnsureIsolatedForTestMode(e.Args);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            Debug.WriteLine(ex.Message);
+            Shutdown(86);
+            return;
+        }
+
         // Opt-in off-screen screenshot of the isolated prototype (--adaptive-shell-capture /
         // --capture-screenshot). Also before AppServices.CreateAsync: no database, storage,
         // service, window activation or screen-pixel read is involved; the process renders the

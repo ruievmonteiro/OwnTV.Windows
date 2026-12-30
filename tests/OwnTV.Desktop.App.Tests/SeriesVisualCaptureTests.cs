@@ -77,6 +77,10 @@ public sealed class SeriesVisualCaptureTests
             CreateNoWindow = true,
         };
         start.EnvironmentVariables[ChildEnvVar] = "1";
+        var isolationRoot = Path.Combine(Path.GetTempPath(), "owntv-capture-data", typeof(SeriesVisualCaptureTests).Name);
+        Directory.CreateDirectory(isolationRoot);
+        start.EnvironmentVariables["OWNTV_TEST_MODE"] = "1";
+        start.EnvironmentVariables["OWNTV_DATA_ROOT"] = isolationRoot;
 
         using var process = Process.Start(start)!;
         var stdout = process.StandardOutput.ReadToEndAsync();

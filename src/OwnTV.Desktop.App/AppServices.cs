@@ -60,7 +60,7 @@ public sealed class AppServices : IAsyncDisposable
     private readonly MdnsDeviceDiscovery _mdns = new();
     private readonly OwnBackupPayloadCodec _codec = new();
     private readonly MergeEngine _merge = new();
-    private readonly AssetFileStore _assets = new(AppPaths.AssetsRoot);
+    private readonly AssetFileStore _assets;
     private HttpClient _playlistClient = null!;
     private HttpClient _f2Client = null!;
     private HttpClient _introClient = null!;
@@ -85,29 +85,49 @@ public sealed class AppServices : IAsyncDisposable
     /// <summary>Creates a fully initialized instance without blocking the caller thread.</summary>
     public static async Task<AppServices> CreateAsync(CancellationToken ct = default)
     {
+        // Fail closed: a test/capture-mode process must never open the real profile here.
+        AppPaths.EnsureIsolatedForTestMode();
+
         var mobileDatabase = new MobileDatabase(Path.Combine(AppPaths.DataRoot, "owntv-core.db"));
         await mobileDatabase.MigrateAsync(ct).ConfigureAwait(false);
 
-        var services = new AppServices(mobileDatabase);
+        var services = new AppServices(mobileDatabase, AppPaths.DataRoot);
         await services.InitializeAsync(ct).ConfigureAwait(false);
         return services;
     }
 
-    /// <summary>Creates a fully initialized instance using the specified database file.</summary>
+    /// <summary>
+    /// Creates a fully initialized instance using the specified database file. The instance
+    /// data root is derived from the database file location (never the real profile), so the
+    /// whole service graph stays inside that isolated root.
+    /// </summary>
     public static async Task<AppServices> CreateAsync(string databasePath, CancellationToken ct = default)
     {
-        var mobileDatabase = new MobileDatabase(databasePath);
+        var fullDatabasePath = Path.GetFullPath(databasePath);
+        var dataRoot = Path.GetDirectoryName(fullDatabasePath)
+            ?? throw new ArgumentException("Database path must have a parent directory.", nameof(databasePath));
+        if (!AppDataPaths.AreDisjointPaths(dataRoot, AppPaths.DefaultRealRoot))
+        {
+            throw new InvalidOperationException(
+                "AppServices.CreateAsync(databasePath) requires a database outside the real user profile.");
+        }
+
+        AppPaths.ConfigureIsolatedRoot(dataRoot);
+
+        var mobileDatabase = new MobileDatabase(fullDatabasePath);
         await mobileDatabase.MigrateAsync(ct).ConfigureAwait(false);
 
-        var services = new AppServices(mobileDatabase);
+        var services = new AppServices(mobileDatabase, dataRoot);
         await services.InitializeAsync(ct).ConfigureAwait(false);
         return services;
     }
 
     /// <summary>Synchronous, side-effect-free object graph; all I/O happens in <see cref="InitializeAsync"/>.</summary>
-    private AppServices(MobileDatabase mobileDatabase)
+    private AppServices(MobileDatabase mobileDatabase, string dataRoot)
     {
         MobileDatabase = mobileDatabase;
+        DataRoot = AppDataPaths.NormalizePath(dataRoot);
+        _assets = new AssetFileStore(Path.Combine(DataRoot, "assets"));
         LanguageSettingsStore = new MobileLanguageSettingsStore(mobileDatabase);
         UiSettingsStore = new MobileUiSettings(mobileDatabase);
         _generalSettingsStore = new MobileGeneralSettingsStore(mobileDatabase);
@@ -133,7 +153,7 @@ public sealed class AppServices : IAsyncDisposable
         EpgStore = new MobileEpgStore(mobileDatabase);
         EpgFeeds = new MobileEpgFeedStore(mobileDatabase);
         Programmes = new MobileProgrammeQuery(mobileDatabase, EpgFeeds);
-        _sportsConfigs = new FileSportsConfigStore(AppPaths.DataRoot);
+        _sportsConfigs = new FileSportsConfigStore(DataRoot);
         UpdateSettingsStore = new MobileUpdateSettings(mobileDatabase);
         Catchup = new CatchupResolver();
         SourceConnectionTestStore = new MobileSourceConnectionTestStore(mobileDatabase);
@@ -234,7 +254,7 @@ public sealed class AppServices : IAsyncDisposable
         Sports = new SportsService(
             _espnSports,
             _sportsConfigs,
-            new FileSportsCacheStore(AppPaths.DataRoot),
+            new FileSportsCacheStore(DataRoot),
             _sportsNotifier,
             new CatalogSportsChannelSource(Channels, Programmes));
         Sports.SetEnabled(FeatureFlags.IsEnabled(GeneralSettings, RolloutFeature.F7));
@@ -279,7 +299,7 @@ public sealed class AppServices : IAsyncDisposable
         VodPlaybackResolver = new VodPlaybackUrlResolver(StalkerVod, StalkerVod.PortalUrl);
 
         DownloadsDirectory = Path.Combine(
-            AppPaths.DataRoot,
+            DataRoot,
             "downloads");
         VodDownload = new VodDownloadService(VodDownloadStore, DownloadsDirectory)
         {
@@ -300,7 +320,7 @@ public sealed class AppServices : IAsyncDisposable
         await VodDownload.InitializeAsync(ct).ConfigureAwait(false);
 
         RecordingsDirectory = Path.Combine(
-            AppPaths.DataRoot,
+            DataRoot,
             "recordings");
         var recordingEngine = new RecordingEngine(
             _recordingStore,
@@ -402,6 +422,9 @@ public sealed class AppServices : IAsyncDisposable
     public event EventHandler<GeneralSettings>? GeneralSettingsChanged;
 
     public MobileDatabase MobileDatabase { get; }
+
+    /// <summary>Isolated per-instance data root backing every auxiliary store of this graph.</summary>
+    public string DataRoot { get; }
     public PinGate Pins { get; }
     public IChannelQuery Channels { get; }
     public ICategoryQuery Categories { get; }
@@ -2520,7 +2543,7 @@ public sealed class AppServices : IAsyncDisposable
         var asset = info.Assets.Count > 0
             ? info.Assets[0]
             : throw new InvalidOperationException(T.Get("Error.NoAsset"));
-        return _updateDownloader.DownloadAsync(asset, AppPaths.UpdatesRoot, progress, ct);
+        return _updateDownloader.DownloadAsync(asset, Path.Combine(DataRoot, "updates"), progress, ct);
     }
 
     public static void OpenFile(string path) =>
