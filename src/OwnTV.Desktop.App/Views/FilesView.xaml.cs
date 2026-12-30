@@ -28,6 +28,9 @@ public sealed partial class FilesView : UserControl
         public string Title { get; } = file.Name;
         public string MetaText { get; } = metaText;
         public string ResumeText { get; } = resumeText;
+
+        /// <summary>Folders carry no meta line; collapsing it keeps every row the same height.</summary>
+        public bool HasMeta => !string.IsNullOrEmpty(MetaText) || !string.IsNullOrEmpty(ResumeText);
     }
 
     private readonly AppServices _services;
@@ -38,7 +41,6 @@ public sealed partial class FilesView : UserControl
     private bool _descending;
     private CancellationTokenSource? _loadCts;
     private int _loadGeneration;
-    private bool _sortReady;
 
     private static TranslationSource T => TranslationSource.Instance;
 
@@ -51,7 +53,7 @@ public sealed partial class FilesView : UserControl
         _services = services;
         InitializeComponent();
         LoadSortFromSettings();
-        BuildSortItems();
+        UpdateSortLabel();
         T.LanguageChanged += OnLanguageChanged;
         Unloaded += (_, _) =>
         {
@@ -88,28 +90,8 @@ public sealed partial class FilesView : UserControl
         _descending = _services.GeneralSettings.GetBool("files_sort_descending");
     }
 
-    private void BuildSortItems()
-    {
-        var previous = _sortReady;
-        _sortReady = false;
-        SortBox.Items.Clear();
-        foreach (var sort in new[] { FileSort.Name, FileSort.Date, FileSort.Size, FileSort.Type })
-        {
-            var item = new ComboBoxItem
-            {
-                Content = T.Get("Files.Sort." + sort),
-                Tag = sort,
-            };
-            SortBox.Items.Add(item);
-            if (sort == _sort)
-            {
-                SortBox.SelectedItem = item;
-            }
-        }
-
-        UpdateSortChrome(previous);
-        _sortReady = true;
-    }
+    private void UpdateSortLabel() =>
+        SortLabel.Text = T.Get("Files.Sort." + _sort);
 
     private void UpdateSortChrome(bool persist)
     {
@@ -250,7 +232,7 @@ public sealed partial class FilesView : UserControl
                 Content = FilesNavigationState.LabelFor(crumbs[i]),
                 Tag = index,
                 Margin = new Thickness(0, 0, 4, 0),
-                Padding = new Thickness(6, 2, 6, 2),
+                Style = (Style)FindResource("StageTool"),
             };
             button.Click += OnBreadcrumbClick;
             BreadcrumbPanel.Children.Add(button);
@@ -317,14 +299,17 @@ public sealed partial class FilesView : UserControl
         }
     }
 
-    private void OnSortChanged(object sender, SelectionChangedEventArgs e)
+    private void OnSortClick(object sender, RoutedEventArgs e)
     {
-        if (!_sortReady || SortBox.SelectedItem is not ComboBoxItem { Tag: FileSort sort })
+        // Same cycling pattern as the Movies sort button: Name → Date → Size → Type → Name.
+        _sort = _sort switch
         {
-            return;
-        }
-
-        _sort = sort;
+            FileSort.Name => FileSort.Date,
+            FileSort.Date => FileSort.Size,
+            FileSort.Size => FileSort.Type,
+            _ => FileSort.Name,
+        };
+        UpdateSortLabel();
         UpdateSortChrome(persist: true);
         _ = LoadCurrentFolderAsync();
     }
@@ -391,7 +376,7 @@ public sealed partial class FilesView : UserControl
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
-        BuildSortItems();
+        UpdateSortLabel();
         _ = LoadCurrentFolderAsync();
     }
 }

@@ -50,11 +50,18 @@ public sealed class PlayerVisualCaptureTests
 
     private static string CaptureDir => Path.Combine(Path.GetTempPath(), "owntv-capture");
     private static string RootPath => Path.Combine(CaptureDir, "windows-player.png");
+    private static string PausedPath => Path.Combine(CaptureDir, "windows-player-paused.png");
+    private static string ErrorPath => Path.Combine(CaptureDir, "windows-player-error.png");
 
     private static void SpawnChildCapture()
     {
         Directory.CreateDirectory(CaptureDir);
         try { File.Delete(RootPath); } catch { /* best effort */ }
+
+        foreach (var path in new[] { RootPath, PausedPath, ErrorPath })
+        {
+            try { File.Delete(path); } catch { /* best effort */ }
+        }
 
         var exe = Path.ChangeExtension(Assembly.GetExecutingAssembly().Location, ".exe");
         Assert.True(File.Exists(exe), $"Test exe not found for child capture: {exe}");
@@ -89,6 +96,8 @@ public sealed class PlayerVisualCaptureTests
         Assert.True(process.ExitCode == 0,
             $"Child capture exited {process.ExitCode}. Stdout tail: {Tail(stdout.Result)} Stderr tail: {Tail(stderr.Result)}");
         Assert.True(File.Exists(RootPath), $"Player capture missing: {RootPath}");
+        Assert.True(File.Exists(PausedPath), $"Player paused capture missing: {PausedPath}");
+        Assert.True(File.Exists(ErrorPath), $"Player error capture missing: {ErrorPath}");
 
         var decoder = new PngBitmapDecoder(new Uri(RootPath), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         Assert.Equal(WidthDip, decoder.Frames[0].PixelWidth);
@@ -162,6 +171,21 @@ public sealed class PlayerVisualCaptureTests
             host.UpdateLayout();
 
             RenderToPng(host, RootPath);
+
+            // Paused state (14.5): transport icon flips to play through the view's own method.
+            SetPrivateField(view, "_paused", true);
+            typeof(PlayerView)
+                .GetMethod("UpdateTransportButton", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .Invoke(view, null);
+            host.UpdateLayout();
+            RenderToPng(host, PausedPath);
+
+            // Error state (14.5): the real error panel with its retry affordance.
+            typeof(PlayerView)
+                .GetMethod("ShowError", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .Invoke(view, ["Stream error (synthetic)"]);
+            host.UpdateLayout();
+            RenderToPng(host, ErrorPath);
         });
     }
 

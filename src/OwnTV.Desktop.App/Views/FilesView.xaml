@@ -3,6 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization"
              xmlns:local="clr-namespace:OwnTV.Desktop.App.Views">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
     <Grid Background="#F005080A">
         <Grid.RowDefinitions>
             <RowDefinition Height="50" />
@@ -19,30 +22,38 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Button x:Name="BackButton" Width="80" Height="28" VerticalAlignment="Center"
+            <Button x:Name="BackButton" Style="{StaticResource StageTool}" Width="80" VerticalAlignment="Center"
                     Click="OnBack"
                     Content="{Binding [Files.Back], Source={x:Static loc:TranslationSource.Instance}}" />
             <StackPanel x:Name="BreadcrumbPanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0" />
             <TextBlock Grid.Column="2" VerticalAlignment="Center" Margin="10,0,0,0"
                        Text="{Binding [Files.Title], Source={x:Static loc:TranslationSource.Instance}}"
                        FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-            <ComboBox x:Name="SortBox" Grid.Column="3" Width="130" Height="28" VerticalAlignment="Center" Margin="8,0,0,0"
-                      SelectionChanged="OnSortChanged" />
-            <Button x:Name="DescButton" Grid.Column="4" Width="34" Height="28" VerticalAlignment="Center" Margin="6,0,0,0"
+            <Button x:Name="SortButton" Style="{StaticResource StageTool}" Grid.Column="3" VerticalAlignment="Center" Margin="8,0,0,0"
+                    Click="OnSortClick">
+                <TextBlock x:Name="SortLabel" FontSize="12.5" FontWeight="Bold" />
+            </Button>
+            <Button x:Name="DescButton" Style="{StaticResource StageTool}" Grid.Column="4" Width="34" VerticalAlignment="Center" Margin="6,0,0,0"
                     Click="OnToggleDescending" />
-            <Button x:Name="OpenFolderButton" Grid.Column="5" Height="28" VerticalAlignment="Center" Margin="6,0,0,0" Padding="10,0"
+            <Button x:Name="OpenFolderButton" Style="{StaticResource StageTool}" Grid.Column="5" VerticalAlignment="Center" Margin="6,0,0,0"
                     Click="OnOpenFolder"
                     Content="{Binding [Files.OpenFolder], Source={x:Static loc:TranslationSource.Instance}}" />
         </Grid>
 
         <StackPanel x:Name="StatusPanel" Grid.Row="1" Orientation="Horizontal" Margin="14,4,14,0" Visibility="Collapsed">
             <TextBlock x:Name="StatusText" VerticalAlignment="Center" Foreground="{DynamicResource MutedTextBrush}" />
-            <Button x:Name="RetryButton" Height="24" Margin="10,0,0,0" Padding="10,0" Click="OnRetry"
+            <Button x:Name="RetryButton" Style="{StaticResource StageTool}" Margin="10,0,0,0" Click="OnRetry"
                     Content="{Binding [Files.Retry], Source={x:Static loc:TranslationSource.Instance}}" />
         </StackPanel>
 
         <ListBox x:Name="Items" Grid.Row="2" Margin="14,8,14,14" Background="Transparent" BorderThickness="0"
                  MouseDoubleClick="OnItemDoubleClick" PreviewKeyDown="OnItemsKeyDown">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="{x:Type ListBoxItem}">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="Padding" Value="0" />
+                </Style>
+            </ListBox.ItemContainerStyle>
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <Border Margin="0,0,0,6" Padding="10" Background="#0D1417" CornerRadius="7">
@@ -51,12 +62,13 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
-                            <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Title, Mode=OneWay}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Row="1" Margin="0,6,0,0" FontSize="10"
+                                       Visibility="{Binding HasMeta, Mode=OneWay, Converter={StaticResource BoolToVis}}"
                                        Foreground="{DynamicResource MutedTextBrush}">
-                                <Run Text="{Binding MetaText}" />
+                                <Run Text="{Binding MetaText, Mode=OneWay}" />
                                 <Run Text="  " />
-                                <Run Text="{Binding ResumeText}" Foreground="{DynamicResource AccentBrush}" />
+                                <Run Text="{Binding ResumeText, Mode=OneWay}" Foreground="{DynamicResource AccentBrush}" />
                             </TextBlock>
                         </Grid>
                     </Border>
