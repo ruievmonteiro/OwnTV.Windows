@@ -977,9 +977,30 @@
                          or the stall watchdog has fired, never over a user pause. -->
                     <Border x:Name="BufferingIndicator" Visibility="Collapsed" IsHitTestVisible="False"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Padding="20,16" CornerRadius="8" Background="#CC101418">
-                        <ProgressBar IsIndeterminate="True" Width="120" Height="8"
-                                     Foreground="White" Background="Transparent" />
+                            Padding="16,12" CornerRadius="8" Background="#CC101418">
+                        <!-- Circular spinner matching Mobile's buffering CircularProgressIndicator
+                             (PlayerScreen: white, 32dp). WPF has no built-in ring, so a quarter-arc
+                             path rotates around its centre. -->
+                        <Grid Width="32" Height="32" IsHitTestVisible="False">
+                            <Path Stroke="White" StrokeThickness="3"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Data="M 16,2.5 A 13.5,13.5 0 0 1 29.5,16"
+                                  RenderTransformOrigin="0.5,0.5">
+                                <Path.RenderTransform>
+                                    <RotateTransform x:Name="BufferingSpin" />
+                                </Path.RenderTransform>
+                                <Path.Triggers>
+                                    <EventTrigger RoutedEvent="Loaded">
+                                        <BeginStoryboard>
+                                            <Storyboard RepeatBehavior="Forever">
+                                                <DoubleAnimation Storyboard.TargetProperty="Angle"
+                                                                 From="0" To="360" Duration="0:0:1" />
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </EventTrigger>
+                                </Path.Triggers>
+                            </Path>
+                        </Grid>
                     </Border>
 
                     <Border x:Name="ReconnectNotice" Visibility="Collapsed" IsHitTestVisible="False"
