@@ -83,11 +83,10 @@ public sealed class VodCard : INotifyPropertyChanged
             parts.Add(year.ToString(CultureInfo.CurrentCulture));
         }
 
-        if (title.DurationSecs is { } seconds && seconds > 0)
-        {
-            parts.Add(TimeSpan.FromSeconds(seconds).ToString(@"mm\:ss"));
-        }
-
+        // No duration on the card: at poster-column width "2019 · 35:05" always ellipsized
+        // mid-number in captures, presenting incomplete data as if meaningful. The full
+        // duration stays in the detail pane meta (MoviesView preview), matching Android's
+        // title-only grid cards (LibraryScreen StagePoster passes no subtitle).
         var genres = ParseGenres(title.GenresJson);
         if (genres.Count > 0)
         {
