@@ -377,7 +377,7 @@ public partial class GuideView : UserControl
         var chip = new Border
         {
             Background = FindResource("AccentBrush") as Brush,
-            CornerRadius = new CornerRadius(5),
+            CornerRadius = new CornerRadius(6),
             Padding = new Thickness(5, 1, 5, 1)
         };
         chip.Child = new TextBlock
@@ -387,7 +387,7 @@ public partial class GuideView : UserControl
             FontWeight = FontWeights.SemiBold,
             Foreground = FindResource("AppBackgroundBrush") as Brush
         };
-        Canvas.SetLeft(chip, Math.Max(0, X(now) - 19));
+        Canvas.SetLeft(chip, Math.Max(0, X(now) - 16));
         Canvas.SetTop(chip, 2);
         Panel.SetZIndex(chip, 3);
         Ruler.Children.Add(chip);
@@ -435,7 +435,7 @@ public partial class GuideView : UserControl
             _selected = null;
         }
 
-        DetailsPanel.Visibility = Visibility.Collapsed;
+        GuideTopBlock.Visibility = Visibility.Collapsed;
     }
 
     private void ShowDetails(GuideCell cell)
@@ -446,12 +446,43 @@ public partial class GuideView : UserControl
             return;
         }
 
-        DetailTitle.Text = programme.Title;
-        DetailMeta.Text = $"{cell.TimeRange} · {cell.Group.DisplayName}";
-        DetailDescription.Text = programme.Description ?? string.Empty;
+        // Mobile top block (GuideTopBlock): thumb logo + channel line, eyebrow, title,
+        // details, description, Watch/Catchup actions (existing Windows actions mapped
+        // onto the Mobile layout; no reminder/record features are invented here).
+        TopTitle.Text = programme.Title;
+        TopEyebrow.Text = ProgrammeEyebrow(programme);
+        TopDetails.Text = cell.Group.DisplayName;
+        TopDetails.Visibility = string.IsNullOrWhiteSpace(TopDetails.Text) ? Visibility.Collapsed : Visibility.Visible;
+        TopDescription.Text = programme.Description ?? string.Empty;
+        TopDescription.Visibility = string.IsNullOrWhiteSpace(TopDescription.Text) ? Visibility.Collapsed : Visibility.Visible;
+        TopChannelLine.Text = string.IsNullOrEmpty(cell.Group.NumberText)
+            ? cell.Group.DisplayName
+            : $"{cell.Group.NumberText} · {cell.Group.DisplayName}";
+        ChannelLogo.SetRequest(TopLogoImage, cell.Group.Logo);
         CatchupButton.IsEnabled = _services.GeneralSettings.GetBool("guide_catchup") &&
             !string.IsNullOrWhiteSpace(programme.CatchupUrl);
-        DetailsPanel.Visibility = Visibility.Visible;
+        GuideTopBlock.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Mobile programmeEyebrow (GuideScreen.kt:832-844): "Live now · range · length",
+    /// "Starts in N min · range · length", or just the range once it has aired. Windows
+    /// has localized strings only for some parts, so the lead words are localized where
+    /// a Guide string exists and the range/duration follow the Mobile shape.
+    /// </summary>
+    private static string ProgrammeEyebrow(Programme programme)
+    {
+        var now = DateTimeOffset.Now;
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        string Format(DateTimeOffset instant) =>
+            instant.ToLocalTime().ToString("h:mm tt", culture);
+        var range = $"{Format(programme.StartUtc)} – {Format(programme.EndUtc)}";
+        var lengthMinutes = (int)((programme.EndUtc - programme.StartUtc).TotalMinutes);
+        var length = lengthMinutes > 0 ? $"{lengthMinutes} min" : null;
+        var lead = programme.StartUtc > now
+            ? $"Starts in {(int)Math.Ceiling((programme.StartUtc - now).TotalMinutes)} min"
+            : programme.EndUtc > now ? "Live now" : null;
+        return string.Join(" · ", new[] { lead, range, length }.Where(part => !string.IsNullOrEmpty(part)));
     }
 
     private void UpdateUpdatedText() => UpdatedText.Text = _lastUpdated is null
@@ -580,7 +611,7 @@ public partial class GuideView : UserControl
             _selected = null;
         }
 
-        DetailsPanel.Visibility = Visibility.Collapsed;
+        GuideTopBlock.Visibility = Visibility.Collapsed;
     }
 
     private void OnWatchChannel(object sender, RoutedEventArgs e)
@@ -720,7 +751,10 @@ public partial class GuideView : UserControl
         }
 
         _ = Dispatcher.BeginInvoke(new Action(UpdatePageScrollBar));
-        var width = Math.Clamp(TimeScroll.ViewportWidth / 120 * 0.55, 2.0, 6.0);
+        // Mobile parity (GuideGrid.kt:115,501): SPAN_MINUTES=120 — the grid area shows
+        // exactly 120 minutes at the default density, so minuteWidth = area/120. The
+        // guide_size setting (LayoutTransform on Root) still scales the whole surface.
+        var width = Math.Clamp(TimeScroll.ViewportWidth / 120.0, 2.0, 20.0);
         if (Math.Abs(width - _minuteWidth) < 0.15)
         {
             return;

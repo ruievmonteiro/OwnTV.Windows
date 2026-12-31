@@ -29,6 +29,14 @@ public sealed class GuideGroup : INotifyPropertyChanged
         Variants = variants;
         _logoChannel = variants.FirstOrDefault(channel => !string.IsNullOrWhiteSpace(channel.LogoUrl))
             ?? variants[0];
+        // Numeric channel identification for the 74-wide Mobile column: the provider
+        // number is the native_id prefix before '#' (same source LiveView uses);
+        // empty when the id carries no number (Mobile hides the number then).
+        var prefix = Representative.Id.NativeId.Split('#')[0].Trim();
+        NumberText = long.TryParse(prefix, System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture, out var number) && number > 0
+            ? number.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : string.Empty;
         DisplayName = ChannelDisplayName.ShortestClean(variants.Select(channel => channel.Name));
         if (DisplayName.Length == 0)
         {
@@ -45,6 +53,9 @@ public sealed class GuideGroup : INotifyPropertyChanged
     public string Name => Representative.Name;
 
     public string DisplayName { get; }
+
+    /// <summary>Provider channel number for the column (empty when the id has none).</summary>
+    public string NumberText { get; }
 
     public string? LogoUrl => _logoChannel.LogoUrl;
 

@@ -130,26 +130,48 @@ public sealed class GuideVisualCaptureTests
                 // (GuideView.OnSizeChanged); off-screen there is no Loaded/SizeChanged
                 // pump, so apply the same clamp directly before refreshing.
                 var timeScroll = (ScrollViewer)view.FindName("TimeScroll");
-                var minuteWidth = Math.Clamp(timeScroll.ViewportWidth / 120 * 0.55, 2.0, 6.0);
+                var minuteWidth = Math.Clamp(timeScroll.ViewportWidth / 120.0, 2.0, 20.0);
                 typeof(GuideView)
                     .GetField("_minuteWidth", BindingFlags.NonPublic | BindingFlags.Instance)!
                     .SetValue(view, minuteWidth);
 
                 view.RefreshAsync().GetAwaiter().GetResult();
                 host.UpdateLayout();
+
+                // Structural parity facts (18.1/19.1): 120-minute visible span at the
+                // default density, 74-wide Mobile channel column, cell padding 8x5.
+                var appliedMinuteWidth = (double)typeof(GuideView)
+                    .GetField("_minuteWidth", BindingFlags.NonPublic | BindingFlags.Instance)!
+                    .GetValue(view)!;
+                Assert.True(Math.Abs(appliedMinuteWidth - timeScroll.ViewportWidth / 120.0) < 0.6,
+                    $"minuteWidth {appliedMinuteWidth} != viewport/120 {timeScroll.ViewportWidth / 120.0} (visible span must be ~120 min)");
+                var channelList = (ListBox)view.FindName("ChannelList");
+                var outerGrid = (Grid)((Grid)channelList.Parent!).Parent!;
+                Assert.Equal(74, outerGrid.ColumnDefinitions[0].Width.Value);
+
                 RenderToPng(host, GridPath);
 
                 // Selected state: raise the real MouseLeftButtonUp routed event on the
                 // current ("on now") cell of the first channel row.
                 var cellBorder = FindCellBorder(view, cell => cell.Programme is not null && cell.IsNow);
                 Assert.NotNull(cellBorder);
-                cellBorder!.RaiseEvent(new MouseButtonEventArgs(
+                Assert.Equal(new Thickness(8, 5, 8, 5), cellBorder!.Padding);
+                cellBorder.RaiseEvent(new MouseButtonEventArgs(
                     Mouse.PrimaryDevice, 0, MouseButton.Left)
                 {
                     RoutedEvent = UIElement.MouseLeftButtonUpEvent,
                     Source = cellBorder,
                 });
                 host.UpdateLayout();
+
+                // Persistent Mobile top block replaces the floating details card.
+                var topBlock = (FrameworkElement)view.FindName("GuideTopBlock");
+                Assert.NotNull(topBlock);
+                Assert.Equal(Visibility.Visible, topBlock!.Visibility);
+                Assert.True(topBlock.ActualHeight >= 88, $"top block collapsed: {topBlock.ActualHeight}");
+                Assert.NotNull(view.FindName("TopTitle"));
+                Assert.NotNull(view.FindName("WatchButton"));
+
                 RenderToPng(host, SelectedPath);
             }
             finally

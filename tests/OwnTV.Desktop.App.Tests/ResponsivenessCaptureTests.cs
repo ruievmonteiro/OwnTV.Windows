@@ -178,7 +178,7 @@ public sealed class ResponsivenessCaptureTests
         {
             Resize(host, view, w, h);
             var timeScroll = (ScrollViewer)view.FindName("TimeScroll");
-            var minuteWidth = Math.Clamp(timeScroll.ViewportWidth / 120 * 0.55, 2.0, 6.0);
+            var minuteWidth = Math.Clamp(timeScroll.ViewportWidth / 120.0, 2.0, 20.0);
             typeof(GuideView)
                 .GetField("_minuteWidth", BindingFlags.NonPublic | BindingFlags.Instance)!
                 .SetValue(view, minuteWidth);
