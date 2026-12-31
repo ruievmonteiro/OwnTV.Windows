@@ -138,10 +138,10 @@
 
             <Grid Grid.Column="0">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="30" />
+                    <RowDefinition Height="26" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Border Height="30" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0,0,0,1">
+                <Border Height="26" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0,0,0,1">
                     <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"
                                Foreground="{DynamicResource MutedTextBrush}"
                                Text="{Binding [Guide.Channel], Source={x:Static loc:TranslationSource.Instance}}" />
@@ -228,10 +228,10 @@
                 </ScrollViewer.Resources>
                 <Grid x:Name="TimeContent" Height="{Binding ViewportHeight, ElementName=TimeScroll}">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="30" />
+                        <RowDefinition Height="26" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Canvas x:Name="Ruler" Grid.Row="0" Height="30" ClipToBounds="True"
+                    <Canvas x:Name="Ruler" Grid.Row="0" Height="26" ClipToBounds="True"
                             Background="Transparent" />
                     <Border x:Name="NowLine" Grid.RowSpan="2" Width="2" HorizontalAlignment="Left"
                             Background="{DynamicResource AccentBrush}" IsHitTestVisible="False"
@@ -271,7 +271,7 @@
                                         </ItemsControl.ItemContainerStyle>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Width="{Binding Width}" CornerRadius="8"
+                                                <Border Width="{Binding Width}" CornerRadius="10"
                                                         Height="{Binding GuideCellHeight, RelativeSource={RelativeSource AncestorType={x:Type local:GuideView}}}"
                                                         Padding="8,4" Cursor="Hand"
                                                         MouseLeftButtonUp="OnCellClick">
@@ -327,14 +327,35 @@
                                                                 </Style>
                                                             </StackPanel.Style>
                                                             <TextBlock FontSize="12" FontWeight="SemiBold"
-                                                                       Foreground="{DynamicResource TextBrush}"
                                                                        Text="{Binding Title}"
                                                                        TextTrimming="CharacterEllipsis"
-                                                                       ToolTip="{Binding Title}" />
+                                                                       ToolTip="{Binding Title}">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource AppBackgroundBrush}" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
                                                             <TextBlock Margin="0,2,0,0" FontSize="11"
-                                                                       Foreground="{DynamicResource MutedTextBrush}"
                                                                        Text="{Binding TimeRange}"
-                                                                       TextTrimming="CharacterEllipsis" />
+                                                                       TextTrimming="CharacterEllipsis">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource AppBackgroundBrush}" />
+                                                                                <Setter Property="Opacity" Value="0.65" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
                                                         </StackPanel>
                                                     </Grid>
                                                 </Border>
@@ -359,7 +380,7 @@
                     BorderThickness="1" Visibility="Collapsed" Panel.ZIndex="8">
                 <StackPanel>
                     <DockPanel>
-                        <Button x:Name="CloseDetailsButton" DockPanel.Dock="Right" Width="28" Height="28"
+                        <Button x:Name="CloseDetailsButton" DockPanel.Dock="Right" Width="28" Height="28" Style="{StaticResource StageTool}"
                                 local:BackNavigation.IsBackButton="True" local:BackNavigation.Priority="90"
                                 Click="OnCloseDetails"
                                 Content="{Binding [Guide.Close], Source={x:Static loc:TranslationSource.Instance}}" />
@@ -372,9 +393,9 @@
                                Foreground="{DynamicResource SoftTextBrush}" TextWrapping="Wrap"
                                MaxHeight="140" />
                     <StackPanel Margin="0,14,0,0" Orientation="Horizontal">
-                        <Button x:Name="WatchButton" MinWidth="130" Margin="0,0,8,0" Click="OnWatchChannel"
+                        <Button x:Name="WatchButton" MinWidth="130" Margin="0,0,8,0" Style="{StaticResource StageTool}" Click="OnWatchChannel"
                                 Content="{Binding [Guide.WatchChannel], Source={x:Static loc:TranslationSource.Instance}}" />
-                        <Button x:Name="CatchupButton" MinWidth="150" Click="OnWatchCatchup"
+                        <Button x:Name="CatchupButton" MinWidth="150" Style="{StaticResource StageTool}" Click="OnWatchCatchup"
                                 Content="{Binding [Guide.WatchFromStart], Source={x:Static loc:TranslationSource.Instance}}" />
                     </StackPanel>
                 </StackPanel>
