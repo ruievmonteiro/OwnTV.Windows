@@ -555,6 +555,7 @@
                         <Border Grid.Column="1" VerticalAlignment="Bottom" Padding="7.2,6"
                                 CornerRadius="13.2" Background="#8C000000"
                                 BorderBrush="#1AFFFFFF" BorderThickness="1"
+                                MinHeight="84"
                                 Height="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.1}">
                             <Border.Margin>
                                 <MultiBinding Converter="{StaticResource RatioMarginConverter}"
