@@ -230,6 +230,9 @@ public partial class MainWindow : Window
             return (programmes.FirstOrDefault(p => p.StartUtc <= nowUtc && p.EndUtc > nowUtc),
                 programmes.Where(p => p.StartUtc > nowUtc).OrderBy(p => p.StartUtc).FirstOrDefault());
         };
+        // Per-row current programmes: same store seam, one batched query per
+        // materialized batch instead of a query per row.
+        _liveView.EpgNowProgrammesProvider = (channels, ct) => _services.NowProgrammesAsync(channels, ct);
         _playerView.BackRequested += OnPlayerBack;
         BackNavigation.NonVisualSurfacePressHandler = _playerView.TryHandleMouseBackPress;
         _guideView.CatchupRequested += OnGuideCatchup;

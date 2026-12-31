@@ -15,6 +15,7 @@ using OwnTV.Core.Domain;
 using OwnTV.Core.Ports;
 using OwnTV.Desktop.App.Theming;
 using OwnTV.Desktop.App.Views;
+using OwnTV.Infrastructure.Storage.Mobile;
 using WpfApplication = System.Windows.Application;
 
 namespace OwnTV.Desktop.App.Tests;
@@ -162,6 +163,11 @@ public sealed class LiveVisualCaptureTests
             try { File.AppendAllText(errorLog, "AppDomain: " + e.ExceptionObject + Environment.NewLine); } catch { }
         };
 
+        // 19.5: seed a temp DB through the real EPG store and run the real batched
+        // now-programmes seam once (6185 + 7001 have programmes; the rest have
+        // none and must degrade to plain name-only rows).
+        var nowProgrammes = SeedNowProgrammes();
+
         RunSta(() =>
         {
             EnsureApplicationResources();
@@ -173,6 +179,11 @@ public sealed class LiveVisualCaptureTests
             UiThemeService.Apply(new GeneralSettings());
 
             var view = new LiveView();
+            // Completed-task batch provider (same harness constraint as the preview
+            // delegate below): the real batched result, computed off the STA thread.
+            view.EpgNowProgrammesProvider = (channels, ct) => Task.FromResult<IReadOnlyDictionary<ChannelId, Programme>>(
+                channels.Where(c => nowProgrammes.ContainsKey(c.Id))
+                    .ToDictionary(c => c.Id, c => nowProgrammes[c.Id]));
             view.SetProviders(SyntheticProviders());
 
             // Channels visible (depth 3), mirroring a user who expanded the tree. No pumping:
@@ -185,6 +196,26 @@ public sealed class LiveVisualCaptureTests
             var treeHost = (Panel)view.FindName("TreeHost");
             Assert.True(treeHost.Children.Count > 0, "Live tree was not built.");
             RenderToPng(host, RootPath);
+
+            // Per-row programme lines applied from the batched result: exactly the
+            // two seeded channels show "{title} · {remaining}"; no-EPG rows stay
+            // collapsed (plain name-only degradation, Mobile `if (now != null)`).
+            var rowTexts = FindVisualChildren<TextBlock>(view)
+                .Where(t => t.Text.Contains("Synthetic Programme", StringComparison.Ordinal) ||
+                            t.Text.Contains("Sport Programme", StringComparison.Ordinal))
+                .ToArray();
+            Assert.Equal(2, rowTexts.Length);
+            Assert.All(rowTexts, t => Assert.Equal(Visibility.Visible, t.Visibility));
+            Assert.Contains(rowTexts, t => t.Text.Contains("30 min", StringComparison.Ordinal));
+            Assert.Contains(rowTexts, t => t.Text.Contains("1 h 05 min", StringComparison.Ordinal));
+            var visibleBars = FindVisualChildren<ProgressBar>(view)
+                .Where(b => b.Visibility == Visibility.Visible)
+                .Select(b => b.Value)
+                .ToArray();
+            Assert.Equal(2, visibleBars.Length);
+            // 6185: 30 of 60 min elapsed (50%); 7001: 115 of 180 min (~64%).
+            Assert.Contains(visibleBars, v => Math.Abs(v - 50) < 3);
+            Assert.Contains(visibleBars, v => Math.Abs(v - 64) < 3);
 
             // Selected-channel presentation (S2 preview pane): invoke the private presenter
             // with the first synthetic channel node, then render again. Before S2 this method
@@ -205,6 +236,75 @@ public sealed class LiveVisualCaptureTests
                 RenderToPng(host, PreviewPath);
             }
         });
+    }
+
+    /// <summary>
+    /// Seeds a synthetic temp database through the real EPG store, then runs the
+    /// real batched seam (<see cref="AppServices.NowProgrammesAsync"/>) over the
+    /// synthetic channels. Two channels carry a current programme relative to now;
+    /// the rest must be absent (no-EPG degradation).
+    /// </summary>
+    private static IReadOnlyDictionary<ChannelId, Programme> SeedNowProgrammes()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "owntv-capture",
+            "live-rows-seed-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        var dbPath = Path.Combine(tempDir, "core.db");
+        var ct = CancellationToken.None;
+        try
+        {
+            var db = new MobileDatabase(dbPath);
+            db.MigrateAsync(ct).GetAwaiter().GetResult();
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            var services = AppServices.CreateAsync(dbPath, ct).GetAwaiter().GetResult();
+            try
+            {
+                var now = DateTimeOffset.UtcNow;
+                var applied = services.EpgStore.ApplyAsync(1, new EpgBatch(
+                [
+                    new Programme("6185", now.AddMinutes(-30), now.AddMinutes(30), "Synthetic Programme", null, null, 1),
+                    new Programme("7001", now.AddMinutes(-115), now.AddMinutes(65), "Sport Programme", null, null, 1),
+                ], now), ct).GetAwaiter().GetResult();
+                Assert.Equal(2, applied);
+
+                var channels = SyntheticProviders()
+                    .SelectMany(p => p.Categories)
+                    .SelectMany(c => c.Channels)
+                    .Select(n => n.Channel)
+                    .ToList();
+                var found = services.NowProgrammesAsync(channels, ct, now).GetAwaiter().GetResult();
+                Assert.Equal(2, found.Count);
+                Assert.Equal("Synthetic Programme", found[new ChannelId(1, "6185#rtp1")].Title);
+                Assert.Equal("Sport Programme", found[new ChannelId(1, "7001#sport1")].Title);
+                return found;
+            }
+            finally
+            {
+                services.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, true); } catch { /* best effort */ }
+        }
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T typed)
+            {
+                yield return typed;
+            }
+
+            foreach (var descendant in FindVisualChildren<T>(child))
+            {
+                yield return descendant;
+            }
+        }
     }
 
     private static IReadOnlyList<ProviderNode> SyntheticProviders()

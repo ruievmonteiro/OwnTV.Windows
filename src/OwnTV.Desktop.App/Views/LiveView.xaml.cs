@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Threading;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -13,6 +14,7 @@ using Brush = System.Windows.Media.Brush;
 using HorizontalAlignment = System.Windows.HorizontalAlignment;
 using Image = System.Windows.Controls.Image;
 using Panel = System.Windows.Controls.Panel;
+using ProgressBar = System.Windows.Controls.ProgressBar;
 using Path = System.Windows.Shapes.Path;
 using UserControl = System.Windows.Controls.UserControl;
 using VerticalAlignment = System.Windows.VerticalAlignment;
@@ -139,8 +141,26 @@ public sealed partial class LiveView : UserControl
     /// </summary>
     public Func<Channel, CancellationToken, Task<(Programme? Now, Programme? Next)>>? EpgNowNextProvider { get; set; }
 
+    /// <summary>
+    /// Optional batched "what is on now" lookup for materialized channel rows
+    /// (Mobile <c>loadNowPlaying(visible)</c> equivalent), wired by the shell to
+    /// <see cref="AppServices.NowProgrammesAsync"/>. One call per materialized
+    /// batch — never a per-row query. Null in isolated hosts/tests: rows keep the
+    /// plain name-only presentation.
+    /// </summary>
+    public Func<IReadOnlyList<Channel>, CancellationToken, Task<IReadOnlyDictionary<ChannelId, Programme>>>? EpgNowProgrammesProvider { get; set; }
+
     private int _previewGeneration;
     private CancellationTokenSource? _previewEpgCts;
+
+    // Per-row current-programme lines (Mobile LiveChannelRow): programme text +
+    // thin progress per materialized row, fed in batches by
+    // EpgNowProgrammesProvider. Channels absent from the map keep the plain row.
+    private readonly List<Channel> _rowChannels = [];
+    private readonly Dictionary<ChannelId, (TextBlock Text, ProgressBar Bar)> _rowProgrammeViews = [];
+    private readonly Dictionary<ChannelId, Programme> _nowProgrammes = [];
+    private int _rowEpgGeneration;
+    private readonly DispatcherTimer _rowEpgTimer = new() { Interval = TimeSpan.FromSeconds(60) };
 
     private static TranslationSource T => TranslationSource.Instance;
 
@@ -158,7 +178,15 @@ public sealed partial class LiveView : UserControl
     public LiveView()
     {
         InitializeComponent();
-        Unloaded += (_, _) => _previewEpgCts?.Cancel();
+        _rowEpgTimer.Tick += OnRowEpgTimerTick;
+        _rowEpgTimer.Start();
+        Unloaded += (_, _) =>
+        {
+            _previewEpgCts?.Cancel();
+            _rowEpgTimer.Stop();
+            _rowEpgGeneration++;
+        };
+        Loaded += (_, _) => _rowEpgTimer.Start();
         SetDepth(_depth);
     }
 
@@ -172,6 +200,10 @@ public sealed partial class LiveView : UserControl
         _branches.Clear();
         _numberBlocks.Clear();
         _favoriteStars.Clear();
+        _rowChannels.Clear();
+        _rowProgrammeViews.Clear();
+        _nowProgrammes.Clear();
+        _rowEpgGeneration++;
         TreeHost.Children.Clear();
         PreviewPlaceholder.Visibility = Visibility.Visible;
         PreviewPanel.Visibility = Visibility.Collapsed;
@@ -318,7 +350,10 @@ public sealed partial class LiveView : UserControl
         var button = new Button
         {
             Style = (Style)FindResource("SheetTreeButton"),
-            Height = StageMetrics.LiveRowHeightDip,
+            // 66dp row (LiveScreen.kt:536). MinHeight, not fixed: with a current
+            // programme the two extra lines at desktop font metrics need a few DIP
+            // more than 66dp*0.6; without EPG the row stays at the 66dp height.
+            MinHeight = StageMetrics.LiveRowHeightDip,
             Padding = new Thickness(51.9, 0, StageMetrics.Dp(12), 0),
             Tag = node.Channel,
         };
@@ -375,11 +410,46 @@ public sealed partial class LiveView : UserControl
             FontSize = 14.5,
             FontWeight = FontWeights.Bold,
             Foreground = (Brush)FindResource("TextBrush"),
-            VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+
+        // Current-programme line + thin progress (Mobile LiveChannelRow
+        // LiveScreen.kt:559-575: 12 muted, top 1dp; StageProgress thin at 70%
+        // width, top 6dp, 3dp high). Collapsed until a batched now-programme
+        // lands for this channel; absent EPG keeps the plain name-only row.
+        var programmeText = new TextBlock
+        {
+            FontSize = 12,
+            Foreground = (Brush)FindResource("MutedTextBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, StageMetrics.Dp(1), 0, 0),
+            Visibility = Visibility.Collapsed,
+        };
+        var programmeBar = new ProgressBar
+        {
+            Height = StageMetrics.Dp(3),
+            Maximum = 100,
+            Foreground = (Brush)FindResource("AccentBrush"),
+            Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF)),
+            BorderThickness = new Thickness(0),
+            Visibility = Visibility.Collapsed,
+        };
+        var programmeBarGrid = new Grid { Margin = new Thickness(0, StageMetrics.Dp(6), 0, 0) };
+        programmeBarGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(7, GridUnitType.Star) });
+        programmeBarGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+        programmeBarGrid.Children.Add(programmeBar);
+
+        var labelStack = new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(StageMetrics.Dp(StageMetrics.LiveRowGapDp), 0, 0, 0),
         };
-        Grid.SetColumn(label, 2);
+        labelStack.Children.Add(label);
+        labelStack.Children.Add(programmeText);
+        labelStack.Children.Add(programmeBarGrid);
+        _rowProgrammeViews[node.Channel.Id] = (programmeText, programmeBar);
+        _rowChannels.Add(node.Channel);
+        Grid.SetColumn(labelStack, 2);
 
         var trailing = new StackPanel
         {
@@ -449,7 +519,7 @@ public sealed partial class LiveView : UserControl
 
         grid.Children.Add(number);
         grid.Children.Add(tile);
-        grid.Children.Add(label);
+        grid.Children.Add(labelStack);
         grid.Children.Add(trailing);
         button.Content = grid;
         System.Windows.Automation.AutomationProperties.SetName(button, label.Text);
@@ -659,6 +729,122 @@ public sealed partial class LiveView : UserControl
         }
     }
 
+    /// <summary>
+    /// Batched current-programme load for one materialized batch of rows (Mobile
+    /// <c>loadNowPlaying(visible)</c>): a single provider call for the batch,
+    /// merged into the row map. Generation-guarded against SetProviders/unload.
+    /// </summary>
+    private void RequestRowProgrammes(IReadOnlyList<Channel> channels)
+    {
+        if (EpgNowProgrammesProvider is null || channels.Count == 0)
+        {
+            return;
+        }
+
+        var generation = _rowEpgGeneration;
+        _ = LoadRowProgrammesAsync(channels, generation);
+    }
+
+    private async Task LoadRowProgrammesAsync(IReadOnlyList<Channel> channels, int generation)
+    {
+        IReadOnlyDictionary<ChannelId, Programme> found;
+        try
+        {
+            found = await EpgNowProgrammesProvider!(channels, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            // Missing/failed EPG leaves the plain rows untouched, as in the preview.
+            AppLogger.Log("Failed to load Live row EPG.", ex);
+            return;
+        }
+
+        if (generation != _rowEpgGeneration)
+        {
+            return;
+        }
+
+        void Apply()
+        {
+            if (generation != _rowEpgGeneration)
+            {
+                return;
+            }
+
+            foreach (var channel in channels)
+            {
+                if (found.TryGetValue(channel.Id, out var programme))
+                {
+                    _nowProgrammes[channel.Id] = programme;
+                }
+                else
+                {
+                    _nowProgrammes.Remove(channel.Id);
+                }
+            }
+
+            RefreshRowProgrammeTexts(DateTimeOffset.UtcNow);
+        }
+
+        if (Dispatcher.CheckAccess())
+        {
+            Apply();
+        }
+        else
+        {
+            await Dispatcher.InvokeAsync(Apply);
+        }
+    }
+
+    private void OnRowEpgTimerTick(object? sender, EventArgs e)
+    {
+        if (_nowProgrammes.Count == 0)
+        {
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (_nowProgrammes.Values.Any(programme => programme.EndUtc <= now))
+        {
+            // A programme ended: re-read the batch (Mobile re-reads ended rows on tick).
+            RequestRowProgrammes(_rowChannels.ToList());
+            return;
+        }
+
+        RefreshRowProgrammeTexts(now);
+    }
+
+    private void RefreshRowProgrammeTexts(DateTimeOffset now)
+    {
+        foreach (var (id, (text, bar)) in _rowProgrammeViews)
+        {
+            if (!_nowProgrammes.TryGetValue(id, out var programme) || programme.EndUtc <= programme.StartUtc)
+            {
+                text.Visibility = Visibility.Collapsed;
+                bar.Visibility = Visibility.Collapsed;
+                continue;
+            }
+
+            text.Text = FormatRowProgramme(programme, now);
+            text.Visibility = Visibility.Visible;
+            var span = Math.Max(1d, (programme.EndUtc - programme.StartUtc).TotalMinutes);
+            bar.Value = Math.Clamp((now - programme.StartUtc).TotalMinutes / span * 100, 0, 100);
+            bar.Visibility = Visibility.Visible;
+        }
+    }
+
+    /// <summary>"{title} · {duration} left" (Mobile LiveChannelRow now-line):
+    /// remaining minutes are ceiling-rounded, duration as "34 min" / "1 h 05 min".</summary>
+    private static string FormatRowProgramme(Programme programme, DateTimeOffset now)
+    {
+        var leftMs = Math.Max(0, (programme.EndUtc - now).TotalMilliseconds);
+        var minutes = (long)((leftMs + 59_999) / 60_000);
+        var duration = minutes >= 60
+            ? string.Create(CultureInfo.InvariantCulture, $"{minutes / 60} h {minutes % 60:00} min")
+            : string.Create(CultureInfo.InvariantCulture, $"{minutes} min");
+        return $"{programme.Title} · {T.Get("Live.TimeLeft", duration)}";
+    }
+
     // Arrow keys move between the visible channel rows in display order (the same
     // list-mode pattern as MoviesView.OnCardKeyDown); focusing the target presents it
     // in the preview pane via the existing GotKeyboardFocus handler. Tab order,
@@ -854,6 +1040,12 @@ public sealed partial class LiveView : UserControl
         foreach (var button in branch.ChannelButtons)
         {
             branch.ContentPanel.Children.Remove(button);
+            if (button.Tag is Channel channel)
+            {
+                _rowProgrammeViews.Remove(channel.Id);
+                _rowChannels.RemoveAll(item => item.Id == channel.Id);
+                _nowProgrammes.Remove(channel.Id);
+            }
         }
 
         foreach (var number in branch.NumberBlocks)
@@ -922,6 +1114,7 @@ public sealed partial class LiveView : UserControl
         {
             branch.MaterializationComplete = true;
             branch.LoadLogos();
+            RequestRowProgrammes(sequence.Select(node => node.Channel).ToList());
         }
     }
 

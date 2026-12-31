@@ -481,6 +481,60 @@ public sealed class AppServices : IAsyncDisposable
     public ISourceFilterStore SourceFilterStore { get; }
     public IEpgStore EpgStore { get; }
     public IProgrammeQuery Programmes { get; }
+
+    /// <summary>
+    /// Batched "what is on now" lookup for a whole channel list (Mobile
+    /// <c>loadNowPlaying</c>/<c>nowProgrammesFor</c> equivalent): ONE guide-window
+    /// query over the given channels' native-id prefixes, reduced to the programme
+    /// containing <paramref name="nowUtc"/> per channel. The 24h look-back covers
+    /// long programmes under the store's overlap semantics (start &lt; to ∧ stop &gt; from).
+    /// Channels without a current programme are simply absent from the result.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<ChannelId, Programme>> NowProgrammesAsync(
+        IReadOnlyList<Channel> channels, CancellationToken ct = default, DateTimeOffset? nowUtc = null)
+    {
+        var now = nowUtc ?? DateTimeOffset.UtcNow;
+        var idsByKey = new Dictionary<string, List<ChannelId>>(StringComparer.Ordinal);
+        foreach (var channel in channels)
+        {
+            var key = channel.Id.NativeId.Split('#')[0];
+            if (!idsByKey.TryGetValue(key, out var ids))
+            {
+                ids = [];
+                idsByKey[key] = ids;
+            }
+
+            ids.Add(channel.Id);
+        }
+
+        var result = new Dictionary<ChannelId, Programme>();
+        if (idsByKey.Count == 0)
+        {
+            return result;
+        }
+
+        await foreach (var programme in Programmes.StreamAsync(
+                           new GuideWindow(idsByKey.Keys.ToList(), now.AddHours(-24), now.AddMinutes(1)), ct)
+                       .ConfigureAwait(false))
+        {
+            if (programme.StartUtc > now || programme.EndUtc <= now ||
+                !idsByKey.TryGetValue(programme.ChannelKey, out var ids))
+            {
+                continue;
+            }
+
+            foreach (var id in ids)
+            {
+                // Overlapping feeds: keep the latest-starting containing programme.
+                if (!result.TryGetValue(id, out var current) || programme.StartUtc > current.StartUtc)
+                {
+                    result[id] = programme;
+                }
+            }
+        }
+
+        return result;
+    }
     public SportsService Sports { get; private set; } = null!;
     public SportsNotifier SportsNotifier => _sportsNotifier;
     public IEpgFeedStore EpgFeeds { get; }
