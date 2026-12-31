@@ -83,7 +83,8 @@
                 </ListBox>
             </DockPanel>
 
-            <StackPanel Grid.Column="1">
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="KindSmbButton" Style="{StaticResource StageTool}" Click="OnKindSmb"
                             Content="{Binding [Servers.Kind.Smb], Source={x:Static loc:TranslationSource.Instance}}" />
@@ -130,6 +131,7 @@
                         Click="OnSave"
                         Content="{Binding [Servers.Save], Source={x:Static loc:TranslationSource.Instance}}" />
             </StackPanel>
+            </ScrollViewer>
         </Grid>
 
         <DockPanel Grid.Row="2" Margin="14,10,14,14">
