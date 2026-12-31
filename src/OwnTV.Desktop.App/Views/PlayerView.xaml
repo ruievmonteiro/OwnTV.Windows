@@ -1005,7 +1005,8 @@
                                     <EventTrigger RoutedEvent="Loaded">
                                         <BeginStoryboard>
                                             <Storyboard RepeatBehavior="Forever">
-                                                <DoubleAnimation Storyboard.TargetProperty="Angle"
+                                                <DoubleAnimation Storyboard.TargetName="BufferingSpin"
+                                                                 Storyboard.TargetProperty="Angle"
                                                                  From="0" To="360" Duration="0:0:1" />
                                             </Storyboard>
                                         </BeginStoryboard>
