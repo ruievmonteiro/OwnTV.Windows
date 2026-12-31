@@ -4991,7 +4991,10 @@ public partial class SettingsView : UserControl
                     });
                     row.Children.Add(new TextBlock
                     {
+                        // Fixed column so the Edit buttons align across rows regardless of tag text.
                         Text = string.Join(" · ", tags),
+                        Width = 140,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
                         VerticalAlignment = VerticalAlignment.Center,
                         Foreground = (Brush)FindResource("MutedTextBrush"),
                     });
