@@ -9,6 +9,7 @@ using OwnTV.Desktop.App.Theming;
 using Brush = System.Windows.Media.Brush;
 using Button = System.Windows.Controls.Button;
 using Color = System.Windows.Media.Color;
+using Control = System.Windows.Controls.Control;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using Orientation = System.Windows.Controls.Orientation;
 using Path = System.Windows.Shapes.Path;
@@ -100,6 +101,14 @@ public partial class ProfilePickerView : UserControl
 
         var firstTile = FindVisualChildren<Button>(TilesPanel).FirstOrDefault();
         firstTile?.Focus();
+        // At the startup gate the tiles are built before the window is active, so
+        // the synchronous Focus() above can miss; retry once presentation settles.
+        if (firstTile is not null)
+        {
+            Dispatcher.BeginInvoke(
+                System.Windows.Threading.DispatcherPriority.ContextIdle,
+                () => firstTile.Focus());
+        }
     }
 
     private Button BuildProfileTile(Profile profile, bool isCurrent)
@@ -375,8 +384,59 @@ public partial class ProfilePickerView : UserControl
         }
     }
 
+    /// <summary>
+    /// Tab order inside the picker, in visual order: profile/Add tiles, then the
+    /// PIN controls while the panel is open. Used to keep Tab cycling inside the
+    /// picker (the gate must never tab into controls underneath the overlay).
+    /// </summary>
+    private List<Control> FocusableControls()
+    {
+        var controls = new List<Control>();
+        foreach (var button in FindVisualChildren<Button>(TilesPanel))
+        {
+            controls.Add(button);
+        }
+
+        if (PinPanel.Visibility == Visibility.Visible)
+        {
+            controls.Add(PinBox);
+            controls.Add(PinConfirmButton);
+            controls.Add(PinCancelButton);
+        }
+
+        return controls;
+    }
+
+    private bool FocusNextControl(bool backward)
+    {
+        var controls = FocusableControls();
+        if (controls.Count == 0)
+        {
+            return false;
+        }
+
+        var current = Keyboard.FocusedElement;
+        var index = controls.FindIndex(control => ReferenceEquals(control, current));
+        var next = index < 0
+            ? (backward ? controls.Count - 1 : 0)
+            : (index + (backward ? -1 : 1) + controls.Count) % controls.Count;
+        return controls[next].Focus();
+    }
+
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // Tab is trapped inside the picker: the shell behind the overlay (gate or
+        // switch) must never receive keyboard focus while the picker is up.
+        if (e.Key == Key.Tab)
+        {
+            if (FocusNextControl((Keyboard.Modifiers & ModifierKeys.Shift) != 0))
+            {
+                e.Handled = true;
+            }
+
+            return;
+        }
+
         if (e.Key != Key.Escape || !AllowDismiss)
         {
             return;
