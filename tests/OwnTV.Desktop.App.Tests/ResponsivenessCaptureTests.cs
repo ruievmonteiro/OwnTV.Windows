@@ -61,7 +61,7 @@ public sealed class ResponsivenessCaptureTests
     private static string PathFor(string screen, string tag) =>
         Path.Combine(CaptureDir, $"windows-resp-{screen}-{tag}.png");
 
-    private static readonly string[] Screens = ["guide", "movies", "player", "servers", "profiles", "home"];
+    private static readonly string[] Screens = ["guide", "movies", "player", "servers", "profiles", "home", "picker", "live", "seriesdetail"];
 
     private static void SpawnChildCapture()
     {
@@ -147,6 +147,8 @@ public sealed class ResponsivenessCaptureTests
         {
             services.Profiles.CreateAsync("Bruno", isKids: false, null, ct).GetAwaiter().GetResult();
             services.Profiles.CreateAsync("Carla Kids", isKids: true, "1234", ct).GetAwaiter().GetResult();
+            // Long-name profile (19.8): 26 chars, exercises tile/row truncation.
+            services.Profiles.CreateAsync("Alexandrina Constantinopla", isKids: false, null, ct).GetAwaiter().GetResult();
 
             RunSta(() =>
             {
@@ -158,6 +160,9 @@ public sealed class ResponsivenessCaptureTests
                 CaptureServers(services);
                 CaptureProfiles(services);
                 CaptureHome();
+                CapturePicker(services);
+                CaptureLive();
+                CaptureSeriesDetail(services);
             });
         }
         finally
@@ -430,6 +435,120 @@ public sealed class ResponsivenessCaptureTests
             view.AvailableWidthDip = w;
             Resize(host, view, w, h);
             RenderToPng(host, PathFor("home", tag), w, h);
+        }
+    }
+
+    // --- Profile picker (19.3) ------------------------------------------------------------------------------------------
+
+    private static void CapturePicker(AppServices services)
+    {
+        var view = new ProfilePickerView(services);
+        var host = HostAt(view, Sizes[0].W, Sizes[0].H);
+        view.RefreshAsync(CancellationToken.None).GetAwaiter().GetResult();
+        foreach (var (w, h, tag) in Sizes)
+        {
+            Resize(host, view, w, h);
+            RenderToPng(host, PathFor("picker", tag), w, h);
+        }
+    }
+
+    // --- Live rows (19.5) ------------------------------------------------------------------------------------------------
+
+    private static void CaptureLive()
+    {
+        Channel Make(string nativeId, string name) =>
+            new(new ChannelId(1, nativeId), name, 10, "http://127.0.0.1/x.m3u8", null, false, false, 0);
+        var first = Make("6185#rtp1", "Channel With A Very Long Name For Truncation Testing PT");
+        var category = new CategoryNode(10, "Portugal");
+        category.Channels.Add(new ChannelNode(first, "Portugal"));
+        category.Channels.Add(new ChannelNode(Make("6186#rtp1hd", "RTP 1 HD PT"), "Portugal"));
+        category.Channels.Add(new ChannelNode(Make("6187#rtp2", "RTP 2 PT"), "Portugal"));
+        var provider = new ProviderNode(1, "Test Provider");
+        provider.Categories.Add(category);
+        provider.ChannelCount = category.Channels.Count;
+
+        var view = new LiveView();
+        var now = DateTimeOffset.UtcNow;
+        view.EpgNowProgrammesProvider = (channels, ct) => Task.FromResult<IReadOnlyDictionary<ChannelId, Programme>>(
+            new Dictionary<ChannelId, Programme>
+            {
+                [first.Id] = new(first.Id.NativeId.Split('#')[0], now.AddMinutes(-30), now.AddMinutes(30),
+                    "Long Programme Title For The Row Line", null, null),
+            });
+        view.SetProviders([provider]);
+        typeof(LiveView)
+            .GetMethod("SetDepth", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .Invoke(view, [3]);
+        var host = HostAt(view, Sizes[0].W, Sizes[0].H);
+        foreach (var (w, h, tag) in Sizes)
+        {
+            Resize(host, view, w, h);
+            RenderToPng(host, PathFor("live", tag), w, h);
+        }
+    }
+
+    // --- Series detail episodes (19.6) -------------------------------------------------------------------------------------
+
+    private static void CaptureSeriesDetail(AppServices services)
+    {
+        var series = new VodTitle(
+            new VodKey(1, "series:1"), VodKind.Series, "Sci-Fi Series", "Sci-Fi",
+            "http://127.0.0.1/series1.m3u8", PosterUrl: null, BackdropUrl: null,
+            Year: 2023, Rating: 8.8, DurationSecs: 0,
+            Plot: "A crew answers a distress signal from a ship lost since 2149.",
+            GenresJson: "[\"Sci-Fi\",\"Drama\"]");
+        var detail = new MovieDetailView(
+            services, series,
+            play: (item, episode, start) => Task.CompletedTask,
+            trailer: item => Task.CompletedTask,
+            favoriteChanged: (item, favorite) => Task.CompletedTask,
+            download: item => Task.CompletedTask,
+            metadata: item => Task.CompletedTask,
+            close: () => { },
+            back: () => { },
+            more: item => { });
+        var flags = BindingFlags.NonPublic | BindingFlags.Instance;
+        var detailType = typeof(MovieDetailView);
+        var buildLine = detailType.GetMethod("BuildEpisodeLine", BindingFlags.NonPublic | BindingFlags.Static)!;
+        VodEpisode Ep(string id, int season, int number, string name, int durationSecs) =>
+            new(id, series.Key, season, number, name, "http://127.0.0.1/" + id + ".mp4",
+                StillUrl: null, Plot: "Episode plot for " + name + ".", DurationSecs: durationSecs, AirDate: "2025-02-28");
+        var episodes = new[]
+        {
+            Ep("ep1", 1, 1, "Pilot", 2700),
+            Ep("ep2", 1, 2, "Launch", 2700),
+            Ep("ep3", 1, 3, "Contact", 2820),
+            Ep("ep4", 2, 1, "Return", 2760),
+        };
+        var cards = episodes.Select(episode =>
+        {
+            var resume = episode.NativeId == "ep2" ? 1500L : 0L;
+            var duration = episode.DurationSecs ?? 0;
+            var watched = duration > 0 && resume >= duration * 0.95;
+            return new EpisodeCard(
+                episode,
+                episode.Name,
+                episode.EpisodeNumber.ToString(System.Globalization.CultureInfo.CurrentCulture),
+                episode.StillUrl,
+                episode.SeasonNumber == 0
+                    ? TranslationSource.Instance.Get("Movies.Special")
+                    : "S" + episode.SeasonNumber.ToString(System.Globalization.CultureInfo.CurrentCulture),
+                duration > 0 && resume > 0 ? Math.Clamp(resume * 100.0 / duration, 0, 100) : 0,
+                (string)buildLine.Invoke(null, [episode, duration, resume, watched])!,
+                episode.Plot,
+                watched);
+        }).ToArray();
+        detailType.GetField("_episodeCards", flags)!.SetValue(detail, cards);
+        detailType.GetField("_hasSeasonSelection", flags)!.SetValue(detail, true);
+        detailType.GetField("_selectedSeason", flags)!.SetValue(detail, 1);
+        detailType.GetMethod("RebuildSeasonBar", flags)!.Invoke(detail, [new[] { 1, 2 }]);
+        detailType.GetMethod("ApplySeasonFilter", flags)!.Invoke(detail, null);
+
+        var host = HostAt(detail, Sizes[0].W, Sizes[0].H);
+        foreach (var (w, h, tag) in Sizes)
+        {
+            Resize(host, detail, w, h);
+            RenderToPng(host, PathFor("seriesdetail", tag), w, h);
         }
     }
 
