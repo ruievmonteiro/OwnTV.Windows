@@ -3,6 +3,95 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:OwnTV.Desktop.App.Localization"
              xmlns:local="clr-namespace:OwnTV.Desktop.App.Views">
+    <UserControl.Resources>
+        <!-- Dark category combo: the default WPF ComboBox chrome renders a light system face
+             (pale text on white in captures at every size). Adapted from AddSourceValueCombo
+             (App.xaml): transparent chrome, generic selection presentation (DisplayMemberPath). -->
+        <Style x:Key="GuideCategoryCombo" TargetType="{x:Type ComboBox}">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource SoftTextBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ComboBox}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ToggleButton x:Name="PART_ToggleButton"
+                                          Grid.ColumnSpan="2"
+                                          ClickMode="Press"
+                                          Focusable="False"
+                                          Background="Transparent"
+                                          BorderBrush="Transparent"
+                                          BorderThickness="0"
+                                          Padding="0"
+                                          IsChecked="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=IsDropDownOpen, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                        <Border Background="Transparent" BorderThickness="0" />
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <!-- SelectedItem.Name directly: the stock SelectionBoxItem conversion does
+                                 not apply DisplayMemberPath for this private record type (the closed
+                                 box showed the record's ToString in captures). -->
+                            <ContentPresenter x:Name="PART_ContentSite"
+                                              Grid.Column="0"
+                                              HorizontalAlignment="Left"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,4,0"
+                                              IsHitTestVisible="False"
+                                              Content="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=SelectedItem.Name}" />
+                            <ScrollViewer x:Name="PART_ContentHost" Visibility="Collapsed" IsHitTestVisible="False" />
+                            <TextBox x:Name="PART_EditableTextBox"
+                                     Visibility="Collapsed"
+                                     IsHitTestVisible="False"
+                                     Focusable="False"
+                                     IsReadOnly="True"
+                                     Background="Transparent"
+                                     BorderBrush="Transparent"
+                                     BorderThickness="0"
+                                     Padding="0" />
+                            <Path Grid.Column="1"
+                                  Data="M4 9 L12 17 L20 9"
+                                  Width="12" Height="12" Stretch="Uniform"
+                                  Stroke="{DynamicResource MutedTextBrush}"
+                                  StrokeThickness="1.8"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  Fill="Transparent"
+                                  VerticalAlignment="Center" Margin="4,0,0,0"
+                                  IsHitTestVisible="False" />
+                            <Popup x:Name="PART_Popup"
+                                   Placement="Bottom"
+                                   PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                                   IsOpen="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=IsDropDownOpen, Mode=TwoWay}"
+                                   MinWidth="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=ActualWidth}"
+                                   MaxHeight="300"
+                                   StaysOpen="False"
+                                   PopupAnimation="None"
+                                   AllowsTransparency="True">
+                                <Border Background="{DynamicResource SurfaceBrush}"
+                                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="4">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
     <Grid x:Name="Root" PreviewMouseWheel="OnPreviewMouseWheel">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -63,7 +152,7 @@
                         Background="{DynamicResource SurfaceBrush}"
                         BorderBrush="{StaticResource GuideToolBorderBrush}" BorderThickness="1">
                     <ComboBox x:Name="CategoryCombo" Height="30" Padding="8,0,0,0" DisplayMemberPath="Name"
-                              Background="Transparent" BorderThickness="0"
+                              Style="{StaticResource GuideCategoryCombo}"
                               Foreground="{DynamicResource SoftTextBrush}" FontSize="12"
                               VerticalContentAlignment="Center" SelectionChanged="OnCategoryChanged" />
                 </Border>
