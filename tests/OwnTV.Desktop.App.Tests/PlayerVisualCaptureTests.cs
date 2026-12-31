@@ -153,6 +153,33 @@ public sealed class PlayerVisualCaptureTests
             Assert.NotNull(FindNamed(view, "TimelineSlider"));
             Assert.NotNull(FindNamed(view, "BackButton"));
 
+            // Live band parity (19.4): no seek bar and no GO LIVE at the live edge
+            // (offset 0); the CURRENT TIME plate is shown. In VOD the slider and
+            // time caps return and the clock plate hides.
+            InvokePrivate(view, "UpdateTimeline");
+            Assert.Equal(Visibility.Collapsed, ((UIElement)FindNamed(view, "TimelineSlider")!).Visibility);
+            Assert.Equal(Visibility.Collapsed, ((UIElement)FindNamed(view, "GoLiveButton")!).Visibility);
+            Assert.Equal(Visibility.Visible, ((UIElement)FindNamed(view, "PlayerClockCard")!).Visibility);
+
+            SetPrivateField(view, "_vodMode", true);
+            InvokePrivate(view, "UpdateTimeline");
+            Assert.Equal(Visibility.Visible, ((UIElement)FindNamed(view, "TimelineSlider")!).Visibility);
+            Assert.Equal(Visibility.Collapsed, ((UIElement)FindNamed(view, "PlayerClockCard")!).Visibility);
+            Assert.Equal(Visibility.Collapsed, ((UIElement)FindNamed(view, "GoLiveButton")!).Visibility);
+
+            // Rewound into the catch-up offset: GO LIVE returns (Mobile goLiveAction).
+            SetPrivateField(view, "_vodMode", false);
+            SetPrivateField(view, "_timeshiftOffsetSeconds", 300);
+            InvokePrivate(view, "UpdateTimeline");
+            Assert.Equal(Visibility.Visible, ((UIElement)FindNamed(view, "GoLiveButton")!).Visibility);
+            SetPrivateField(view, "_timeshiftOffsetSeconds", 0);
+            InvokePrivate(view, "UpdateTimeline");
+
+            // Clock plate contents (ShowOverlay sets both in the real shell path;
+            // off-screen there is no overlay activity to trigger it).
+            ((TextBlock)FindNamed(view, "PlayerClockText")!).Text = "02:31";
+            ((TextBlock)FindNamed(view, "PlayerClockDateText")!).Text = "Thu, Dec 31";
+
             // Safety evidence: the view was never hosted in a Window, so Loaded never fired
             // (no playback start attempt) and the MpvHost HWND was never created.
             Assert.Null(Window.GetWindow(view));

@@ -476,19 +476,32 @@
                                     </TextBlock.Margin>
                                 </TextBlock>
 
-                                <TextBlock x:Name="PlayerClockText"
-                                           HorizontalAlignment="Left" VerticalAlignment="Top"
-                                           IsHitTestVisible="False" Foreground="{DynamicResource MutedTextBrush}"
-                                           Width="{Binding Width, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.028125}"
-                                           FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.012037}">
-                                    <TextBlock.Margin>
-                                        <MultiBinding Converter="{StaticResource RatioMarginConverter}"
-                                                      ConverterParameter="left:0.9473958,top:0.0666667">
-                                            <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
-                                            <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
-                                        </MultiBinding>
-                                    </TextBlock.Margin>
-                                </TextBlock>
+                                <!-- CURRENT TIME plate (Mobile MobilePlayerClock, PlayerLive.kt:138-168:
+                                      black 38% plate, white 10% rim, 10 dp radius, 10/6 dp padding;
+                                      1 dp = 0.6 DIP). Shown in Live only; the label is the
+                                      content_clock_current column of the Mobile card. -->
+                                 <Border x:Name="PlayerClockCard"
+                                         HorizontalAlignment="Left" VerticalAlignment="Top"
+                                         IsHitTestVisible="False"
+                                         CornerRadius="6" Background="#61000000"
+                                         BorderBrush="#1AFFFFFF" BorderThickness="1" Padding="6,3.6">
+                                     <Border.Margin>
+                                         <MultiBinding Converter="{StaticResource RatioMarginConverter}"
+                                                       ConverterParameter="left:0.838,top:0.013">
+                                             <Binding Path="Width" Source="{StaticResource PlayerMetrics}" />
+                                             <Binding Path="Height" Source="{StaticResource PlayerMetrics}" />
+                                         </MultiBinding>
+                                     </Border.Margin>
+                                     <StackPanel>
+                                         <TextBlock Text="{Binding [Player.CurrentTime], Source={x:Static loc:TranslationSource.Instance}}"
+                                                    Foreground="#73FFFFFF" FontWeight="SemiBold"
+                                                    FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.008}" />
+                                         <TextBlock x:Name="PlayerClockText" Foreground="White" FontWeight="SemiBold"
+                                                    FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.013}" />
+                                         <TextBlock x:Name="PlayerClockDateText" Foreground="#73FFFFFF"
+                                                    FontSize="{Binding Height, Source={StaticResource PlayerMetrics}, Converter={StaticResource FractionConverter}, ConverterParameter=0.0095}" />
+                                     </StackPanel>
+                                 </Border>
 
                                 <Button x:Name="FullscreenButton" Style="{StaticResource PlayerHeaderIconButton}"
                                         HorizontalAlignment="Left" VerticalAlignment="Top"
@@ -718,8 +731,6 @@
                                                 </ControlTemplate>
                                             </Button.Template>
                                         </Button>
-                                        <Button Style="{StaticResource PlayerIconButton}"
-                                                Content="{x:Static local:OwnTVIcons.Pip}" IsEnabled="False" />
                                         <Button x:Name="CatchupButton" Style="{StaticResource PlayerIconButton}"
                                                 Content="{x:Static local:OwnTVIcons.Catchup}"
                                                 Click="OnCatchup"

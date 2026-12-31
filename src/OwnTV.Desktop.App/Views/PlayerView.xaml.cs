@@ -31,7 +31,8 @@ namespace OwnTV.Desktop.App.Views;
 /// placed exactly over it so WPF controls stay composited above the mpv HWND.</summary>
 public partial class PlayerView : UserControl
 {
-    private static readonly TimeSpan OverlayIdleDelay = TimeSpan.FromSeconds(4);
+    // Mobile CONTROLS_TIMEOUT_MS = 3_000 (PlayerScreen.kt:99).
+    private static readonly TimeSpan OverlayIdleDelay = TimeSpan.FromSeconds(3);
     private const long AutoReloadMinIntervalMs = 3000;
     private const int WhMouseLl = 14;
     private const int WmMouseMove = 0x0200;
@@ -1671,6 +1672,19 @@ public partial class PlayerView : UserControl
 
     private void UpdateTimeline()
     {
+        // Live band parity (Mobile PlayerControls.kt:246-258 + PlayerLive.kt:418-446):
+        // without an archive timeline there is no seek bar in Live — the LIVE badge
+        // carries the state — and GO LIVE is absent (not disabled) at the live edge,
+        // appearing only while rewound into the catch-up offset. The CURRENT TIME
+        // plate replaces the bare clock text in Live (PlayerLive.kt:138-168).
+        var live = !_vodMode;
+        TimelineSlider.Visibility = live ? Visibility.Collapsed : Visibility.Visible;
+        ElapsedText.Visibility = live ? Visibility.Collapsed : Visibility.Visible;
+        DurationText.Visibility = live ? Visibility.Collapsed : Visibility.Visible;
+        GoLiveButton.Visibility = live && _timeshiftOffsetSeconds > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        PlayerClockCard.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
         TimelineSlider.IsHitTestVisible = _vodMode && _started && _state.Duration > TimeSpan.Zero;
         if (_state.Duration > TimeSpan.Zero)
         {
@@ -1755,6 +1769,7 @@ public partial class PlayerView : UserControl
         }
 
         PlayerClockText.Text = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        PlayerClockDateText.Text = DateTime.Now.ToString("ddd, MMM d", CultureInfo.CurrentCulture);
 
         OverlayRoot.Visibility = Visibility.Visible;
         OverlayContent.Visibility = Visibility.Visible;
