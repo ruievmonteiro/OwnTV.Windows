@@ -982,6 +982,7 @@ Cliente IPTV nativo para Windows com mpv, SQLite e sincronização local.</value
   <data name="Profiles.Gate.Subtitle" xml:space="preserve"><value>Cada perfil mantém os seus favoritos e histórico</value></data>
   <data name="Player.CurrentTime" xml:space="preserve"><value>HORA ATUAL</value></data>
   <data name="Live.TimeLeft" xml:space="preserve"><value>{0} restantes</value></data>
+  <data name="Movies.Watched" xml:space="preserve"><value>Assistido</value></data>
   <data name="Settings.Profile.ListTitle" xml:space="preserve"><value>Perfis locais</value></data>
   <data name="Settings.Profile.Hint" xml:space="preserve"><value>Cria, edita e troca de perfil. O último perfil não pode ser removido.</value></data>
   <data name="Settings.Profile.InUse" xml:space="preserve"><value>EM UTILIZAÇÃO</value></data>

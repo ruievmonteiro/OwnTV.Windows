@@ -30,8 +30,8 @@ namespace OwnTV.Desktop.App.Tests;
 /// in an isolated child process against a temporary seeded database (explicit temp dbPath built
 /// before the STA thread starts). The child never pumps its dispatcher (see
 /// SettingsVisualCaptureTests for the OnStartup incident this avoids): the view's collections are
-/// populated synchronously via reflection, mirroring RefreshCoreAsync's applied state, and the
-/// series preview episodes are injected into the pane's collection when that field exists.
+/// populated synchronously via reflection, mirroring RefreshCoreAsync's applied state. The
+/// preview pane carries no inline episodes (19.6 parity with Mobile's side card).
 /// PNGs land under %TEMP%\owntv-capture for visual comparison with the Android Series screen.
 /// </summary>
 public sealed class SeriesVisualCaptureTests
@@ -56,11 +56,12 @@ public sealed class SeriesVisualCaptureTests
     private static string CaptureDir => Path.Combine(Path.GetTempPath(), "owntv-capture");
     private static string RootPath => Path.Combine(CaptureDir, "windows-series.png");
     private static string PreviewPath => Path.Combine(CaptureDir, "windows-series-preview.png");
+    private static string DetailPath => Path.Combine(CaptureDir, "windows-series-detail.png");
 
     private static void SpawnChildCapture()
     {
         Directory.CreateDirectory(CaptureDir);
-        foreach (var stale in new[] { RootPath, PreviewPath })
+        foreach (var stale in new[] { RootPath, PreviewPath, DetailPath })
         {
             try { File.Delete(stale); } catch { /* best effort */ }
         }
@@ -100,6 +101,7 @@ public sealed class SeriesVisualCaptureTests
         Assert.True(process.ExitCode == 0,
             $"Child capture exited {process.ExitCode}. Stdout tail: {Tail(stdout.Result)} Stderr tail: {Tail(stderr.Result)}");
         Assert.True(File.Exists(RootPath), $"Series capture missing: {RootPath}");
+        Assert.True(File.Exists(DetailPath), $"Series detail capture missing: {DetailPath}");
     }
 
     private static string Tail(string text) =>
@@ -201,17 +203,67 @@ public sealed class SeriesVisualCaptureTests
                 RenderToPng(host, RootPath);
 
                 // Selected-series presentation: invoke the presenter with the first synthetic
-                // series, then inject its episodes into the pane collection when that field
-                // exists (post-S1), mirroring the production async load's applied state.
+                // series. 19.6 parity: the two-pane card carries NO inline episode list
+                // (Mobile LibraryTitleCard); episodes live on the detail overlay only.
                 var presenter = typeof(MoviesView)
                     .GetMethod("ShowPreview", BindingFlags.NonPublic | BindingFlags.Instance);
                 if (presenter is not null)
                 {
                     var series = SyntheticSeries(1)[0];
                     presenter.Invoke(view, new object[] { series });
-                    InjectPreviewEpisodes(view, series);
                     host.UpdateLayout();
+                    var episodeTexts = FindVisualChildren<TextBlock>(view)
+                        .Where(t => t.Text.Contains("Pilot", StringComparison.Ordinal))
+                        .ToArray();
+                    Assert.Empty(episodeTexts);
                     RenderToPng(host, PreviewPath);
+
+                    // Detail overlay (episodes screen): inject EpisodeCards built with
+                    // the production line builder, then render. LoadAsync continuations
+                    // cannot run on this unpumped thread, so the injected state stands.
+                    var detail = new MovieDetailView(
+                        services, series,
+                        play: (item, episode, start) => Task.CompletedTask,
+                        trailer: item => Task.CompletedTask,
+                        favoriteChanged: (item, favorite) => Task.CompletedTask,
+                        download: item => Task.CompletedTask,
+                        metadata: item => Task.CompletedTask,
+                        close: () => { },
+                        back: () => { },
+                        more: item => { });
+                    var detailFlags = BindingFlags.NonPublic | BindingFlags.Instance;
+                    var detailType = typeof(MovieDetailView);
+                    var buildLine = detailType.GetMethod("BuildEpisodeLine", BindingFlags.NonPublic | BindingFlags.Static)!;
+                    var cards = SyntheticEpisodes(series.Key).Select(episode =>
+                    {
+                        var resume = episode.NativeId == "ep2" ? 1500L : 0L;
+                        var duration = episode.DurationSecs ?? 0;
+                        var watched = duration > 0 && resume >= duration * 0.95;
+                        return new EpisodeCard(
+                            episode,
+                            episode.Name,
+                            episode.EpisodeNumber.ToString(CultureInfo.CurrentCulture),
+                            episode.StillUrl,
+                            episode.SeasonNumber == 0
+                                ? TranslationSource.Instance.Get("Movies.Special")
+                                : "S" + episode.SeasonNumber.ToString(CultureInfo.CurrentCulture),
+                            duration > 0 && resume > 0 ? Math.Clamp(resume * 100.0 / duration, 0, 100) : 0,
+                            (string)buildLine.Invoke(null, [episode, duration, resume, watched])!,
+                            episode.Plot,
+                            watched);
+                    }).ToArray();
+                    detailType.GetField("_episodeCards", detailFlags)!.SetValue(detail, cards);
+                    detailType.GetField("_hasSeasonSelection", detailFlags)!.SetValue(detail, true);
+                    detailType.GetField("_selectedSeason", detailFlags)!.SetValue(detail, 1);
+                    detailType.GetMethod("RebuildSeasonBar", detailFlags)!
+                        .Invoke(detail, [new[] { 1, 2 }]);
+                    detailType.GetMethod("ApplySeasonFilter", detailFlags)!.Invoke(detail, null);
+                    var detailHost = HostOffscreen(detail);
+                    detailHost.UpdateLayout();
+                    var ep2Line = FindVisualChildren<TextBlock>(detail)
+                        .FirstOrDefault(t => t.Text.Contains("20 min", StringComparison.Ordinal));
+                    Assert.NotNull(ep2Line);
+                    RenderToPng(detailHost, DetailPath);
                 }
             });
         }
@@ -223,33 +275,20 @@ public sealed class SeriesVisualCaptureTests
         }
     }
 
-    private static void InjectPreviewEpisodes(MoviesView view, VodTitle series)
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
     {
-        var flags = BindingFlags.NonPublic | BindingFlags.Instance;
-        var viewType = typeof(MoviesView);
-        if (viewType.GetField("_previewEpisodes", flags)?.GetValue(view) is not ObservableCollection<EpisodeCard> episodes)
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
         {
-            return;
-        }
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T typed)
+            {
+                yield return typed;
+            }
 
-        var resumeField = viewType.GetField("_previewResumeSecs", flags);
-        var resume = resumeField?.GetValue(view) as Dictionary<string, long>;
-        episodes.Clear();
-        foreach (var episode in SyntheticEpisodes(series.Key))
-        {
-            resume?[episode.NativeId] = episode.NativeId == "ep2" ? 1500 : 0;
-        }
-
-        foreach (var episode in SyntheticEpisodes(series.Key))
-        {
-            episodes.Add(new EpisodeCard(
-                episode,
-                episode.Name,
-                episode.EpisodeNumber.ToString(CultureInfo.CurrentCulture),
-                episode.StillUrl,
-                episode.SeasonNumber == 0
-                    ? TranslationSource.Instance.Get("Movies.Special")
-                    : "S" + episode.SeasonNumber.ToString(CultureInfo.CurrentCulture)));
+            foreach (var descendant in FindVisualChildren<T>(child))
+            {
+                yield return descendant;
+            }
         }
     }
 
@@ -414,7 +453,7 @@ public sealed class SeriesVisualCaptureTests
     private static void DisposeQuietly(AppServices services) =>
         services.DisposeAsync().GetAwaiter().GetResult();
 
-    private static Border HostOffscreen(MoviesView view)
+    private static Border HostOffscreen(UIElement view)
     {
         var pageBrush = new SolidColorBrush(Color.FromRgb(0x05, 0x08, 0x0A));
         pageBrush.Freeze();

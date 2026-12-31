@@ -99,7 +99,7 @@
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Path Data="{x:Static local:OwnTVIcons.Star}" Width="7" Height="7" Stretch="Uniform"
                                           Fill="#FFCC4D" Margin="0,0,1.8,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding RatingValueText}" FontSize="9.5" FontWeight="Bold"
+                                    <TextBlock Text="{Binding RatingText}" FontSize="9.5" FontWeight="Bold"
                                                Foreground="White" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Border>
@@ -115,10 +115,9 @@
                                     Visibility="{Binding SelectedVisible}" IsHitTestVisible="False" />
                         </Grid>
                     </Border>
+                    <!-- Title only (Mobile StagePoster: no subtitle on grid cards). -->
                     <TextBlock Text="{Binding Name}" Style="{StaticResource VodPosterText}" FontWeight="SemiBold"
                                Margin="0,3.6,0,0" />
-                    <TextBlock Text="{Binding Meta}" Style="{StaticResource VodPosterText}" Margin="0,0.6,0,0"
-                               FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource DimTextBrush}" />
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -391,7 +390,7 @@
                                FontSize="15" Foreground="{DynamicResource MutedTextBrush}" />
                     <ScrollViewer x:Name="PreviewScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <Border Height="150" CornerRadius="7.2" ClipToBounds="True" Background="#FF111A1E">
+                            <Border x:Name="PreviewArtworkBorder" Height="150" CornerRadius="7.2" ClipToBounds="True" Background="#FF111A1E">
                                 <Image x:Name="PreviewArtwork" Stretch="UniformToFill"
                                        local:VodArtwork.DecodeWidth="380" />
                             </Border>
@@ -404,11 +403,6 @@
                             <TextBlock x:Name="PreviewPlot" Margin="0,7.2,0,0" TextWrapping="Wrap"
                                        FontSize="11" FontWeight="Medium"
                                        Foreground="{DynamicResource SoftTextBrush}" />
-                            <TextBlock x:Name="PreviewEpisodesTitle" Visibility="Collapsed" Margin="0,14.4,0,0"
-                                       FontSize="12.5" FontWeight="Bold"
-                                       Foreground="{DynamicResource TextBrush}"
-                                       Text="{Binding [Movies.Episodes], Source={x:Static loc:TranslationSource.Instance}}" />
-                            <StackPanel x:Name="PreviewEpisodesHost" Margin="0,3.6,0,0" />
                             <Button x:Name="PreviewPlayButton" Style="{StaticResource BrandButton}"
                                     HorizontalAlignment="Left" Margin="0,12,0,0" Padding="14,7"
                                     Click="OnPreviewPlayClick">

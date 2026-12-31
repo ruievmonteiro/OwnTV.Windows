@@ -199,6 +199,17 @@ public sealed class MoviesVisualCaptureTests
                 var posterItems = (System.Windows.Controls.ListBox)view.FindName("PosterItems");
                 Assert.True(posterItems.Items.Count > 0, "MoviesView poster rows were not built by the harness.");
 
+                // Rating chip carries the numeric value next to the star (Mobile
+                // StageRatingChip), and grid cards are title-only (no meta line).
+                var chipValues = FindVisualChildren<TextBlock>(view)
+                    .Where(b => b.Text == "9.2" && b.Visibility == Visibility.Visible)
+                    .ToArray();
+                Assert.NotEmpty(chipValues);
+                var metaLines = FindVisualChildren<TextBlock>(view)
+                    .Where(b => b.Text.StartsWith("2019 ·", StringComparison.Ordinal))
+                    .ToArray();
+                Assert.Empty(metaLines);
+
                 RenderToPng(host, RootPath);
 
                 // Selected-title presentation (S2 detail pane): invoke the presenter with the
@@ -218,6 +229,23 @@ public sealed class MoviesVisualCaptureTests
             DisposeQuietly(services);
             SqliteConnection.ClearAllPools();
             try { Directory.Delete(tempDir, true); } catch { /* best effort */ }
+        }
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T typed)
+            {
+                yield return typed;
+            }
+
+            foreach (var descendant in FindVisualChildren<T>(child))
+            {
+                yield return descendant;
+            }
         }
     }
 

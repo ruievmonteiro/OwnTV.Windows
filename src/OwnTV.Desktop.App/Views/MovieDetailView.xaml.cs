@@ -12,16 +12,24 @@ using UserControl = System.Windows.Controls.UserControl;
 
 namespace OwnTV.Desktop.App.Views;
 
-/// <summary>Episode row with a localized season label; Specials keep season 0 but sort last.</summary>
+/// <summary>Episode row with a localized season label; Specials keep season 0 but sort last.
+/// <see cref="Line"/> is the Mobile episodeLine (date · duration · time left / Watched),
+/// <see cref="Plot"/> the one-line synopsis, <see cref="Watched"/> dims the still.</summary>
 public sealed record EpisodeCard(
     VodEpisode Episode,
     string Name,
     string EpisodeNumber,
     string? StillUrl,
     string SeasonLabel,
-    double Progress = 0)
+    double Progress = 0,
+    string Line = "",
+    string? Plot = null,
+    bool Watched = false)
 {
     public Visibility ProgressVisible => Progress > 0.5 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility LineVisible => string.IsNullOrWhiteSpace(Line) ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility PlotVisible => string.IsNullOrWhiteSpace(Plot) ? Visibility.Collapsed : Visibility.Visible;
+    public double StillOpacity => Watched ? 0.55 : 1.0;
 }
 
 /// <summary>Detail page for one movie or series, mirroring the mobile MoviePage.</summary>
@@ -111,6 +119,7 @@ public sealed partial class MovieDetailView : UserControl
                 var progress = durationSecs > 0 && resumes[i] > 0
                     ? Math.Clamp(resumes[i] * 100.0 / durationSecs, 0, 100)
                     : 0;
+                var watched = durationSecs > 0 && resumes[i] >= durationSecs * 0.95;
                 return new EpisodeCard(
                     episode,
                     episode.Name,
@@ -119,7 +128,10 @@ public sealed partial class MovieDetailView : UserControl
                     episode.SeasonNumber == 0
                         ? T.Get("Movies.Special")
                         : "S" + episode.SeasonNumber.ToString(CultureInfo.CurrentCulture),
-                    progress);
+                    progress,
+                    BuildEpisodeLine(episode, durationSecs, resumes[i], watched),
+                    episode.Plot,
+                    watched);
             }).ToArray();
 
             // Season tabs (Android SeasonBar): numbered seasons ascending, Specials last;
@@ -172,7 +184,7 @@ public sealed partial class MovieDetailView : UserControl
         var genres = VodCard.ParseGenres(title.GenresJson);
         if (genres.Count > 0)
         {
-            parts.Add(string.Join(", ", genres.Take(3)));
+            parts.Add(string.Join(" · ", genres.Take(3)));
         }
 
         if (title.DurationSecs is { } seconds && seconds > 0)
@@ -191,6 +203,45 @@ public sealed partial class MovieDetailView : UserControl
     private void UpdateFavoriteButton()
     {
         FavoriteButton.Content = T.Get(_favorite ? "Movies.RemoveFavorite" : "Movies.Favorite");
+    }
+
+    /// <summary>Mobile <c>episodeLine</c>: only the parts that are known, joined with " · ".</summary>
+    private static string BuildEpisodeLine(VodEpisode episode, int durationSecs, long resumeSecs, bool watched)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(episode.AirDate))
+        {
+            parts.Add(DateTime.TryParse(episode.AirDate, CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var aired)
+                ? aired.ToString("MMM d, yyyy", CultureInfo.CurrentCulture)
+                : episode.AirDate.Trim());
+        }
+
+        if (durationSecs >= 60)
+        {
+            parts.Add(FormatDurationText(durationSecs));
+        }
+
+        if (watched)
+        {
+            parts.Add(T.Get("Movies.Watched"));
+        }
+        else if (resumeSecs > 0 && durationSecs > resumeSecs)
+        {
+            parts.Add(T.Get("Live.TimeLeft",
+                FormatDurationText(Math.Max(60, durationSecs - resumeSecs))));
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>Mobile <c>durationText</c>: "24 min" / "1 h 05 min".</summary>
+    private static string FormatDurationText(long totalSeconds)
+    {
+        var minutes = totalSeconds / 60;
+        return minutes >= 60
+            ? string.Create(CultureInfo.InvariantCulture, $"{minutes / 60} h {minutes % 60:00} min")
+            : string.Create(CultureInfo.InvariantCulture, $"{minutes} min");
     }
 
     private async Task<long> GetResumeSecondsSafeAsync(VodEpisode episode)

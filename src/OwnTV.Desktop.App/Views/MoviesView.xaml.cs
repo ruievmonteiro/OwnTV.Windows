@@ -47,8 +47,6 @@ public sealed partial class MoviesView : UserControl
     private readonly DispatcherTimer _searchTimer;
     private readonly ObservableCollection<VodCard> _cards = [];
     private readonly ObservableCollection<VodCard[]> _posterRows = [];
-    private readonly ObservableCollection<EpisodeCard> _previewEpisodes = [];
-    private readonly Dictionary<string, long> _previewResumeSecs = new(StringComparer.Ordinal);
     private readonly Dictionary<VodKey, VodTitle> _titles = new();
     private int _posterColumns = 1;
     private MovieDetailView? _detail;
@@ -60,7 +58,6 @@ public sealed partial class MoviesView : UserControl
     private bool _loading;
     private bool _previewPinned;
     private VodTitle? _previewTitle;
-    private int _previewGeneration;
     private bool _refreshRequested;
     private bool _loadingMore;
     private bool _hasMore;
@@ -110,7 +107,6 @@ public sealed partial class MoviesView : UserControl
         ImportMenuItem.Visibility = kind == VodKind.Movie ? Visibility.Visible : Visibility.Collapsed;
         SortLabel.Text = T.Get("Movies.SortProvider");
         SearchPlaceholder.Text = T.Get(kind == VodKind.Movie ? "Movies.SearchPlaceholder" : "Series.SearchPlaceholder");
-        _previewEpisodes.CollectionChanged += (_, _) => RebuildPreviewEpisodeRows();
         SubtitleText.Text = string.Empty;
 
         _searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(320) };
@@ -1207,7 +1203,13 @@ public sealed partial class MoviesView : UserControl
         }
         PreviewPlaceholder.Visibility = Visibility.Collapsed;
         PreviewScroll.Visibility = Visibility.Visible;
-        VodArtwork.SetUrl(PreviewArtwork, title.BackdropUrl ?? title.PosterUrl);
+        var artworkUrl = title.BackdropUrl ?? title.PosterUrl;
+        VodArtwork.SetUrl(PreviewArtwork, artworkUrl);
+        // No empty hero block when the title carries no artwork (Mobile side card
+        // has no image block at all; an empty 150px rectangle is not a placeholder).
+        PreviewArtworkBorder.Visibility = string.IsNullOrWhiteSpace(artworkUrl)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
         PreviewName.Text = title.Name;
 
         var meta = new List<string>();
@@ -1237,253 +1239,10 @@ public sealed partial class MoviesView : UserControl
         PreviewPlot.Text = title.Plot ?? string.Empty;
         PreviewPlot.Visibility = string.IsNullOrWhiteSpace(title.Plot) ? Visibility.Collapsed : Visibility.Visible;
 
-        // Series: the pane action opens the episodes (the existing detail overlay), and the
-        // episode list itself is presented right here (Android wide pane behavior adapted to
-        // the preserved Windows activation contract).
+        // Series: the pane action opens the episodes screen (the existing detail
+        // overlay). No inline episode list here — Mobile's two-pane card
+        // (LibraryTitleCard) shows no episodes either.
         PreviewPlayText.Text = T.Get(title.Kind == VodKind.Series ? "Movies.OpenEpisodes" : "Movies.Play");
-        var generation = ++_previewGeneration;
-        _previewEpisodes.Clear();
-        _previewResumeSecs.Clear();
-        if (title.Kind == VodKind.Series)
-        {
-            _ = LoadPreviewEpisodesAsync(title, generation);
-        }
-    }
-
-    private async Task LoadPreviewEpisodesAsync(VodTitle title, int generation)
-    {
-        try
-        {
-            var episodes = await _services.VodLibrary.ListEpisodesAsync(title.Key).ConfigureAwait(true);
-            if (generation != _previewGeneration || !ReferenceEquals(_previewTitle, title))
-            {
-                return;
-            }
-
-            var resumes = await Task.WhenAll(
-                episodes.Select(episode => GetResumeSecondsSafeAsync(title, episode))).ConfigureAwait(true);
-            if (generation != _previewGeneration || !ReferenceEquals(_previewTitle, title))
-            {
-                return;
-            }
-
-            _previewResumeSecs.Clear();
-            for (var i = 0; i < episodes.Count; i++)
-            {
-                _previewResumeSecs[episodes[i].NativeId] = resumes[i];
-            }
-
-            _previewEpisodes.Clear();
-            foreach (var episode in episodes)
-            {
-                _previewEpisodes.Add(new EpisodeCard(
-                    episode,
-                    episode.Name,
-                    episode.EpisodeNumber.ToString(CultureInfo.CurrentCulture),
-                    episode.StillUrl,
-                    episode.SeasonNumber == 0
-                        ? T.Get("Movies.Special")
-                        : "S" + episode.SeasonNumber.ToString(CultureInfo.CurrentCulture)));
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Log("Failed to load preview episodes.", ex);
-        }
-    }
-
-    private async Task<long> GetResumeSecondsSafeAsync(VodTitle series, VodEpisode episode)
-    {
-        try
-        {
-            return await _services.VodLibrary.GetResumeSecondsAsync(series.Key.Value + ":" + episode.NativeId)
-                .ConfigureAwait(true);
-        }
-        catch (Exception ex)
-        {
-            AppLogger.Log("Failed to load episode resume position.", ex);
-            return 0;
-        }
-    }
-
-    private void RebuildPreviewEpisodeRows()
-    {
-        PreviewEpisodesHost.Children.Clear();
-        PreviewEpisodesTitle.Visibility = _previewEpisodes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        string? lastSeason = null;
-        foreach (var card in _previewEpisodes)
-        {
-            if (card.SeasonLabel != lastSeason)
-            {
-                lastSeason = card.SeasonLabel;
-                PreviewEpisodesHost.Children.Add(new TextBlock
-                {
-                    Text = card.SeasonLabel,
-                    FontSize = 11.5,
-                    FontWeight = FontWeights.Bold,
-                    Foreground = (System.Windows.Media.Brush)FindResource("MutedTextBrush"),
-                    Margin = new Thickness(0, 10.8, 0, 3.6),
-                });
-            }
-
-            PreviewEpisodesHost.Children.Add(CreatePreviewEpisodeRow(card));
-        }
-    }
-
-    private Border CreatePreviewEpisodeRow(EpisodeCard card)
-    {
-        var episode = card.Episode;
-        var resumeSecs = _previewResumeSecs.TryGetValue(episode.NativeId, out var secs) ? secs : 0;
-        var durationSecs = episode.DurationSecs ?? 0;
-        var progress = durationSecs > 0 && resumeSecs > 0
-            ? Math.Clamp(resumeSecs * 100.0 / durationSecs, 0, 100)
-            : 0;
-
-        var still = new System.Windows.Controls.Image
-        {
-            Width = StageMetrics.Dp(StageMetrics.VodEpisodeStillWDp),
-            Height = StageMetrics.Dp(StageMetrics.VodEpisodeStillHDp),
-            Stretch = Stretch.UniformToFill,
-        };
-        VodArtwork.SetUrl(still, card.StillUrl);
-        VodArtwork.SetDecodeWidth(still, 144);
-        var stillBorder = new Border
-        {
-            Width = StageMetrics.Dp(StageMetrics.VodEpisodeStillWDp),
-            Height = StageMetrics.Dp(StageMetrics.VodEpisodeStillHDp),
-            CornerRadius = new CornerRadius(StageMetrics.Dp(10)),
-            ClipToBounds = true,
-            Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x11, 0x1A, 0x1E)),
-            VerticalAlignment = VerticalAlignment.Top,
-            Child = still,
-        };
-
-        var lineParts = new List<string>();
-        if (durationSecs >= 60)
-        {
-            lineParts.Add(TimeSpan.FromSeconds(durationSecs).ToString(@"h\:mm"));
-        }
-
-        var progressBar = new System.Windows.Controls.ProgressBar
-        {
-            Value = progress,
-            Maximum = 100,
-            Height = 2.4,
-            Width = 84,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 3.6, 0, 0),
-            Foreground = (System.Windows.Media.Brush)FindResource("AccentBrush"),
-            Background = System.Windows.Media.Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Visibility = progress > 0.5 ? Visibility.Visible : Visibility.Collapsed,
-        };
-
-        var text = new StackPanel
-        {
-            Margin = new Thickness(StageMetrics.Dp(11), 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        text.Children.Add(new TextBlock
-        {
-            Text = $"{card.EpisodeNumber}. {card.Name}",
-            FontSize = 13.5,
-            FontWeight = FontWeights.Bold,
-            Foreground = (System.Windows.Media.Brush)FindResource("TextBrush"),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        });
-        if (lineParts.Count > 0)
-        {
-            text.Children.Add(new TextBlock
-            {
-                Text = string.Join(" · ", lineParts),
-                FontSize = 12,
-                FontWeight = FontWeights.Medium,
-                Foreground = (System.Windows.Media.Brush)FindResource("MutedTextBrush"),
-                Margin = new Thickness(0, 1.8, 0, 0),
-            });
-        }
-
-        if (!string.IsNullOrWhiteSpace(episode.Plot))
-        {
-            text.Children.Add(new TextBlock
-            {
-                Text = episode.Plot,
-                FontSize = 11,
-                FontWeight = FontWeights.Medium,
-                Foreground = (System.Windows.Media.Brush)FindResource("DimTextBrush"),
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 1.8, 0, 0),
-            });
-        }
-
-        text.Children.Add(progressBar);
-
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.Children.Add(stillBorder);
-        Grid.SetColumn(text, 1);
-        grid.Children.Add(text);
-
-        var row = new Border
-        {
-            Style = (Style)FindResource("VodCardBorder"),
-            Height = StageMetrics.Dp(StageMetrics.VodEpisodeRowHeightDp),
-            Padding = new Thickness(StageMetrics.Dp(12), StageMetrics.Dp(10), StageMetrics.Dp(12), 0),
-            CornerRadius = StageMetrics.RowRadius,
-            Focusable = true,
-            Cursor = System.Windows.Input.Cursors.Hand,
-            Child = grid,
-        };
-        row.MouseLeftButtonUp += (_, _) =>
-        {
-            if (_previewTitle is { } series)
-            {
-                ShowDetail(series);
-            }
-        };
-        System.Windows.Automation.AutomationProperties.SetName(row, $"{card.EpisodeNumber}. {card.Name}");
-        row.KeyDown += OnPreviewEpisodeKeyDown;
-        return row;
-    }
-
-    private void OnPreviewEpisodeKeyDown(object sender, KeyEventArgs e)
-    {
-        if (sender is not Border current)
-        {
-            return;
-        }
-
-        if (e.Key is Key.Enter or Key.Space)
-        {
-            if (ReferenceEquals(Keyboard.FocusedElement, current) && _previewTitle is { } series)
-            {
-                e.Handled = true;
-                ShowDetail(series);
-            }
-
-            return;
-        }
-
-        var delta = e.Key switch
-        {
-            Key.Up => -1,
-            Key.Down => 1,
-            _ => 0,
-        };
-        if (delta == 0)
-        {
-            return;
-        }
-
-        e.Handled = true;
-        var rows = PreviewEpisodesHost.Children.OfType<Border>().ToList();
-        var index = rows.IndexOf(current);
-        var target = index + delta;
-        if (index >= 0 && target >= 0 && target < rows.Count)
-        {
-            rows[target].Focus();
-        }
     }
 
     private void ResetPreview()
@@ -1493,8 +1252,6 @@ public sealed partial class MoviesView : UserControl
         {
             card.SelectedVisible = Visibility.Collapsed;
         }
-        _previewGeneration++;
-        _previewEpisodes.Clear();
         PreviewPlaceholder.Visibility = Visibility.Visible;
         PreviewScroll.Visibility = Visibility.Collapsed;
     }
