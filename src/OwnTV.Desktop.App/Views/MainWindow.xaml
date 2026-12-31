@@ -1767,5 +1767,31 @@
                 </StackPanel>
             </StackPanel>
         </Border>
+
+        <!-- Profile picker overlay (Mobile ProfileGate): startup gate when more than
+             one profile exists or the only profile is PIN-locked, and a dismissible
+             switch chooser (Esc/Back) over the running app otherwise. The view is
+             created in code because it needs AppServices; this host only reserves
+             the topmost, opaque layer above both shells. -->
+        <Grid x:Name="ProfilePickerOverlay" Panel.ZIndex="40" Visibility="Collapsed"
+              Background="{DynamicResource AppBackgroundBrush}">
+            <!-- WindowStyle is None, so the opaque gate must carry its own window
+                 controls (same handlers as the shell chrome it covers). -->
+            <StackPanel Panel.ZIndex="41" Orientation="Horizontal" HorizontalAlignment="Right"
+                        VerticalAlignment="Top" Margin="0,4,4,0">
+                <Button x:Name="PickerMinimizeButton" Style="{StaticResource WindowButton}"
+                        Content="{x:Static local:OwnTVIcons.WindowMinimize}" Click="OnMinimize"
+                        ToolTip="{Binding [Common.Minimize], Source={x:Static loc:TranslationSource.Instance}}"
+                        AutomationProperties.Name="{Binding [Common.Minimize], Source={x:Static loc:TranslationSource.Instance}}" />
+                <Button x:Name="PickerMaximizeButton" Style="{StaticResource WindowButton}"
+                        Content="{x:Static local:OwnTVIcons.WindowMaximize}" Click="OnToggleMaximize"
+                        ToolTip="{Binding [Common.Maximize], Source={x:Static loc:TranslationSource.Instance}}"
+                        AutomationProperties.Name="{Binding [Common.Maximize], Source={x:Static loc:TranslationSource.Instance}}" />
+                <Button x:Name="PickerCloseButton" Style="{StaticResource WindowButton}"
+                        Content="{x:Static local:OwnTVIcons.WindowClose}" Click="OnCloseWindow"
+                        ToolTip="{Binding [Common.Close], Source={x:Static loc:TranslationSource.Instance}}"
+                        AutomationProperties.Name="{Binding [Common.Close], Source={x:Static loc:TranslationSource.Instance}}" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </Window>

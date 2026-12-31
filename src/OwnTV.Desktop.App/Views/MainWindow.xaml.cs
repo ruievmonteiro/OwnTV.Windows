@@ -67,6 +67,9 @@ public partial class MainWindow : Window
     private readonly ProfileUiLoadGuard _profileUiLoadGuard = new();
     private readonly ProfileUiLoadGuard _legacyHomeRefreshGuard = new();
     private FavoriteToggleWorkflow? _favoriteToggleWorkflow;
+    private ProfilePickerView? _profilePicker;
+    private bool _startupGatePending;
+    private bool _startupLoadDone;
 
     // Window-lifetime shutdown state (Step 10A): set in OnClosed before any cancellation,
     // so asynchronous continuations resuming afterwards never touch UI or start a Home load.
@@ -173,6 +176,14 @@ public partial class MainWindow : Window
         _localSyncView.BackRequested += OnLocalSyncBackRequested;
         _playerView = new PlayerView(services);
         WindowRoot.Children.Add(_playerView);
+
+        // Profile picker (Mobile ProfileGate): hosted in the topmost overlay layer.
+        // Created here, not in XAML, because the view needs AppServices.
+        _profilePicker = new ProfilePickerView(services);
+        _profilePicker.ProfileChosen += OnProfileChosen;
+        _profilePicker.AddProfileRequested += OnAddProfileRequested;
+        _profilePicker.Closed += (_, _) => HideProfilePicker();
+        ProfilePickerOverlay.Children.Insert(0, _profilePicker);
 
         // AdaptiveShell Home integration: initialize HomeDataLoader with existing services
         if (UseAdaptiveShell)
@@ -307,12 +318,21 @@ public partial class MainWindow : Window
         _loadedOnce = true;
         _clockTimer.Start();
         AutoSyncMenu.IsChecked = _services.Preferences.AutoSyncEnabled;
+
+        // Startup gate (Mobile MobileShell.kt:165-183 + Core profileGateRequired):
+        // with more than one profile, or a single PIN-locked one, the chooser is
+        // shown instead of the app — no catalog/profile load runs behind it.
+        // A single unlocked profile enters directly, as before.
+        var profiles = await _services.Profiles.ListAsync();
+        if (ProfilePickerView.GateRequired(profiles))
+        {
+            _startupGatePending = true;
+            await ShowProfilePickerAsync(allowDismiss: false);
+            return;
+        }
+
         Navigate(ShellView.Home);
-        await LoadProfileAsync();
-        await ReloadAsync();
-        _services.RecordingManager.ChannelLookup = key =>
-            _channelsByKey.TryGetValue(key, out var node) ? node.Channel : null;
-        _services.RecordingManager.Start();
+        await FinishStartupLoadAsync();
     }
 
     private void OnSportsAlert(object? sender, MatchAlert alert) => Dispatcher.BeginInvoke(() =>
@@ -389,6 +409,13 @@ public partial class MainWindow : Window
         OnUiThread(() =>
         {
             if (_isClosed)
+            {
+                return;
+            }
+
+            // Startup gate pending: no profile/catalog load runs behind the
+            // "Who's watching?" chooser (Mobile shows it instead of the app).
+            if (_startupGatePending)
             {
                 return;
             }
@@ -713,8 +740,8 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// More button click from AdaptiveShell TopBar.
-    /// Reuses the legacy profile click handler which opens the PIN-gated profile
-    /// settings (same as the legacy profile buttons in the rail and Home header).
+    /// Reuses the legacy profile click handler which opens the switch-profile
+    /// picker (same as the legacy profile buttons in the rail and Home header).
     /// </summary>
     private void OnAdaptiveMoreClicked(object? sender, EventArgs e) =>
         OnProfileClick(this, new RoutedEventArgs());
@@ -1581,8 +1608,18 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnSettingsBackToMoreRequested(object? sender, EventArgs e) =>
+    private async void OnSettingsBackToMoreRequested(object? sender, EventArgs e)
+    {
+        // Reached from the startup gate's Add tile: the app has not been entered
+        // yet, so Back returns to the chooser, not to an unloaded shell.
+        if (_startupGatePending)
+        {
+            await ShowProfilePickerAsync(allowDismiss: false);
+            return;
+        }
+
         Navigate(UseAdaptiveShell ? ShellView.Home : ShellView.More);
+    }
 
     private async Task<bool> OpenSettingsAsync(string? route = null)
     {
@@ -1800,8 +1837,81 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OnProfileClick(object sender, RoutedEventArgs e) =>
-        await OpenSettingsAsync("profiles");
+    /// <summary>
+    /// Profile avatar entry: the switch chooser (Mobile "More › Switch" ProfileGate
+    /// Dialog, MobileShell.kt:184-202) over the running app. Esc/Back dismisses it;
+    /// management (create/edit/delete) stays in the Settings profiles leaf, which
+    /// the picker's Add tile and More › Profiles both open.
+    /// </summary>
+    private void OnProfileClick(object sender, RoutedEventArgs e) =>
+        _ = ShowProfilePickerAsync(allowDismiss: !_startupGatePending);
+
+    private async Task ShowProfilePickerAsync(bool allowDismiss)
+    {
+        if (_profilePicker is null || _isClosed)
+        {
+            return;
+        }
+
+        _profilePicker.AllowDismiss = allowDismiss;
+        ProfilePickerOverlay.Visibility = Visibility.Visible;
+        await _profilePicker.RefreshAsync();
+    }
+
+    private void HideProfilePicker()
+    {
+        if (!_isClosed)
+        {
+            ProfilePickerOverlay.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void OnProfileChosen(object? sender, Profile profile)
+    {
+        _ = profile;
+        HideProfilePicker();
+        // SwitchAsync has already raised ProfilesChanged (suppressed while the
+        // startup gate was pending); finish the deferred first load exactly once.
+        if (_startupGatePending && !_startupLoadDone)
+        {
+            _startupGatePending = false;
+            Navigate(ShellView.Home);
+            _ = FinishStartupLoadAsync();
+        }
+    }
+
+    private async void OnAddProfileRequested(object? sender, EventArgs e)
+    {
+        var wasStartupGate = _startupGatePending;
+        HideProfilePicker();
+        // Existing management surface only: the Settings profiles leaf (its Add
+        // form is the current create flow; no duplicate CRUD in the picker).
+        var opened = await OpenSettingsAsync("profiles");
+        if (!opened && wasStartupGate)
+        {
+            await ShowProfilePickerAsync(allowDismiss: false);
+        }
+    }
+
+    private async Task FinishStartupLoadAsync()
+    {
+        if (_startupLoadDone || _isClosed)
+        {
+            return;
+        }
+
+        _startupLoadDone = true;
+        await LoadProfileAsync();
+        if (_isClosed)
+        {
+            return;
+        }
+
+        await ReloadAsync();
+        _services.RecordingManager.ChannelLookup = key =>
+            _channelsByKey.TryGetValue(key, out var node) ? node.Channel : null;
+        _services.RecordingManager.Start();
+    }
 
     private void UpdateClock() =>
         ClockText.Text = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture);
