@@ -260,11 +260,6 @@
                               Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Top"
                               Fill="{DynamicResource AccentBrush}" Margin="0,5,5,0"
                               Visibility="{Binding Favorite, Converter={StaticResource BoolToVisibilityConverter}}" />
-                        <Path Data="{x:Static local:OwnTVIcons.FavoriteOutline}" Width="16" Height="16"
-                              Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Top"
-                              Fill="Transparent" Stroke="{DynamicResource TextBrush}" StrokeThickness="1.8"
-                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="0,5,5,0"
-                              Visibility="{Binding Favorite, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}" />
                     </Grid>
                 </Border>
                 <TextBlock Style="{StaticResource StillCardTitle}" Margin="0,6,0,0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
@@ -297,18 +292,6 @@
                               Fill="{DynamicResource AccentBrush}" Margin="0,5,5,0">
                             <Path.Visibility>
                                 <MultiBinding Converter="{StaticResource FavoriteIndicatorVisibilityConverter}">
-                                    <Binding Path="Favorite" />
-                                    <Binding Path="HasRating" />
-                                    <Binding Path="PosterCardWidthDip" RelativeSource="{RelativeSource AncestorType={x:Type local:HomeView}}" />
-                                </MultiBinding>
-                            </Path.Visibility>
-                        </Path>
-                        <Path Data="{x:Static local:OwnTVIcons.FavoriteOutline}" Width="16" Height="16"
-                              Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Top"
-                              Fill="Transparent" Stroke="{DynamicResource TextBrush}" StrokeThickness="1.8"
-                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="0,5,5,0">
-                            <Path.Visibility>
-                                <MultiBinding Converter="{StaticResource FavoriteIndicatorVisibilityConverter}" ConverterParameter="Invert">
                                     <Binding Path="Favorite" />
                                     <Binding Path="HasRating" />
                                     <Binding Path="PosterCardWidthDip" RelativeSource="{RelativeSource AncestorType={x:Type local:HomeView}}" />
@@ -349,11 +332,6 @@
                               Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Top"
                               Fill="{DynamicResource AccentBrush}" Margin="0,5,5,0"
                               Visibility="{Binding Favorite, Converter={StaticResource BoolToVisibilityConverter}}" />
-                        <Path Data="{x:Static local:OwnTVIcons.FavoriteOutline}" Width="16" Height="16"
-                              Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Top"
-                              Fill="Transparent" Stroke="{DynamicResource TextBrush}" StrokeThickness="1.8"
-                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Margin="0,5,5,0"
-                              Visibility="{Binding Favorite, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}" />
                     </Grid>
                 </Border>
                 <TextBlock Style="{StaticResource PosterCardTitle}" Margin="0,6,0,0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />

@@ -111,31 +111,28 @@ public sealed class HomeFavoriteIndicatorTests
         FindVisualChildren<FrameworkElement>(scope)
             .First(fe => fe.Tag is HomeContentItem c && c.ItemKey.NativeId == nativeId);
 
-    /// <summary>Asserts exactly one filled and one outline path, visibility following Favorite.</summary>
+    /// <summary>
+    /// Asserts the card shows only the filled favorite marker when favorited (19.2 strict
+    /// parity: Mobile StagePoster has no always-on outline heart; the Windows outline
+    /// chrome was removed, the filled state indicator stays).
+    /// </summary>
     private static void AssertIndicator(FrameworkElement card, bool favorite, string context)
     {
         var paths = FindVisualChildren<Path>(card).ToArray();
         var filled = Assert.Single(paths, p => ReferenceEquals(p.Data, OwnTVIcons.FavoriteFilled));
-        var outline = Assert.Single(paths, p => ReferenceEquals(p.Data, OwnTVIcons.FavoriteOutline));
+        Assert.DoesNotContain(paths, p => ReferenceEquals(p.Data, OwnTVIcons.FavoriteOutline));
 
         Assert.Equal(favorite ? Visibility.Visible : Visibility.Collapsed, filled.Visibility);
-        Assert.Equal(favorite ? Visibility.Collapsed : Visibility.Visible, outline.Visibility);
-        Assert.NotEqual(filled.Visibility, outline.Visibility);
-
-        // Outline presentation mirrors the Hero reference presentation.
-        Assert.Equal(16, outline.Width);
-        Assert.Equal(16, outline.Height);
-        Assert.Equal(1.8, outline.StrokeThickness);
-        Assert.Equal(Brushes.Transparent, outline.Fill);
-        Assert.Equal(HorizontalAlignment.Right, outline.HorizontalAlignment);
-        Assert.Equal(filled.Margin, outline.Margin);
-        Assert.Equal(filled.HorizontalAlignment, outline.HorizontalAlignment);
+        Assert.Equal(16, filled.Width);
+        Assert.Equal(16, filled.Height);
+        Assert.Equal(HorizontalAlignment.Right, filled.HorizontalAlignment);
+        Assert.Equal(VerticalAlignment.Top, filled.VerticalAlignment);
 
         _ = context;
     }
 
     [Fact]
-    public void KeepWatchingStillTemplate_FilledAndOutlineFollowFavoriteState() => RunSta(() =>
+    public void KeepWatchingStillTemplate_FilledFollowsFavoriteState() => RunSta(() =>
     {
         var (window, view) = ShowView(heroFavorite: false);
         try
@@ -164,7 +161,7 @@ public sealed class HomeFavoriteIndicatorTests
     });
 
     [Fact]
-    public void ContinuePosterTemplate_FilledAndOutlineFollowFavoriteState() => RunSta(() =>
+    public void ContinuePosterTemplate_FilledFollowsFavoriteState() => RunSta(() =>
     {
         var (window, view) = ShowView(heroFavorite: false);
         try
@@ -252,18 +249,16 @@ public sealed class HomeFavoriteIndicatorTests
             var card = Card(view.FavoriteMoviesScrollViewer, "fm-rated");
             var paths = FindVisualChildren<Path>(card).ToArray();
             var filled = Assert.Single(paths, p => ReferenceEquals(p.Data, OwnTVIcons.FavoriteFilled));
-            var outline = Assert.Single(paths, p => ReferenceEquals(p.Data, OwnTVIcons.FavoriteOutline));
+            Assert.DoesNotContain(paths, p => ReferenceEquals(p.Data, OwnTVIcons.FavoriteOutline));
 
             // Real mode (ShowMockChrome=false): poster 62.4 DIP, chip + mark collide.
             Assert.Equal(Visibility.Collapsed, filled.Visibility);
-            Assert.Equal(Visibility.Collapsed, outline.Visibility);
 
             // Mock mode: poster 104 DIP, both fit.
             view.ShowMockChrome = true;
             Pump();
 
             Assert.Equal(Visibility.Visible, filled.Visibility);
-            Assert.Equal(Visibility.Collapsed, outline.Visibility);
         }
         finally { window.Close(); }
     });
