@@ -46,16 +46,16 @@
             </Grid.ColumnDefinitions>
 
             <DockPanel Grid.Column="0" Margin="0,0,12,0">
-                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
-                    <Button x:Name="TestButton" Style="{StaticResource StageTool}" Click="OnTestConnection"
+                <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                    <Button x:Name="TestButton" Style="{StaticResource StageTool}" Margin="0,0,6,6" Click="OnTestConnection"
                             Content="{Binding [Servers.Test], Source={x:Static loc:TranslationSource.Instance}}" />
-                    <Button x:Name="RemoveCredsButton" Style="{StaticResource StageTool}" Margin="6,0,0,0" Click="OnRemoveCredentials"
+                    <Button x:Name="RemoveCredsButton" Style="{StaticResource StageTool}" Margin="0,0,6,6" Click="OnRemoveCredentials"
                             Content="{Binding [Servers.RemoveCredentials], Source={x:Static loc:TranslationSource.Instance}}" />
-                    <Button x:Name="SyncButton" Style="{StaticResource StageTool}" Margin="6,0,0,0" Click="OnSync"
+                    <Button x:Name="SyncButton" Style="{StaticResource StageTool}" Margin="0,0,6,6" Click="OnSync"
                             Content="{Binding [Servers.Sync], Source={x:Static loc:TranslationSource.Instance}}" />
-                    <Button x:Name="RemoveButton" Style="{StaticResource StageTool}" Margin="6,0,0,0" Click="OnRemove"
+                    <Button x:Name="RemoveButton" Style="{StaticResource StageTool}" Margin="0,0,6,6" Click="OnRemove"
                             Content="{Binding [Servers.Remove], Source={x:Static loc:TranslationSource.Instance}}" />
-                </StackPanel>
+                </WrapPanel>
                 <ListBox x:Name="ServerList" Background="Transparent" BorderThickness="0"
                          SelectionChanged="OnServerSelected">
                     <ListBox.ItemContainerStyle>
