@@ -154,12 +154,15 @@ public sealed class ServersVisualCaptureTests
             InvokePrivate(view, "FillForm", selected);
         }
 
-        InvokePrivate(view, "SetStatus", TranslationSource.Instance.Get("Servers.Empty").Length > 0 ? "Connected — content loaded." : null);
+        InvokePrivate(view, "SetStatus", TranslationSource.Instance.Get("Servers.Empty").Length > 0 ? "Connected — content loaded." : null, false, true);
         var host = HostOf(view);
         RenderToPng(host, PopulatedPath);
 
-        // Error state: same populated list with the authentication-failed status line.
-        InvokePrivate(view, "SetStatus", TranslationSource.Instance.Get("Servers.AuthFailed"));
+        // Error state: same populated list with the authentication-failed status line
+        // in the danger colour (Mobile server-sheet answer line parity).
+        InvokePrivate(view, "SetStatus", TranslationSource.Instance.Get("Servers.AuthFailed"), true, false);
+        var statusText = (TextBlock)view.FindName("StatusText");
+        Assert.Equal((Brush)view.FindResource("StageDangerBrush"), statusText.Foreground);
         host.UpdateLayout();
         RenderToPng(host, ErrorPath);
     }
@@ -177,7 +180,7 @@ public sealed class ServersVisualCaptureTests
         load.GetAwaiter().GetResult();
 
         InvokePrivate(view, "RenderServers");
-        InvokePrivate(view, "SetStatus", TranslationSource.Instance.Get("Servers.Empty"));
+        InvokePrivate(view, "SetStatus", TranslationSource.Instance.Get("Servers.Empty"), false, false);
         RenderToPng(HostOf(view), EmptyPath);
     }
 

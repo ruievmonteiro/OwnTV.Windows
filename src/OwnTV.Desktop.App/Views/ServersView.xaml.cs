@@ -121,7 +121,7 @@ public sealed partial class ServersView : UserControl
         catch (Exception ex)
         {
             AppLogger.Log("Failed to load servers.", ex);
-            SetStatus(T.Get("Common.Error", ex.Message));
+            SetStatus(T.Get("Common.Error", ex.Message), isError: true);
         }
     }
 
@@ -250,7 +250,7 @@ public sealed partial class ServersView : UserControl
         catch (Exception ex)
         {
             AppLogger.Log("Failed to save server.", ex);
-            SetStatus(T.Get("Common.Error", ex.Message));
+            SetStatus(T.Get("Common.Error", ex.Message), isError: true);
         }
     }
 
@@ -290,7 +290,7 @@ public sealed partial class ServersView : UserControl
         catch (Exception ex)
         {
             AppLogger.Log("Failed to remove server.", ex);
-            SetStatus(T.Get("Common.Error", ex.Message));
+            SetStatus(T.Get("Common.Error", ex.Message), isError: true);
         }
     }
 
@@ -299,12 +299,12 @@ public sealed partial class ServersView : UserControl
         try
         {
             var result = await _vm.SyncSelectedAsync().ConfigureAwait(true);
-            SetStatus(result is null ? null : T.Get("Servers.SyncDone", result.Movies, result.Series, result.Episodes));
+            SetStatus(result is null ? null : T.Get("Servers.SyncDone", result.Movies, result.Series, result.Episodes), isSuccess: result is not null);
         }
         catch (Exception ex)
         {
             AppLogger.Log("Failed to sync Jellyfin server.", ex);
-            SetStatus(T.Get("Common.Error", ex.Message));
+            SetStatus(T.Get("Common.Error", ex.Message), isError: true);
         }
     }
 
@@ -318,7 +318,7 @@ public sealed partial class ServersView : UserControl
         catch (Exception ex)
         {
             AppLogger.Log("Failed to remove server credentials.", ex);
-            SetStatus(T.Get("Common.Error", ex.Message));
+            SetStatus(T.Get("Common.Error", ex.Message), isError: true);
         }
     }
 
@@ -342,17 +342,37 @@ public sealed partial class ServersView : UserControl
         await RenderContentAsync().ConfigureAwait(true);
     }
 
-    private void UpdateTestStatus() => SetStatus(_vm.TestState switch
+    private void UpdateTestStatus()
     {
-        ServerTestState.Connected => T.Get("Servers.Connected"),
-        ServerTestState.AuthenticationFailed => T.Get("Servers.AuthFailed"),
-        ServerTestState.ConnectionFailed => T.Get("Servers.ConnectionFailed"),
-        ServerTestState.MissingCredential => T.Get("Servers.MissingCredential"),
-        _ => null,
-    });
+        switch (_vm.TestState)
+        {
+            case ServerTestState.Connected:
+                SetStatus(T.Get("Servers.Connected"), isSuccess: true);
+                break;
+            case ServerTestState.AuthenticationFailed:
+                SetStatus(T.Get("Servers.AuthFailed"), isError: true);
+                break;
+            case ServerTestState.ConnectionFailed:
+                SetStatus(T.Get("Servers.ConnectionFailed"), isError: true);
+                break;
+            case ServerTestState.MissingCredential:
+                SetStatus(T.Get("Servers.MissingCredential"), isError: true);
+                break;
+            default:
+                SetStatus(null);
+                break;
+        }
+    }
 
-    private void SetStatus(string? message) =>
+    // State presentation parity (Mobile server sheet answer line,
+    // DownloadDestinationDialogs.kt:218-224): an error in the danger colour, a
+    // success in accent; neutral notices keep the muted header colour.
+    private void SetStatus(string? message, bool isError = false, bool isSuccess = false)
+    {
         StatusText.Text = message ?? string.Empty;
+        StatusText.Foreground = (Brush)FindResource(
+            isError ? "StageDangerBrush" : isSuccess ? "AccentBrush" : "MutedTextBrush");
+    }
 
     private static string ServerListTitle(RemoteServerConfig config) => config.Kind switch
     {
@@ -458,7 +478,7 @@ public sealed partial class ServersView : UserControl
                 catch (Exception ex)
                 {
                     AppLogger.Log("Failed to jump in server folder.", ex);
-                    SetStatus(T.Get("Common.Error", ex.Message));
+                    SetStatus(T.Get("Common.Error", ex.Message), isError: true);
                 }
             };
             BreadcrumbPanel.Children.Add(button);
@@ -484,7 +504,7 @@ public sealed partial class ServersView : UserControl
         catch (Exception ex)
         {
             AppLogger.Log("Failed to go back in server folder.", ex);
-            SetStatus(T.Get("Common.Error", ex.Message));
+            SetStatus(T.Get("Common.Error", ex.Message), isError: true);
         }
     }
 
